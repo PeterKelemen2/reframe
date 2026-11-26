@@ -59,10 +59,10 @@ test('the add’s menu queues the shown episode alone, by keyboard and by pointe
     'Add all open files',
   ])
   await page.getByRole('menuitem', { name: 'Add only E01 to queue' }).click()
-  // E01 is in the queue already: nothing is sent, and the toast says so.
+  // E01, open alone, writes the output of its queued job: nothing is sent, and the toast says so.
   await expect(
-    page.locator('.p-toast-message').filter({ hasText: 'The episode was not queued' }),
-  ).toContainText('already in the queue', { timeout: CROP_DETECTION })
+    page.locator('.p-toast-message').filter({ hasText: 'The file was not queued' }),
+  ).toContainText('in the queue', { timeout: CROP_DETECTION })
   expect(await ownJobs(page, known)).toHaveLength(1)
 })
 

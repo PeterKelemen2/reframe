@@ -123,9 +123,18 @@ const moreMenu = useTemplateRef<InstanceType<typeof Menu>>('moreMenu')
 const moreOpen = ref(false)
 const MORE_PT = {
   root: { id: `${id}-more` },
-  item: (options: { context: { item: MenuItem } }) => ({
-    'data-action': options.context.item.action as string,
-    'aria-keyshortcuts': options.context.item.shortcut ? 'Control+Enter' : undefined,
+  item: ({ context: { item } }: { context: { item: MenuItem } }) => ({
+    'data-action': item.action as string,
+    // The menu names an item by its label only: the shortcut it shows goes into the name too.
+    ...(item.shortcut
+      ? {
+          'aria-keyshortcuts': 'Control+Enter',
+          'aria-label': t('shell.queue.withShortcut', {
+            action: String(item.label),
+            key: String(item.shortcut),
+          }),
+        }
+      : {}),
   }),
 }
 

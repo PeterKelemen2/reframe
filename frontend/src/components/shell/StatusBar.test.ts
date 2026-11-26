@@ -393,6 +393,7 @@ describe('the status bar', () => {
     expect(menuLabels()).toEqual(['Add 12 episodes to queue Ctrl+Enter', 'Add only E01 to queue'])
     expect(menuItem('add')?.querySelector('kbd')?.textContent).toBe('Ctrl+Enter')
     expect(menuItem('add')?.getAttribute('aria-keyshortcuts')).toBe('Control+Enter')
+    expect(menuItem('add')?.getAttribute('aria-label')).toBe('Add 12 episodes to queue Ctrl+Enter')
     await more().trigger('click')
     await flushPromises()
 

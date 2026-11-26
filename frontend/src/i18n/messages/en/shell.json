@@ -123,6 +123,7 @@
     "addAll": "Add all open files",
     "more": "More ways to add to the queue",
     "shortcut": "Shortcut: {key}",
+    "withShortcut": "{action} {key}",
     "changes": {
       "text": "Your changes to {label} are not in the group's settings. The group is queued without them.",
       "apply": "Apply to group…",
