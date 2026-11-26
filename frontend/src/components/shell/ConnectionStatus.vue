@@ -7,8 +7,9 @@ import type { StatusTone } from '@/components/base/types'
 import { useSystemStore } from '@/stores/system'
 
 /**
- * `compact`: a short label under the dot (the navigation rail). Only the rail's copy is a live
- * region: it is on every screen, and two would announce each change twice.
+ * `compact`: the navigation rail's copy, a dot with a short label under it while the connection
+ * is not open, nothing while it is. Only the rail's copy is a live region: it is on every screen,
+ * and two would announce each change twice.
  */
 defineProps<{ compact?: boolean }>()
 
@@ -54,7 +55,7 @@ const state = computed<{ tone: StatusTone; label: string; short: string | null }
     :role="compact ? 'status' : undefined"
     :data-connection="system.connection"
   >
-    <StatusDot :tone="state.tone" :label="state.label" />
+    <StatusDot v-if="!compact || state.short !== null" :tone="state.tone" :label="state.label" />
     <span v-if="state.short !== null" class="connection-status__label" aria-hidden="true">
       {{ compact ? state.short : state.label }}
     </span>
@@ -77,15 +78,5 @@ const state = computed<{ tone: StatusTone; label: string; short: string | null }
 
 .connection-status__label {
   color: var(--rf-color-text-muted);
-}
-
-/* In the rail an open connection is a small quiet mark; a problem keeps its colour and words. */
-.connection-status--compact :deep(.rf-status-dot__mark) {
-  width: 0.5rem;
-  height: 0.5rem;
-}
-
-.connection-status--compact[data-connection='open'] :deep(.rf-status-dot) {
-  --rf-dot-color: var(--rf-color-text-muted);
 }
 </style>
