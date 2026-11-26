@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AudioStream, MatrixColumn, SubtitleStream, TrackMatch } from '@/api/types'
+import { useLanguageName } from '@/composables/useLanguageName'
 import { useEditorStore } from '@/stores/editor'
 
 import { trackText } from './matrix'
@@ -29,6 +30,7 @@ const emit = defineEmits<{ done: [] }>()
 
 const { t } = useI18n()
 const editor = useEditorStore()
+const languageName = useLanguageName()
 
 const kind = computed(() => props.match.kind)
 const rule = computed(() => props.match.rule)
@@ -76,7 +78,7 @@ function reset(): void {
             :autofocus="index === 0 || undefined"
             @click="pick(track.index)"
           >
-            <span dir="ltr">{{ trackText(track) }}</span>
+            <span dir="ltr">{{ trackText(track, languageName) }}</span>
             <span v-if="(match.streams ?? []).includes(track.index)" class="candidate-picker__tag">
               {{ t('matrix.picker.taken') }}
             </span>

@@ -5,9 +5,13 @@ import type { AudioStream, MatrixColumn, Resolution } from '@/api/types'
 import {
   cellRank,
   differencesFrom,
+  notableFields,
+  ownIssues,
+  ownStatus,
   pickedByHand,
   rowDifference,
   rowLabels,
+  sharedIssues,
   sortRows,
   trackDifference,
   trackLabel,
@@ -15,7 +19,10 @@ import {
   trackShort,
   trackText,
 } from './matrix'
-import { animeResolution, animeSources } from './testing'
+import { animeResolution, animeSources, withSharedWarnings } from './testing'
+
+const NAMES: Record<string, string> = { eng: 'English', en: 'English', jpn: 'Japanese' }
+const nameOf = (tag: string | null) => (tag === null ? 'Undetermined' : (NAMES[tag] ?? tag))
 
 function anime() {
   const resolution = animeResolution()
@@ -102,8 +109,8 @@ describe('pickedByHand', () => {
 describe('trackText', () => {
   it('names a track by its absolute stream index', () => {
     const e05 = animeSources()[4]?.source
-    expect(trackText(e05?.audio?.[2] as never)).toBe('#3 · eng · AC-3 2.0 · Commentary')
-    expect(trackText(e05?.subtitles?.[0] as never)).toMatch(/^#4 · eng · /)
+    expect(trackText(e05?.audio?.[2] as never, nameOf)).toBe('#3 · English · AC-3 2.0 · Commentary')
+    expect(trackText(e05?.subtitles?.[0] as never, nameOf)).toMatch(/^#4 · English · /)
   })
 })
 
@@ -161,8 +168,89 @@ describe('differences from the shown file', () => {
   })
 
   it('names a track in a sentence and in a cell', () => {
-    expect(trackLabel(commentary)).toBe('eng AC-3 2.0 “Commentary”')
-    expect(trackShort(commentary)).toBe('eng Commentary')
-    expect(trackShort({ ...dub, title: null })).toBe('eng DTS-HD MA 5.1')
+    expect(trackLabel(commentary, nameOf)).toBe('English AC-3 2.0 “Commentary”')
+    expect(trackShort(commentary, nameOf)).toBe('English Commentary')
+    expect(trackShort({ ...dub, title: null }, nameOf)).toBe('English DTS-HD MA 5.1')
+    expect(trackShort(dub, nameOf)).toBe('English Dub')
+  })
+})
+
+function sharedPaths(rows: Resolution[]): string[] {
+  return sharedIssues(rows).map(({ issue }) => issue.path)
+}
+
+describe('issues every file has', () => {
+  it('finds the issues of (nearly) every resolved file, word for word on the same field', () => {
+    const rows = withSharedWarnings(anime().resolution).rows ?? []
+    const shared = sharedIssues(rows)
+    // E11 has no dub, so no downmix of it.
+    expect(shared.map(({ issue, without }) => [issue.code, issue.path, without.length])).toEqual([
+      ['dimensions.crop_not_detected', 'dimensions.crop', 0],
+      ['audio.lossless_downmix', 'audio[0].mixdown', 0],
+      ['audio.lossless_downmix', 'audio[1].mixdown', 1],
+    ])
+    expect(shared[2]?.without).toEqual([rows[10]?.path])
+    // E05's near match and E11's errors are their own.
+    expect(ownIssues(rows[0] as Resolution, shared)).toEqual([])
+    expect(ownIssues(rows[4] as Resolution, shared).map((issue) => issue.code)).toEqual([
+      'batch.near_match',
+    ])
+    expect(ownIssues(rows[10] as Resolution, shared).map((issue) => issue.code)).toEqual([
+      'batch.near_match',
+      'batch.track_missing',
+      'batch.track_relaxed',
+    ])
+  })
+
+  it('shares an issue that a quarter of the files at most lack or word otherwise', () => {
+    const rows = withSharedWarnings(anime().resolution).rows ?? []
+    const otherWords = (count: number) =>
+      rows.map((row, index) => {
+        const changed = structuredClone(row)
+        const downmix = changed.issues?.find((issue) => issue.path === 'audio[0].mixdown')
+        if (downmix !== undefined && index < count) downmix.message = 'Another bitrate.'
+        return changed
+      })
+    expect(sharedPaths(otherWords(3))).toContain('audio[0].mixdown')
+    expect(sharedPaths(otherWords(4))).not.toContain('audio[0].mixdown')
+    // Of two files, both have it; one file shares nothing.
+    const [first, second] = rows as [Resolution, Resolution]
+    expect(sharedPaths([first, second])).toHaveLength(3)
+    expect(sharedPaths(otherWords(1).slice(0, 2))).not.toContain('audio[0].mixdown')
+    expect(sharedIssues([first])).toEqual([])
+    // A file that could not be resolved has none of the others' issues and takes no part.
+    const unread: Resolution = { path: '/x.mkv', job: null, status: 'error', issues: [] }
+    expect(sharedIssues([...rows, unread])).toHaveLength(3)
+  })
+
+  it("marks a row by its own issues and a difference from the shown file's", () => {
+    const rows = withSharedWarnings(anime().resolution).rows ?? []
+    const shared = sharedIssues(rows)
+    const status = (row: Resolution, differs = false) =>
+      ownStatus(row, ownIssues(row, shared), differs)
+    expect(status(rows[0] as Resolution)).toBe('ok')
+    expect(status(rows[0] as Resolution, true)).toBe('warning')
+    expect(status(rows[4] as Resolution)).toBe('warning')
+    expect(status(rows[10] as Resolution)).toBe('error')
+    expect(ownStatus({ path: '/x.mkv', job: null, status: 'error' }, [], false)).toBe('error')
+  })
+})
+
+describe('notableFields', () => {
+  it('names a field corrected by hand, a missing one and a season other than most files', () => {
+    const rows = anime().resolution.rows ?? []
+    expect(notableFields(rows).size).toBe(0)
+    const [e01, e02, e03] = rows as [Resolution, Resolution, Resolution]
+    if (!e01.naming?.fields || !e02.naming?.fields || !e03.job?.output?.naming) {
+      throw new Error('no naming')
+    }
+    e01.naming.fields.sub_title = null
+    e02.naming.fields.season = 2
+    e03.job.output.naming.field_overrides = { episode: '3' }
+    const found = notableFields(rows)
+    expect(found.get(e01.path)).toEqual(new Set(['sub_title']))
+    expect(found.get(e02.path)).toEqual(new Set(['season']))
+    expect(found.get(e03.path)).toEqual(new Set(['episode']))
+    expect(found.size).toBe(3)
   })
 })

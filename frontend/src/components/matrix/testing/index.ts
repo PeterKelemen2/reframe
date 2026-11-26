@@ -2,7 +2,13 @@
 // E01's audio and subtitles derived into the default preset (A1 → Opus 5.1 448 "Japanese 5.1"):
 // E05 a near member (⚠), E11 "A2 ✗" and "S1 ≈". `fixedE11` is E11's row after its fix (A2
 // optional); `pickedE05` is E05's row with A2 picked as #3 and its sub title corrected.
-import type { BatchResolution, JsonPatchOp, Resolution, SourceEntry } from '@/api/types'
+import type {
+  BatchResolution,
+  JsonPatchOp,
+  Resolution,
+  SourceEntry,
+  ValidationIssue,
+} from '@/api/types'
 
 import anime from './anime-s01.json'
 
@@ -43,6 +49,36 @@ export function fixedE11(): Resolution {
 
 export function pickedE05(): Resolution {
   return structuredClone(anime.picked[0]) as unknown as Resolution
+}
+
+/**
+ * The season as the default preset leaves it: the lossless downmix warnings of each file's
+ * TrueHD and DTS-HD MA tracks (E11 has no dub), each with a fix of that file's job.
+ */
+export function withSharedWarnings(resolution: BatchResolution): BatchResolution {
+  const changed = structuredClone(resolution)
+  for (const row of changed.rows ?? []) {
+    if (row.status === 'ok') row.status = 'warning'
+    const dub = row.path.includes('S01E11') ? [] : [downmix(1, 'DTS-HD MA')]
+    row.issues = [...(row.issues ?? []), downmix(0, 'TrueHD'), ...dub]
+  }
+  return changed
+}
+
+function downmix(index: number, codec: string): ValidationIssue {
+  return {
+    severity: 'warning',
+    code: 'audio.lossless_downmix',
+    path: `audio[${index}].mixdown`,
+    message: `Audio track ${index + 1}: lossless 5.1 (${codec}) is downmixed to AAC Stereo.`,
+    fixes: [
+      {
+        label: `Pass ${codec} through`,
+        target: 'job',
+        patch: [{ op: 'replace', path: `/audio/${index}/action`, value: 'passthru' }],
+      },
+    ],
+  }
 }
 
 /** The overrides that gave `pickedE05`. */

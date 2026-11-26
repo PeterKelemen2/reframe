@@ -11,7 +11,13 @@
   "maximize": "Maximize",
   "restore": "Restore size",
   "problemsOnly": "Problems only",
-  "noProblems": "No file has a problem.",
+  "noProblems": "No file has a problem or differs from {label}.",
+  "noOwnProblems": "No file has a problem of its own or differs from {label}.",
+  "shared": {
+    "title": "In all {n} files",
+    "most": "In most of the {n} files",
+    "without": "Not in {files}."
+  },
   "batchIssues": "Problems of the whole group",
   "table": "Resolution matrix",
   "keyboard": "Tab moves through the cells; Enter opens a cell.",
@@ -24,7 +30,8 @@
     "subtitlesN": "Subtitles {n}",
     "named": "{name} ({rule})",
     "audioDefaults": "From the preset's audio defaults: its languages and track choices",
-    "subtitleDefaults": "From the preset's subtitle defaults: its languages and track choices"
+    "subtitleDefaults": "From the preset's subtitle defaults: its languages and track choices",
+    "allTracks": "all tracks kept"
   },
   "differs": {
     "cell": "Differs from {label}: {changes}",
@@ -64,7 +71,9 @@
   "issues": {
     "title": "{label}",
     "none": "No errors or warnings.",
-    "notes": "{n} note | {n} notes"
+    "notes": "{n} note | {n} notes",
+    "noneOwn": "No errors or warnings of its own.",
+    "shared": "It also has the issue the group shares, shown above the table. | It also has the {n} issues the group shares, shown above the table."
   },
   "name": {
     "file": "File name",
@@ -72,7 +81,8 @@
     "edit": "Edit the name fields of {label}",
     "title": "Name fields of {label}",
     "hint": "An edit applies to this file only. Clear a field to use the parsed value again.",
-    "corrected": "corrected"
+    "corrected": "corrected",
+    "empty": "none"
   },
   "queue": {
     "failedLine": "{name}: {reason}",
@@ -100,5 +110,10 @@
       "cancel": "Cancel",
       "stale": "{n} of the valid files loses part of its per-file changes: they were made for an earlier version of the group. | {n} of the valid files lose part of their per-file changes: they were made for an earlier version of the group."
     }
+  },
+  "fix": {
+    "file": "For {label} only:",
+    "group": "For the group: | For all {n} files:",
+    "settings": "In Settings, for every job:"
   }
 }

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import Button from 'primevue/button'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -7,11 +6,18 @@ import type { Fix, ValidationIssue } from '@/api/types'
 import { bySeverity, SEVERITY_ICON, useSeverityLabel } from '@/components/base/severity'
 import { useEditorStore } from '@/stores/editor'
 
-/** One matrix row's errors and warnings with their fixes; its notes folded. */
+import FixButtons from './FixButtons.vue'
+
+/** One matrix row's own errors and warnings with their fixes; its notes folded. */
 const props = defineProps<{
   sourceId: string
   label: string
+  /** The issues of this file that the group does not share. */
   issues: ValidationIssue[]
+  /** How many of its errors and warnings the group shares, shown above the table. */
+  shared: number
+  /** The number of files in the group. */
+  count: number
   /** The id of the title, which names the popover. */
   titleId: string
 }>()
@@ -29,6 +35,10 @@ const firstFixable = computed(() => problems.value.find((issue) => (issue.fixes 
 const fixable = computed(() => firstFixable.value !== undefined)
 /** `autofocus`, which the popover moves the focus to; not a typed attribute of `summary`. */
 const notesFocus = computed((): Record<string, string> => (fixable.value ? {} : { autofocus: '' }))
+/** With no control at all, the title takes the focus: the popover lives outside the dialog. */
+const titleFocus = computed((): Record<string, string> =>
+  fixable.value || notes.value.length > 0 ? {} : { autofocus: '', tabindex: '-1' },
+)
 /** Every fix button waits for the fix under way, so that two fixes never race. */
 const applying = ref<Fix | null>(null)
 
@@ -46,8 +56,12 @@ async function apply(fix: Fix): Promise<void> {
 
 <template>
   <div class="row-issues">
-    <p :id="titleId" class="row-issues__title">{{ t('matrix.issues.title', { label }) }}</p>
-    <p v-if="problems.length === 0" class="row-issues__none">{{ t('matrix.issues.none') }}</p>
+    <p :id="titleId" class="row-issues__title" v-bind="titleFocus">
+      {{ t('matrix.issues.title', { label }) }}
+    </p>
+    <p v-if="problems.length === 0" class="row-issues__none">
+      {{ shared > 0 ? t('matrix.issues.noneOwn') : t('matrix.issues.none') }}
+    </p>
     <ul v-else class="row-issues__list">
       <li
         v-for="(issue, index) in problems"
@@ -66,23 +80,21 @@ async function apply(fix: Fix): Promise<void> {
           <span class="rf-sr-only">{{ severityLabel(issue.severity) }}: </span>
           {{ issue.message }}
         </span>
-        <span v-if="(issue.fixes ?? []).length > 0" class="row-issues__fixes">
-          <Button
-            v-for="(fix, fixIndex) in issue.fixes ?? []"
-            :key="fix.label"
-            size="small"
-            severity="secondary"
-            outlined
-            :label="fix.label"
-            :loading="applying === fix"
-            :disabled="applying !== null"
-            :autofocus="(issue === firstFixable && fixIndex === 0) || undefined"
-            data-role="fix"
-            @click="apply(fix)"
-          />
-        </span>
+        <FixButtons
+          v-if="(issue.fixes ?? []).length > 0"
+          class="row-issues__fixes"
+          :fixes="issue.fixes ?? []"
+          :label="label"
+          :count="count"
+          :applying="applying"
+          :autofocus-first="issue === firstFixable"
+          @apply="apply"
+        />
       </li>
     </ul>
+    <p v-if="shared > 0" class="row-issues__shared" data-role="shared">
+      {{ t('matrix.issues.shared', shared) }}
+    </p>
     <details v-if="notes.length > 0" class="row-issues__notes">
       <!-- The popover lives outside the matrix dialog: without the focus, Tab never reaches it.
            Its focus trap counts a summary only with a tabindex. -->
@@ -114,6 +126,7 @@ async function apply(fix: Fix): Promise<void> {
 }
 
 .row-issues__none,
+.row-issues__shared,
 .row-issues__notes {
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
@@ -146,9 +159,6 @@ async function apply(fix: Fix): Promise<void> {
 }
 
 .row-issues__fixes {
-  display: flex;
-  flex-wrap: wrap;
   grid-column: 2;
-  gap: var(--rf-space-2);
 }
 </style>

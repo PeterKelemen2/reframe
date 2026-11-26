@@ -17,6 +17,7 @@ import {
   pickedOverrides,
   sourceIdOf,
   withRow,
+  withSharedWarnings,
 } from './testing'
 
 // Test doubles of the editor and sources stores: the members their contracts give.
@@ -26,6 +27,7 @@ const editor = reactive({
   resetTrack: vi.fn<(id: string, kind: string, rule: number) => void>(),
   setNameField: vi.fn<(id: string, field: string, value: string | null) => void>(),
   applyRowFix: vi.fn<(id: string, fix: Fix) => Promise<void>>(async () => {}),
+  applyGroupFix: vi.fn<(fix: Fix) => Promise<void>>(async () => {}),
 })
 const sources = reactive({ entries: [] as SourceEntry[] })
 vi.mock('@/stores/editor', () => ({ useEditorStore: () => editor }))
@@ -332,8 +334,8 @@ describe('cells that differ from the shown file', () => {
     expect(headers.map((th) => text(th))).toEqual([
       'File',
       'Video',
-      'Audio every track',
-      'Subtitles every track',
+      'Audio all tracks kept',
+      'Subtitles all tracks kept',
       'Output name',
     ])
     expect(headers[2]?.querySelector('[title]')?.getAttribute('title')).toContain(
@@ -387,7 +389,7 @@ describe('the candidate picker', () => {
 })
 
 describe("a row's issues", () => {
-  it("applies a fix from the row's issues, the notes folded", async () => {
+  it("applies a fix from the row's issues, which says that it changes the group", async () => {
     await mountMatrix()
     const panel = await open(
       document.querySelector<HTMLElement>(`[data-row-mark="${sourceIdOf(11)}"]`) as HTMLElement,
@@ -397,7 +399,11 @@ describe("a row's issues", () => {
         issue.getAttribute('data-code'),
       ),
     ).toEqual(['batch.track_missing', 'batch.near_match', 'batch.track_relaxed'])
-    expect(panel.querySelector('details')).not.toBeNull()
+    // Every file has the crop note: it is the group's, above the table, not E11's.
+    expect(panel.querySelector('details')).toBeNull()
+    const scope = panel.querySelector('[role="group"]')
+    expect(scope?.getAttribute('data-scope')).toBe('group')
+    expect(text(scope)).toMatch(/^For all 12 files: Make the rule optional/)
     panel.querySelector<HTMLButtonElement>('[data-role="fix"]')?.click()
     await settle()
     const fix = animeResolution().rows?.[10]?.issues?.find((i) => i.code === 'batch.track_missing')
@@ -406,6 +412,83 @@ describe("a row's issues", () => {
     // The popover's row changes under it: it closes, and the focus goes back to the row.
     expect(document.querySelector('.matrix-popover')).toBeNull()
     expect(document.activeElement?.getAttribute('data-row-mark')).toBe(sourceIdOf(11))
+  })
+})
+
+describe('issues every file has', () => {
+  it('show once above the rows with their fixes for the group, not in any row', async () => {
+    await mountMatrix(withSharedWarnings(animeResolution()))
+    const shared = document.querySelector<HTMLElement>('[data-role="shared-issues"]')
+    expect(text(shared?.querySelector('.group-issues__title'))).toBe('In most of the 12 files')
+    expect(
+      [...(shared?.querySelectorAll('.group-issues__issue') ?? [])].map((issue) =>
+        issue.getAttribute('data-code'),
+      ),
+    ).toEqual(['audio.lossless_downmix', 'audio.lossless_downmix'])
+    expect(
+      [...(shared?.querySelectorAll('[data-role="without"]') ?? [])].map((line) => text(line)),
+    ).toEqual(['Not in E11.'])
+    expect(text(shared?.querySelector('details summary'))).toBe('1 note')
+    expect(rowLabels()).toEqual([
+      '✓ E01',
+      '✓ E02',
+      '✓ E03',
+      '✓ E04',
+      '⚠ E05',
+      '✓ E06',
+      '✓ E07',
+      '✓ E08',
+      '✓ E09',
+      '✓ E10',
+      '✗ E11',
+      '✓ E12',
+    ])
+    const scope = shared?.querySelector('[role="group"]')
+    expect(text(scope)).toBe('For all 12 files: Pass TrueHD through')
+    scope?.querySelector<HTMLButtonElement>('[data-role="fix"]')?.click()
+    await settle()
+    const fix = withSharedWarnings(animeResolution()).rows?.[0]?.issues?.find(
+      (issue) => issue.path === 'audio[0].mixdown',
+    )?.fixes?.[0]
+    expect(editor.applyGroupFix).toHaveBeenCalledExactlyOnceWith(fix)
+    expect(editor.applyRowFix).not.toHaveBeenCalled()
+  })
+
+  it('leave E05 and E11 alone with problems only', async () => {
+    await mountMatrix(withSharedWarnings(animeResolution()), { problemsOnly: true })
+    expect(rowLabels()).toEqual(['⚠ E05', '✗ E11'])
+    expect(document.querySelector('[data-role="shared-issues"]')).not.toBeNull()
+  })
+
+  it("leave a row's popover with its own issues, and say that the shared ones are above", async () => {
+    await mountMatrix(withSharedWarnings(animeResolution()))
+    const panel = await open(
+      document.querySelector<HTMLElement>(`[data-row-mark="${sourceIdOf(1)}"]`) as HTMLElement,
+    )
+    expect(text(panel.querySelector('.row-issues__none'))).toBe('No errors or warnings of its own.')
+    expect(text(panel.querySelector('[data-role="shared"]'))).toBe(
+      'It also has the 2 issues the group shares, shown above the table.',
+    )
+  })
+
+  it("say that a fix of one file's issue changes that file only", async () => {
+    const resolution = withSharedWarnings(animeResolution())
+    const e01 = resolution.rows?.[0]
+    const own = e01?.issues?.find((issue) => issue.path === 'audio[0].mixdown')
+    if (own === undefined) throw new Error('no downmix')
+    own.message = 'Audio track 1: lossless 5.1 (TrueHD) is downmixed to AAC Stereo at 96 kb/s.'
+    await mountMatrix(resolution)
+    expect(rowLabels()[0]).toBe('⚠ E01')
+    const panel = await open(
+      document.querySelector<HTMLElement>(`[data-row-mark="${sourceIdOf(1)}"]`) as HTMLElement,
+    )
+    const scope = panel.querySelector('[role="group"]')
+    expect(scope?.getAttribute('data-scope')).toBe('file')
+    expect(text(scope)).toBe('For E01 only: Pass TrueHD through')
+    expect(scope?.getAttribute('aria-labelledby')).toBeTruthy()
+    scope?.querySelector<HTMLButtonElement>('[data-role="fix"]')?.click()
+    await settle()
+    expect(editor.applyRowFix).toHaveBeenCalledExactlyOnceWith(sourceIdOf(1), own.fixes?.[0])
   })
 })
 
@@ -434,7 +517,12 @@ describe("a row's issues without a fix", () => {
     const e11 = resolution.rows?.[10]
     if (e11 === undefined) throw new Error('no E11')
     for (const issue of e11.issues ?? []) issue.fixes = []
-    expect((e11.issues ?? []).some((issue) => issue.severity === 'info')).toBe(true)
+    e11.issues?.push({
+      severity: 'info',
+      code: 'audio.samplerate_unsupported',
+      path: 'audio[0].samplerate',
+      message: 'Opus has no 44100 Hz: audio track 1 is written at 48000 Hz.',
+    })
     await mountMatrix(resolution)
     const panel = await open(
       document.querySelector<HTMLElement>(`[data-row-mark="${sourceIdOf(11)}"]`) as HTMLElement,
@@ -500,6 +588,22 @@ describe('the naming column', () => {
     mounted.splice(0).forEach((wrapper) => wrapper.unmount())
     await mountMatrix(withRow(animeResolution(), pickedE05()))
     expect(text(nameCell(5))).toContain('Anime.Show.S01E05.Echoes Remastered.mkv')
+  })
+
+  it('keeps the parsed fields to the row in use, unless one stands out', async () => {
+    await mountMatrix(withRow(animeResolution(), pickedE05()))
+    const naming = (episode: number) => nameCell(episode).querySelector('.matrix__naming')
+    expect(naming(1)?.hasAttribute('data-shown')).toBe(false)
+    // E05's sub title is corrected by hand.
+    expect(naming(5)?.hasAttribute('data-shown')).toBe(true)
+    expect(
+      [...(naming(5)?.querySelectorAll('[data-notable]') ?? [])].map((field) =>
+        field.getAttribute('data-field'),
+      ),
+    ).toEqual(['sub_title'])
+    // The name popover's row shows its fields while it is open.
+    await open(nameCell(2).querySelector<HTMLElement>('[data-role="edit-name"]') as HTMLElement)
+    expect(naming(2)?.hasAttribute('data-shown')).toBe(true)
   })
 
   it('edits a field of one file once; clearing a correction takes the parsed value again', async () => {

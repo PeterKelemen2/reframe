@@ -3,6 +3,7 @@ import { type ComputedRef, computed, nextTick, ref, shallowRef } from 'vue'
 import { ApiError, apiQuiet, unwrap } from '@/api/client'
 import { text } from '@/api/text'
 import type { BatchResolution, JobSettings, QueueJob, Resolution, SourceEntry } from '@/api/types'
+import { languageName } from '@/components/base/languages'
 import {
   differencesFrom,
   entryTracks,
@@ -16,6 +17,7 @@ import { commitFocusedField } from '@/editor/focus'
 import { DETECTION_CANCELLED, useEditorStore } from '@/stores/editor'
 import { useQueueStore } from '@/stores/queue'
 import { useSourcesStore } from '@/stores/sources'
+import { useSystemStore } from '@/stores/system'
 import { useTasksStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -36,7 +38,7 @@ export interface DifferingFile {
   /** `null` when the file is no longer open. */
   sourceId: string | null
   label: string
-  /** One sentence per track: `has an extra audio track: eng AC-3 2.0 “Commentary”`. */
+  /** One sentence per track: `has an extra audio track: English AC-3 2.0 “Commentary”`. */
   lines: string[]
 }
 
@@ -119,7 +121,10 @@ function staleCount(rows: Resolution[]): number {
 }
 
 function differenceLine(stream: SourceStream, extra: boolean): string {
-  const track = trackLabel(stream)
+  const languages = useSystemStore().languages
+  const track = trackLabel(stream, (tag) =>
+    languageName(languages, tag, text('base.language.undetermined')),
+  )
   if (stream.kind === 'audio') {
     return text(extra ? 'matrix.queue.differs.extraAudio' : 'matrix.queue.differs.absentAudio', {
       track,

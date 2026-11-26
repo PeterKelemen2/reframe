@@ -27,7 +27,10 @@ every episode has two warnings: TrueHD 5.1 and DTS-HD MA 5.1 are downmixed to AA
 
 1. **Issues every file has show once.** An issue that every resolved file of the group has,
    word for word on the same field (severity, code, path and message equal), is shown once in
-   a line above the table ("In all 12 files"), with its fixes. A fix there applies to the group:
+   a line above the table ("In all 12 files"), with its fixes. So is one that all but a quarter
+   of the files have, at least two of them: E11 has no dub, so it has no DTS-HD MA downmix, and
+   that warning would otherwise stay on the other 11 rows. Such a line says which files lack
+   it ("In most of the 12 files", "Not in E11."). A fix there applies to the group:
    a `job` fix is applied to the representative's job and derived into the template, as an
    edit of scope `group` would be, whatever the scope (`editor.applyGroupFix`). The core's
    severities do not change.
@@ -60,10 +63,10 @@ every episode has two warnings: TrueHD 5.1 and DTS-HD MA 5.1 are downmixed to AA
 
 ## Consequences
 
-- With the default preset on a lossless season, the matrix shows two warnings once and marks
-  only E05 and E11; *Problems only* keeps those two.
-- A shared issue whose words differ in one file (another bitrate) stays in every row: only
-  identical issues are lifted.
+- With the default preset on the anime season, the matrix shows the two downmix warnings once
+  (the second "Not in E11.") and marks only E05 and E11; *Problems only* keeps those two.
+- Only identical issues are lifted: an issue whose words differ in more than a quarter of the
+  files (another bitrate) stays in their rows.
 - `reframe batch` and the near-match lines print language names; scripts that parsed the
   three-letter code in those lines must read the name. `TrackDescriptor.label` is not part of
   the fingerprint digest, so group ids do not change. No schema change.
