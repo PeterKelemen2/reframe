@@ -4054,7 +4054,7 @@
     'description': 'One file of a group. ``near``: it differs from the group.',
     'properties': dict({
       'differences': dict({
-        'description': 'One line per difference: ``1 extra track (eng AC-3 2.0 "Commentary")``.',
+        'description': 'One line per difference: ``1 extra track (English AC-3 2.0 "Commentary")``.',
         'items': dict({
           'type': 'string',
         }),
@@ -10588,7 +10588,7 @@
       }),
       'label': dict({
         'default': '',
-        'description': 'For messages: ``eng AC-3 2.0 "Commentary"``.',
+        'description': 'For messages: ``English AC-3 2.0 "Commentary"``.',
         'title': 'Label',
         'type': 'string',
       }),

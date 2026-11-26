@@ -139,10 +139,11 @@ def _flags(stream: Stream) -> TrackFlags:
 
 
 def track_label(descriptor: TrackDescriptor) -> str:
-    """``eng AC-3 2.0 "Commentary"``, ``eng ASS "Signs & Songs"``, ``H.264 320x180``."""
+    """``English AC-3 2.0 "Commentary"``, ``English ASS "Signs & Songs"``, ``H.264 320x180``:
+    a person reads it, so the language is its name, not its code."""
     parts: list[str] = []
     if descriptor.kind != "video":
-        parts.append(languages.to_matroska_legacy(descriptor.language))
+        parts.append(languages.english_name(descriptor.language))
     parts.append(
         descriptor.profile
         or (codec_name(descriptor.codec) if descriptor.codec else "unknown codec")

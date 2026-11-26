@@ -109,7 +109,7 @@ def test_dry_run_with_the_default_preset(s01: Path) -> None:
     assert out[2] == "Group 1 of 1: Anime Show S01 · 12 files · standard match"
     assert out[3] == f"  E01  {media.anime_file_name(1, 1)} (representative)"
     assert out[7] == (
-        f'  E05  {media.anime_file_name(1, 5)}  ⚠ 1 extra track (eng AC-3 2.0 "Commentary")'
+        f'  E05  {media.anime_file_name(1, 5)}  ⚠ 1 extra track (English AC-3 2.0 "Commentary")'
     )
     assert "  A1  every track (defaults)" in out
     assert "  S1  every track (defaults)" in out
@@ -211,7 +211,7 @@ def test_levels(s01: Path) -> None:
     result = invoke("batch", str(s01), "--dry-run", "--level", "strict")
     assert result.exit_code == EXIT_OK, result.output
     assert "Anime Show S01 · 12 files · strict match" in result.stdout
-    assert '1 track differs (eng ASS "Signs & Songs" → eng ASS "Signs")' in result.stdout
+    assert '1 track differs (English ASS "Signs & Songs" → English ASS "Signs")' in result.stdout
 
 
 def test_usage_errors(s01: Path, tmp_path: Path) -> None:

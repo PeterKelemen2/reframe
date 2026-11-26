@@ -639,7 +639,10 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] `ResolutionMatrix`: virtualised table with ✓/≈/✗ cells, a candidate picker per cell, a
       "problems only" filter, and an editable naming column. A cell that differs from the shown
       file's is a warning that names the difference
-      ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
+      ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)). Issues every
+      file has show once above the rows with fixes for the group; a row's mark is its own; each
+      fix says what it changes; tracks are named by language name
+      ([0120](../decisions/0120-the-matrix-shows-what-differs.md)).
 - [x] Override dots on `Field` with **Reset to group** and **Apply to whole group**
       ([decision 0066](../decisions/0066-m7-batch-season.md), "Task D").
 - [x] Queue-group flow with the error dialog; it also names the files that differ from the shown

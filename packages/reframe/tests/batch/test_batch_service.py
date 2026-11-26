@@ -116,7 +116,7 @@ async def test_a_season_from_grouping_to_the_queue_and_its_preset_on_season_2(
     e05 = batched.rows[4]
     assert [i.code for i in e05.issues if i.severity.value == "warning"] == ["batch.near_match"]
     assert e05.issues[0].message == (
-        'Near match of the group: 1 extra track (eng AC-3 2.0 "Commentary").'
+        'Near match of the group: 1 extra track (English AC-3 2.0 "Commentary").'
     )
 
     # E11: the dub is optional for this file (a per-file override) → every file can be queued.

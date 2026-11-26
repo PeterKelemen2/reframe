@@ -49,8 +49,8 @@ The sources panel shows a group like this:
     ✓ E01 · Pilot
     ✓ E02 · Departure
     …
-    ⚠ E05 · Echoes      1 extra track (eng AC-3 2.0 "Commentary")
-    ⚠ E11 · Static      1 track missing (eng DTS-HD MA 5.1 "English Dub")
+    ⚠ E05 · Echoes      1 extra track (English AC-3 2.0 "Commentary")
+    ⚠ E11 · Static      1 track missing (English DTS-HD MA 5.1 "English Dub")
 ```
 
 A member's row leads with its episode label and the episode title from its file name; the file
@@ -173,9 +173,14 @@ E11         │ ✓ 1080p    │ ✓ #1                   │ ✗ none          
   `reframe probe` does ("✓ #3" for the first subtitle of E01).
 - Columns can be sorted and filtered ("show only problems").
 - A ✓ or ≈ cell whose tracks differ from the same cell of the shown file is a warning: a warning
-  icon and the difference in words ("+ eng Commentary", "− eng English Dub"). Each track shows
-  its language mark, and the headers say "Audio" and "Subtitles" with the rule beneath
-  ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
+  icon and the difference in words ("+ English Commentary", "− English Dub"). Each
+  track shows its language mark, and the headers say "Audio" and "Subtitles" with the rule
+  beneath ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
+- An issue that every file has shows once, above the rows, with its fixes for the whole group;
+  a row's mark and "show only problems" count only its own issues and its differences. Each fix
+  says what it changes ("For E05 only:", "For all 12 files:"). The parsed-name fields show on
+  the row in use and where one stands out
+  ([0120](../decisions/0120-the-matrix-shows-what-differs.md)).
 
 ## Per-file overrides
 

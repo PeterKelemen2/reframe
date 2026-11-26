@@ -69,7 +69,7 @@ class TrackDescriptor(ReframeModel):
     bitrate: NonNegativeInt | None = None
     """Bits per second, when known."""
     label: DisplayText = ""
-    """For messages: ``eng AC-3 2.0 "Commentary"``."""
+    """For messages: ``English AC-3 2.0 "Commentary"``."""
 
 
 class Fingerprint(ReframeModel):
@@ -90,7 +90,7 @@ class GroupMember(ReframeModel):
     path: Path
     match: Literal["exact", "near"] = "exact"
     differences: list[DisplayText] = Field(default_factory=list)
-    """One line per difference: ``1 extra track (eng AC-3 2.0 "Commentary")``."""
+    """One line per difference: ``1 extra track (English AC-3 2.0 "Commentary")``."""
     season: NonNegativeInt | None = None
     """The season number from the file name, when there is one."""
     episode: NonNegativeInt | None = None

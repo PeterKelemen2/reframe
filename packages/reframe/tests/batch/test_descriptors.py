@@ -74,11 +74,11 @@ def test_descriptors_of_the_example_episode_with_the_commentary() -> None:
     ]
     assert [d.label for d in tracks] == [
         "H.264 Constrained Baseline 320x180",
-        'jpn TrueHD 5.1 "Japanese"',
-        'eng DTS-HD MA 5.1 "English Dub"',
-        'eng AC-3 2.0 "Commentary"',
-        'eng ASS "Signs & Songs"',
-        'eng ASS "Full"',
+        'Japanese TrueHD 5.1 "Japanese"',
+        'English DTS-HD MA 5.1 "English Dub"',
+        'English AC-3 2.0 "Commentary"',
+        'English ASS "Signs & Songs"',
+        'English ASS "Full"',
     ]
     v, jpn, dub, commentary, signs, full = tracks
     assert (v.codec, v.codec_family, v.roles, v.channels) == ("h264", "h264", [], None)
@@ -184,12 +184,15 @@ def test_roles_of_the_prober_come_first_and_main_goes() -> None:
 
 def test_labels() -> None:
     (d,) = describe_tracks(source(audio(1, "eac3", language="hun", channels=2)))
-    assert d.label == "hun E-AC-3 2.0"
+    assert d.label == "Hungarian E-AC-3 2.0"
     (d,) = describe_tracks(source(subtitle(3, "subrip", title="Full")))
-    assert d.label == 'und SRT "Full"'
-    assert track_label(d.model_copy(update={"codec": None, "title": None})) == "und unknown codec"
+    assert d.label == 'Undetermined SRT "Full"'
+    assert (
+        track_label(d.model_copy(update={"codec": None, "title": None}))
+        == "Undetermined unknown codec"
+    )
     (j,) = describe_tracks(source(subtitle(3, "jacosub", language="eng")))
-    assert j.label == "eng jacosub"
+    assert j.label == "English jacosub"
     (v,) = describe_tracks(source(video(0, display_codec="HEVC Main 10", language="eng")))
     assert v.label == "HEVC Main 10 1920x1080"
     assert v.language == "en"

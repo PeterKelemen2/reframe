@@ -4498,7 +4498,7 @@ export interface components {
             match: "exact" | "near";
             /**
              * Differences
-             * @description One line per difference: ``1 extra track (eng AC-3 2.0 "Commentary")``.
+             * @description One line per difference: ``1 extra track (English AC-3 2.0 "Commentary")``.
              */
             differences?: string[];
             /**
@@ -7470,7 +7470,7 @@ export interface components {
             bitrate?: number | null;
             /**
              * Label
-             * @description For messages: ``eng AC-3 2.0 "Commentary"``.
+             * @description For messages: ``English AC-3 2.0 "Commentary"``.
              * @default
              */
             label: string;
