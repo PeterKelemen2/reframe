@@ -230,6 +230,7 @@ watch(mode, async () => {
       <div class="group-banner__actions">
         <Button
           size="small"
+          outlined
           :label="t('group.actions.check')"
           data-action="check-group"
           @click="ui.openMatrix()"
@@ -318,8 +319,9 @@ watch(mode, async () => {
   gap: var(--rf-space-2) var(--rf-space-4);
   padding: var(--rf-space-2) var(--rf-space-4);
   border-bottom: 1px solid var(--rf-color-border);
-  /* The whole band tinted, as the edited group's row in the sources. */
-  background: var(--p-highlight-background);
+  /* The whole band tinted, a step past the open file's row: in dark the plain selection tint is
+     barely off the panel. */
+  background: var(--p-highlight-focus-background);
 }
 
 /* Two rows: what is edited above how, the group's actions beside both. */

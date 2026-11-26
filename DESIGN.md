@@ -131,14 +131,20 @@ components:
     rounded: "{rounded.md}"
   button-primary-dark-hover:
     backgroundColor: "{colors.paper-light-hover}"
+  button-outlined:
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "0.5rem 0.75rem"
+  button-outlined-dark:
+    textColor: "{colors.paper-light}"
   segment-checked:
-    backgroundColor: "{colors.ink}"
-    textColor: "{colors.paper}"
+    backgroundColor: "{colors.selection-tint}"
+    textColor: "{colors.ink}"
     rounded: "{rounded.md}"
     padding: "0.25rem 0.75rem"
   segment-checked-dark:
-    backgroundColor: "{colors.paper-light}"
-    textColor: "{colors.booth}"
+    backgroundColor: "{colors.selection-tint-dark}"
+    textColor: "{colors.paper-light}"
   card:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
@@ -198,7 +204,7 @@ The system is dense and calm. It keeps the HandBrake-style three-column workspac
 The world refuses the category default (a grey admin panel with one indigo accent where every value is a link or a chip), a film-studio costume (clapperboards, film perforations, studio props), a neon or glow look, and a dark-only identity.
 
 **Key Characteristics:**
-- Ink and paper neutrals; the primary action is ink-filled in light, paper-filled in dark.
+- Ink and paper neutrals; the primary action is ink-filled in light, paper-filled in dark, and it is the one solid block on a screen.
 - Eight coloured-pencil language slots plus a neutral `und`, one colour per language everywhere.
 - Red Hat Text for the interface, Red Hat Mono for every number, path, code and timecode.
 - Headings step up in size (20 / 18 / 16 px), all at weight 700.
@@ -210,8 +216,8 @@ The world refuses the category default (a grey admin panel with one indigo accen
 Two neutral scales (Ink for light, Booth for dark) carry the whole interface; hue appears only in the language pencils, in the status tones, and in the picture.
 
 ### Primary
-- **Carbon Ink** (`ink`): light-scheme text and the primary action's fill; the checked segment, the open tab's 2px rule, the field focus ring and the programme strip's playhead and current frame. Hover deepens one step (`ink-hover`), press one more (`ink-active`).
-- **Paper Light** (`paper-light`): the same role in dark. Text, the primary action's fill (with `booth` text on it), the checked segment, focus ring and playhead. Hover goes to pure white (`paper-light-hover`), press drops to `paper-light-active`.
+- **Carbon Ink** (`ink`): light-scheme text and the primary action's fill; the border of the checked segment and of an outlined button, the open tab's 2px rule, the field focus ring and the programme strip's playhead and current frame. Hover deepens one step (`ink-hover`), press one more (`ink-active`).
+- **Paper Light** (`paper-light`): the same role in dark. Text, the primary action's fill (with `booth` text on it), the checked segment's and outlined button's border, focus ring and playhead. Hover goes to pure white (`paper-light-hover`), press drops to `paper-light-active`.
 
 ### Secondary: the language pencils
 One slot per language, light value first, dark value second. Each is at least 3:1 on its scheme's surfaces (checked by `contrast.test.ts`).
@@ -314,6 +320,8 @@ The system is flat. Depth comes from tone and hairlines: ground, then panel, the
 - **Option focus** (`box-shadow: inset 0 0 0 2px` primary): the option or menu item under the keyboard or pointer, since its tint alone is 1.1:1.
 
 ### Named Rules
+**The One Ink Block Rule.** A screen has one solid ink block: the status bar's primary (paper-light in dark). Every other action is outlined, secondary or text, and a checked segment is a tint with an ink border. A dialog may have one default (ink-filled) button of its own.
+
 **The Hairline Rule.** A panel is a fill and a 1px hairline on the ground, nothing more. If it does not float, it has no shadow.
 
 ## Shapes
@@ -325,16 +333,20 @@ The recurring silhouette is the **language mark**: a 4px by 16px upright bar in 
 ## Components
 
 ### Buttons
-Ink-filled, flat and quiet; the primary action is rare and obvious.
+Flat and quiet; the primary action is rare and obvious.
 - **Shape:** gently rounded (6px).
-- **Primary:** `ink` fill with white text in light; `paper-light` fill with `booth` text in dark. One per region at most: the status bar's "Add 12 episodes to queue" is the canonical one.
+- **Primary:** `ink` fill with white text in light; `paper-light` fill with `booth` text in dark. The status bar's "Add 12 episodes to queue" is the canonical one.
 - **Hover / Focus:** hover deepens the fill (`ink-hover`; white in dark), press goes one step further. Focus is a 2px solid ring in the primary colour, with no glow.
-- **Secondary / Outlined:** transparent with a `field-stroke` border and muted-ink text, so the edge reaches 3:1.
+- **Outlined (ink):** transparent with a 1px primary border and primary text. The leading action of a region that is not the screen's primary: Check group, Check crop, Edit selected, the fix for washed-out colour or an unavailable encoder. An issue row's fix buttons stay secondary.
+- **Secondary:** a `panel-hover` fill with muted-ink text, or transparent with a `field-stroke` border (outlined) so the edge reaches 3:1; text-only for Close and Cancel.
 - **Severity buttons** (danger, warn, success) use the 700 shade with white text in light.
 - **Disabled:** a coloured button turns grey (the field's disabled fill and text), it does not fade.
 
 ### Segment controls (SelectButton)
-Joined segments on the panel or the booth, the chosen one filled with ink (paper in dark): view modes, zoom, any short exclusive choice. In the frame viewer the group is transparent with `field-stroke` borders between options, options are 0.25rem by 0.75rem at weight 500, the checked one carries the primary fill and border with no inner shadow. A checked option is never a white chip in a grey tray (that was 1.1:1).
+Joined segments on the panel or the booth: view modes, zoom, Apply edits to, any short exclusive choice. The chosen one is ink text on the selection tint inside a 1px ink border (paper-light text and border on `selection-tint-dark` in dark), never a solid fill: the border is what shows the choice, 3:1 and more against the tray and the tint. In a tray the border is an inset ring on the checked chip. In the frame viewer the group is transparent with `field-stroke` borders between options, options are 0.25rem by 0.75rem at weight 500, the checked one carries the tint and the primary border; options overlap their shared edge and the checked one lies on top, so its border shows on all four sides. In forced colours the checked option takes the system's selection colours. A checked option is never a white chip in a grey tray (that was 1.1:1).
+
+### Group banner
+The band over the editor while a group is edited, in the focused selection tint (`selection-tint-focus` / `selection-tint-dark-focus`), a visible step off the panel in both schemes. Check group is an outlined (ink) button beside Save as preset (secondary) and Close group (text).
 
 ### Chips and badges
 - **Language chip:** the 4×16px language mark, a space-2 gap, then the language's English name in body small; the tag and native name in the tooltip. Undetermined: muted italic. Never a coloured pill.
@@ -386,17 +398,18 @@ Following an issue or a lane to its field: the target's ring closes in from 8px 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** fill the primary action with ink in light and paper-light in dark, and keep it to one per region.
+- **Do** fill the primary action with ink in light and paper-light in dark, and keep it the one solid ink block on the screen (plus at most one default button per dialog).
 - **Do** colour a language only through `useLanguageColor()` / `languageSlot`, and draw it as the 4×16px mark or a lane bar.
 - **Do** set every number, path, code and timecode in Red Hat Mono with tabular figures.
 - **Do** select and flag whole rows with a tint (selection tint, or a 9% status tint), with the full row as the hit target.
 - **Do** put panels on the ground as a fill plus a 1px hairline, and give a resting surface no shadow.
-- **Do** use joined segments with an ink-filled checked option for short exclusive choices.
+- **Do** use joined segments for short exclusive choices, the checked option ink text on the selection tint inside an ink border.
 - **Do** design every colour pair in both schemes and add it to `contrast.test.ts`.
 - **Do** step headings by size (1rem, 1.125rem, 1.25rem) at weight 700.
 
 ### Don't:
 - **Don't** give the chrome a brand hue: no indigo or blue accent buttons, links, tabs or info notes.
+- **Don't** fill a second control with ink beside the primary: no ink-filled segment, region action or fix button.
 - **Don't** add a language colour in the red, orange or amber family, or reuse a status colour for a language.
 - **Don't** mark a selected or flagged row with a side stripe; tint the whole row.
 - **Don't** underline values or wrap every value in a chip; values are plain text.

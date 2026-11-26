@@ -80,6 +80,7 @@ async function otherFfmpeg(): Promise<void> {
       :key="fix.label"
       class="encoder-fixes__fix"
       size="small"
+      outlined
       :label="fix.label"
       :loading="busy === fix"
       :disabled="busy !== null"

@@ -169,6 +169,31 @@ details[open] > summary::before {
   opacity: 1;
 }
 
+/* Joined options share an edge: each one overlaps the one before, and the checked one lies on
+   top, so its ink border shows on all four sides rather than its neighbour's grey on one. */
+.p-selectbutton {
+  isolation: isolate;
+}
+
+.p-selectbutton .p-togglebutton:not(:first-child) {
+  margin-inline-start: -1px;
+  border-inline-start-width: 1px;
+}
+
+.p-selectbutton .p-togglebutton-checked {
+  z-index: 1;
+}
+
+/* Forced colours remove the checked option's tint and inset border: the system's selection
+   colours mark it instead. */
+@media (forced-colors: active) {
+  .p-togglebutton.p-togglebutton-checked .p-togglebutton-content {
+    background: SelectedItem;
+    color: SelectedItemText;
+    forced-color-adjust: none;
+  }
+}
+
 /* The option or menu item under the keyboard or the pointer: its tint alone is 1.1:1 on the list. */
 .p-select-option.p-focus,
 .p-listbox-option.p-focus {

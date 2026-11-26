@@ -107,6 +107,7 @@ async function checkAgain(): Promise<void> {
           :key="fix.label"
           class="encoder-banner__fix"
           size="small"
+          outlined
           :label="fix.label"
           :loading="applying === fix"
           :disabled="applying !== null"

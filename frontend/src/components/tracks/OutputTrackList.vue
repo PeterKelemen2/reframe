@@ -364,6 +364,7 @@ const MORE_PT = {
         <template v-if="selected.length > 0">
           <Button
             size="small"
+            outlined
             data-action="bulk-edit"
             aria-haspopup="dialog"
             :label="t('tracks.bulk.edit')"

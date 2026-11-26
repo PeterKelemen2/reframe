@@ -366,7 +366,8 @@ const notes = computed(() => [
   gap: var(--rf-space-2);
 }
 
-/* Joined segments on the booth, the chosen one filled with ink: the picture keeps the colour. */
+/* Joined segments on the booth, the chosen one in an ink border on the selection tint: the
+   picture keeps the colour, and the status bar keeps the one ink fill. */
 .frame-viewer__controls :deep(.p-selectbutton) {
   --p-selectbutton-border-radius: var(--rf-radius-md);
   --p-togglebutton-sm-padding: 0;
@@ -376,9 +377,9 @@ const notes = computed(() => [
   --p-togglebutton-color: var(--rf-color-text);
   --p-togglebutton-hover-background: var(--rf-color-surface-hover);
   --p-togglebutton-hover-color: var(--rf-color-text);
-  --p-togglebutton-checked-background: var(--rf-color-primary);
+  --p-togglebutton-checked-background: var(--p-highlight-background);
   --p-togglebutton-checked-border-color: var(--rf-color-primary);
-  --p-togglebutton-checked-color: var(--rf-color-on-primary);
+  --p-togglebutton-checked-color: var(--p-highlight-color);
   --p-togglebutton-content-checked-background: transparent;
   --p-togglebutton-content-checked-shadow: none;
 

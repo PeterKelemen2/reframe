@@ -348,9 +348,9 @@ watch(
   --p-togglebutton-color: var(--rf-color-text);
   --p-togglebutton-hover-background: var(--rf-color-surface-hover);
   --p-togglebutton-hover-color: var(--rf-color-text);
-  --p-togglebutton-checked-background: var(--rf-color-primary);
+  --p-togglebutton-checked-background: var(--p-highlight-background);
   --p-togglebutton-checked-border-color: var(--rf-color-primary);
-  --p-togglebutton-checked-color: var(--rf-color-on-primary);
+  --p-togglebutton-checked-color: var(--p-highlight-color);
   --p-togglebutton-content-checked-background: transparent;
   --p-togglebutton-content-checked-shadow: none;
 

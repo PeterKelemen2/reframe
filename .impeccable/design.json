@@ -1097,9 +1097,17 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one ink-filled action of a region (paper-light with booth text in dark).",
+      "description": "The one solid ink block on a screen (paper-light with booth text in dark); a dialog may have one default of its own.",
       "html": "<button class=\"ds-btn-primary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Add 12 episodes to queue</button>",
       "css": ".ds-btn-primary { display:inline-flex; align-items:center; gap:0.5rem; padding:0.5rem 0.75rem; border:1px solid #1b2330; border-radius:6px; background:#1b2330; color:#ffffff; font:500 1rem/1.45 'Red Hat Text Variable', system-ui, sans-serif; cursor:pointer; transition:background 0.15s, border-color 0.15s; } .ds-btn-primary:hover { background:#2c3442; border-color:#2c3442; } .ds-btn-primary:active { background:#12161e; border-color:#12161e; } .ds-btn-primary:focus-visible { outline:2px solid #1b2330; outline-offset:2px; }"
+    },
+    {
+      "name": "Outlined Ink Button",
+      "kind": "button",
+      "refersTo": "button-outlined",
+      "description": "A region's leading action that is not the screen's primary (Check group, Check crop, a fix): transparent, a 1px ink border and ink text.",
+      "html": "<button class=\"ds-btn-outlined\">Check group</button>",
+      "css": ".ds-btn-outlined { padding:0.5rem 0.75rem; border:1px solid #1b2330; border-radius:6px; background:transparent; color:#1b2330; font:500 1rem/1.45 'Red Hat Text Variable', system-ui, sans-serif; cursor:pointer; transition:background 0.15s; } .ds-btn-outlined:hover { background:#f7f8fa; } .ds-btn-outlined:focus-visible { outline:2px solid #1b2330; outline-offset:2px; }"
     },
     {
       "name": "Outlined Secondary Button",
@@ -1113,9 +1121,9 @@
       "name": "Joined Segments",
       "kind": "custom",
       "refersTo": "segment-checked",
-      "description": "A short exclusive choice: joined options, the checked one filled with ink.",
+      "description": "A short exclusive choice: joined options, the checked one ink text on the selection tint inside an ink border, never a solid fill.",
       "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button class=\"is-on\" aria-checked=\"true\">Source</button><button>Output</button><button>Split</button><button>Side by side</button></div>",
-      "css": ".ds-seg { display:inline-flex; } .ds-seg button { padding:0.25rem 0.75rem; border:1px solid #677080; margin-left:-1px; background:transparent; color:#1b2330; font:500 0.875rem/1.45 'Red Hat Text Variable', system-ui, sans-serif; cursor:pointer; } .ds-seg button:first-child { margin-left:0; border-radius:6px 0 0 6px; } .ds-seg button:last-child { border-radius:0 6px 6px 0; } .ds-seg button:hover { background:#eef0f3; } .ds-seg button.is-on { position:relative; background:#1b2330; border-color:#1b2330; color:#ffffff; } .ds-seg button:focus-visible { position:relative; outline:2px solid #1b2330; outline-offset:2px; }"
+      "css": ".ds-seg { display:inline-flex; isolation:isolate; } .ds-seg button { padding:0.25rem 0.75rem; border:1px solid #677080; margin-left:-1px; background:transparent; color:#1b2330; font:500 0.875rem/1.45 'Red Hat Text Variable', system-ui, sans-serif; cursor:pointer; } .ds-seg button:first-child { margin-left:0; border-radius:6px 0 0 6px; } .ds-seg button:last-child { border-radius:0 6px 6px 0; } .ds-seg button:hover { background:#eef0f3; } .ds-seg button.is-on { position:relative; z-index:1; background:#e8ecf2; border-color:#1b2330; color:#1b2330; } .ds-seg button:focus-visible { position:relative; z-index:1; outline:2px solid #1b2330; outline-offset:2px; } @media (forced-colors: active) { .ds-seg button.is-on { forced-color-adjust:none; background:SelectedItem; color:SelectedItemText; } }"
     },
     {
       "name": "Text Field",
@@ -1170,7 +1178,7 @@
     "northStar": "The Spotting List",
     "overview": "Reframe borrows the working paper of subtitle spotting lists and dubbing rythmo bands, where every voice has its own coloured pencil and every cue sits on a timeline. Each output track is a lane in one programme, coloured by its language; the same colour marks that language in every track list, legend and lane in the app. Everything around the lanes is ink and paper: carbon ink on cool white in light, cool white on blue-black in dark. The picture is the only full-colour thing on the screen.\n\nThe system is dense and calm. It keeps the HandBrake-style three-column workspace (sources, editor, preview) and the density of a tool used for whole seasons, and gets its character from a real heading scale, a mono face for everything measured, full-row selection, hairline panels and the language pencils, not from decoration. Light and dark are designed as equals: every colour role has a value in both schemes, and the primary action inverts (ink in light, paper-light in dark) instead of keeping a brand hue.\n\nThe world refuses the category default (a grey admin panel with one indigo accent where every value is a link or a chip), a film-studio costume (clapperboards, film perforations, studio props), a neon or glow look, and a dark-only identity.",
     "keyCharacteristics": [
-      "Ink and paper neutrals; the primary action is ink-filled in light, paper-filled in dark.",
+      "Ink and paper neutrals; the primary action is ink-filled in light, paper-filled in dark, and it is the one solid block on a screen.",
       "Eight coloured-pencil language slots plus a neutral `und`, one colour per language everywhere.",
       "Red Hat Text for the interface, Red Hat Mono for every number, path, code and timecode.",
       "Headings step up in size (20 / 18 / 16 px), all at weight 700.",
@@ -1212,20 +1220,26 @@
         "name": "The Hairline Rule",
         "body": "A panel is a fill and a 1px hairline on the ground, nothing more. If it does not float, it has no shadow.",
         "section": "elevation"
+      },
+      {
+        "name": "The One Ink Block Rule",
+        "body": "A screen has one solid ink block: the status bar's primary (paper-light in dark). Every other action is outlined, secondary or text, and a checked segment is a tint with an ink border. A dialog may have one default (ink-filled) button of its own.",
+        "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** fill the primary action with ink in light and paper-light in dark, and keep it to one per region.",
+      "**Do** fill the primary action with ink in light and paper-light in dark, and keep it the one solid ink block on the screen (plus at most one default button per dialog).",
       "**Do** colour a language only through `useLanguageColor()` / `languageSlot`, and draw it as the 4×16px mark or a lane bar.",
       "**Do** set every number, path, code and timecode in Red Hat Mono with tabular figures.",
       "**Do** select and flag whole rows with a tint (selection tint, or a 9% status tint), with the full row as the hit target.",
       "**Do** put panels on the ground as a fill plus a 1px hairline, and give a resting surface no shadow.",
-      "**Do** use joined segments with an ink-filled checked option for short exclusive choices.",
+      "**Do** use joined segments for short exclusive choices, the checked option ink text on the selection tint inside an ink border.",
       "**Do** design every colour pair in both schemes and add it to `contrast.test.ts`.",
       "**Do** step headings by size (1rem, 1.125rem, 1.25rem) at weight 700."
     ],
     "donts": [
       "**Don't** give the chrome a brand hue: no indigo or blue accent buttons, links, tabs or info notes.",
+      "**Don't** fill a second control with ink beside the primary: no ink-filled segment, region action or fix button.",
       "**Don't** add a language colour in the red, orange or amber family, or reuse a status colour for a language.",
       "**Don't** mark a selected or flagged row with a side stripe; tint the whole row.",
       "**Don't** underline values or wrap every value in a chip; values are plain text.",
