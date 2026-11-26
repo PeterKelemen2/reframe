@@ -14,7 +14,7 @@ import { useCommandPlan } from './useCommandPlan'
 const { t } = useI18n()
 const bodyId = useId()
 
-const open = useLocalStorage('reframe.video.commandOpen', false)
+const open = useLocalStorage('reframe.video.commandOpen', true)
 const { plan, problem, pending } = useCommandPlan(open)
 const { copy, copied, isSupported } = useClipboard({ legacy: true, copiedDuring: 2000 })
 

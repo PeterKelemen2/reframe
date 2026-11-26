@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { openCommand } from '../../support/app'
 import { expect } from '../../support/test'
 import { openAdvanced, openTab } from '../steps'
 import type { Screen } from '../types'
@@ -84,8 +85,7 @@ export const screens: Screen[] = [
     region: '.command-preview',
     async setup(page) {
       await openTab(page, 'multitrack.mkv', 'Video')
-      await page.getByRole('button', { name: 'FFmpeg command' }).click()
-      await expect(page.getByLabel('The FFmpeg command of this job')).toContainText('ffmpeg')
+      await expect(await openCommand(page)).toContainText('ffmpeg')
     },
   },
   {

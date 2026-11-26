@@ -1,4 +1,4 @@
-import { openApp, openFile, readQueue } from './support/app'
+import { openApp, openCommand, openFile, readQueue } from './support/app'
 import { expect, test } from './support/test'
 
 // chapters.mkv (5.021 s): 1 Opening 0–1 s, 2 Part One 1–2.5 s, 3 Part Two 2.5–4 s, 4 Credits.
@@ -71,8 +71,7 @@ test('a chapter range: the header, the output name and the command follow it int
   await expect(output.locator('[data-testid="job-path"]')).toHaveText(/\/chapters 2-3\.mkv$/)
 
   await page.getByRole('tab', { name: 'Video' }).click()
-  await page.getByRole('button', { name: 'FFmpeg command' }).click()
-  const command = page.getByLabel('The FFmpeg command of this job')
+  const command = await openCommand(page)
   const cut = async () => {
     const text = (await command.textContent()) ?? ''
     return {

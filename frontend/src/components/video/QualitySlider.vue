@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import InputNumber from 'primevue/inputnumber'
 import Slider from 'primevue/slider'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { decimals } from '@/components/summary/format'
@@ -27,6 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: number]; commit: [] }>()
 
 const { t, n, locale } = useI18n()
+const endsId = `${useId()}-ends`
 
 const digits = computed(() => {
   const fraction = String(props.mode.step).split('.')[1]
@@ -51,6 +52,13 @@ const bandStyle = computed(() => {
 })
 
 const better = computed(() => props.mode.direction === 'lower_is_better')
+/** The ends as shown, and in full for the handle's description. */
+const ends = computed(() => {
+  const quality = { short: t('video.quality.betterShort'), full: t('video.quality.better') }
+  const smaller = t('video.quality.smaller')
+  const size = { short: smaller, full: smaller }
+  return better.value ? [quality, size] : [size, quality]
+})
 const inBand = computed(
   () =>
     props.band !== null &&
@@ -137,6 +145,7 @@ function typed(value: number | null | undefined): void {
                 scale: mode.label,
                 value: format(modelValue),
               }),
+              'aria-describedby': endsId,
             },
           }"
           @update:model-value="update"
@@ -160,9 +169,12 @@ function typed(value: number | null | undefined): void {
       />
     </div>
     <div class="quality-slider__ends" aria-hidden="true">
-      <span>{{ better ? t('video.quality.better') : t('video.quality.smaller') }}</span>
-      <span>{{ better ? t('video.quality.smaller') : t('video.quality.better') }}</span>
+      <span>{{ ends[0]!.short }}</span>
+      <span>{{ ends[1]!.short }}</span>
     </div>
+    <span :id="endsId" hidden>{{
+      t('video.slider.ends', { start: ends[0]!.full, end: ends[1]!.full })
+    }}</span>
     <p v-if="band !== null && lines !== null" class="quality-slider__band-note" data-band-note>
       <span class="quality-slider__swatch" aria-hidden="true" />
       {{
@@ -221,9 +233,11 @@ function typed(value: number | null | undefined): void {
 .quality-slider__ends {
   display: flex;
   justify-content: space-between;
-  padding-inline-end: calc(7.5rem + var(--rf-space-4));
+  gap: var(--rf-space-3);
+  padding-inline: var(--rf-space-2) calc(7.5rem + var(--rf-space-4) + var(--rf-space-2));
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
+  white-space: nowrap;
 }
 
 .quality-slider__band-note {

@@ -24,21 +24,32 @@ async function mountPreview(answer: unknown = { display: DISPLAY, steps: [] }) {
   await openJob()
   const { wrapper } = await mountShell(CommandPreview, { pinia: setup.pinia })
   mounted.push(wrapper)
-  await wrapper.find('.command-preview__toggle').trigger('click')
   await settle()
   await flushPromises()
   return { ...setup, wrapper }
 }
 
 describe('the command preview', () => {
-  it('asks for nothing until it is opened', async () => {
+  it('is open at first', async () => {
+    const { server, wrapper } = await mountPreview()
+    expect(wrapper.find('.command-preview__toggle').attributes('aria-expanded')).toBe('true')
+    expect(server.count('POST /api/jobs/plan')).toBe(1)
+  })
+
+  it('stays closed once closed, and asks for nothing while closed', async () => {
+    const first = await mountPreview()
+    await first.wrapper.find('.command-preview__toggle').trigger('click')
+    expect(localStorage.getItem('reframe.video.commandOpen')).toBe('false')
+    first.wrapper.unmount()
+    mounted.splice(0)
+
     const setup = setUpVideo()
     await openJob()
     const { wrapper } = await mountShell(CommandPreview, { pinia: setup.pinia })
     mounted.push(wrapper)
     await settle()
-    expect(setup.server.count('POST /api/jobs/plan')).toBe(0)
     expect(wrapper.find('.command-preview__toggle').attributes('aria-expanded')).toBe('false')
+    expect(setup.server.count('POST /api/jobs/plan')).toBe(0)
   })
 
   it('shows the command one step per line, coloured by kind', async () => {
