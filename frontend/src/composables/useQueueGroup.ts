@@ -217,17 +217,21 @@ export function useQueueGroup(): QueueGroup {
     )
   }
 
-  /** Episodes when every file of the group has an episode number, else files. */
-  function nounOf(): QueuedNoun {
-    const members = editor.group?.members ?? []
+  /**
+   * Episodes when every file of the group queued has an episode number, else files. The group
+   * need not be the edited one.
+   */
+  function nounOf(groupId: string | null): QueuedNoun {
+    const queued = sources.grouping?.groups?.find((found) => found.id === groupId)
+    const members = queued?.members ?? editor.group?.members ?? []
     return members.length > 0 && members.every((member) => member.episode != null)
       ? 'episodes'
       : 'files'
   }
 
   /** One toast of what the queue did with the jobs of `rows`. */
-  function reportAdded(rows: Resolution[], added: QueueJob[]): void {
-    const noun = nounOf()
+  function reportAdded(rows: Resolution[], added: QueueJob[], groupId: string | null): void {
+    const noun = nounOf(groupId)
     const failed = added.filter((job) => job.state === 'failed')
     const stale = staleCount(rows)
     const notCropped = uncropped(rows)
@@ -334,7 +338,7 @@ export function useQueueGroup(): QueueGroup {
       }
       const jobs = rows.flatMap((row): JobSettings[] => (row.job ? [row.job] : []))
       if (jobs.length === 0) return
-      reportAdded(rows, await queue.add(jobs))
+      reportAdded(rows, await queue.add(jobs), groupId)
     } catch (error) {
       // The API client has shown the problem as a toast.
       if (!(error instanceof ApiError)) throw error
@@ -380,7 +384,7 @@ export function useQueueGroup(): QueueGroup {
         })
         return
       }
-      reportAdded([row], await queue.add([row.job]))
+      reportAdded([row], await queue.add([row.job]), target.groupId)
     } catch (error) {
       // The API client has shown the problem as a toast.
       if (!(error instanceof ApiError)) throw error
