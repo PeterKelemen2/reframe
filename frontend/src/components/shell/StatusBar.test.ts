@@ -7,6 +7,7 @@ import type { JobDraft, JobSettings, QueueJob, Severity, ValidationIssue } from 
 import type { ActiveGroup, ChangesQuestion } from '@/composables/useQueueActions'
 import type { EditorTarget } from '@/stores/editor'
 import { useQueueStore } from '@/stores/queue'
+import { useSourcesStore } from '@/stores/sources'
 import { useSystemStore } from '@/stores/system'
 import { useUiStore } from '@/stores/ui'
 
@@ -86,6 +87,46 @@ async function mountBar() {
   const result = await mountShell(StatusBar)
   mounted.push(result.wrapper)
   return result.wrapper
+}
+
+/** `n` open sources. */
+function openSources(n: number): void {
+  useSourcesStore().entries = Array.from({ length: n }, (_, index) => ({
+    id: `s${index}`,
+    path: `/m/${index}.mkv`,
+  })) as never
+}
+
+type Bar = Awaited<ReturnType<typeof mountBar>>
+
+function menuItem(action: string): HTMLElement | null {
+  return document.querySelector<HTMLElement>(`[role="menuitem"][data-action="${action}"]`)
+}
+
+function menuLabels(): string[] {
+  return [...document.querySelectorAll('[role="menuitem"]')].map(
+    (item) => item.textContent?.trim() ?? '',
+  )
+}
+
+/** Opens the add's menu and picks the item of `action`. */
+async function pick(wrapper: Bar, action: string): Promise<void> {
+  await wrapper.find('.status-bar__more').trigger('click')
+  await flushPromises()
+  menuItem(action)?.querySelector<HTMLElement>('[data-pc-section="itemcontent"]')?.click()
+  await flushPromises()
+}
+
+function guard(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[data-state="changes"]')
+}
+
+function guardButton(action: string): HTMLElement | null {
+  return guard()?.querySelector<HTMLElement>(`[data-action="${action}"]`) ?? null
+}
+
+function tooltip(): string | null {
+  return document.querySelector('.p-tooltip')?.textContent?.trim() ?? null
 }
 
 function list(): Element | null {
@@ -202,8 +243,10 @@ describe('the status bar', () => {
     actions.canAdd.value = true
     actions.canAddAll.value = true
     const wrapper = await mountBar()
+    openSources(2)
+    await flushPromises()
     const busyOf = () =>
-      ['add', 'add-all'].filter(
+      ['add', 'more'].filter(
         (name) => wrapper.find(`.status-bar__${name}`).attributes('aria-busy') === 'true',
       )
     // Ctrl+Enter or the button: the add waits for the job's check.
@@ -218,9 +261,8 @@ describe('the status bar', () => {
       await drafts.promise
       actions.busy.value = false
     })
-    await wrapper.find('.status-bar__add-all').trigger('click')
-    await flushPromises()
-    expect(busyOf()).toEqual(['add-all'])
+    await pick(wrapper, 'add-all')
+    expect(busyOf()).toEqual(['more'])
     drafts.resolve()
     await flushPromises()
     expect(busyOf()).toEqual([])
@@ -288,8 +330,10 @@ describe('the status bar', () => {
 
   it('enables each queue action when it can run, and runs it', async () => {
     const wrapper = await mountBar()
+    openSources(2)
+    await flushPromises()
     const enabled = () =>
-      ['add', 'add-all', 'start'].filter(
+      ['add', 'more', 'start'].filter(
         (name) => wrapper.find(`.status-bar__${name}`).attributes('disabled') === undefined,
       )
     expect(enabled()).toEqual([])
@@ -299,7 +343,7 @@ describe('the status bar', () => {
     actions.canAdd.value = false
     actions.canAddAll.value = true
     await flushPromises()
-    expect(enabled()).toEqual(['add-all'])
+    expect(enabled()).toEqual(['more'])
     actions.canAddAll.value = false
     actions.canStart.value = true
     await flushPromises()
@@ -309,88 +353,146 @@ describe('the status bar', () => {
     actions.canAddAll.value = true
     await flushPromises()
     await wrapper.find('.status-bar__add').trigger('click')
-    await wrapper.find('.status-bar__add-all').trigger('click')
+    await pick(wrapper, 'add-all')
     await wrapper.find('.status-bar__start').trigger('click')
     expect(actions.addCurrent).toHaveBeenCalledTimes(1)
     expect(actions.addAll).toHaveBeenCalledTimes(1)
     expect(actions.start).toHaveBeenCalledTimes(1)
   })
 
-  it('names the add after the active group, with the shown file alone beside it', async () => {
+  it('names the add after the active group, with the shown file alone in its menu', async () => {
     const wrapper = await mountBar()
+    openSources(1)
+    actions.canAddOnly.value = true
+    await flushPromises()
     const add = () => wrapper.find('.status-bar__add')
-    const only = () => wrapper.find('.status-bar__only')
+    const more = () => wrapper.find('.status-bar__more')
     expect(add().text()).toBe('Add to queue')
-    expect(only().exists()).toBe(false)
+    expect(more().exists()).toBe(false)
     expect(add().attributes('aria-keyshortcuts')).toBe('Control+Enter')
 
     actions.activeGroup.value = { groupId: 'g', count: 12, episodes: true, label: 'E01' }
+    openSources(12)
     await flushPromises()
     expect(add().text()).toBe('Add 12 episodes to queue')
-    expect(only().text()).toBe('Only E01')
-    expect(only().attributes('aria-label')).toBe('Add only E01 to queue')
+    expect(more().attributes('aria-label')).toBe('More ways to add to the queue')
+    expect(more().attributes('aria-haspopup')).toBe('menu')
+    await more().trigger('click')
+    await flushPromises()
+    expect(more().attributes('aria-expanded')).toBe('true')
+    // Only the season is open: Add all open files would add the same jobs.
+    expect(menuLabels()).toEqual(['Add only E01 to queue'])
+    await more().trigger('click')
+    await flushPromises()
 
     actions.activeGroup.value = { groupId: 'g', count: 3, episodes: false, label: null }
+    openSources(4)
+    actions.canAddOnly.value = false
+    actions.canAddAll.value = true
     await flushPromises()
     expect(add().text()).toBe('Add 3 files to queue')
-    expect(only().text()).toBe('Only this file')
+    await more().trigger('click')
+    await flushPromises()
+    expect(menuLabels()).toEqual(['Add only this file to queue', 'Add all open files'])
+    expect(menuItem('only')?.getAttribute('aria-disabled')).toBe('true')
+    await more().trigger('click')
+    await flushPromises()
 
     actions.canAddOnly.value = true
     await flushPromises()
-    await only().trigger('click')
+    await pick(wrapper, 'only')
     expect(actions.addOnly).toHaveBeenCalledTimes(1)
     expect(actions.addCurrent).not.toHaveBeenCalled()
+    expect(actions.addAll).not.toHaveBeenCalled()
   })
 
-  it('names Add all open files apart from the Audio tab’s Add all', async () => {
+  it('offers Add all open files in the menu of a single file while other files are open', async () => {
     const wrapper = await mountBar()
-    expect(wrapper.find('.status-bar__add-all').text()).toBe('Add all open files')
+    openSources(2)
+    actions.canAddAll.value = true
+    await flushPromises()
+    expect(wrapper.find('.status-bar__add').text()).toBe('Add to queue')
+    await pick(wrapper, 'add-all')
+    expect(actions.addAll).toHaveBeenCalledTimes(1)
+    expect(actions.addCurrent).not.toHaveBeenCalled()
   })
 
   it('asks before the group is queued without the open file’s own changes', async () => {
     actions.activeGroup.value = { groupId: 'g', count: 12, episodes: true, label: 'E01' }
+    actions.canAdd.value = true
     const wrapper = await mountBar()
-    expect(wrapper.find('[data-state="changes"]').exists()).toBe(false)
+    expect(guard()).toBeNull()
     actions.changes.value = { groupId: 'g', label: 'E01' }
-    await flushPromises()
-    const question = wrapper.find('[data-state="changes"]')
-    expect(question.attributes('role')).toBe('alertdialog')
-    expect(question.find('p').text()).toBe(
+    await vi.waitFor(() => expect(guard()).not.toBeNull())
+    const question = guard()!
+    expect(question.getAttribute('role')).toBe('alertdialog')
+    expect(question.querySelector('p')?.textContent?.trim()).toBe(
       "Your changes to E01 are not in the group's settings. The group is queued without them.",
     )
-    expect(document.activeElement).toBe(question.find('[data-action="changes-apply"]').element)
+    expect(document.getElementById(question.getAttribute('aria-labelledby')!)).toBe(
+      question.querySelector('p'),
+    )
+    expect(document.activeElement).toBe(guardButton('changes-apply'))
 
-    await question.find('[data-action="changes-queue"]').trigger('click')
+    guardButton('changes-queue')?.click()
     expect(actions.addGroup).toHaveBeenCalledTimes(1)
 
+    actions.changes.value = null
+    await vi.waitFor(() => expect(guard()).toBeNull())
     actions.changes.value = { groupId: 'g', label: 'E01' }
-    await flushPromises()
-    await wrapper.find('[data-action="changes-cancel"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-state="changes"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(guard()).not.toBeNull())
+    guardButton('changes-cancel')?.click()
+    await vi.waitFor(() => expect(guard()).toBeNull())
     expect(actions.addGroup).toHaveBeenCalledTimes(1)
+    expect(document.activeElement).toBe(wrapper.find('.status-bar__add').element)
 
     actions.changes.value = { groupId: 'g', label: 'E01' }
-    await flushPromises()
-    await wrapper.find('[data-action="changes-apply"]').trigger('click')
-    await flushPromises()
-    expect(wrapper.find('[data-state="changes"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(guard()).not.toBeNull())
+    guardButton('changes-apply')?.click()
+    await vi.waitFor(() => expect(guard()).toBeNull())
     expect(document.querySelector('[data-dialog="apply-to-group"]')).not.toBeNull()
   })
 
-  it('drops the question when another file opens', async () => {
+  it('takes the shortcut’s tooltip away while the question is open', async () => {
+    actions.activeGroup.value = { groupId: 'g', count: 12, episodes: true, label: 'E01' }
+    actions.canAdd.value = true
     const wrapper = await mountBar()
+    const add = wrapper.find('.status-bar__add').element
+    const hover = () => {
+      add.dispatchEvent(new MouseEvent('mouseleave'))
+      add.dispatchEvent(new MouseEvent('mouseenter'))
+    }
+    hover()
+    await vi.waitFor(() => expect(tooltip()).toBe('Shortcut: Ctrl+Enter'))
+
     actions.changes.value = { groupId: 'g', label: 'E01' }
-    await flushPromises()
+    await vi.waitFor(() => expect(guard()).not.toBeNull())
+    expect(tooltip()).toBeNull()
+    hover()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(tooltip()).toBeNull()
+
+    // Escape cancels the question, and the tooltip comes back.
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    )
+    await vi.waitFor(() => expect(guard()).toBeNull())
+    expect(actions.dismissChanges).toHaveBeenCalled()
+    hover()
+    await vi.waitFor(() => expect(tooltip()).toBe('Shortcut: Ctrl+Enter'))
+  })
+
+  it('drops the question when another file opens', async () => {
+    await mountBar()
+    actions.changes.value = { groupId: 'g', label: 'E01' }
+    await vi.waitFor(() => expect(guard()).not.toBeNull())
     editor.session += 1
-    await flushPromises()
-    expect(wrapper.find('[data-state="changes"]').exists()).toBe(false)
+    await vi.waitFor(() => expect(guard()).toBeNull())
   })
 
   // A browser moves the focus of a button that turns disabled to the page.
   it.each([
     ['add', actions.canAdd, actions.addCurrent],
-    ['add-all', actions.canAddAll, actions.addAll],
     ['start', actions.canStart, actions.start],
   ] as const)(
     'the %s button keeps the focus while its action makes it unavailable',

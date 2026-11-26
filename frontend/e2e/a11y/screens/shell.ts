@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { openApp, openFile } from '../../support/app'
 import { openFirstRun, withBuildMismatch, withoutFfmpeg } from '../../support/ffmpeg'
 import { expect } from '../../support/test'
-import { choosePreset, goTo, openTab } from '../steps'
+import { choosePreset, goTo, openSeason, openTab, showTab } from '../steps'
 import type { Screen } from '../types'
 
 // Its encoder is unavailable under the fake FFmpeg, so the job has errors with fixes.
@@ -111,6 +111,19 @@ export const screens: Screen[] = [
     id: 'queue',
     area: 'shell',
     setup: queueOfThree,
+  },
+  {
+    // E01's own edit, then the add asks about it.
+    id: 'queue-guard',
+    area: 'shell',
+    region: '[data-state="changes"]',
+    async setup(page) {
+      await openSeason(page)
+      await showTab(page, 'Video')
+      await page.getByRole('switch', { name: 'Fast decode' }).click()
+      await page.locator('.status-bar__add').click()
+      await expect(page.getByRole('alertdialog')).toBeVisible()
+    },
   },
   {
     id: 'job-log',

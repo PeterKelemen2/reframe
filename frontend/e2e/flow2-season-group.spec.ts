@@ -103,8 +103,10 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   // The open episode belongs to the group: the status bar's primary add is the season's.
   const statusBar = page.locator('.status-bar')
   await expect(statusBar.locator('.status-bar__add')).toHaveText('Add 12 episodes to queue')
-  await expect(statusBar.locator('.status-bar__only')).toHaveText('Only E01')
-  await expect(statusBar.locator('.status-bar__add-all')).toHaveText('Add all open files')
+  // Its menu has the shown episode alone; Add all open files would add the same twelve jobs.
+  await statusBar.getByRole('button', { name: 'More ways to add to the queue' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Add only E01 to queue'])
+  await page.keyboard.press('Escape')
   await expect(members.and(page.locator('[data-match="near"]'))).toHaveCount(2)
   const e05 = members.filter({ hasText: 'E05' })
   await expect(e05).toHaveAttribute('data-match', 'near')

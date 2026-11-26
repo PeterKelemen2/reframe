@@ -1,6 +1,7 @@
 # 0111 — The season is the primary queue action
 
-- Status: accepted
+- Status: accepted; the layout of item 1 (*Only E01* beside the add) and item 3 (*Add all open
+  files* in the row) is superseded by [0117](0117-one-place-to-add-to-the-queue.md)
 - Date: 2026-11-25
 - Steps: F-3, F-5, F-13, C-12
 

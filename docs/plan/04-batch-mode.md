@@ -205,10 +205,11 @@ Batch mode uses the templates, variables and name-source rules from
 
 **Add group to queue** resolves every file. While the shown file belongs to a group (the edited
 group, or a member open as one job), it is the status bar's primary action, named by the count:
-**Add 12 episodes to queue** (`Ctrl+Enter`). **Only E01** beside it queues the shown file alone.
-A member open as one job with changes that no **Apply to group…** took asks first: **Apply to
-group…**, **Queue without them** or **Cancel**
-([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)).
+**Add 12 episodes to queue** (`Ctrl+Enter`). **Add only E01 to queue** in its menu queues the
+shown file alone. A member open as one job with changes that no **Apply to group…** took asks
+first, in a popover over the button: **Apply to group…**, **Queue without them** or **Cancel**
+([0111](../decisions/0111-the-season-is-the-primary-queue-action.md),
+[0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
 
 - No errors → one job per file is queued, in episode order.
 - Some files have errors → a dialog lists them. Options: **Queue the valid files, skip the
