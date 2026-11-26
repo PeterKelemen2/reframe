@@ -171,7 +171,8 @@ export const screens: Screen[] = [
     async setup(page) {
       await seasonWithError(page)
       await page.locator('.group-banner [data-action="check-group"]').click()
-      await expect(page.locator('.matrix-dialog tbody tr')).toHaveCount(12)
+      // The rows are drawn as they scroll into view: the last ones may wait below the fold.
+      await expect(page.locator('.matrix-dialog .matrix__label').first()).toHaveText('E01')
       // The matrix renders its cells anew for each answer: one still on its way would replace
       // the cells under the checks.
       await waitForStore(page, 'editor', 'resolving', false)
@@ -186,6 +187,9 @@ export const screens: Screen[] = [
       await seasonWithError(page)
       await page.locator('.status-bar__add').click()
       await expect(page.locator('.queue-group-dialog')).toBeVisible({ timeout: CROP_DETECTION })
+      // The pointer, left on the add, would keep its tooltip showing.
+      await page.mouse.move(0, 0)
+      await expect(page.locator('.p-tooltip')).toHaveCount(0)
     },
   },
   {
@@ -199,6 +203,9 @@ export const screens: Screen[] = [
       await expect(page.locator('.queue-group-dialog [data-role="shared"]')).toBeVisible({
         timeout: CROP_DETECTION,
       })
+      // The pointer, left on the add, would keep its tooltip showing.
+      await page.mouse.move(0, 0)
+      await expect(page.locator('.p-tooltip')).toHaveCount(0)
     },
   },
   {
@@ -208,16 +215,18 @@ export const screens: Screen[] = [
     async setup(page) {
       await editSeason(page)
       await page.locator('.status-bar__add').click()
-      await page
+      // No pointer rests on a control while the crops are detected: its tooltip would show.
+      await page.mouse.move(0, 0)
+      const queueAll = page
         .locator('.queue-group-dialog')
         .getByRole('button', { name: 'Queue all' })
-        .click({ timeout: CROP_DETECTION })
+      await expect(queueAll).toBeFocused({ timeout: CROP_DETECTION })
+      await page.keyboard.press('Enter')
       await expect(page.locator('.status-bar__add')).toHaveText('12 queued · Open queue', {
         timeout: CROP_DETECTION,
       })
       await expect(page.locator('.sources-panel [data-state="queued"]')).toHaveCount(12)
-      // The pointer, left where the dialog's button was, would keep a tooltip showing.
-      await page.mouse.move(0, 0)
+      await expect(page.locator('.p-tooltip')).toHaveCount(0)
     },
   },
   {

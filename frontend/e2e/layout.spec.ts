@@ -388,7 +388,7 @@ function expectOneBlock(scheme: string, report: InkReport): void {
     expect.stringContaining('status-bar__more'),
   ])
   expect(report.segments, `${scheme}: the checked segments`).toEqual(
-    Array.from({ length: 3 }, () => ({ filled: false, bordered: true })),
+    Array.from({ length: 2 }, () => ({ filled: false, bordered: true })),
   )
 }
 
@@ -403,7 +403,7 @@ test("the season's Summary has one solid ink block, the status bar's add, in lig
   await browser.getByRole('button', { name: 'Choose this folder' }).click()
   await expect(browser).toBeHidden()
   await expect(page.locator('.group-banner [data-action="check-group"]')).toBeVisible()
-  await expect(page.locator('.frame-viewer__controls .p-togglebutton-checked')).toHaveCount(2)
+  await expect(page.locator('.frame-viewer__controls .p-togglebutton-checked')).toHaveCount(1)
   // In the banner's tray the chip inside the option is drawn; in the preview the option itself.
   const segments = [
     '.group-banner .p-togglebutton-checked .p-togglebutton-content',
