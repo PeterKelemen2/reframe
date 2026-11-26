@@ -2,17 +2,21 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { computed, reactive, ref } from 'vue'
+import { createMemoryHistory, type Router } from 'vue-router'
 
 import type { BatchResolution, SourceEntry } from '@/api/types'
+import type { GroupDetection } from '@/composables/useQueueGroup'
 import { createAppI18n } from '@/i18n'
+import { createAppRouter } from '@/router'
 import type { EditorTarget } from '@/stores/editor'
 import { useUiStore } from '@/stores/ui'
 
 import MatrixDialog from './MatrixDialog.vue'
 import { animeResolution, animeSources, sourceIdOf } from './testing'
 
-// Test doubles of the editor and sources stores: the members their contracts give.
+// Test doubles of the editor and sources stores and of the queue composables: the members their
+// contracts give.
 const editor = reactive({
   target: null as EditorTarget | null,
   resolution: null as BatchResolution | null,
@@ -22,10 +26,30 @@ const editor = reactive({
   pickTrack: vi.fn<() => void>(),
 })
 const sources = reactive({ entries: [] as SourceEntry[] })
+const actions = {
+  addLabel: ref('Add 12 episodes to queue'),
+  queued: ref<number | null>(null),
+  queuedLabel: ref('12 queued · Open queue'),
+  canAdd: ref(true),
+  busy: ref(false),
+}
+const detection = ref<GroupDetection | null>(null)
+const group = {
+  queueGroup: vi.fn<(groupId: string, options?: { reviewed?: boolean }) => Promise<boolean>>(
+    async () => true,
+  ),
+  detection: computed(() => detection.value),
+  cancelDetection: vi.fn<() => Promise<void>>(async () => {}),
+  question: computed(() => null),
+  answer: vi.fn<() => void>(),
+}
 vi.mock('@/stores/editor', () => ({ useEditorStore: () => editor }))
 vi.mock('@/stores/sources', () => ({ useSourcesStore: () => sources }))
+vi.mock('@/composables/useQueueActions', () => ({ useQueueActions: () => actions }))
+vi.mock('@/composables/useQueueGroup', () => ({ useQueueGroup: () => group }))
 
 const mounted: { unmount(): void }[] = []
+let router: Router
 
 async function settle(): Promise<void> {
   await flushPromises()
@@ -36,11 +60,14 @@ async function settle(): Promise<void> {
 async function mountDialog() {
   const pinia = createPinia()
   setActivePinia(pinia)
+  router = createAppRouter(createMemoryHistory())
+  await router.push('/')
+  await router.isReady()
   mounted.push(
     mount(MatrixDialog, {
       attachTo: document.body,
       global: {
-        plugins: [pinia, createAppI18n(), [PrimeVue, { theme: 'none' }]],
+        plugins: [pinia, router, createAppI18n(), [PrimeVue, { theme: 'none' }]],
         // The dialog binds its Escape key when its enter transition runs.
         stubs: { transition: false },
       },
@@ -67,6 +94,13 @@ beforeEach(() => {
   editor.matrixError = null
   editor.retryMatrix.mockClear()
   sources.entries = animeSources()
+  actions.queued.value = null
+  actions.canAdd.value = true
+  actions.busy.value = false
+  detection.value = null
+  group.queueGroup.mockClear()
+  group.queueGroup.mockImplementation(async () => true)
+  group.cancelDetection.mockClear()
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => 720)
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(() => 1200)
   vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body)
@@ -163,6 +197,65 @@ describe('the matrix dialog for a screen reader and the keyboard', () => {
     editor.resolving = true
     await mountDialog()
     expect(document.activeElement?.id).toBe('matrix-problems-only')
+  })
+})
+
+function queueButton(): HTMLButtonElement {
+  const found = dialog()?.querySelector<HTMLButtonElement>('[data-action="queue"]')
+  if (!found) throw new Error('no queue button')
+  return found
+}
+
+describe('the matrix footer', () => {
+  it('queues the group as the status bar names it, without the question, and closes', async () => {
+    const ui = await mountDialog()
+    expect(queueButton().textContent?.trim()).toBe('Add 12 episodes to queue')
+    expect(queueButton().className).not.toContain('p-button-secondary')
+    queueButton().click()
+    await settle()
+    expect(group.queueGroup).toHaveBeenCalledExactlyOnceWith('g', { reviewed: true })
+    expect(ui.matrixOpen).toBe(false)
+  })
+
+  it('stays open when nothing went into the queue', async () => {
+    group.queueGroup.mockImplementation(async () => false)
+    const ui = await mountDialog()
+    queueButton().click()
+    await settle()
+    expect(ui.matrixOpen).toBe(true)
+  })
+
+  it('keeps the first focus off the footer', async () => {
+    await mountDialog()
+    expect(document.activeElement).not.toBe(queueButton())
+    expect(document.activeElement?.getAttribute('data-row-mark')).toBe(sourceIdOf(1))
+  })
+
+  it('shows the wait and the crop detection, which it can cancel', async () => {
+    await mountDialog()
+    actions.busy.value = true
+    actions.canAdd.value = false
+    detection.value = { message: 'Measuring the crop of E03…' }
+    await settle()
+    expect(queueButton().getAttribute('aria-busy')).toBe('true')
+    expect(queueButton().getAttribute('aria-disabled')).toBe('true')
+    expect(dialog()?.querySelector('[data-field="detection"]')?.textContent).toBe(
+      'Measuring the crop of E03…',
+    )
+    dialog()?.querySelector<HTMLButtonElement>('[data-action="cancel-detection"]')?.click()
+    expect(group.cancelDetection).toHaveBeenCalledOnce()
+  })
+
+  it('says that the group is queued, and opens the queue', async () => {
+    actions.queued.value = 12
+    const ui = await mountDialog()
+    expect(queueButton().textContent?.trim()).toBe('12 queued · Open queue')
+    expect(queueButton().className).toContain('p-button-outlined')
+    expect(queueButton().disabled).toBe(false)
+    queueButton().click()
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('queue'))
+    expect(ui.matrixOpen).toBe(false)
+    expect(group.queueGroup).not.toHaveBeenCalled()
   })
 })
 
