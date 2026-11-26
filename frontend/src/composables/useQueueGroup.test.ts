@@ -165,8 +165,12 @@ describe('queueGroup without errors', () => {
       'Anime.Show.S01E12.Homecoming.mkv',
     ])
     expect(toasts()).toEqual([
-      { severity: 'success', summary: 'Queued 12 jobs', detail: undefined },
+      { severity: 'success', summary: '12 episodes queued', detail: undefined },
     ])
+    expect(useToastStore().items[0]).toMatchObject({
+      path: '/output',
+      actions: ['start', 'openQueue'],
+    })
     expect(group.busy.value).toBe(false)
   })
 
@@ -193,7 +197,7 @@ describe('queueGroup without errors', () => {
     expect(editor.resolveNow).toHaveBeenCalledOnce()
     expect(queueBodies()).toHaveLength(1)
     expect(toasts()).toEqual([
-      { severity: 'success', summary: 'Queued 12 jobs', detail: undefined },
+      { severity: 'success', summary: '12 episodes queued', detail: undefined },
     ])
   })
 
@@ -275,11 +279,8 @@ describe('queueGroup without errors', () => {
     expect(toasts()).toEqual([
       {
         severity: 'warn',
-        summary: '12 jobs added to the queue; 2 of them failed',
-        detail: [
-          'Anime.Show.S01E01.Pilot.BluRay.x264-GRP.mkv: Its output is already planned in the queue',
-          'Anime.Show.S01E02.Departure.BluRay.x264-GRP.mkv: Its output is already planned in the queue',
-        ].join('\n'),
+        summary: '10 of 12 episodes queued',
+        detail: '2 episodes not queued: Its output is already planned in the queue',
       },
     ])
   })
@@ -292,13 +293,12 @@ describe('queueGroup without errors', () => {
     )
     await setup().queueGroup('g1')
     const [toast] = toasts()
-    expect(toast?.summary).toBe('12 jobs added to the queue; 12 of them failed')
-    expect(toast?.detail?.split('\n')).toEqual([
-      'Anime.Show.S01E01.Pilot.BluRay.x264-GRP.mkv: Planned already',
-      'Anime.Show.S01E02.Departure.BluRay.x264-GRP.mkv: Planned already',
-      'Anime.Show.S01E03.Storm.BluRay.x264-GRP.mkv: Planned already',
-      '… and 9 more failed jobs: the queue lists them.',
-    ])
+    expect(toast).toEqual({
+      severity: 'warn',
+      summary: '12 episodes not queued: Planned already',
+      detail: undefined,
+    })
+    expect(useToastStore().items[0]?.actions).toEqual(['openQueue'])
   })
 
   it('says how many files are queued without part of their stale override', async () => {
@@ -310,7 +310,7 @@ describe('queueGroup without errors', () => {
     expect(toasts()).toEqual([
       {
         severity: 'warn',
-        summary: 'Queued 12 jobs',
+        summary: '12 episodes queued',
         detail: expect.stringMatching(/^1 file is queued without part of its per-file changes/),
       },
     ])
@@ -458,7 +458,7 @@ describe('a crop that could not be detected', () => {
     )
     await setup().queueGroup('g1')
     const [toast] = toasts()
-    expect(toast?.summary).toBe('12 jobs added to the queue; 1 of them failed')
+    expect(toast?.summary).toBe('11 of 12 episodes queued')
     expect(toast?.detail?.split('\n').map((line) => line.split(':')[0])).toEqual([
       'Anime.Show.S01E01.Pilot.BluRay.x264-GRP.mkv',
       'Anime.Show.S01E04.Signal.BluRay.x264-GRP.mkv',
@@ -616,7 +616,13 @@ describe('queueFile', () => {
       onTask: expect.any(Function),
     })
     expect(queueBodies().map(outputs)).toEqual([['Anime.Show.S01E02.Departure.mkv']])
-    expect(toasts()).toEqual([{ severity: 'success', summary: 'Queued 1 job', detail: undefined }])
+    expect(toasts()).toEqual([
+      {
+        severity: 'success',
+        summary: 'Queued · Anime.Show.S01E02.Departure.mkv',
+        detail: undefined,
+      },
+    ])
     expect(group.busy.value).toBe(false)
   })
 

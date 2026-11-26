@@ -230,6 +230,7 @@ async function resolved(
   const override = scope === 'file' ? ops : scope === 'group' ? rangeOps(ops) : []
   const body = {
     template: document.template,
+    preset_id: document.presetId,
     source_ids: [sourceId],
     overrides: override.length > 0 ? { [sourceId]: override } : {},
   }
@@ -984,6 +985,7 @@ export const useEditorStore = defineStore('editor', () => {
     )
     return {
       template: state.document.template,
+      preset_id: state.document.presetId,
       source_ids: ids,
       level: (group.value as BatchGroup).level,
       overrides,

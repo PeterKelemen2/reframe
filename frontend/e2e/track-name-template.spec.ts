@@ -41,7 +41,7 @@ test('a name template typed into a track is filled in: Summary, command and file
   await expect(command).not.toContainText('{lang_name}')
 
   await page.getByRole('button', { name: 'Add to queue', exact: true }).click()
-  await expect(page.getByText('Added to the queue')).toBeVisible()
+  await expect(page.getByText(/^Queued · /)).toBeVisible()
   await expect.poll(async () => (await ownJob())?.state).toBe('waiting')
   expect((await ownJob())?.settings.audio?.[TRACK]?.metadata?.name).toBe(TEMPLATE)
   await page.getByRole('button', { name: 'Start', exact: true }).click()

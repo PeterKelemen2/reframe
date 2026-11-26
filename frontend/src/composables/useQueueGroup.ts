@@ -13,6 +13,8 @@ import { useTasksStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 
+import { notQueued, type QueuedNoun, queuedToast } from './queuedToast'
+
 /** A file of the group that cannot be queued as it is. */
 export interface FailedFile {
   /** `null` when the file is no longer open. */
@@ -62,7 +64,6 @@ export interface QueueGroup {
   answer(choice: GroupAnswer): void
 }
 
-const ADDED_LIFE = 4_000
 const NOT_ADDED_LIFE = 15_000
 const PROBLEM_LIFE = 10_000
 /** A second *Add group to queue* fails every job: the toast must still fit on the screen. */
@@ -145,22 +146,34 @@ export function useQueueGroup(): QueueGroup {
     )
   }
 
+  /** Episodes when every file of the group has an episode number, else files. */
+  function nounOf(): QueuedNoun {
+    const members = editor.group?.members ?? []
+    return members.length > 0 && members.every((member) => member.episode != null)
+      ? 'episodes'
+      : 'files'
+  }
+
   /** One toast of what the queue did with the jobs of `rows`. */
   function reportAdded(rows: Resolution[], added: QueueJob[]): void {
+    const noun = nounOf()
     const failed = added.filter((job) => job.state === 'failed')
     const stale = staleCount(rows)
     const notCropped = uncropped(rows)
+    const queued = queuedToast(added, noun)
+    let summary = queued.summary
+    let failedText: string[] = []
+    if (failed.length > 0) {
+      ;({ summary, lines: failedText } = notQueued(added, noun, FAILED_LINES))
+    } else if (notCropped.length > 0) {
+      summary = text('matrix.queue.queuedUncropped', {
+        n: added.length,
+        uncropped: notCropped.length,
+      })
+    }
     const lines = [
       ...(stale > 0 ? [text('matrix.queue.stale', { n: stale })] : []),
-      ...failed.slice(0, FAILED_LINES).map((job) =>
-        text('matrix.queue.failedLine', {
-          name: fileName(job.settings.source.path),
-          reason: job.error ?? text('matrix.queue.failed'),
-        }),
-      ),
-      ...(failed.length > FAILED_LINES
-        ? [text('matrix.queue.moreFailed', { n: failed.length - FAILED_LINES })]
-        : []),
+      ...failedText,
       ...notCropped
         .slice(0, FAILED_LINES)
         .map(({ row, message }) =>
@@ -170,20 +183,16 @@ export function useQueueGroup(): QueueGroup {
         ? [text('matrix.queue.moreUncropped', { n: notCropped.length - FAILED_LINES })]
         : []),
     ]
-    let summary = text('matrix.queue.queued', { n: added.length })
-    if (failed.length > 0) {
-      summary = text('matrix.queue.addedFailed', { n: added.length, failed: failed.length })
-    } else if (notCropped.length > 0) {
-      summary = text('matrix.queue.queuedUncropped', {
-        n: added.length,
-        uncropped: notCropped.length,
-      })
+    if (failed.length === 0 && lines.length === 0) {
+      toasts.push(queued)
+      return
     }
     toasts.push({
-      severity: lines.length > 0 ? 'warn' : 'success',
+      severity: 'warn',
       summary,
       detail: lines.length > 0 ? lines.join('\n') : undefined,
-      life: lines.length > 0 ? NOT_ADDED_LIFE : ADDED_LIFE,
+      actions: failed.length < added.length ? ['start', 'openQueue'] : ['openQueue'],
+      life: NOT_ADDED_LIFE,
     })
   }
 

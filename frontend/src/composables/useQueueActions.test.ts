@@ -210,8 +210,12 @@ describe('addCurrent', () => {
       '/media/a.mkv',
     ])
     expect(toasts()).toEqual([
-      { severity: 'success', summary: 'Added to the queue', detail: 'a.mkv' },
+      { severity: 'success', summary: 'Queued · a.mkv', detail: undefined },
     ])
+    expect(useToastStore().items[0]).toMatchObject({
+      path: '/out',
+      actions: ['start', 'openQueue'],
+    })
   })
 
   it('adds nothing while the job has an error, and says why', async () => {
@@ -434,7 +438,7 @@ describe('addAll', () => {
     ])
     expect(queueBodies()).toEqual([[settings('a'), edited]])
     expect(toasts()).toEqual([
-      { severity: 'success', summary: '2 jobs added to the queue', detail: undefined },
+      { severity: 'success', summary: '2 files queued', detail: undefined },
       {
         severity: 'warn',
         summary: '2 sources were not added',

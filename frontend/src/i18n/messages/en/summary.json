@@ -137,6 +137,8 @@
   },
   "estimate": {
     "title": "Estimate",
+    "size": "Size",
+    "rangeLabel": "Range",
     "about": "About {size}",
     "basis": "Video {video} kb/s and audio {audio} kb/s for {duration}",
     "unknownTracks": "no audio track left out | Without 1 audio track whose bitrate is known only after the encode | Without {n} audio tracks whose bitrates are known only after the encode",
@@ -144,7 +146,6 @@
     "qualityHint": "In constant quality mode the size follows the picture; choose an average bitrate for a size you can plan.",
     "noVideoBitrate": "Cannot be estimated: the bitrate of the copied video is not known",
     "noDuration": "Cannot be estimated: the duration of the source is not known",
-    "range": "Range: {range} ({length})",
-    "rangeNoLength": "Range: {range}"
+    "range": "{range} ({length})"
   }
 }

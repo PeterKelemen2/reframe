@@ -158,7 +158,13 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   await expect(output.getByTestId('naming-result')).toHaveText('Anime Show - S01E01 - Pilot.mkv')
 
   await statusBar.getByRole('button', { name: 'Add 12 episodes to queue' }).click()
-  await expect(page.getByText('Queued 12 jobs')).toBeVisible({ timeout: CROP_DETECTION })
+  const toast = page.locator('.p-toast-message').filter({ hasText: '12 episodes queued' })
+  await expect(toast).toBeVisible({ timeout: CROP_DETECTION })
+  // Its preset, and the two ways on: Start now and Open queue.
+  await expect(toast).toContainText('H.265 MKV 1080p')
+  await expect(toast.getByRole('button', { name: 'Start now' })).toBeVisible()
+  const openQueue = toast.getByRole('button', { name: 'Open queue' })
+  await expect(openQueue).toBeVisible()
   const jobs = (await readQueue(request)).jobs
     .filter((job) => !known.has(job.id))
     .toSorted((a, b) => a.position - b.position)
@@ -178,4 +184,11 @@ test('a season folder: edit the group, check the matrix, queue the group', async
     ['ac3', '5.1', 640, 'English 5.1'],
   ]
   expect(audio).toEqual(EPISODES.map((episode) => (episode === 'E11' ? both.slice(0, 1) : both)))
+  expect(new Set(jobs.map((job) => job.settings.preset_name))).toEqual(new Set(['H.265 MKV 1080p']))
+
+  await openQueue.click()
+  await expect(page).toHaveURL(/\/queue$/)
+  await expect(toast).toHaveCount(0)
+  const presets = page.locator('.queue-table [data-field="preset"]')
+  await expect(presets.last()).toHaveText('H.265 MKV 1080p')
 })

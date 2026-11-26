@@ -62,7 +62,7 @@ test('a chapter range: the header, the output name and the command follow it int
     `${PICKED.label} (${PICKED.length})`,
   )
   await expect(page.locator('[data-card="estimate"] [data-field="range"]')).toHaveText(
-    `Range: ${PICKED.label} (${PICKED.length})`,
+    `${PICKED.label} (${PICKED.length})`,
   )
 
   await expect(name).toHaveText('chapters 2-3.mkv')
@@ -83,7 +83,7 @@ test('a chapter range: the header, the output name and the command follow it int
   await expect.poll(cut).toEqual({ seek: '1', durations: ['3'] })
 
   await page.getByRole('button', { name: 'Add to queue', exact: true }).click()
-  await expect(page.getByText('Added to the queue')).toBeVisible()
+  await expect(page.getByText(/^Queued · /)).toBeVisible()
   await expect.poll(async () => (await ownJob())?.state).toBe('waiting')
   const queued = (await ownJob())?.settings
   expect(queued?.range).toEqual(RANGE)

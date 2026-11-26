@@ -78,7 +78,7 @@ test('Add group to queue detects the crop of each file before it queues them', a
   const banner = await editSeason(page, 'Wide Show', 3)
 
   await page.locator('.status-bar__add').click()
-  await expect(page.getByText('Queued 3 jobs')).toBeVisible({ timeout: CROP_DETECTION })
+  await expect(page.getByText('3 episodes queued')).toBeVisible({ timeout: CROP_DETECTION })
   await expect(banner.locator('[data-state="detecting-crop"]')).toHaveCount(0)
   const jobs = await jobsOf(request, folder)
   expect(jobs.map((job) => job.settings.dimensions?.crop)).toEqual(
@@ -119,7 +119,7 @@ test.describe('a slow detection', () => {
     await expect
       .poll(async () => (await readTasks(request, 'batch_cropdetect')).at(-1)?.state)
       .toBe('cancelled')
-    await expect(page.getByText(/^Queued \d+ jobs?$/)).toHaveCount(0)
+    await expect(page.getByText(/^(Queued · |\d+ episodes? queued$)/)).toHaveCount(0)
     expect(await jobsOf(request, folder)).toEqual([])
   })
 })
