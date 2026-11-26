@@ -125,20 +125,78 @@ def test_a_subtitle_converted_on_copy_is_checked() -> None:
     assert s.apply(issue.fixes[0]).job.subtitles[0].metadata.name == "English mov_text"
 
 
-def test_a_lossless_downmix_offers_passthru_and_the_source_layout() -> None:
+def test_a_lossless_surround_track_made_stereo_is_a_warning_with_its_fixes() -> None:
     s = sc.base()
     stream = s.source.audio[0]
     stream.codec, stream.display_codec, stream.lossless = "truehd", "TrueHD", True
     [issue] = [i for i in sc.check(s) if i.code == "audio.lossless_downmix"]
+    assert issue.severity is Severity.WARNING
     assert issue.message == (
-        "The source of audio track 1 is lossless TrueHD 5.1; the track is written as lossy "
-        "AAC Stereo."
+        "Audio track 1: lossless 5.1 (TrueHD) is downmixed to AAC Stereo at 160 kb/s."
     )
     assert [f.label for f in issue.fixes] == ["Pass TrueHD through", "Keep the source layout"]
     assert [op for f in issue.fixes for op in f.patch] == [
         ReplaceOp(path="/audio/0/action", value="passthru"),
         ReplaceOp(path="/audio/0/mixdown", value=None),
     ]
+
+
+@pytest.mark.parametrize(
+    ("codec", "label"), [("dts", "DTS-HD MA"), ("flac", "FLAC"), ("pcm_s24le", "PCM")]
+)
+def test_every_lossless_codec_made_stereo_is_a_warning(codec: str, label: str) -> None:
+    s = sc.base()
+    stream = s.source.audio[0]
+    stream.codec, stream.display_codec, stream.lossless = codec, label, True
+    [issue] = [i for i in s.validate() if i.code == "audio.lossless_downmix"]
+    assert issue.severity is Severity.WARNING
+    assert f"lossless 5.1 ({label})" in issue.message
+
+
+def test_a_lossless_surround_track_made_mono_is_a_warning() -> None:
+    s = sc.base()
+    stream = s.source.audio[0]
+    stream.codec, stream.display_codec, stream.lossless = "truehd", "TrueHD", True
+    s.job.audio[0].mixdown = "mono"
+    s.job.audio[0].bitrate = 96
+    [issue] = [i for i in s.validate() if i.code == "audio.lossless_downmix"]
+    assert issue.severity is Severity.WARNING
+    assert issue.message.endswith("is downmixed to AAC Mono at 96 kb/s.")
+
+
+def test_a_lossless_7_1_track_made_5_1_stays_a_note() -> None:
+    s = sc.base()
+    stream = s.source.audio[0]
+    stream.codec, stream.display_codec, stream.lossless = "truehd", "TrueHD", True
+    stream.channels, stream.channel_layout = 8, "7.1"
+    s.job.audio[0].mixdown = "5.1"
+    s.job.audio[0].bitrate = 384
+    [issue] = [i for i in sc.check(s) if i.code == "audio.lossless_downmix"]
+    assert issue.severity is Severity.INFO
+    assert issue.message == (
+        "Audio track 1: lossless 7.1 (TrueHD) is downmixed to AAC 5.1 at 384 kb/s."
+    )
+
+
+def test_a_lossless_stereo_track_made_mono_stays_a_note() -> None:
+    s = sc.base()
+    stream = s.source.audio[0]
+    stream.codec, stream.display_codec, stream.lossless = "flac", "FLAC", True
+    stream.channels, stream.channel_layout = 2, "stereo"
+    s.job.audio[0].mixdown = "mono"
+    s.job.audio[0].bitrate = 96
+    [issue] = [i for i in s.validate() if i.code == "audio.lossless_downmix"]
+    assert issue.severity is Severity.INFO
+
+
+def test_a_lossless_downmix_at_a_vbr_quality_names_no_bitrate() -> None:
+    s = sc.base()
+    stream = s.source.audio[0]
+    stream.codec, stream.display_codec, stream.lossless = "truehd", "TrueHD", True
+    s.job.audio[0].encoder = "libopus"
+    s.job.audio[0].bitrate = None
+    [issue] = [i for i in s.validate() if i.code == "audio.lossless_downmix"]
+    assert issue.message == "Audio track 1: lossless 5.1 (TrueHD) is downmixed to Opus Stereo."
 
 
 def test_a_lossless_track_kept_at_its_layout_has_no_note() -> None:

@@ -99,21 +99,17 @@ describe('a group in the editor against a real server', () => {
     expect(documentOf()).toEqual({ template: templateOfPreset(preset), overrides: {} })
     expect(editor.target?.sourceId).toBe(episode(1))
     let resolution = await editor.resolveNow()
-    expect(marks(resolution)).toEqual([
-      'E01 ok',
-      'E02 ok',
-      'E03 ok',
-      'E04 ok',
-      'E05 warning',
-      'E06 ok',
-      'E07 ok',
-      'E08 ok',
-      'E09 ok',
-      'E10 ok',
-      // The fixture's E11 has no dub: a near member too.
-      'E11 warning',
-      'E12 ok',
+    // The preset mixes the lossless 5.1 tracks down to AAC stereo: a warning in every file.
+    expect(marks(resolution)).toEqual(
+      Array.from({ length: 12 }, (_, n) => `E${String(n + 1).padStart(2, '0')} warning`),
+    )
+    const warnings = rowOf(resolution, 1).issues?.filter((found) => found.severity === 'warning')
+    expect(warnings?.map((found) => found.code)).toEqual([
+      'audio.lossless_downmix',
+      'audio.lossless_downmix',
     ])
+    // The fixture's E11 has no dub: a near member too.
+    expect(rowOf(resolution, 11).issues?.map((found) => found.code)).toContain('batch.near_match')
     expect(rowOf(resolution, 5).issues?.map((found) => found.code)).toContain('batch.near_match')
     const steps = [documentOf()]
 

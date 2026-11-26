@@ -446,7 +446,9 @@ functions in a registry, grouped by area.
 - [x] Output truth ([0109](../decisions/0109-stale-track-names-and-lossless-downmix.md)): a
       re-encoded track whose name names a codec or layout that the written track does not
       have (`metadata.name_stale`, warning, with a rename fix), and a lossless source track
-      written by a lossy encoder with fewer channels (`audio.lossless_downmix`, info).
+      written by a lossy encoder with fewer channels (`audio.lossless_downmix`: a warning for
+      a 5.1 or 7.1 track made stereo or mono, else info,
+      [0118](../decisions/0118-a-lossless-surround-track-made-stereo-is-a-warning.md)).
 - [ ] NVENC levels ([0102](../decisions/0102-nvenc-on-linux.md)): an H.264 or H.265 NVENC
       level too small for the output (`encoder.level_too_low`), and in bitrate mode a bitrate
       above what NVENC takes at the level (`encoder.level_bitrate_too_high`, measured table).

@@ -168,7 +168,7 @@ def cases(h: Any) -> list[Any]:
         ),
         case(
             "lossless_source_mixed_down_to_lossy", "audio.lossless_downmix", "audio[0].mixdown",
-            h.INFO,
+            h.WARN,
             lossless_source, h.both(lossless_source, h.audio(0, mixdown=None)),
         ),
         case(

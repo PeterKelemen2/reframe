@@ -310,10 +310,15 @@ def samplerates(ctx: JobContext) -> Iterator[ValidationIssue]:
         )
 
 
+_SURROUND = 6
+"""The fewest channels of a surround layout (5.1)."""
+
+
 @job_rule("audio", "audio.lossless_downmix")
 def lossless_downmixes(ctx: JobContext) -> Iterator[ValidationIssue]:
     """A lossless source track written by a lossy encoder with fewer channels: two losses that
-    no single field shows. Info: a preset may want exactly that."""
+    no single field shows. A surround track made stereo or mono is a warning, any other
+    downmix a note: a preset may want exactly that."""
     defs = ctx.definitions
     for index, track, stream, planned in _encoded_tracks(ctx):
         encoder = planned.encoder
@@ -330,10 +335,12 @@ def lossless_downmixes(ctx: JobContext) -> Iterator[ValidationIssue]:
         if written_channels(defs, kept) >= planned.source_channels:
             fixes.append(_mixdown_fix(ctx, index, None))
         source = audio_channels_label(stream.channels, stream.channel_layout)
-        yield info(
+        rate = f" at {planned.bitrate} kb/s" if planned.bitrate is not None else ""
+        severity = warning if planned.source_channels >= _SURROUND and channels <= 2 else info
+        yield severity(
             "audio.lossless_downmix",
             f"audio[{index}].mixdown",
-            f"The source of audio track {index + 1} is lossless {codec} {source}; the track is "
-            f"written as lossy {encoder.label} {written_layout(defs, planned)}.",
+            f"Audio track {index + 1}: lossless {source} ({codec}) is downmixed to "
+            f"{encoder.label} {written_layout(defs, planned)}{rate}.",
             *fixes,
         )

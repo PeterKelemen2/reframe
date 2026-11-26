@@ -183,7 +183,9 @@ async def test_the_default_preset_and_an_unknown_preset(
         "Output name",
     ]
     (row,) = default.rows
-    assert row.status == "ok"
+    # The TrueHD and DTS-HD MA 5.1 tracks are mixed down to AAC stereo.
+    assert row.status == "warning"
+    assert {i.code for i in row.issues if i.severity == "warning"} == {"audio.lossless_downmix"}
     assert row.job is not None
     assert row.job.preset_id == "h265-mkv-1080p"
     assert [m.streams for m in row.matches] == [[1, 2], [3, 4]]
