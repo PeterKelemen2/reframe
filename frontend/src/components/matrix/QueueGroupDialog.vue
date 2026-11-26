@@ -102,12 +102,12 @@ const canQueue = computed(() => question.value !== null && question.value.valid 
           <li v-for="line in question.shared" :key="line.message">
             <TriangleAlert :size="16" aria-hidden="true" />
             <span
-              ><span class="rf-sr-only">{{ warningLabel }}: </span>{{ line.message }}
-              <span
-                v-if="line.without.length > 0"
-                class="queue-group-dialog__without"
-                data-role="without"
-                >{{ withoutText(line.without) }}</span
+              ><span class="rf-sr-only">{{ warningLabel }}: </span>{{ line.message
+              }}<template v-if="line.without.length > 0"
+                >{{ ' '
+                }}<span class="queue-group-dialog__without" data-role="without">{{
+                  withoutText(line.without)
+                }}</span></template
               ></span
             >
           </li>
