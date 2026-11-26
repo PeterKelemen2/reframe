@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Button from 'primevue/button'
 import Message from 'primevue/message'
 import { computed, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -13,10 +14,12 @@ import { useRenderedTags } from '@/components/tags/useRenderedTags'
 import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
+import { useUiStore } from '@/stores/ui'
 import { useValidationStore } from '@/stores/validation'
 
 const { t } = useI18n()
 const editor = useEditorStore()
+const ui = useUiStore()
 const system = useSystemStore()
 const validation = useValidationStore()
 const { tags: rendered, failure, pending } = useRenderedTags()
@@ -83,7 +86,17 @@ function sourceText(name: TagName): string {
     <Section v-else :title="t('tags.title')">
       <p class="tags-tab__intro">{{ t('tags.intro') }}</p>
       <Message v-if="passthru" severity="info" data-note="passthru">
-        {{ t('tags.passthru') }}
+        <span class="tags-tab__passthru">
+          {{ t('tags.passthru') }}
+          <Button
+            :label="t('tags.passthruSetting')"
+            size="small"
+            severity="secondary"
+            outlined
+            data-action="passthru-setting"
+            @click="ui.reveal('output.passthru_metadata')"
+          />
+        </span>
       </Message>
       <p v-if="failure !== null" class="tags-tab__failure" role="alert" data-state="failed">
         {{ t('tags.failed', { reason: failure }) }}
@@ -140,6 +153,13 @@ function sourceText(name: TagName): string {
 .tags-tab__intro {
   margin: 0;
   color: var(--rf-color-text-muted);
+}
+
+.tags-tab__passthru {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rf-space-2) var(--rf-space-3);
 }
 
 .tags-tab__failure {

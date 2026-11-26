@@ -9,6 +9,7 @@ import TagsTab from '@/components/editor/tabs/TagsTab.vue'
 import { issue, sampleDraft, sampleJob, samplePreset } from '@/editor/testing/samples'
 import { useEditorStore } from '@/stores/editor'
 import { type NamingVariable, useSystemStore } from '@/stores/system'
+import { useUiStore } from '@/stores/ui'
 import { useValidationStore } from '@/stores/validation'
 
 import { renderedFor } from './testing'
@@ -115,6 +116,14 @@ it('says that the source values are copied first while passthru is on', async ()
   editor.set('/output/passthru_metadata', false)
   await flushPromises()
   expect(wrapper.find('[data-note="passthru"]').exists()).toBe(false)
+})
+
+it('goes to the passthru setting on the Summary tab from its note', async () => {
+  const { wrapper } = await mountTab()
+  await wrapper.find('[data-action="passthru-setting"]').trigger('click')
+  const ui = useUiStore()
+  expect(ui.activeTab).toBe('summary')
+  expect(ui.revealed?.path).toBe('output.passthru_metadata')
 })
 
 it('shows a template error at its field, once, with its fix', async () => {
