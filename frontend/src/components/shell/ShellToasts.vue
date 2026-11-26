@@ -6,15 +6,21 @@ import Toast, { type ToastMessageOptions } from 'primevue/toast'
 import { useToast } from 'primevue/usetoast'
 import { type Component, computed, nextTick, onMounted, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useQueueStart } from '@/composables/useQueueStart'
-import { type Toast as StoreToast, type ToastSeverity, useToastStore } from '@/stores/toasts'
+import {
+  type Toast as StoreToast,
+  type ToastAction,
+  type ToastSeverity,
+  useToastStore,
+} from '@/stores/toasts'
 
 import { STATUS_BAR_HEIGHT } from './StatusBar.vue'
 
 const { t } = useI18n()
 const router = useRouter()
+const route = useRoute()
 const toasts = useToastStore()
 const toast = useToast()
 const { canStart, start } = useQueueStart()
@@ -99,6 +105,13 @@ function itemOf(message: ToastMessageOptions): StoreToast | undefined {
   return toasts.items.find((item) => item.id === id)
 }
 
+/** The toast's actions that would do something now: Open queue is no use on the Queue view. */
+function actionsOf(message: ToastMessageOptions): ToastAction[] {
+  return (itemOf(message)?.actions ?? []).filter((action) =>
+    action === 'start' ? canStart.value : route.name !== 'queue',
+  )
+}
+
 function iconOf(message: ToastMessageOptions): Component {
   return ICONS[(message.severity ?? 'info') as ToastSeverity]
 }
@@ -136,9 +149,9 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
         <div v-if="itemOf(message)?.path" class="shell-toasts__path" dir="ltr">
           {{ itemOf(message)?.path }}
         </div>
-        <div v-if="itemOf(message)?.actions?.length" class="shell-toasts__actions">
+        <div v-if="actionsOf(message).length > 0" class="shell-toasts__actions">
           <Button
-            v-if="itemOf(message)?.actions?.includes('start') && canStart"
+            v-if="actionsOf(message).includes('start')"
             size="small"
             severity="secondary"
             outlined
@@ -151,7 +164,7 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
             </template>
           </Button>
           <Button
-            v-if="itemOf(message)?.actions?.includes('openQueue')"
+            v-if="actionsOf(message).includes('openQueue')"
             size="small"
             severity="secondary"
             outlined

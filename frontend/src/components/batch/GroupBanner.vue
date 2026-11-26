@@ -185,30 +185,34 @@ watch(mode, async () => {
         }}
       </p>
       <div class="group-banner__controls">
-        <span :id="`${id}-shown`" class="group-banner__label">{{ t('group.banner.shown') }}</span>
-        <Select
-          class="group-banner__switcher"
-          :model-value="groupTarget.sourceId"
-          :options="fileOptions"
-          option-label="label"
-          option-value="value"
-          :ariaLabelledby="`${id}-shown`"
-          size="small"
-          data-field="shown"
-          @update:model-value="showFile"
-        />
-        <span :id="`${id}-scope`" class="group-banner__label">{{ t('group.banner.scope') }}</span>
-        <SelectButton
-          :model-value="scopeShown"
-          :options="scopeOptions"
-          option-label="label"
-          option-value="value"
-          :allow-empty="false"
-          :ariaLabelledby="`${id}-scope`"
-          size="small"
-          data-field="scope"
-          @update:model-value="setScope"
-        />
+        <span class="group-banner__field">
+          <span :id="`${id}-shown`" class="group-banner__label">{{ t('group.banner.shown') }}</span>
+          <Select
+            class="group-banner__switcher"
+            :model-value="groupTarget.sourceId"
+            :options="fileOptions"
+            option-label="label"
+            option-value="value"
+            :ariaLabelledby="`${id}-shown`"
+            size="small"
+            data-field="shown"
+            @update:model-value="showFile"
+          />
+        </span>
+        <span class="group-banner__field">
+          <span :id="`${id}-scope`" class="group-banner__label">{{ t('group.banner.scope') }}</span>
+          <SelectButton
+            :model-value="scopeShown"
+            :options="scopeOptions"
+            option-label="label"
+            option-value="value"
+            :allow-empty="false"
+            :ariaLabelledby="`${id}-scope`"
+            size="small"
+            data-field="scope"
+            @update:model-value="setScope"
+          />
+        </span>
       </div>
       <div v-if="editor.matrixError !== null" class="group-banner__error" data-state="matrix-error">
         <span role="alert">{{
@@ -383,6 +387,10 @@ watch(mode, async () => {
   gap: var(--rf-space-2);
 }
 
+.group-banner__controls {
+  column-gap: var(--rf-space-4);
+}
+
 .group-banner__actions {
   margin-inline-start: auto;
 }
@@ -402,6 +410,13 @@ watch(mode, async () => {
   align-items: center;
   gap: var(--rf-space-2);
   color: var(--p-status-error-color);
+}
+
+/* A label wraps with its control, never to the end of the line above it. */
+.group-banner__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rf-space-2);
 }
 
 .group-banner__label {

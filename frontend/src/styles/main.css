@@ -171,10 +171,17 @@ details[open] > summary::before {
 
 /* The option or menu item under the keyboard or the pointer: its tint alone is 1.1:1 on the list. */
 .p-select-option.p-focus,
-.p-listbox-option.p-focus,
-.p-menu-item.p-focus > .p-menu-item-content,
-.p-contextmenu-item.p-focus > .p-contextmenu-item-content {
+.p-listbox-option.p-focus {
   box-shadow: inset 0 0 0 2px var(--p-primary-color);
+}
+
+/* A menu's list keeps the focus and points at the item: the ring goes on the item itself, over
+   its content's tint, so it is the item that changes. */
+.p-menu-item.p-focus,
+.p-contextmenu-item.p-focus {
+  border-radius: var(--p-menu-item-border-radius);
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: -2px;
 }
 
 /* PrimeVue's scroller takes the focus from Tab and removes its outline. */

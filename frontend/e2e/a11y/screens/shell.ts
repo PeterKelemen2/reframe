@@ -129,6 +129,22 @@ export const screens: Screen[] = [
     },
   },
   {
+    // The add's menu, opened from the keyboard: the focus is on its list.
+    id: 'add-menu',
+    area: 'shell',
+    region: '.status-bar__menu',
+    async setup(page) {
+      await openSeason(page)
+      // The pointer, left on a language by the folder dialog, would keep its tooltip showing.
+      await page.mouse.move(0, 0)
+      const more = page.getByRole('button', { name: 'More ways to add to the queue' })
+      await expect(more).toBeEnabled()
+      await more.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.status-bar__menu [role="menu"]')).toBeFocused()
+    },
+  },
+  {
     id: 'job-log',
     area: 'shell',
     region: '[data-component="job-log"]',

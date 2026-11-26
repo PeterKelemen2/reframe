@@ -165,6 +165,14 @@ describe('the toast of an add', () => {
     expect(shown()).toEqual([])
   })
 
+  it('has no Open queue on the Queue view, and no actions when none is left', async () => {
+    const { router } = await pushQueued()
+    await router.push({ name: 'queue' })
+    await flushPromises()
+    expect(action('openQueue')).toBeNull()
+    expect(document.querySelector('.shell-toasts__actions')).toBeNull()
+  })
+
   it('opens the Queue view with Open queue and closes', async () => {
     const { router } = await pushQueued()
     action('openQueue')?.click()
