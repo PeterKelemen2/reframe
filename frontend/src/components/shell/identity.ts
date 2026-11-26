@@ -34,6 +34,26 @@ export function jobIdentity(parts: JobIdentityParts): string {
     .join(' · ')
 }
 
+/** A parsed part with spaces between its words: `Anime.Show` reads `Anime Show`. */
+function spaced(part: string | null | undefined, separator: string | null | undefined): string {
+  const text = part?.trim() ?? ''
+  if (!separator || separator === ' ') return text
+  return text.split(separator).join(' ').replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * `Anime Show · S01E01 · Pilot`: the show, the episode code and the episode title of a parsed
+ * episode name; `null` when the name has no show or no episode.
+ */
+export function episodeIdentity(fields: Schemas['ParsedName'] | null | undefined): string | null {
+  const show = spaced(fields?.name, fields?.separator)
+  const code = episodeCode(fields?.season, fields?.episode)
+  if (show === '' || code === null) return null
+  return [show, code, spaced(fields?.sub_title, fields?.separator)]
+    .filter((part) => part !== '')
+    .join(' · ')
+}
+
 /** A file name without its extension. */
 function stem(path: string): string {
   const name = fileName(path)
@@ -51,14 +71,8 @@ export function identityParts(
   path: string,
   container: string | null | undefined,
 ): JobIdentityParts {
-  const parsed = fields?.name?.trim() || fields?.main_title?.trim() || ''
-  const separator = fields?.separator
-  const title =
-    parsed === ''
-      ? stem(path)
-      : separator && separator !== ' '
-        ? parsed.split(separator).join(' ').replace(/\s+/g, ' ').trim()
-        : parsed
+  const parsed = spaced(fields?.name?.trim() || fields?.main_title, fields?.separator)
+  const title = parsed === '' ? stem(path) : parsed
   return {
     title,
     season: fields?.season,

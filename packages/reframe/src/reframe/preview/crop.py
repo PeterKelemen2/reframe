@@ -14,11 +14,20 @@ from reframe.command.video import format_number
 from reframe.dimensions import crop_agreement, detect_crop_consensus
 from reframe.mediatask import MediaTaskContext, TaskFailed, require_source, require_tool
 from reframe.models import CropRect
+from reframe.models.media import MediaSource
 from reframe.models.preview import CropDetection, CropSample
+from reframe.models.tools import ToolInfo
 from reframe.preview.common import displayed_size, failure_text, sample_times
 from reframe.tools import CancelToken, run
 
-__all__ = ["CROPDETECT", "RUN_TIMEOUT", "CropTask", "detect_crop", "parse_cropdetect"]
+__all__ = [
+    "CROPDETECT",
+    "CROP_CACHE_SIZE",
+    "RUN_TIMEOUT",
+    "CropTask",
+    "detect_crop",
+    "parse_cropdetect",
+]
 
 
 class CropTask(Protocol):
@@ -42,6 +51,8 @@ CROPDETECT = "cropdetect=limit=0.094118:round=2:skip=0"
 #: Seconds one sample may take.
 RUN_TIMEOUT = 300.0
 _STDERR_LIMIT = 1024 * 1024
+#: Detections kept in ``MediaTaskContext.crops``.
+CROP_CACHE_SIZE = 256
 _LINE = re.compile(r"\[Parsed_cropdetect_\d+ @ [^\]]*\].*?\bcrop=(-?\d+):(-?\d+):(-?\d+):(-?\d+)")
 
 
@@ -69,17 +80,38 @@ async def detect_crop(
     tctx: CropTask, ctx: MediaTaskContext, path: Path, *, count: int | None
 ) -> CropDetection:
     """Detect the crop of ``path`` from its sample frames; expected failures raise
-    :class:`TaskFailed`."""
+    :class:`TaskFailed`. A file measured before with the same sample count and fingerprint
+    gives its kept detection."""
     ffmpeg = await require_tool(ctx, "ffmpeg")
     assert ffmpeg.path is not None
     source = await require_source(ctx, path, cancel=tctx.cancel)
     if not source.video:
         raise TaskFailed(f"{path.name} has no video stream.")
-    video = source.video[0]
     settings = ctx.settings()
-    times = sample_times(
-        source, video, count=settings.preview.sample_frames if count is None else count
-    )
+    wanted = settings.preview.sample_frames if count is None else count
+    fingerprint = source.ref.fingerprint
+    key = None if fingerprint is None else f"{path}\0{fingerprint.model_dump_json()}\0{wanted}"
+    if key is not None and (kept := ctx.crops.get(key)) is not None:
+        return kept
+    detection = await _measure(tctx, ctx, ffmpeg, source, path, wanted)
+    if key is not None:
+        ctx.crops[key] = detection
+        while len(ctx.crops) > CROP_CACHE_SIZE:
+            del ctx.crops[next(iter(ctx.crops))]
+    return detection
+
+
+async def _measure(
+    tctx: CropTask,
+    ctx: MediaTaskContext,
+    ffmpeg: ToolInfo,
+    source: MediaSource,
+    path: Path,
+    count: int,
+) -> CropDetection:
+    assert ffmpeg.path is not None
+    video = source.video[0]
+    times = sample_times(source, video, count=count)
     width, height = displayed_size(video)
     samples: list[CropSample] = []
     notes: list[str] = []

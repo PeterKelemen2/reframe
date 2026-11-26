@@ -393,7 +393,9 @@ Each output track row has:
 
 A lossless source track that is written by a lossy encoder with fewer channels gets a note
 (`audio.lossless_downmix`), with fixes to pass it through or keep the source layout
-([0109](../decisions/0109-stale-track-names-and-lossless-downmix.md)).
+([0109](../decisions/0109-stale-track-names-and-lossless-downmix.md)). A 5.1 or 7.1 track made
+stereo or mono gets a warning instead
+([0118](../decisions/0118-a-lossless-surround-track-made-stereo-is-a-warning.md)).
 
 Rows can be reordered by dragging. Buttons: **Add track** (its menu ends with every source
 track not added yet), **Reload from preset rules**.

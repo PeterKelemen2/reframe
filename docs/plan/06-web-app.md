@@ -552,6 +552,9 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] Desktop: native dialogs and drag-and-drop through `Platform`
       ([decision 0069](../decisions/0069-m5-desktop-shell.md), "Task C").
 - [x] Probe progress, warnings, batch groups (collapsible), near-match markers.
+- [x] The first newly opened file is shown; the workspace title is its parsed episode (`Anime
+      Show · S01E01 · Pilot`, the file name as the tooltip), else its file name
+      ([0119](../decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md)).
 
 ### F-6 Summary tab
 - [x] The cards from [03 §Summary](03-features.md#summary). Chips and issues link to fields
@@ -565,7 +568,9 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       ([decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task D").
 
 ### F-7 Dimensions tab, preview panel, crop magnifier
-- [x] Pipeline header from `jobs/geometry`.
+- [x] Pipeline header from `jobs/geometry`. In a group in a detected crop mode, the shown file's
+      detection, and the group's other files measured in the background one at a time
+      ([0119](../decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md)).
 - [x] `FrameViewer`: fit/100 %/200 %, frame strip, timestamp seek, crop overlay in every crop
       mode, with drag handles in Manual.
 - [x] `CropMagnifier`: canvas-based. It loads the full-resolution PNG and draws 4 edge strips at

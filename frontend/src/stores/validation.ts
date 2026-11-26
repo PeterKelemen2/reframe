@@ -14,9 +14,16 @@ export const useValidationStore = defineStore('validation', () => {
   const reported = shallowRef<ValidationIssue[]>([])
   /** What finds issues in data the server's job does not hold, by name. */
   const local = shallowRef<Record<string, () => ValidationIssue[]>>({})
+  /** What finds the server's issues that such data answers, by name. */
+  const answered = shallowRef<Record<string, (issue: ValidationIssue) => boolean>>({})
   /** Every issue of the open job; setting it replaces the server's issues only. */
   const issues = computed<ValidationIssue[]>({
-    get: () => [...reported.value, ...Object.values(local.value).flatMap((find) => find())],
+    get: () => [
+      ...reported.value.filter((issue) =>
+        Object.values(answered.value).every((hides) => !hides(issue)),
+      ),
+      ...Object.values(local.value).flatMap((find) => find()),
+    ],
     set: (value) => {
       reported.value = value
     },
@@ -59,6 +66,11 @@ export const useValidationStore = defineStore('validation', () => {
     local.value = { ...local.value, [name]: find }
   }
 
+  /** Leaves out the server's issues that `hides` picks (reactive), in place of those of `name`. */
+  function hideReported(name: string, hides: (issue: ValidationIssue) => boolean): void {
+    answered.value = { ...answered.value, [name]: hides }
+  }
+
   /**
    * Validates the open job again although it did not change: something the job's issues depend
    * on changed on the server.
@@ -86,6 +98,7 @@ export const useValidationStore = defineStore('validation', () => {
     hasErrors,
     issuesFor,
     addLocal,
+    hideReported,
     revalidate,
     flush,
   }

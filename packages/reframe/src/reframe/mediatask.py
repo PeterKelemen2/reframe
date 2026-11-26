@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from reframe.definitions import Definitions
 from reframe.models.capabilities import CapabilitySnapshot
 from reframe.models.media import MediaSource
+from reframe.models.preview import CropDetection
 from reframe.models.settings import AppSettings
 from reframe.models.tools import ToolInfo, ToolName, ToolSet
 from reframe.tasks import TaskFailed
@@ -99,6 +100,9 @@ class MediaTaskContext:
     cache_dir: Path
     """Root of the cache for frames and preview clips."""
     definitions: Callable[[], Definitions]
+    crops: dict[str, CropDetection] = field(default_factory=dict)
+    """Crop detections by file, fingerprint and sample count: the preview and a batch measure
+    a file once."""
 
 
 def sample_timestamps(duration: float | None, count: int) -> list[float]:

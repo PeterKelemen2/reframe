@@ -40,7 +40,6 @@ from reframe.models.job import JobSettings
 from reframe.models.media import MediaSource
 from reframe.models.naming import NameResult, NamingOptions
 from reframe.models.preset import Preset
-from reframe.models.preview import CropDetection
 from reframe.models.settings import AppSettings
 from reframe.models.template import JobTemplate
 from reframe.preview.crop import detect_crop
@@ -53,10 +52,6 @@ __all__ = ["PROBE_CONCURRENCY", "BatchService", "CropProgress"]
 #: :meth:`BatchService.resolve` (each probe is one ffprobe; the probe cache makes a second
 #: one cheap).
 PROBE_CONCURRENCY = 4
-#: Crop detections kept by :class:`BatchService`, so that a group queued again does not
-#: measure its files again.
-CROP_CACHE_SIZE = 256
-
 type CropProgress = Callable[[Path, int, int], None]
 """Called before a file's crop is detected: the file, its number and the number of files."""
 
@@ -181,24 +176,15 @@ class _CropRun:
     def __init__(
         self,
         media: MediaTaskContext,
-        cache: dict[str, CropDetection],
         *,
         files: int,
         cancel: CancelToken | None,
         progress: CropProgress | None,
     ) -> None:
         self._media = media
-        self._cache = cache
         self._files = files
         self._cancel = cancel if cancel is not None else CancelToken()
         self._progress = progress
-
-    def _key(self, source: MediaSource) -> str | None:
-        fingerprint = source.ref.fingerprint
-        if fingerprint is None:
-            return None
-        count = self._media.settings().preview.sample_frames
-        return f"{source.ref.path}\0{fingerprint.model_dump_json()}\0{count}"
 
     async def apply(
         self, job: JobSettings, source: MediaSource, number: int
@@ -211,24 +197,17 @@ class _CropRun:
         mode = job.dimensions.crop.mode
         if self._progress is not None:
             self._progress(source.ref.path, number, self._files)
-        key = self._key(source)
-        detection = self._cache.get(key) if key is not None else None
-        if detection is None:
-            try:
-                detection = await detect_crop(
-                    _CropTask(self._cancel), self._media, source.ref.path, count=None
-                )
-            except TaskFailed as failure:
-                if self._cancel.cancelled:  # a cancelled probe or run fails the task
-                    raise asyncio.CancelledError from None
-                reason = str(failure)
-                crop = job.dimensions.crop.model_copy(update={"detection_error": reason})
-                job.dimensions.crop = crop
-                return [], [_crop_failed(reason)]
-            if key is not None:
-                self._cache[key] = detection
-                while len(self._cache) > CROP_CACHE_SIZE:
-                    del self._cache[next(iter(self._cache))]
+        try:
+            detection = await detect_crop(
+                _CropTask(self._cancel), self._media, source.ref.path, count=None
+            )
+        except TaskFailed as failure:
+            if self._cancel.cancelled:  # a cancelled probe or run fails the task
+                raise asyncio.CancelledError from None
+            reason = str(failure)
+            crop = job.dimensions.crop.model_copy(update={"detection_error": reason})
+            job.dimensions.crop = crop
+            return [], [_crop_failed(reason)]
         rect = detection.auto if mode == "auto" else detection.conservative
         job.dimensions.crop = job.dimensions.crop.model_copy(update={"rect": rect})
         name = "automatic" if mode == "auto" else "conservative"
@@ -267,7 +246,6 @@ class BatchService:
         self._presets = presets
         self._jobs = cast(_Jobs, jobs)
         self._settings = settings
-        self._crops: dict[str, CropDetection] = {}
 
     def _crop_run(
         self,
@@ -281,7 +259,7 @@ class BatchService:
         media: MediaTaskContext | None = getattr(self._sources, "media", None)
         if media is None:
             raise RuntimeError("crop detection needs the sources' media context (the facade's)")
-        return _CropRun(media, self._crops, files=files, cancel=cancel, progress=progress)
+        return _CropRun(media, files=files, cancel=cancel, progress=progress)
 
     async def _probe_all(
         self, sources: Sequence[str | os.PathLike[str] | MediaSource]

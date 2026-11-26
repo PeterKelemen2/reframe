@@ -446,7 +446,9 @@ functions in a registry, grouped by area.
 - [x] Output truth ([0109](../decisions/0109-stale-track-names-and-lossless-downmix.md)): a
       re-encoded track whose name names a codec or layout that the written track does not
       have (`metadata.name_stale`, warning, with a rename fix), and a lossless source track
-      written by a lossy encoder with fewer channels (`audio.lossless_downmix`, info).
+      written by a lossy encoder with fewer channels (`audio.lossless_downmix`: a warning for
+      a 5.1 or 7.1 track made stereo or mono, else info,
+      [0118](../decisions/0118-a-lossless-surround-track-made-stereo-is-a-warning.md)).
 - [ ] NVENC levels ([0102](../decisions/0102-nvenc-on-linux.md)): an H.264 or H.265 NVENC
       level too small for the output (`encoder.level_too_low`), and in bitrate mode a bitrate
       above what NVENC takes at the level (`encoder.level_bitrate_too_high`, measured table).
@@ -483,7 +485,9 @@ concurrency limit per kind.
       filter graph applied. Cache key: source fingerprint + timestamp + settings hash. LRU with
       a size limit.
 - [ ] **Crop detection**: `cropdetect` on each sample (round=2, a limit that suits HDR/PQ
-      black levels). Results per frame → `detect_crop_consensus` (`C-5`).
+      black levels). Results per frame → `detect_crop_consensus` (`C-5`). One cache of
+      detections (path, fingerprint, sample count) for the preview and the batch
+      ([0119](../decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md)).
 - [ ] **Preview clip**: encode N seconds from timestamp T with the full plan (as an mkv/mp4 in
       the cache).
 - [ ] **Bitrate scan**: packet sizes for one stream (`-show_entries packet=size`) → average

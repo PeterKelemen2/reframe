@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { problem, settle } from '@/api/testing/fakes'
-import type { AppSettings, JobSettings, JobTemplate, MediaSource } from '@/api/types'
+import type {
+  AppSettings,
+  JobSettings,
+  JobTemplate,
+  MediaSource,
+  ValidationIssue,
+} from '@/api/types'
 import {
   edgesText,
   geometryOf,
@@ -198,6 +204,109 @@ describe('crop detection of the shown file', () => {
     expect(setup.crop.rect).toEqual({ top: 22, bottom: 24, left: 0, right: 0 })
     expect(amend).not.toHaveBeenCalled()
     expect(setup.editor.get('/dimensions/crop/rect')).toBeNull()
+  })
+})
+
+const LETTERBOX_RECT = { top: 22, bottom: 24, left: 0, right: 0 }
+
+/** Edits a group of `members` in automatic crop, the first one shown. */
+function editGroup(setup: Awaited<ReturnType<typeof opened>>, members: string[]): void {
+  Object.defineProperty(setup.editor, 'members', { get: () => members, configurable: true })
+  setup.editor.target = {
+    kind: 'group',
+    groupId: 'g1',
+    sourceId: members[0]!,
+    job: jobIn({ mode: 'auto', rect: null }),
+    template: {} as JobTemplate,
+    presetId: null,
+    overrides: {},
+    scope: 'group',
+  }
+}
+
+function geometryJobs(setup: { server: { requests: { path: string; body: unknown }[] } }) {
+  return setup.server.requests
+    .filter((request) => request.path === '/api/jobs/geometry')
+    .map((request) => (request.body as { job: JobSettings }).job)
+}
+
+describe("a group's files", () => {
+  it("shows the shown file's crop in the picture, and keeps it out of the template", async () => {
+    const setup = await opened({ job: jobIn({ mode: 'none', rect: null }) })
+    setup.detections[0]!.resolve()
+    await settle()
+    editGroup(setup, ['episode'])
+    await settle()
+    expect(setup.crop.shownJob?.dimensions?.crop?.rect).toBeNull()
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    await vi.waitFor(() =>
+      expect(geometryJobs(setup).at(-1)?.dimensions?.crop?.rect).toEqual(LETTERBOX_RECT),
+    )
+    expect(setup.crop.shownJob?.dimensions?.crop).toEqual({ mode: 'auto', rect: LETTERBOX_RECT })
+    expect(setup.editor.get('/dimensions/crop/rect')).toBeNull()
+  })
+
+  it("leaves out the server's note that the shown file was not measured once it is", async () => {
+    const setup = await opened({ job: jobIn({ mode: 'none', rect: null }) })
+    setup.detections[0]!.resolve()
+    await settle()
+    const validation = useValidationStore()
+    const note: ValidationIssue = {
+      severity: 'info',
+      code: 'dimensions.crop_not_detected',
+      path: 'dimensions.crop',
+      message: 'Crop detection did not run for this job.',
+      fixes: [],
+    }
+    editGroup(setup, ['episode'])
+    await settle()
+    validation.issues = [note]
+    expect(validation.issues).toEqual([note])
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    expect(validation.issues).toEqual([])
+  })
+
+  it('measures the other files one at a time after the shown one', async () => {
+    const setup = await opened({ job: jobIn({ mode: 'none', rect: null }) })
+    setup.detections[0]!.resolve()
+    await settle()
+    editGroup(setup, ['e1', 'e2', 'e3'])
+    await settle()
+    const bodies = () =>
+      detectRequests(setup)
+        .slice(1)
+        .map((request) => request.body)
+    expect(bodies()).toEqual([{ source_id: 'e1' }])
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    expect(bodies()).toEqual([{ source_id: 'e1' }, { source_id: 'e2' }])
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    expect(bodies()).toEqual([{ source_id: 'e1' }, { source_id: 'e2' }, { source_id: 'e3' }])
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    expect(detectRequests(setup)).toHaveLength(4)
+
+    // A file shown later has its crop at once.
+    setup.editor.target = { ...setup.editor.target!, sourceId: 'e3' } as never
+    await settle()
+    expect(detectRequests(setup)).toHaveLength(4)
+    expect(setup.crop.shownJob?.dimensions?.crop?.rect).toEqual(LETTERBOX_RECT)
+  })
+
+  it('measures nothing more in a group that does not detect its crop', async () => {
+    const setup = await opened({ job: jobIn({ mode: 'none', rect: null }) })
+    setup.detections[0]!.resolve()
+    await settle()
+    editGroup(setup, ['letterbox', 'e2'])
+    setup.editor.target = {
+      ...setup.editor.target!,
+      job: jobIn({ mode: 'none', rect: null }),
+    } as never
+    await settle()
+    expect(detectRequests(setup)).toHaveLength(1)
   })
 })
 

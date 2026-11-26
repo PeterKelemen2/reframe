@@ -175,8 +175,8 @@ export const useSourcesStore = defineStore('sources', () => {
 
   /**
    * Probes the paths (files or folders; a task), adds the new sources, and selects the first
-   * one when none is active (`select: false` leaves the selection). Resolves with the sources
-   * of these paths; the paths that gave none are a toast.
+   * one (`select: false` leaves the selection). Resolves with the sources of these paths; the
+   * paths that gave none are a toast.
    */
   async function open(
     paths: string[],
@@ -194,7 +194,7 @@ export const useSourcesStore = defineStore('sources', () => {
     merge(found)
     await regroup()
     const [first] = found
-    if (first !== undefined && activeId.value === null && options?.select !== false) {
+    if (first !== undefined && options?.select !== false) {
       try {
         await select(first.id)
       } catch (error) {

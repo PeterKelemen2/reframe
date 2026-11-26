@@ -115,13 +115,15 @@ def test_dry_run_with_the_default_preset(s01: Path) -> None:
     assert "  S1  every track (defaults)" in out
     header = out.index("File    V           A1           S1        Output name")
     assert out[header + 1].startswith("─────")
+    # Every episode mixes its TrueHD and DTS-HD MA 5.1 tracks down to AAC stereo.
     assert (
-        out[header + 2] == "E01 ✓   ✓ 320x180   ✓ #1 #2      ✓ #3 #4   Anime.Show.S01E01.Pilot.mkv"
+        out[header + 2] == "E01 ⚠   ✓ 320x180   ✓ #1 #2      ✓ #3 #4   Anime.Show.S01E01.Pilot.mkv"
     )
+    assert "  E01: 2 warnings" in out
     assert (
         out[header + 6] == "E05 ⚠   ✓ 320x180   ✓ #1 #2 #3   ✓ #4 #5   Anime.Show.S01E05.Echoes.mkv"
     )
-    assert "  E11: 1 warning" in out
+    assert "  E11: 2 warnings" in out
     assert out[-1] == "Dry run: 12 of 12 files can be queued."
     assert not list(s01.glob("*.part.*"))
 

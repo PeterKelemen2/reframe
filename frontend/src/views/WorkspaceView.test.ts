@@ -26,12 +26,19 @@ const sources = reactive({
   grouping: null,
   pick: vi.fn<() => Promise<void>>(async () => {}),
 })
-const editor = reactive({ job: null, target: null, range: { kind: 'full' } })
+const editor = reactive({
+  job: null,
+  target: null,
+  range: { kind: 'full' },
+  draft: null as unknown,
+  resolution: null as unknown,
+})
 const validation = reactive({
   issues: [],
   pending: false,
   counts: { error: 0, warning: 0, info: 0 },
   addLocal: () => {},
+  hideReported: () => {},
   issuesFor: () => [],
 })
 const useValidation = vi.fn<() => void>()
@@ -71,6 +78,8 @@ beforeEach(() => {
   sources.activeId = null
   editor.job = null
   editor.target = null
+  editor.draft = null
+  editor.resolution = null
   vi.clearAllMocks()
   localStorage.clear()
 })
@@ -132,6 +141,53 @@ describe('the workspace', () => {
     expect(wrapper.find('.preview-panel').exists()).toBe(true)
     expect(wrapper.find('.status-bar').exists()).toBe(true)
     expect(useValidation).toHaveBeenCalledTimes(1)
+  })
+
+  it('names a parsed episode by its show, code and title, with the file name as the tooltip', async () => {
+    const wrapper = await mountWorkspace(openSource)
+    editor.draft = {
+      job: { source: { path: '/media/Show/Show - S01E02.mkv' } },
+      naming: {
+        fields: {
+          kind: 'episode',
+          name: 'Anime.Show',
+          separator: '.',
+          season: 1,
+          episode: 2,
+          sub_title: 'The.Storm',
+        },
+      },
+    }
+    await flushPromises()
+    const title = wrapper.find('[data-field="title"]')
+    expect(title.text()).toBe('Anime Show · S01E02 · The Storm')
+    expect(title.attributes('title')).toBe('Show - S01E02.mkv')
+  })
+
+  it("takes a group's file identity from its row", async () => {
+    const wrapper = await mountWorkspace(openSource)
+    editor.resolution = {
+      rows: [
+        {
+          path: '/media/Show/Show - S01E02.mkv',
+          naming: { fields: { kind: 'episode', name: 'Show', season: 1, episode: 2 } },
+        },
+      ],
+    }
+    await flushPromises()
+    expect(wrapper.find('[data-field="title"]').text()).toBe('Show · S01E02')
+  })
+
+  it('keeps the file name for a name that is not an episode', async () => {
+    const wrapper = await mountWorkspace(openSource)
+    editor.draft = {
+      job: { source: { path: '/media/Show/Show - S01E02.mkv' } },
+      naming: { fields: { kind: 'movie', name: 'Heat', year: 1995 } },
+    }
+    await flushPromises()
+    const title = wrapper.find('[data-field="title"]')
+    expect(title.text()).toBe('Show - S01E02.mkv')
+    expect(title.attributes('title')).toBeUndefined()
   })
 
   it('without a source, says how to open one, and the button opens files', async () => {
