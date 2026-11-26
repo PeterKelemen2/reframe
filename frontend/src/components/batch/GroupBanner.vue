@@ -1,8 +1,10 @@
 <script setup lang="ts">
 // Above the tabs: the edited group (its file count, the shown file, the scope, its actions), or
 // a slim line while a file of a group is open as one job. Nothing otherwise.
-import { LoaderCircle } from '@lucide/vue'
+import { Ellipsis, LoaderCircle } from '@lucide/vue'
 import Button from 'primevue/button'
+import Menu from 'primevue/menu'
+import type { MenuItem } from 'primevue/menuitem'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
@@ -35,6 +37,8 @@ const { detection, cancelDetection } = useQueueGroup()
 const id = useId()
 
 const root = useTemplateRef<HTMLElement>('root')
+const moreMenu = useTemplateRef<InstanceType<typeof Menu>>('moreMenu')
+const moreOpen = ref(false)
 const applyOpen = ref(false)
 const saveOpen = ref(false)
 
@@ -109,6 +113,24 @@ function closeGroup(): Promise<void> {
   return quietly(() => editor.closeGroup())
 }
 
+/** The group's rarer actions. */
+const moreItems = computed<MenuItem[]>(() => [
+  {
+    label: t('group.actions.saveAsPreset'),
+    action: 'save-as-preset',
+    command: () => {
+      saveOpen.value = true
+    },
+  },
+  { label: t('group.actions.close'), action: 'close-group', command: () => void closeGroup() },
+])
+const MORE_PT = {
+  root: { id: `${id}-more` },
+  item: (options: { context: { item: MenuItem } }) => ({
+    'data-action': options.context.item.action as string,
+  }),
+}
+
 const saveInitial: PresetDetailsInput = { name: '', category: 'Custom', description: '' }
 
 /** The template alone becomes the preset: an override belongs to its file. */
@@ -175,7 +197,7 @@ watch(mode, async () => {
       :aria-label="t('group.banner.label')"
       data-state="group"
     >
-      <p class="group-banner__title" data-field="title">
+      <p class="rf-sr-only" data-field="title">
         {{
           t(
             'group.banner.editing',
@@ -184,21 +206,27 @@ watch(mode, async () => {
           )
         }}
       </p>
+      <div class="group-banner__identity">
+        <span class="group-banner__name" :title="edited.group.name" aria-hidden="true">{{
+          edited.group.name
+        }}</span>
+        <span class="group-banner__count" aria-hidden="true">{{
+          t('group.banner.files', { count: edited.rows.length }, edited.rows.length)
+        }}</span>
+        <span :id="`${id}-shown`" class="group-banner__label">{{ t('group.banner.shown') }}</span>
+        <Select
+          class="group-banner__switcher"
+          :model-value="groupTarget.sourceId"
+          :options="fileOptions"
+          option-label="label"
+          option-value="value"
+          :ariaLabelledby="`${id}-shown`"
+          size="small"
+          data-field="shown"
+          @update:model-value="showFile"
+        />
+      </div>
       <div class="group-banner__controls">
-        <span class="group-banner__field">
-          <span :id="`${id}-shown`" class="group-banner__label">{{ t('group.banner.shown') }}</span>
-          <Select
-            class="group-banner__switcher"
-            :model-value="groupTarget.sourceId"
-            :options="fileOptions"
-            option-label="label"
-            option-value="value"
-            :ariaLabelledby="`${id}-shown`"
-            size="small"
-            data-field="shown"
-            @update:model-value="showFile"
-          />
-        </span>
         <span class="group-banner__field">
           <span :id="`${id}-scope`" class="group-banner__label">{{ t('group.banner.scope') }}</span>
           <SelectButton
@@ -214,6 +242,35 @@ watch(mode, async () => {
           />
         </span>
       </div>
+      <div class="group-banner__actions">
+        <Button
+          size="small"
+          :label="t('group.actions.check')"
+          data-action="check-group"
+          @click="ui.openMatrix()"
+        />
+        <Button
+          size="small"
+          severity="secondary"
+          text
+          :label="t('group.actions.more')"
+          data-action="group-more"
+          aria-haspopup="menu"
+          :aria-expanded="moreOpen"
+          :aria-controls="moreOpen ? `${id}-more` : undefined"
+          @click="moreMenu?.toggle($event)"
+        >
+          <template #icon><Ellipsis :size="16" aria-hidden="true" /></template>
+        </Button>
+        <Menu
+          ref="moreMenu"
+          :model="moreItems"
+          :pt="MORE_PT"
+          popup
+          @show="moreOpen = true"
+          @hide="moreOpen = false"
+        />
+      </div>
       <div v-if="editor.matrixError !== null" class="group-banner__error" data-state="matrix-error">
         <span role="alert">{{
           t('group.banner.matrixError', { reason: editor.matrixError })
@@ -225,29 +282,6 @@ watch(mode, async () => {
           :label="t('group.banner.retry')"
           data-action="retry-matrix"
           @click="editor.retryMatrix()"
-        />
-      </div>
-      <div class="group-banner__actions">
-        <Button
-          size="small"
-          :label="t('group.actions.check')"
-          data-action="check-group"
-          @click="ui.openMatrix()"
-        />
-        <Button
-          size="small"
-          severity="secondary"
-          :label="t('group.actions.saveAsPreset')"
-          data-action="save-as-preset"
-          @click="saveOpen = true"
-        />
-        <Button
-          size="small"
-          severity="secondary"
-          text
-          :label="t('group.actions.close')"
-          data-action="close-group"
-          @click="closeGroup"
         />
       </div>
     </div>
@@ -291,7 +325,7 @@ watch(mode, async () => {
       :submit-label="t('group.preset.save')"
       :initial="saveInitial"
       :save="saveAsPreset"
-      @closed="focusIn('[data-action=save-as-preset]')"
+      @closed="focusIn('[data-action=group-more]')"
     />
   </div>
 </template>
@@ -311,56 +345,72 @@ watch(mode, async () => {
   container-type: inline-size;
 }
 
+/* One row of a fixed height, so that the tabs below it stay in place on every tab. */
 .group-banner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rf-space-2) var(--rf-space-4);
-  padding: var(--rf-space-2) var(--rf-space-4);
+  min-height: 3rem;
+  padding: var(--rf-space-1) var(--rf-space-4);
   border-bottom: 1px solid var(--rf-color-border);
   /* The whole band tinted, as the edited group's row in the sources. */
   background: var(--p-highlight-background);
 }
 
-/* Two rows: what is edited above how, the group's actions beside both. */
-.group-banner[data-state='group'] {
-  display: grid;
-  grid-template-areas:
-    'title actions'
-    'controls actions';
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--rf-space-1) var(--rf-space-4);
-}
-
-.group-banner[data-state='group'] > :is(.group-banner__error, .group-banner__detection) {
-  grid-column: 1 / -1;
-}
-
-.group-banner[data-state='group'] .group-banner__title {
-  grid-area: title;
-}
-
-.group-banner[data-state='group'] .group-banner__controls {
-  grid-area: controls;
-}
-
-.group-banner[data-state='group'] .group-banner__actions {
-  grid-area: actions;
-}
-
-/* Beside the open preview the actions take a row of their own. */
-@container (width < 50rem) {
+/* The group's name gives way first; the controls and actions keep their size. */
+@container (width >= 56rem) {
   .group-banner[data-state='group'] {
-    grid-template-areas:
-      'title'
-      'controls'
-      'actions';
-    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: minmax(0, max-content) max-content 1fr;
   }
 
   .group-banner[data-state='group'] .group-banner__actions {
-    margin-inline-start: 0;
+    flex-wrap: nowrap;
+    justify-self: end;
   }
+
+  .group-banner__error {
+    grid-column: 1 / -1;
+  }
+}
+
+.group-banner__identity {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--rf-space-2);
+  min-width: 0;
+}
+
+.group-banner__name {
+  overflow: hidden;
+  font-size: var(--rf-text-subheading);
+  font-weight: var(--rf-font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-banner__count {
+  flex: none;
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
+  white-space: nowrap;
+}
+
+.group-banner__count::before {
+  content: '·';
+  margin-inline-end: var(--rf-space-2);
+}
+
+.group-banner__count::after {
+  content: '·';
+  margin-inline-start: var(--rf-space-2);
+}
+
+.group-banner__identity > .group-banner__label,
+.group-banner__identity > .group-banner__switcher {
+  flex: none;
 }
 
 .group-banner--slim {
@@ -395,6 +445,10 @@ watch(mode, async () => {
   margin-inline-start: auto;
 }
 
+.group-banner__actions .p-button {
+  white-space: nowrap;
+}
+
 .group-banner__detection {
   display: flex;
   align-items: center;
@@ -425,6 +479,7 @@ watch(mode, async () => {
 }
 
 .group-banner__switcher {
-  min-width: 7rem;
+  min-width: 5rem;
+  max-width: 14rem;
 }
 </style>

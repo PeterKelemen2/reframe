@@ -93,7 +93,8 @@ test('an episode open alone keeps its edits through Edit group and Queue without
   page,
 }) => {
   await openSeason(page)
-  await page.locator('.group-banner [data-action="close-group"]').click()
+  await page.locator('.group-banner [data-action="group-more"]').click()
+  await page.getByRole('menuitem', { name: 'Close group' }).click()
   const slim = page.locator('.group-banner[data-state="member"]')
   await expect(slim).toContainText(`Editing this file alone, not group “${GROUP}”`)
 

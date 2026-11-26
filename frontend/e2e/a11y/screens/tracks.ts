@@ -176,12 +176,26 @@ export const screens: Screen[] = [
     },
   },
   {
+    // The group's rarer actions, opened from the keyboard: the focus is on the menu.
+    id: 'group-more',
+    area: 'tracks',
+    region: '.p-menu-overlay',
+    async setup(page) {
+      await editSeason(page)
+      await page.mouse.move(0, 0)
+      await page.locator('.group-banner [data-action="group-more"]').focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.p-menu-overlay [role="menu"]')).toBeFocused()
+    },
+  },
+  {
     id: 'apply-to-group',
     area: 'tracks',
     region: DIALOG,
     async setup(page) {
       await openSeason(page)
-      await page.locator('.group-banner [data-action="close-group"]').click()
+      await page.locator('.group-banner [data-action="group-more"]').click()
+      await page.getByRole('menuitem', { name: 'Close group' }).click()
       await page.locator('.group-banner [data-action="apply-to-group"]').click()
       await expect(page.locator(DIALOG)).toBeVisible()
     },

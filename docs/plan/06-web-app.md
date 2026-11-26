@@ -633,8 +633,8 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 
 ### F-13 Batch UI
 - [x] Group rows in the sources panel. **Edit group** mode with banner and representative-file
-      switcher. The banner has two rows at 1440 px
-      ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
+      switcher. The banner is one row across the editor and the preview; *Save as preset* and
+      *Close group* are in its **More** menu ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - [x] `ApplyToGroupDialog` (section checkboxes). Copy/paste sections from the context menu.
 - [x] `ResolutionMatrix`: virtualised table with ✓/≈/✗ cells, a candidate picker per cell, a
       "problems only" filter, and an editable naming column. A cell that differs from the shown

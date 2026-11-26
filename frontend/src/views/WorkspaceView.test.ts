@@ -319,6 +319,13 @@ describe('the workspace', () => {
     expect(docked().exists()).toBe(true)
   })
 
+  it('puts the group banner above the editor and the preview, not in the editor column', async () => {
+    const wrapper = await mountWorkspace(openSource)
+    const banner = wrapper.get('.workspace__banner')
+    expect(banner.element.parentElement?.classList.contains('workspace__columns')).toBe(true)
+    expect(banner.element.nextElementSibling?.classList.contains('workspace__editor')).toBe(true)
+  })
+
   it('starts the crop store, which detects the crop whichever tab is shown', async () => {
     await mountWorkspace()
     expect(getActivePinia()?.state.value.crop).toBeDefined()

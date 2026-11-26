@@ -8,7 +8,8 @@ const MORE = 'More ways to add to the queue'
 
 /** E01 on its own: a season opens as its group, and Close group leaves its shown file. */
 async function episodeAlone(page: Page) {
-  await page.locator('.group-banner [data-action="close-group"]').click()
+  await page.locator('.group-banner [data-action="group-more"]').click()
+  await page.getByRole('menuitem', { name: 'Close group' }).click()
   await expect(page.locator('.group-banner[data-state="member"]')).toBeVisible()
 }
 
