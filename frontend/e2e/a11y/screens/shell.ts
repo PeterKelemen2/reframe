@@ -21,7 +21,7 @@ const SETTINGS_SECTIONS = [
   'diagnostics',
 ] as const
 
-async function addToQueue(page: Page, toast = 'Added to the queue'): Promise<void> {
+async function addToQueue(page: Page, toast: string | RegExp = /^Queued · /): Promise<void> {
   const add = page.locator('.status-bar__add')
   await expect(add).toBeEnabled()
   await add.click()

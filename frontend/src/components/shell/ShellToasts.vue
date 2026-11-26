@@ -1,15 +1,31 @@
 <script setup lang="ts">
+import { Check, CircleX, Info, Play, TriangleAlert } from '@lucide/vue'
 import { useEventListener } from '@vueuse/core'
+import Button from 'primevue/button'
 import Toast, { type ToastMessageOptions } from 'primevue/toast'
 import { useToast } from 'primevue/usetoast'
-import { computed, nextTick, onMounted, ref, toRaw, watch } from 'vue'
+import { type Component, computed, nextTick, onMounted, ref, toRaw, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
-import { useToastStore } from '@/stores/toasts'
+import { useQueueStart } from '@/composables/useQueueStart'
+import { type Toast as StoreToast, type ToastSeverity, useToastStore } from '@/stores/toasts'
 
 import { STATUS_BAR_HEIGHT } from './StatusBar.vue'
 
+const { t } = useI18n()
+const router = useRouter()
 const toasts = useToastStore()
 const toast = useToast()
+const { canStart, start } = useQueueStart()
+
+const ICONS: Record<ToastSeverity, Component> = {
+  success: Check,
+  info: Info,
+  warn: TriangleAlert,
+  error: CircleX,
+  secondary: Info,
+}
 
 /** The store's id of each message on screen. */
 const ids = new WeakMap<object, number>()
@@ -76,6 +92,26 @@ function closed(event: { message: ToastMessageOptions }): void {
   onScreen.delete(id)
   toasts.dismiss(id)
 }
+
+/** The store's toast of a message on screen. */
+function itemOf(message: ToastMessageOptions): StoreToast | undefined {
+  const id = ids.get(toRaw(message))
+  return toasts.items.find((item) => item.id === id)
+}
+
+function iconOf(message: ToastMessageOptions): Component {
+  return ICONS[(message.severity ?? 'info') as ToastSeverity]
+}
+
+async function startNow(message: ToastMessageOptions): Promise<void> {
+  toast.remove(message)
+  await start()
+}
+
+async function openQueue(message: ToastMessageOptions): Promise<void> {
+  toast.remove(message)
+  await router.push({ name: 'queue' })
+}
 </script>
 
 <template>
@@ -85,7 +121,48 @@ function closed(event: { message: ToastMessageOptions }): void {
     :pt="position"
     @close="closed"
     @life-end="closed"
-  />
+  >
+    <template #message="{ message }">
+      <component
+        :is="iconOf(message)"
+        class="p-toast-message-icon"
+        :size="18"
+        :stroke-width="2.25"
+        aria-hidden="true"
+      />
+      <div class="p-toast-message-text">
+        <span class="p-toast-summary">{{ message.summary }}</span>
+        <div v-if="message.detail" class="p-toast-detail">{{ message.detail }}</div>
+        <div v-if="itemOf(message)?.path" class="shell-toasts__path" dir="ltr">
+          {{ itemOf(message)?.path }}
+        </div>
+        <div v-if="itemOf(message)?.actions?.length" class="shell-toasts__actions">
+          <Button
+            v-if="itemOf(message)?.actions?.includes('start') && canStart"
+            size="small"
+            severity="secondary"
+            outlined
+            data-action="start"
+            :label="t('shell.queued.startNow')"
+            @click="startNow(message)"
+          >
+            <template #icon>
+              <Play :size="14" aria-hidden="true" />
+            </template>
+          </Button>
+          <Button
+            v-if="itemOf(message)?.actions?.includes('openQueue')"
+            size="small"
+            severity="secondary"
+            outlined
+            data-action="openQueue"
+            :label="t('shell.queued.openQueue')"
+            @click="openQueue(message)"
+          />
+        </div>
+      </div>
+    </template>
+  </Toast>
 </template>
 
 <!-- Not scoped: the toast is teleported to <body>, out of reach of the scope attribute. -->
@@ -139,6 +216,20 @@ function closed(event: { message: ToastMessageOptions }): void {
 
 .shell-toasts .p-toast-message .p-toast-detail {
   color: var(--rf-color-text);
+}
+
+.shell-toasts__path {
+  font-family: var(--rf-font-mono);
+  font-size: var(--rf-font-size-xs);
+  color: var(--rf-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.shell-toasts__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rf-space-2);
+  margin-top: var(--rf-space-2);
 }
 
 .shell-toasts .p-toast-message .p-toast-close-button {

@@ -40,7 +40,7 @@ test('an audio language and the commentary flag set in the editor are in the enc
   await block.getByRole('switch', { name: 'Commentary', exact: true }).click()
 
   await page.getByRole('button', { name: 'Add to queue', exact: true }).click()
-  await expect(page.getByText('Added to the queue')).toBeVisible()
+  await expect(page.getByText(/^Queued · /)).toBeVisible()
   await expect.poll(async () => (await ownJob())?.state).toBe('waiting')
 
   await page.getByRole('button', { name: 'Start', exact: true }).click()

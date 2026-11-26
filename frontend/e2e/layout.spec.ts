@@ -258,7 +258,7 @@ test('the queue view with a job is one window high', async ({ page }) => {
   await openFile(page, 'multitrack.mkv')
   await expect(page.locator('.status-bar__add')).toBeEnabled()
   await page.locator('.status-bar__add').click()
-  await expect(page.getByText('Added to the queue')).toBeVisible()
+  await expect(page.getByText(/^Queued · /)).toBeVisible()
 
   await page.locator('.nav-rail').getByRole('link', { name: 'Queue' }).click()
   await expect(page.locator('[data-view="queue"] tbody tr').first()).toBeVisible()

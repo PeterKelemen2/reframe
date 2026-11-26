@@ -12,7 +12,9 @@ import { useSourcesStore } from '@/stores/sources'
 import { useToastStore } from '@/stores/toasts'
 import { useValidationStore } from '@/stores/validation'
 
+import { queuedToast } from './queuedToast'
 import { useQueueGroup } from './useQueueGroup'
+import { useQueueStart } from './useQueueStart'
 
 /** The batch group of the file the editor shows: the edited group, or the open file's group. */
 export interface ActiveGroup {
@@ -81,7 +83,6 @@ type Blocker =
   | { kind: 'error'; message: string }
   | { kind: 'noPath' }
 
-const ADDED_LIFE = 4_000
 const NOT_ADDED_LIFE = 15_000
 /** An add that waits longer for the job's check gives up (a server that does not answer). */
 const SETTLE_LIMIT = 20_000
@@ -155,9 +156,7 @@ export function useQueueActions(): QueueActions {
     editor.target?.kind === 'group' ? groupFree.value : canAddJob.value,
   )
   const canAddAll = computed(() => sources.entries.length > 0 && !busy.value)
-  const canStart = computed(
-    () => queue.counts.waiting > 0 && !(queue.processing && queue.only === null),
-  )
+  const { canStart, start } = useQueueStart()
 
   /**
    * Resolves once what the screen shows is in the job and the job has been checked, or after
@@ -325,13 +324,8 @@ export function useQueueActions(): QueueActions {
           summary: t('shell.queue.addFailed'),
           detail: added.error ?? undefined,
         })
-      } else {
-        toasts.push({
-          severity: 'success',
-          summary: t('shell.queue.added'),
-          detail: fileName(job.output?.path ?? ''),
-          life: ADDED_LIFE,
-        })
+      } else if (added !== undefined) {
+        toasts.push(queuedToast([added], 'files'))
       }
     } catch (error) {
       shown(error)
@@ -402,14 +396,8 @@ export function useQueueActions(): QueueActions {
           }),
         )
       }
-      const accepted = added.filter((job) => job.state !== 'failed').length
-      if (accepted > 0) {
-        toasts.push({
-          severity: 'success',
-          summary: t('shell.queue.addedAll', accepted),
-          life: ADDED_LIFE,
-        })
-      }
+      const accepted = added.filter((job) => job.state !== 'failed')
+      if (accepted.length > 0) toasts.push(queuedToast(accepted, 'files'))
       if (lines.length > 0) {
         toasts.push({
           severity: 'warn',
@@ -420,14 +408,6 @@ export function useQueueActions(): QueueActions {
       }
     } finally {
       busy.value = false
-    }
-  }
-
-  async function start(): Promise<void> {
-    try {
-      await queue.start()
-    } catch (error) {
-      shown(error)
     }
   }
 

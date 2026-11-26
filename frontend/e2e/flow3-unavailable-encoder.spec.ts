@@ -49,7 +49,7 @@ test('a preset with an unavailable encoder: banner, the closest match, queue', a
   await expect(page.locator('.status-bar__add')).toBeEnabled()
 
   await page.locator('.status-bar__add').click()
-  await expect(page.getByText('Added to the queue')).toBeVisible()
+  await expect(page.getByText(/^Queued · /)).toBeVisible()
   const job = await ownJob()
   expect(job?.state).toBe('waiting')
   expect(job?.settings.preset_id).toBe(PRESET)
