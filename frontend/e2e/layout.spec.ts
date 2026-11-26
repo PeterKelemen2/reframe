@@ -327,3 +327,93 @@ test('a disabled Add to queue does not look like an enabled button, in light and
     .poll(fills, { message: 'dark: the disabled fill against the enabled one' })
     .toBeGreaterThanOrEqual(3)
 })
+
+interface InkReport {
+  /** The visible blocks filled with the primary colour, by their data-action or class. */
+  blocks: string[]
+  /** Each checked segment: whether it is filled with the primary colour, and bordered with it. */
+  segments: { filled: boolean; bordered: boolean }[]
+}
+
+function inkReport(page: Page, segments: string): Promise<InkReport> {
+  return page.evaluate((wanted) => {
+    // This file is type-checked without the DOM library.
+    interface Box {
+      className: string
+      style: { color: string }
+      remove(): void
+      getBoundingClientRect(): { width: number; height: number; top: number; bottom: number }
+      getAttribute(name: string): string | null
+    }
+    const doc = Reflect.get(globalThis, 'document') as {
+      body: { append(child: Box): void }
+      createElement(tag: string): Box
+      querySelectorAll(s: string): Iterable<Box>
+    }
+    const style = Reflect.get(globalThis, 'getComputedStyle') as (box: Box) => {
+      color: string
+      backgroundColor: string
+      boxShadow: string
+      borderTopColor: string
+      visibility: string
+    }
+    const height = Reflect.get(globalThis, 'innerHeight') as number
+    const probe = doc.createElement('span')
+    probe.style.color = 'var(--p-primary-color)'
+    doc.body.append(probe)
+    const ink = style(probe).color
+    probe.remove()
+    const blocks: string[] = []
+    for (const box of doc.querySelectorAll('#app *')) {
+      if (style(box).backgroundColor !== ink || style(box).visibility === 'hidden') continue
+      const rect = box.getBoundingClientRect()
+      // Marks, dots and the playhead's time flag are not blocks.
+      if (rect.width < 24 || rect.height < 24 || rect.bottom < 0 || rect.top > height) continue
+      blocks.push(box.getAttribute('data-action') ?? box.className)
+    }
+    const checked = [...doc.querySelectorAll(wanted)].map((box) => {
+      const own = style(box)
+      return {
+        filled: own.backgroundColor === ink,
+        bordered: own.boxShadow.includes(ink) || own.borderTopColor === ink,
+      }
+    })
+    return { blocks, segments: checked }
+  }, segments)
+}
+
+function expectOneBlock(scheme: string, report: InkReport): void {
+  expect(report.blocks, `${scheme}: the ink-filled blocks`).toEqual([
+    expect.stringContaining('status-bar__add'),
+    expect.stringContaining('status-bar__more'),
+  ])
+  expect(report.segments, `${scheme}: the checked segments`).toEqual(
+    Array.from({ length: 3 }, () => ({ filled: false, bordered: true })),
+  )
+}
+
+test("the season's Summary has one solid ink block, the status bar's add, in light and dark", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openApp(page)
+  await page.getByRole('button', { name: 'Open folder…' }).click()
+  const browser = page.locator('.file-browser-dialog')
+  await browser.locator('.file-browser__entry[data-name="Anime.Show.S01.BluRay.x264-GRP"]').click()
+  await browser.getByRole('button', { name: 'Choose this folder' }).click()
+  await expect(browser).toBeHidden()
+  await expect(page.locator('.group-banner [data-action="check-group"]')).toBeVisible()
+  await expect(page.locator('.frame-viewer__controls .p-togglebutton-checked')).toHaveCount(2)
+  // In the banner's tray the chip inside the option is drawn; in the preview the option itself.
+  const segments = [
+    '.group-banner .p-togglebutton-checked .p-togglebutton-content',
+    '.frame-viewer__controls .p-togglebutton-checked',
+  ].join(', ')
+
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await expect(page.locator('html')).not.toHaveClass(/reframe-dark/)
+  expectOneBlock('light', await inkReport(page, segments))
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await expect(page.locator('html')).toHaveClass(/reframe-dark/)
+  expectOneBlock('dark', await inkReport(page, segments))
+})
