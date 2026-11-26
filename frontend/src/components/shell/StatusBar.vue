@@ -74,6 +74,13 @@ async function run(which: 'only' | 'all', action: () => Promise<void>): Promise<
  */
 const isQueued = computed(() => queued.value !== null && !busy.value)
 
+/** The add's other label: the button keeps the width of the longer one, so it does not jump. */
+const otherLabel = computed(() => {
+  if (isQueued.value) return addLabel.value
+  const count = activeGroup.value?.count ?? 1
+  return t('shell.queue.queuedState', { n: count }, count)
+})
+
 function primary(): void {
   if (isQueued.value) void router.push({ name: 'queue' })
   else void actions.addCurrent()
@@ -341,6 +348,7 @@ const queueSummary = computed(() => {
           class="status-bar__add"
           size="small"
           :label="isQueued ? queuedLabel : addLabel"
+          :pt="{ label: { 'data-other': otherLabel } }"
           :severity="isQueued ? 'secondary' : undefined"
           :outlined="isQueued"
           :disabled="!isQueued && !canAdd"
@@ -543,6 +551,20 @@ const queueSummary = computed(() => {
 /* The primary add and the menu of its other ways read as one button. */
 .status-bar__split {
   display: inline-flex;
+}
+
+/* An unseen, unread copy of the other label sizes the button. */
+.status-bar__add :deep(.p-button-label) {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.status-bar__add :deep(.p-button-label)::after {
+  content: attr(data-other) / '';
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .status-bar__split--more .status-bar__add {
