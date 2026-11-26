@@ -4,7 +4,7 @@ export const STATUS_BAR_HEIGHT = '--shell-status-bar-height'
 </script>
 
 <script setup lang="ts">
-import { ChevronDown, ListVideo, LoaderCircle, Play, Plus, TriangleAlert } from '@lucide/vue'
+import { Check, ChevronDown, ListVideo, LoaderCircle, Play, Plus, TriangleAlert } from '@lucide/vue'
 import { useResizeObserver } from '@vueuse/core'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
@@ -22,7 +22,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
 import { type ChangesQuestion, useQueueActions } from '@/composables/useQueueActions'
@@ -42,7 +42,19 @@ const queue = useQueueStore()
 const sources = useSourcesStore()
 const actions = useQueueActions()
 const id = useId()
-const { canAdd, canAddOnly, canAddAll, canStart, busy, activeGroup, changes } = actions
+const router = useRouter()
+const {
+  canAdd,
+  canAddOnly,
+  canAddAll,
+  canStart,
+  busy,
+  activeGroup,
+  changes,
+  addLabel,
+  queued,
+  queuedLabel,
+} = actions
 
 /** The button whose add is under way shows the wait; a shortcut's add is the primary one's. */
 const adding = ref<'only' | 'all' | null>(null)
@@ -56,19 +68,36 @@ async function run(which: 'only' | 'all', action: () => Promise<void>): Promise<
   }
 }
 
-const addLabel = computed(() => {
-  const group = activeGroup.value
-  if (group === null) return t('shell.queue.add')
-  const key = group.episodes ? 'shell.queue.addEpisodes' : 'shell.queue.addFiles'
-  return t(key, { n: group.count }, group.count)
-})
+/**
+ * Everything the primary add queues is in the queue already: the button says so and opens the
+ * queue, and stays enabled so that it keeps the focus and can be read.
+ */
+const isQueued = computed(() => queued.value !== null && !busy.value)
+
+function primary(): void {
+  if (isQueued.value) void router.push({ name: 'queue' })
+  else void actions.addCurrent()
+}
 
 /** Sources open besides the ones the primary add queues. */
 const othersOpen = computed(() => sources.entries.length > (activeGroup.value?.count ?? 1))
 
-/** The primary add's other ways: the shown file alone (in a group), every open file. */
+/**
+ * The primary add with its shortcut, then its other ways: the shown file alone (in a group),
+ * every open file.
+ */
 const moreItems = computed<MenuItem[]>(() => {
   const items: MenuItem[] = []
+  if (activeGroup.value === null && !othersOpen.value) return items
+  if (!isQueued.value) {
+    items.push({
+      label: addLabel.value,
+      action: 'add',
+      shortcut: t('shell.keys.addToQueue'),
+      disabled: !canAdd.value,
+      command: () => void actions.addCurrent(),
+    })
+  }
   if (activeGroup.value !== null) {
     const label = activeGroup.value.label
     items.push({
@@ -96,6 +125,7 @@ const MORE_PT = {
   root: { id: `${id}-more` },
   item: (options: { context: { item: MenuItem } }) => ({
     'data-action': options.context.item.action as string,
+    'aria-keyshortcuts': options.context.item.shortcut ? 'Control+Enter' : undefined,
   }),
 }
 
@@ -110,7 +140,7 @@ function moreHidden(): void {
 const shortcut = computed(() => ({
   value: t('shell.queue.shortcut', { key: t('shell.keys.addToQueue') }),
   // A tooltip left over the question would cover its buttons.
-  disabled: changes.value !== null,
+  disabled: changes.value !== null || isQueued.value,
 }))
 
 const root = useTemplateRef<HTMLElement>('root')
@@ -290,16 +320,25 @@ const queueSummary = computed(() => {
       {{ queueSummary }}
     </RouterLink>
     <div class="status-bar__actions">
-      <div class="status-bar__split" :class="{ 'status-bar__split--more': moreItems.length > 0 }">
+      <div
+        class="status-bar__split"
+        :class="{
+          'status-bar__split--more': moreItems.length > 0,
+          'status-bar__split--queued': isQueued,
+        }"
+      >
         <FocusSafeButton
           v-tooltip.top="shortcut"
           class="status-bar__add"
           size="small"
-          :label="addLabel"
-          :disabled="!canAdd"
+          :label="isQueued ? queuedLabel : addLabel"
+          :severity="isQueued ? 'secondary' : undefined"
+          :outlined="isQueued"
+          :disabled="!isQueued && !canAdd"
           :aria-busy="(busy && adding === null) || undefined"
-          aria-keyshortcuts="Control+Enter"
-          @click="actions.addCurrent()"
+          :aria-keyshortcuts="isQueued ? undefined : 'Control+Enter'"
+          :data-state="isQueued ? 'queued' : undefined"
+          @click="primary"
         >
           <template #icon>
             <LoaderCircle
@@ -308,6 +347,7 @@ const queueSummary = computed(() => {
               :size="16"
               aria-hidden="true"
             />
+            <Check v-else-if="isQueued" :size="16" aria-hidden="true" />
             <Plus v-else :size="16" aria-hidden="true" />
           </template>
         </FocusSafeButton>
@@ -315,6 +355,8 @@ const queueSummary = computed(() => {
           v-if="moreItems.length > 0"
           class="status-bar__more"
           size="small"
+          :severity="isQueued ? 'secondary' : undefined"
+          :outlined="isQueued"
           :aria-label="t('shell.queue.more')"
           aria-haspopup="menu"
           :aria-expanded="moreOpen"
@@ -342,7 +384,16 @@ const queueSummary = computed(() => {
         popup
         @show="moreOpen = true"
         @hide="moreHidden"
-      />
+      >
+        <template #item="{ item, props: itemProps }">
+          <a v-bind="itemProps.action" class="status-bar__menu-item">
+            <span>{{ item.label }}</span
+            ><template v-if="item.shortcut"
+              >{{ ' ' }}<kbd class="status-bar__menu-key">{{ item.shortcut }}</kbd></template
+            >
+          </a>
+        </template>
+      </Menu>
       <FocusSafeButton
         class="status-bar__start"
         size="small"
@@ -499,5 +550,25 @@ const queueSummary = computed(() => {
 .status-bar__more.p-button-icon-only {
   width: auto;
   padding-inline: var(--rf-space-2);
+}
+
+/* Two outlined halves share the add's border as their divider. */
+.status-bar__split--queued .status-bar__more {
+  border-inline-start-width: 0;
+}
+
+.status-bar__menu-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--rf-space-4);
+}
+
+.status-bar__menu-key {
+  padding: 0 0.3em;
+  border: 1px solid var(--rf-color-border);
+  border-radius: var(--rf-radius-sm);
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-xs);
 }
 </style>

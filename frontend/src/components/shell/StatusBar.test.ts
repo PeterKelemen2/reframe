@@ -39,6 +39,13 @@ const actions = {
   busy: ref(false),
   activeGroup: ref<ActiveGroup | null>(null),
   changes: ref<ChangesQuestion | null>(null),
+  addLabel: computed((): string => {
+    const group = actions.activeGroup.value
+    if (group === null) return 'Add to queue'
+    return `Add ${group.count} ${group.episodes ? 'episodes' : 'files'} to queue`
+  }),
+  queued: ref<number | null>(null),
+  queuedLabel: computed((): string => `${actions.queued.value} queued · Open queue`),
   addCurrent: vi.fn<() => Promise<void>>(async () => {}),
   addGroup: vi.fn<() => Promise<void>>(async () => {}),
   dismissChanges: vi.fn<() => void>(() => {
@@ -75,6 +82,7 @@ beforeEach(() => {
   }
   actions.activeGroup.value = null
   actions.changes.value = null
+  actions.queued.value = null
   vi.clearAllMocks()
 })
 
@@ -339,7 +347,8 @@ describe('the status bar', () => {
     expect(enabled()).toEqual([])
     actions.canAdd.value = true
     await flushPromises()
-    expect(enabled()).toEqual(['add'])
+    // The menu lists the add too, with its shortcut.
+    expect(enabled()).toEqual(['add', 'more'])
     actions.canAdd.value = false
     actions.canAddAll.value = true
     await flushPromises()
@@ -381,7 +390,9 @@ describe('the status bar', () => {
     await flushPromises()
     expect(more().attributes('aria-expanded')).toBe('true')
     // Only the season is open: Add all open files would add the same jobs.
-    expect(menuLabels()).toEqual(['Add only E01 to queue'])
+    expect(menuLabels()).toEqual(['Add 12 episodes to queue Ctrl+Enter', 'Add only E01 to queue'])
+    expect(menuItem('add')?.querySelector('kbd')?.textContent).toBe('Ctrl+Enter')
+    expect(menuItem('add')?.getAttribute('aria-keyshortcuts')).toBe('Control+Enter')
     await more().trigger('click')
     await flushPromises()
 
@@ -393,7 +404,11 @@ describe('the status bar', () => {
     expect(add().text()).toBe('Add 3 files to queue')
     await more().trigger('click')
     await flushPromises()
-    expect(menuLabels()).toEqual(['Add only this file to queue', 'Add all open files'])
+    expect(menuLabels()).toEqual([
+      'Add 3 files to queue Ctrl+Enter',
+      'Add only this file to queue',
+      'Add all open files',
+    ])
     expect(menuItem('only')?.getAttribute('aria-disabled')).toBe('true')
     await more().trigger('click')
     await flushPromises()
@@ -404,6 +419,54 @@ describe('the status bar', () => {
     expect(actions.addOnly).toHaveBeenCalledTimes(1)
     expect(actions.addCurrent).not.toHaveBeenCalled()
     expect(actions.addAll).not.toHaveBeenCalled()
+  })
+
+  it('says that the group is queued, and opens the queue, until the add would queue it', async () => {
+    const wrapper = await mountShell(StatusBar, { path: '/' })
+    mounted.push(wrapper.wrapper)
+    const bar = wrapper.wrapper
+    const add = () => bar.find('.status-bar__add')
+    actions.activeGroup.value = { groupId: 'g', count: 12, episodes: true, label: 'E01' }
+    openSources(12)
+    actions.canAdd.value = true
+    actions.canAddOnly.value = true
+    actions.queued.value = 12
+    await flushPromises()
+    expect(add().text()).toBe('12 queued · Open queue')
+    expect(add().attributes('data-state')).toBe('queued')
+    expect(add().classes()).toContain('p-button-outlined')
+    expect(add().attributes('disabled')).toBeUndefined()
+    expect(add().attributes('aria-keyshortcuts')).toBeUndefined()
+    await bar.find('.status-bar__more').trigger('click')
+    await flushPromises()
+    // The add would queue nothing: the menu keeps the other ways only.
+    expect(menuLabels()).toEqual(['Add only E01 to queue'])
+    await bar.find('.status-bar__more').trigger('click')
+    await flushPromises()
+
+    ;(add().element as HTMLElement).focus()
+    await add().trigger('click')
+    await flushPromises()
+    await vi.waitFor(() => expect(wrapper.router.currentRoute.value.name).toBe('queue'))
+    expect(actions.addCurrent).not.toHaveBeenCalled()
+
+    // A change of the settings: the same button adds again, and keeps the focus.
+    actions.queued.value = null
+    await flushPromises()
+    expect(add().text()).toBe('Add 12 episodes to queue')
+    expect(add().classes()).not.toContain('p-button-outlined')
+    expect(document.activeElement).toBe(add().element)
+    await add().trigger('click')
+    expect(actions.addCurrent).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the wait of an add rather than the queued state', async () => {
+    const wrapper = await mountBar()
+    actions.activeGroup.value = { groupId: 'g', count: 12, episodes: true, label: 'E01' }
+    actions.queued.value = 12
+    actions.busy.value = true
+    await flushPromises()
+    expect(wrapper.find('.status-bar__add').text()).toBe('Add 12 episodes to queue')
   })
 
   it('offers Add all open files in the menu of a single file while other files are open', async () => {

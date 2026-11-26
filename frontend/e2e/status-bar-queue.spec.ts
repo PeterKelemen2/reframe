@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { openFile, readQueue } from './support/app'
+import { CROP_DETECTION, openFile, readQueue } from './support/app'
 import { openSeason, showTab } from './a11y/steps'
 import { expect, test } from './support/test'
 
@@ -28,25 +28,78 @@ test('the add’s menu queues the shown episode alone, by keyboard and by pointe
   await more.focus()
   await page.keyboard.press('Enter')
   await expect(more).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByRole('menuitem')).toHaveText(['Add only E01 to queue'])
+  // The add comes first, with its shortcut where it can be read without hovering.
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Add 12 episodes to queue Ctrl+Enter',
+    'Add only E01 to queue',
+  ])
+  await expect(page.getByRole('menuitem').first()).toHaveAttribute(
+    'aria-keyshortcuts',
+    'Control+Enter',
+  )
+  await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect.poll(async () => (await ownJobs(page, known)).length).toBe(1)
   const [job] = await ownJobs(page, known)
   expect(job?.settings.source.path).toMatch(/S01E01/)
   await expect(more).toBeFocused()
+  // The queued episode's row says so; the season is not all queued, so the add stays.
+  const rows = page.getByRole('tree').locator('[aria-level="2"]')
+  await expect(rows.filter({ has: page.locator('[data-state="queued"]') })).toHaveCount(1)
+  await expect(rows.first().locator('[data-state="queued"]')).toHaveCount(1)
 
   // With another file open, the menu adds every open file too.
   await openFile(page, 'letterbox.mkv')
-  await page.getByRole('tree').locator('[aria-level="2"]').first().click()
+  await rows.first().click()
   await expect(statusBar.locator('.status-bar__add')).toHaveText('Add 12 episodes to queue')
   await more.click()
   await expect(page.getByRole('menuitem')).toHaveText([
+    'Add 12 episodes to queue Ctrl+Enter',
     'Add only E01 to queue',
     'Add all open files',
   ])
   await page.getByRole('menuitem', { name: 'Add only E01 to queue' }).click()
-  // The same output is refused as failed: the click reached the add.
-  await expect.poll(async () => (await ownJobs(page, known)).length).toBe(2)
+  // E01 is in the queue already: nothing is sent, and the toast says so.
+  await expect(
+    page.locator('.p-toast-message').filter({ hasText: 'The episode was not queued' }),
+  ).toContainText('already in the queue', { timeout: CROP_DETECTION })
+  expect(await ownJobs(page, known)).toHaveLength(1)
+})
+
+test('a queued season says so in the add until its settings change, and is not queued twice', async ({
+  page,
+}) => {
+  const known = new Set((await readQueue(page.request)).jobs.map((job) => job.id))
+  await openSeason(page)
+  const add = page.locator('.status-bar__add')
+  await add.click()
+  const differ = page.getByRole('dialog', { name: 'Episodes differ from E01' })
+  await differ.getByRole('button', { name: 'Queue all' }).click({ timeout: CROP_DETECTION })
+  await expect(page.getByText('12 episodes queued')).toBeVisible({ timeout: CROP_DETECTION })
+  await expect(add).toHaveText('12 queued · Open queue')
+  await expect(add).toBeEnabled()
+  await expect(add).toBeFocused()
+  const rows = page.getByRole('tree').locator('[aria-level="2"]')
+  await expect(rows.locator('[data-state="queued"]')).toHaveCount(12)
+
+  // The shortcut adds again: at once, without the question, nothing is sent.
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(
+    page.locator('.p-toast-message').filter({ hasText: '12 episodes not queued' }),
+  ).toContainText('already in the queue')
+  await expect(differ).toBeHidden()
+  expect(await ownJobs(page, known)).toHaveLength(12)
+
+  // A changed setting: the add queues again.
+  await showTab(page, 'Video')
+  await page.getByRole('switch', { name: 'Fast decode' }).click()
+  await expect(add).toHaveText('Add 12 episodes to queue')
+
+  // Back as it was: queued again, from the queue's jobs.
+  await page.getByRole('switch', { name: 'Fast decode' }).click()
+  await expect(add).toHaveText('12 queued · Open queue')
+  await add.click()
+  await expect(page).toHaveURL(/\/queue$/)
 })
 
 test('the question about unapplied edits opens over the add with no tooltip on it', async ({

@@ -12,7 +12,8 @@ import { useSourcesStore } from '@/stores/sources'
 import { useToastStore } from '@/stores/toasts'
 import { useValidationStore } from '@/stores/validation'
 
-import { queuedToast } from './queuedToast'
+import { inQueue, queuedSources, sourceQueued } from './inQueue'
+import { notQueued, queuedToast } from './queuedToast'
 import { useQueueGroup } from './useQueueGroup'
 import { useQueueStart } from './useQueueStart'
 
@@ -51,6 +52,15 @@ export interface QueueActions {
   busy: ComputedRef<boolean>
   /** The group the primary add queues; `null`: it adds the editor's job. */
   activeGroup: ComputedRef<ActiveGroup | null>
+  /** The primary add's label: *Add 12 episodes to queue*, *Add to queue*. */
+  addLabel: ComputedRef<string>
+  /**
+   * How many jobs of what the primary add queues are in the queue already, with the settings
+   * the editor has; `null` while any of them is not (then the add would queue it).
+   */
+  queued: ComputedRef<number | null>
+  /** The label of the queued state: *12 queued · Open queue*. */
+  queuedLabel: ComputedRef<string>
   /** The question the primary add asked before it queues the group. */
   changes: ComputedRef<ChangesQuestion | null>
   /**
@@ -133,6 +143,53 @@ export function useQueueActions(): QueueActions {
       }
     }
     return null
+  })
+
+  const addLabel = computed(() => {
+    const active = activeGroup.value
+    if (active === null) return t('shell.queue.add')
+    const key = active.episodes ? 'shell.queue.addEpisodes' : 'shell.queue.addFiles'
+    return t(key, { n: active.count }, active.count)
+  })
+
+  // From the queue's jobs, not from a flag of the last add: it holds after a reload, and a job
+  // removed from the queue gives the add back.
+  const queued = computed<number | null>(() => {
+    const target = editor.target
+    const active = activeGroup.value
+    if (target?.kind === 'group') {
+      if (editor.resolving || editor.editing) return null
+      const open = new Set(
+        panelItems(sources.entries, sources.grouping)
+          .flatMap((item) =>
+            item.kind === 'group' && item.group.id === target.groupId ? item.rows : [],
+          )
+          .map((row) => row.entry.path),
+      )
+      const rows = (editor.resolution?.rows ?? []).filter((row) => open.has(row.path))
+      if (rows.length === 0 || rows.length < open.size) return null
+      const all = rows.every((row) => row.job != null && inQueue(row.job, queue.jobs) === 'same')
+      return all ? rows.length : null
+    }
+    if (active !== null) {
+      // A member open alone queues the group's kept settings, which the editor does not show.
+      const paths = queuedSources(queue.jobs)
+      const members = panelItems(sources.entries, sources.grouping).flatMap((item) =>
+        item.kind === 'group' && item.group.id === active.groupId ? item.rows : [],
+      )
+      const all = members.every((row) => sourceQueued(paths, row.entry.path))
+      return members.length > 0 && all ? members.length : null
+    }
+    const job = editor.job
+    if (job === null || editor.loading || editor.editing) return null
+    return inQueue(job, queue.jobs) === 'same' ? 1 : null
+  })
+
+  const queuedLabel = computed(() => {
+    const count = queued.value ?? 0
+    return activeGroup.value === null
+      ? t('shell.queue.queuedOne')
+      : t('shell.queue.queuedState', { n: count }, count)
   })
 
   const groupFree = computed(() => !busy.value && !group.busy.value)
@@ -317,6 +374,21 @@ export function useQueueActions(): QueueActions {
         })
         return
       }
+      const place = inQueue(job, queue.jobs)
+      if (place !== null) {
+        const reason = t(place === 'same' ? 'shell.queued.claimed' : 'shell.queued.claimedOther')
+        const { summary, lines } = notQueued([], 'files', 1, [
+          { name: fileName(job.source.path), reason },
+        ])
+        toasts.push({
+          severity: 'warn',
+          summary,
+          detail: lines.join('\n') || undefined,
+          actions: ['openQueue'],
+          life: NOT_ADDED_LIFE,
+        })
+        return
+      }
       const [added] = await queue.add([snapshot(job)])
       if (added?.state === 'failed') {
         toasts.push({
@@ -418,6 +490,9 @@ export function useQueueActions(): QueueActions {
     canStart,
     busy: computed(() => busy.value || group.busy.value),
     activeGroup,
+    addLabel,
+    queued,
+    queuedLabel,
     changes: computed(() => changes.value),
     addCurrent,
     addGroup,

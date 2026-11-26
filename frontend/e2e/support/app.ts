@@ -1,6 +1,13 @@
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
-import type { AppSettings, JsonPatchOp, MediaSource, QueueJob, TaskInfo } from '../../src/api/types'
+import type {
+  AppSettings,
+  JobSettings,
+  JsonPatchOp,
+  MediaSource,
+  QueueJob,
+  TaskInfo,
+} from '../../src/api/types'
 import { TOKEN } from './servers'
 
 const AUTH = { Authorization: `Bearer ${TOKEN}` }
@@ -84,6 +91,15 @@ export async function readQueue(request: APIRequestContext): Promise<QueueSnapsh
   const answer = await request.get('/api/queue', { headers: AUTH })
   expect(answer.ok()).toBe(true)
   return (await answer.json()) as QueueSnapshot
+}
+
+/**
+ * Adds `jobs` through the API, past the app's own check: a job whose output a waiting job
+ * writes goes in as failed.
+ */
+export async function addJobs(request: APIRequestContext, jobs: JobSettings[]): Promise<void> {
+  const answer = await request.post('/api/queue', { headers: AUTH, data: { jobs } })
+  expect(answer.ok()).toBe(true)
 }
 
 /** The server's first media root: the folder the fixtures were copied into. */
