@@ -789,15 +789,11 @@ button.programme-strip__lane:hover {
   background: var(--rf-color-surface-hover);
 }
 
-/* Audio and subtitles are two groups: a hairline between them. */
-.programme-strip__lane--first-subtitle {
-  margin-block-start: var(--rf-space-1);
-}
-
+/* Audio and subtitles are two groups: a hairline between them, inside the lane's own height. */
 .programme-strip__lane--first-subtitle::before {
   content: '';
   position: absolute;
-  inset-block-start: calc(-1 * var(--rf-space-1) / 2);
+  inset-block-start: 0;
   inset-inline: calc(var(--strip-gutter) + var(--strip-gap)) 0;
   border-top: 1px solid var(--rf-color-border);
 }
@@ -875,6 +871,11 @@ button.programme-strip__lane:hover {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* A chip is no taller than its row: no line box around it. */
+.programme-strip__legend > li {
+  display: flex;
 }
 
 .programme-strip__legend :deep(.rf-language-chip) {
@@ -957,7 +958,6 @@ button.programme-strip__lane:hover {
 }
 
 .programme-strip--docked .programme-strip__lanes {
-  max-height: calc(var(--strip-lane) * 4 + var(--rf-space-1));
-  margin-block-start: 0.125rem;
+  max-height: calc(var(--strip-lane) * 4);
 }
 </style>
