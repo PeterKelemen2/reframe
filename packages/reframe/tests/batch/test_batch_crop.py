@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import shutil
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -23,7 +24,7 @@ from reframe.models import (
     NamingOptions,
     Resolution,
 )
-from reframe.preview.crop import detect_crop
+from reframe.preview import crop as crop_module
 from reframe.service import Reframe
 from reframe.tools import CancelToken
 
@@ -113,17 +114,26 @@ async def test_the_detected_crop_keeps_the_unknown_fields_of_the_crop(
     assert (crop.rect, crop.model_extra) == (LETTERBOX, {"newer_field": 1})
 
 
+def count_measures(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """The files that crop detection measures with FFmpeg from now on."""
+    calls: list[Path] = []
+    measure = crop_module._measure
+
+    async def counted(
+        task: Any, media: Any, ffmpeg: Any, source: Any, path: Path, count: int
+    ) -> Any:
+        calls.append(path)
+        return await measure(task, media, ffmpeg, source, path, count)
+
+    monkeypatch.setattr(crop_module, "_measure", counted)
+    return calls
+
+
 async def test_a_detection_is_kept_and_a_manual_or_no_crop_is_not_measured(
     app: Reframe, fixture_media: Media, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     files = episodes(fixture_media, tmp_path, 2)
-    calls: list[Path] = []
-
-    async def counted(task: Any, media: Any, path: Path, *, count: int | None) -> Any:
-        calls.append(path)
-        return await detect_crop(task, media, path, count=count)
-
-    monkeypatch.setattr(batch_service, "detect_crop", counted)
+    calls = count_measures(monkeypatch)
     first = await app.batch.resolve(template(), files, detect_crop=True)
     second = await app.batch.resolve(template(), files, detect_crop=True)
     assert calls == files
@@ -134,6 +144,31 @@ async def test_a_detection_is_kept_and_a_manual_or_no_crop_is_not_measured(
     await app.batch.resolve(manual, files, detect_crop=True)
     await app.batch.resolve(template("none"), files, detect_crop=True)
     assert calls == files
+
+
+async def test_a_file_measured_in_the_preview_is_not_measured_again_in_a_batch(
+    app: Reframe, fixture_media: Media, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = episodes(fixture_media, tmp_path, 2)
+    calls = count_measures(monkeypatch)
+    task = app.sources.cropdetect(files[0])
+    done = await app.tasks.wait(task.id)
+    assert done.state == "done"
+    rows = (await app.batch.resolve(template(), files, detect_crop=True)).rows
+    assert calls == files
+    assert crops(rows) == [CropSettings(mode="auto", rect=LETTERBOX)] * 2
+
+
+async def test_a_changed_file_is_measured_again(
+    app: Reframe, fixture_media: Media, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files = episodes(fixture_media, tmp_path, 1)
+    calls = count_measures(monkeypatch)
+    await app.batch.resolve(template(), files, detect_crop=True)
+    stat = files[0].stat()
+    os.utime(files[0], ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+    await app.batch.resolve(template(), files, detect_crop=True)
+    assert calls == files * 2
 
 
 async def test_a_failed_detection_is_a_warning_and_the_file_stays_uncropped(
