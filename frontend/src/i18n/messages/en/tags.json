@@ -2,8 +2,9 @@
   "loading": "Loading the job…",
   "noJob": "No job is open.",
   "title": "Tags",
-  "intro": "A tag can use the naming variables: type {'{'} for the list. An empty field writes no tag.",
-  "passthru": "The source's tags are copied first, because “Passthru common metadata” is on. A tag set here replaces the source's value.",
+  "intro": "A tag can use the naming variables: type {'{'} for the list.",
+  "introEmpty": "An empty field writes no tag.",
+  "passthru": "The source's tags are copied first, because “Passthru common metadata” is on. An empty field keeps the source's value; a tag set here replaces it.",
   "passthruSetting": "Change in Summary",
   "failed": "The tag values could not be read: {reason}",
   "name": {
