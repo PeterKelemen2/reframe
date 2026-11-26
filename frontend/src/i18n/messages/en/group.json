@@ -69,5 +69,17 @@
     "title": "Save the group as a preset",
     "save": "Save preset",
     "saved": "Preset “{name}” saved"
+  },
+  "scopeChange": {
+    "title": "Your changes to {label}",
+    "fromJob": "You changed {label} while it was open on its own. The group does not have these changes. Where do they go?",
+    "fromGroup": "Your changes went to every file of the group. Where do they go?",
+    "fromFile": "Your changes went to {label} only. Where do they go?",
+    "apply": "Apply to the group",
+    "keep": "Keep for {label} only",
+    "discard": "Discard",
+    "cancel": "Cancel",
+    "keepNot": "{label} cannot keep them alone: a track was added or removed.",
+    "undo": "{key} undoes this choice."
   }
 }

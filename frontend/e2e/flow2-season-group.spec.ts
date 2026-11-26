@@ -112,7 +112,8 @@ test('a season folder: edit the group, check the matrix, queue the group', async
     '1 extra track (eng AC-3 2.0 "Commentary")',
   )
 
-  await group.getByRole('button', { name: 'Edit group' }).click()
+  // A season folder opens as its group.
+  await expect(group.getByRole('button', { name: 'Edit group' })).toHaveCount(0)
   const banner = page.locator('.group-banner')
   await expect(banner.locator('[data-field="title"]')).toHaveText(
     `Editing group “${GROUP}” (12 files) — showing E01`,

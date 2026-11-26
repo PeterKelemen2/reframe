@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { boot, shutdown } from '@/api/boot'
 import { type DevServer, startServer } from '@/api/testing/devServer.mjs'
 import type { BatchResolution, JobTemplate, JsonPatchOp, Resolution } from '@/api/types'
+import { answered } from '@/editor/testing/scope'
 import { pinnedTools } from '@/editor/testing/tools.mjs'
 
 import { useEditorStore } from './editor'
@@ -113,12 +114,12 @@ describe('the group target’s review fixes against a real server', () => {
   it('a file’s track override survives a change of another track, and goes stale when its own track moves', async () => {
     const editor = await season04()
     await editor.showFile(episode(2))
-    await editor.setScope('file')
+    await answered(editor.setScope('file'), 'group')
     editor.set('/audio/0/bitrate', 320)
     let resolution = await editor.resolveNow()
     expect(rowOf(resolution, 2).job?.audio?.[0]?.bitrate).toBe(320)
 
-    await editor.setScope('group')
+    await answered(editor.setScope('group'), 'file')
     editor.set('/audio/1/bitrate', 448)
     resolution = await editor.resolveNow()
     expect(template().audio_rules?.[1]?.settings).toMatchObject({ bitrate: 448 })

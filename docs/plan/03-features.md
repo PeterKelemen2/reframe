@@ -32,7 +32,11 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
 ```
 
 - **Sources panel**: open files or folders. Shows probe status, warnings, and batch groups
-  ([04](04-batch-mode.md)).
+  ([04](04-batch-mode.md)). A folder whose files make one group (a season folder) opens in
+  group editing, with edits going to the whole group; *This file only* is the exception. A
+  change of where edits go never drops an edit: with edits not yet placed, it asks *Apply to
+  the group*, *Keep for E01 only* or *Discard*, and it is one undo step
+  ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 - **Preview panel**: can be collapsed or detached (desktop: separate window; web: a large modal). It follows the
   active tab. On Dimensions it shows crop overlays. On Filters it shows before/after. It starts open on the
   tabs that work on the picture (Summary, Dimensions, Filters, Video) and collapsed to a strip on Audio,
@@ -48,6 +52,8 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
   source ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)).
 - Light, dark and system themes. Compact and comfortable density. Each language has one colour
   everywhere (preferred languages first, [0113](../decisions/0113-the-spotting-list-visual-world.md)).
+- **Undo and redo**: two icon buttons in the workspace header, before the preset picker; their
+  tooltips name `Ctrl+Z` and `Ctrl+Y` ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 - Keyboard: `Ctrl+O` open, `Ctrl+Enter` the status bar's primary add (in a group, the group),
   `Ctrl+1…8` switch tabs, `←/→` move through preview frames.
 

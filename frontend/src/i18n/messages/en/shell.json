@@ -80,7 +80,9 @@
   },
   "keys": {
     "open": "Ctrl+O",
-    "addToQueue": "Ctrl+Enter"
+    "addToQueue": "Ctrl+Enter",
+    "undo": "Ctrl+Z",
+    "redo": "Ctrl+Y"
   },
   "workspace": {
     "noSource": "No source open",

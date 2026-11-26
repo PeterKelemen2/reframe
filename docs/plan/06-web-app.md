@@ -632,6 +632,11 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] The status bar owns queueing: in a group its primary add is the group's (*Add 12 episodes
       to queue*, `Ctrl+Enter`) with *Only E01* beside it; each group action has one place
       ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)).
+- [x] A season opens in group editing (*Edits go to: Group*). *Edit group*, *Close group* and a
+      change of *Edits go to* ask where the shown file's unplaced edits go (*Apply to the
+      group*, *Keep for E01 only*, *Discard*) and are each one undo step; queueing a group that
+      is not edited leaves the editor as it is. Undo and redo buttons in the workspace header
+      ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 
 ### F-14 Queue and activity
 - [x] Queue table: drag reorder, live progress, per-job and global controls, edit-back,

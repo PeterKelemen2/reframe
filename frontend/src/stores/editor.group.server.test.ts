@@ -5,6 +5,7 @@ import { boot, shutdown } from '@/api/boot'
 import { type DevServer, startServer } from '@/api/testing/devServer.mjs'
 import { http } from '@/api/testing/serverHelpers'
 import type { BatchResolution, JobTemplate, JsonPatchOp, Preset, Resolution } from '@/api/types'
+import { answered } from '@/editor/testing/scope'
 import { pinnedTools } from '@/editor/testing/tools.mjs'
 
 import { useEditorStore } from './editor'
@@ -231,7 +232,8 @@ describe('a group in the editor against a real server', () => {
 
     // A scope-file edit changes only E02's job, shows overriddenAt and survives a template change.
     await editor.showFile(episode(2))
-    await editor.setScope('file')
+    // The template's edits so far stay the group's.
+    await answered(editor.setScope('file'), 'group')
     rest = others(resolution, 2)
     editor.set('/audio/0/bitrate', 320)
     expect(editor.overriddenAt('audio[0].bitrate')).toBe(true)
@@ -290,7 +292,8 @@ describe('a group in the editor against a real server', () => {
     const job = editor.job
     editor.patch([{ op: 'remove', path: '/audio/1' }])
     expect(editor.job).toBe(job)
-    await editor.setScope('group')
+    // E02's override stays its own.
+    await answered(editor.setScope('group'), 'file')
     const shown = editor.job
     editor.set('/output/path', `${server.output}/mine.mkv`)
     expect(editor.job).toBe(shown)
@@ -306,12 +309,12 @@ describe('a group in the editor against a real server', () => {
     expect(documentOf()).toEqual(kept)
     expect(editor.presetId).toBe(preset.id)
 
-    // The group's state comes back after another file was open.
+    // The group's state comes back after a member was open alone, showing that member.
     await sources.select(episode(7))
     expect(editor.target?.kind).toBe('job')
     await editor.editGroup(season.id)
     expect(documentOf()).toEqual(kept)
-    expect(editor.target).toMatchObject({ sourceId: episode(2), scope: 'group' })
+    expect(editor.target).toMatchObject({ sourceId: episode(7), scope: 'group' })
     expect(editor.canUndo).toBe(true)
 
     // Only the newest resolution is kept.

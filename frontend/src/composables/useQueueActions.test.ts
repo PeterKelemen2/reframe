@@ -21,7 +21,7 @@ const editorState = reactive({
   session: 1,
   editing: false,
   editFailure: null as string | null,
-  canUndo: false,
+  jobChanged: false,
   lastMerged: null as JobSettings | null,
 })
 const editor = reactive({
@@ -120,7 +120,7 @@ beforeEach(() => {
   editor.session = 1
   editor.editing = false
   editor.editFailure = null
-  editor.canUndo = false
+  editor.jobChanged = false
   editor.lastMerged = null
   editor.flushEdits.mockReset()
   validation.issues = []
@@ -650,7 +650,7 @@ describe('with a file of a group open alone', () => {
   it('asks first when the open file has changes no Apply to group took, then queues on the answer', async () => {
     season()
     open('s1', settings('s1'))
-    editor.canUndo = true
+    editor.jobChanged = true
     const { addCurrent, addGroup, changes, dismissChanges } = actions()
     await addCurrent()
     expect(changes.value).toEqual({ groupId: 'g1', label: 'E01' })
@@ -666,7 +666,7 @@ describe('with a file of a group open alone', () => {
   it('does not ask once the open job went into the group as it is', async () => {
     season()
     open('s1', settings('s1'))
-    editor.canUndo = true
+    editor.jobChanged = true
     editor.lastMerged = editor.job
     const { addCurrent, changes } = actions()
     await addCurrent()

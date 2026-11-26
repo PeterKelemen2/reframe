@@ -89,14 +89,25 @@ function showFile(sourceId: string): Promise<void> {
   return quietly(() => editor.showFile(sourceId))
 }
 
-function setScope(scope: GroupScope): Promise<void> {
-  return quietly(() => editor.setScope(scope))
+// The switch shows the scope asked for while the editor asks where edits go, and the scope the
+// group has after the answer (a cancel keeps the old one).
+const scopeShown = ref<GroupScope>('group')
+watch(
+  () => groupTarget.value?.scope,
+  (scope) => {
+    if (scope !== undefined) scopeShown.value = scope
+  },
+  { immediate: true },
+)
+
+async function setScope(scope: GroupScope): Promise<void> {
+  scopeShown.value = scope
+  await quietly(() => editor.setScope(scope))
+  scopeShown.value = groupTarget.value?.scope ?? scope
 }
 
 function closeGroup(): Promise<void> {
-  const target = groupTarget.value
-  if (target === null) return Promise.resolve()
-  return quietly(() => sources.select(target.sourceId))
+  return quietly(() => editor.closeGroup())
 }
 
 const saveInitial: PresetDetailsInput = { name: '', category: 'Custom', description: '' }
@@ -189,7 +200,7 @@ watch(mode, async () => {
         />
         <span :id="`${id}-scope`" class="group-banner__label">{{ t('group.banner.scope') }}</span>
         <SelectButton
-          :model-value="groupTarget.scope"
+          :model-value="scopeShown"
           :options="scopeOptions"
           option-label="label"
           option-value="value"
@@ -237,19 +248,6 @@ watch(mode, async () => {
           @click="closeGroup"
         />
       </div>
-      <div v-if="detection" class="group-banner__detection" data-state="detecting-crop">
-        <LoaderCircle class="group-banner__spin" :size="16" aria-hidden="true" />
-        <span role="status" data-field="detection">{{ detection.message }}</span>
-        <Button
-          size="small"
-          severity="secondary"
-          text
-          :label="t('group.banner.cancelDetection')"
-          :aria-label="t('group.banner.cancelDetectionLabel')"
-          data-action="cancel-detection"
-          @click="cancelDetection"
-        />
-      </div>
     </div>
     <div v-else-if="memberOf" class="group-banner group-banner--slim" data-state="member">
       <span class="group-banner__title" data-field="title">{{
@@ -269,6 +267,20 @@ watch(mode, async () => {
         :group-id="memberOf.group.id"
         :group-name="memberOf.group.name"
         @closed="focusIn('[data-action=apply-to-group]')"
+      />
+    </div>
+    <!-- A group queued while it is not the edited one detects its crop too. -->
+    <div v-if="detection" class="group-banner__detection" data-state="detecting-crop">
+      <LoaderCircle class="group-banner__spin" :size="16" aria-hidden="true" />
+      <span role="status" data-field="detection">{{ detection.message }}</span>
+      <Button
+        size="small"
+        severity="secondary"
+        text
+        :label="t('group.banner.cancelDetection')"
+        :aria-label="t('group.banner.cancelDetectionLabel')"
+        data-action="cancel-detection"
+        @click="cancelDetection"
       />
     </div>
     <PresetNameDialog
@@ -334,9 +346,10 @@ watch(mode, async () => {
 
 .group-banner__detection {
   display: flex;
-  flex-basis: 100%;
   align-items: center;
   gap: var(--rf-space-2);
+  padding: var(--rf-space-1) var(--rf-space-4);
+  border-bottom: 1px solid var(--rf-color-border);
   color: var(--rf-color-text-muted);
 }
 

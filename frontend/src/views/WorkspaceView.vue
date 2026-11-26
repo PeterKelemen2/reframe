@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import GroupBanner from '@/components/batch/GroupBanner.vue'
+import ScopeChangeDialog from '@/components/batch/ScopeChangeDialog.vue'
 import { EDITOR_TABS } from '@/components/editor/tabs/registry'
 import MatrixDialog from '@/components/matrix/MatrixDialog.vue'
 import PresetPicker from '@/components/presets/PresetPicker.vue'
@@ -140,6 +141,7 @@ async function open(): Promise<void> {
       </div>
       <StatusBar />
       <MatrixDialog />
+      <ScopeChangeDialog />
     </template>
   </main>
 </template>

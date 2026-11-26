@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Ref } from 'vue'
 
 import { configureClient } from '@/api/client'
-import { FakeServer } from '@/api/testing/fakes'
+import { deferred, FakeServer } from '@/api/testing/fakes'
 import type { Schemas, SourceEntry } from '@/api/types'
 import PresetNameDialog from '@/components/presets/PresetNameDialog.vue'
 import { nameConflict, presetList, userPreset } from '@/components/presets/testing'
@@ -123,7 +123,7 @@ async function mountBanner(target: Target) {
     sources,
     showFile: vi.spyOn(editor, 'showFile').mockResolvedValue(),
     setScope: vi.spyOn(editor, 'setScope').mockResolvedValue(),
-    editGroup: vi.spyOn(editor, 'editGroup').mockResolvedValue(),
+    editGroup: vi.spyOn(editor, 'editGroup').mockResolvedValue(true),
     applyPreset: vi.spyOn(editor, 'applyPreset').mockResolvedValue(),
     select: vi.spyOn(sources, 'select').mockResolvedValue(),
   }
@@ -172,6 +172,19 @@ describe('the group banner', () => {
     scope.vm.$emit('update:modelValue', 'file')
     await flushPromises()
     expect(setScope).toHaveBeenCalledExactlyOnceWith('file')
+  })
+
+  it('shows the scope asked for while the editor asks, and the old one after a cancel', async () => {
+    const { wrapper, setScope } = await mountBanner('group')
+    const answered = deferred<void>()
+    setScope.mockImplementation(() => answered.promise)
+    const scope = wrapper.findComponent(SelectButton)
+    scope.vm.$emit('update:modelValue', 'file')
+    await flushPromises()
+    expect(scope.props('modelValue')).toBe('file')
+    answered.resolve()
+    await flushPromises()
+    expect(scope.props('modelValue')).toBe('group')
   })
 
   it("sets the group's chapter names: each file's own, or numbered", async () => {
@@ -249,10 +262,20 @@ describe('the group banner', () => {
     expect(document.activeElement).toBe($('[data-action="check-group"]'))
   })
 
-  it('closes the group by opening the shown file as one job', async () => {
-    const { select } = await mountBanner('group')
+  it('closes the group through the editor, which asks where unplaced edits go', async () => {
+    const { editor } = await mountBanner('group')
+    const close = vi.spyOn(editor, 'closeGroup').mockResolvedValue()
     await click('[data-action="close-group"]')
-    expect(select).toHaveBeenCalledExactlyOnceWith('e01')
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('shows the crop detection of a group queued while a file of it is open alone', async () => {
+    await mountBanner('member')
+    queue.detection.value = { message: 'Detecting the crop: file 2 of 8' }
+    await flushPromises()
+    expect(text($('[data-state="detecting-crop"] [role="status"]'))).toBe(
+      'Detecting the crop: file 2 of 8',
+    )
   })
 
   it('offers Apply to group while a file of a group is open as one job', async () => {

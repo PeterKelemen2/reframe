@@ -26,7 +26,7 @@ const sources = reactive({
   grouping: null,
   pick: vi.fn<() => Promise<void>>(async () => {}),
 })
-const editor = reactive({ job: null, target: null, range: { kind: 'full' } })
+const editor = reactive({ job: null, target: null, range: { kind: 'full' }, scopeQuestion: null })
 const validation = reactive({
   issues: [],
   pending: false,
