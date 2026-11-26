@@ -217,12 +217,13 @@ describe('the sources store', () => {
       expect(editorOpen).toHaveBeenCalledExactlyOnceWith(idOf('/media/a.mkv'), 'h264')
     })
 
-    it('keeps the active source when more are opened', async () => {
+    it('makes the first newly opened source the active one', async () => {
       const sources = useSourcesStore()
       await sources.open(['/media/a.mkv'])
-      await sources.open(['/media/b.mkv'])
-      expect(sources.activeId).toBe(idOf('/media/a.mkv'))
-      expect(editorOpen).toHaveBeenCalledOnce()
+      await sources.open(['/media/b.mkv', '/media/c.mkv'])
+      expect(sources.activeId).toBe(idOf('/media/b.mkv'))
+      expect(editorOpen).toHaveBeenCalledTimes(2)
+      expect(editorOpen.mock.lastCall?.[0]).toBe(idOf('/media/b.mkv'))
     })
 
     it('leaves the selection with select: false', async () => {
