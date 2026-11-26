@@ -166,6 +166,7 @@ describe('the group banner', () => {
     expect($('[data-action="save-as-preset"]')).toBeNull()
     expect($('[data-action="close-group"]')).toBeNull()
     const button = $('[data-action="group-more"]')
+    expect(button?.getAttribute('aria-label')).toBe('More group actions')
     expect(button?.getAttribute('aria-expanded')).toBe('false')
     await click('[data-action="group-more"]')
     expect(button?.getAttribute('aria-expanded')).toBe('true')

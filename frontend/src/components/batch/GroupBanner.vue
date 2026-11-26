@@ -254,6 +254,7 @@ watch(mode, async () => {
           severity="secondary"
           text
           :label="t('group.actions.more')"
+          :aria-label="t('group.actions.moreLabel')"
           data-action="group-more"
           aria-haspopup="menu"
           :aria-expanded="moreOpen"
