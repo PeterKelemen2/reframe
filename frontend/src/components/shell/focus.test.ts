@@ -9,7 +9,7 @@ import { refocusAfterNavigation } from './focus'
 const Workspace = defineComponent(
   () => () =>
     h('main', { class: 'workspace' }, [
-      h('button', { class: 'workspace__open' }, 'Open files…'),
+      h('button', { class: 'sources-panel__open-files' }, 'Open files…'),
       h(RouterLink, { to: '/queue', class: 'to-queue' }, () => 'Queue'),
     ]),
 )
@@ -73,7 +73,7 @@ describe('refocusAfterNavigation', () => {
     link.focus()
     link.click()
     await flushPromises()
-    expect(document.activeElement?.className).toBe('workspace__open')
+    expect(document.activeElement?.className).toBe('sources-panel__open-files')
   })
 
   it('leaves a focus that stays on screen, and takes none on the first view', async () => {

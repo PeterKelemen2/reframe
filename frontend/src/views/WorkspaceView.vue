@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { FolderOpen } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
-import Button from 'primevue/button'
-import { computed, nextTick, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { ApiError } from '@/api/client'
 import GroupBanner from '@/components/batch/GroupBanner.vue'
 import { EDITOR_TABS } from '@/components/editor/tabs/registry'
 import MatrixDialog from '@/components/matrix/MatrixDialog.vue'
@@ -62,8 +60,7 @@ const title = computed(() => {
 })
 const duration = computed(() => formatDuration(sources.active?.source?.container?.duration))
 
-// The first source replaces the empty state's button with the tabs, and removing the last one
-// brings the button back: the focused element goes away with it.
+// Removing the last source takes the tabs, and the focused tab with them.
 watch(
   () => sources.active !== null,
   () => {
@@ -71,17 +68,6 @@ watch(
   },
   { flush: 'post' },
 )
-
-async function open(): Promise<void> {
-  try {
-    await sources.pick()
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error
-  }
-  // The file dialog gives the focus back to this button, which the new source has replaced.
-  await nextTick()
-  if (focusLost()) focusWorkspace()
-}
 </script>
 
 <template>
@@ -90,7 +76,8 @@ async function open(): Promise<void> {
     <template v-else>
       <header class="workspace__header">
         <div class="workspace__source">
-          <h1 class="workspace__title" data-field="title">
+          <!-- Without a source the empty state below is the title the eye reads. -->
+          <h1 class="workspace__title" :class="{ 'rf-sr-only': title === null }" data-field="title">
             {{ title ?? t('shell.workspace.noSource') }}
           </h1>
           <span v-if="duration" class="workspace__duration" data-field="duration">
@@ -117,16 +104,6 @@ async function open(): Promise<void> {
             <FolderOpen class="workspace__empty-icon" :size="40" aria-hidden="true" />
             <h2 class="workspace__empty-title">{{ t('shell.workspace.emptyTitle') }}</h2>
             <p class="workspace__empty-text">{{ t('shell.workspace.emptyText') }}</p>
-            <Button
-              class="workspace__open"
-              :label="t('shell.workspace.open')"
-              aria-keyshortcuts="Control+O"
-              @click="open"
-            >
-              <template #icon>
-                <FolderOpen :size="18" aria-hidden="true" />
-              </template>
-            </Button>
             <p class="workspace__empty-text">
               <i18n-t keypath="shell.workspace.emptyShortcut" tag="span" scope="global">
                 <template #key>
@@ -258,6 +235,7 @@ async function open(): Promise<void> {
   max-width: 32rem;
   margin: 0;
   color: var(--rf-color-text-muted);
+  text-wrap: balance;
 }
 
 kbd {

@@ -134,33 +134,37 @@ describe('the workspace', () => {
     expect(useValidation).toHaveBeenCalledTimes(1)
   })
 
-  it('without a source, says how to open one, and the button opens files', async () => {
+  it('without a source, has one visible title and one Open files…, the primary one', async () => {
     const wrapper = await mountWorkspace()
-    expect(wrapper.find('[data-field="title"]').text()).toBe('No source open')
+    const title = wrapper.find('[data-field="title"]')
+    expect(title.text()).toBe('No source open')
+    expect(title.classes()).toContain('rf-sr-only')
     expect(wrapper.find('[role="tablist"]').exists()).toBe(false)
-    expect(wrapper.find('[data-state="empty"]').text()).toContain('Ctrl+O')
-    await wrapper.find('.workspace__open').trigger('click')
+    const empty = wrapper.find('[data-state="empty"]')
+    expect(empty.find('h2').text()).toBe('Open a video to start')
+    expect(empty.text()).toContain('Ctrl+O')
+    expect(empty.find('button').exists()).toBe(false)
+    expect(wrapper.find('.sources-panel__empty').text()).not.toContain('No sources open')
+    const open = wrapper.findAll('button').filter((button) => button.text() === 'Open files…')
+    expect(open).toHaveLength(1)
+    expect(open[0]?.classes()).not.toContain('p-button-outlined')
+    await open[0]?.trigger('click')
     expect(sources.pick).toHaveBeenCalledTimes(1)
   })
 
-  it('moves the focus to the selected tab when the opened source replaces the Open button', async () => {
-    const wrapper = await mountWorkspace()
-    sources.pick.mockImplementationOnce(async () => openSource())
-    const button = wrapper.find<HTMLButtonElement>('.workspace__open').element
-    button.focus()
-    button.click()
-    await flushPromises()
-    expect(document.activeElement?.getAttribute('role')).toBe('tab')
-    expect(document.activeElement?.getAttribute('aria-selected')).toBe('true')
+  it('shows the title and an outlined Open files… once a source is open', async () => {
+    const wrapper = await mountWorkspace(openSource)
+    expect(wrapper.find('[data-field="title"]').classes()).not.toContain('rf-sr-only')
+    expect(wrapper.find('.sources-panel__open-files').classes()).toContain('p-button-outlined')
   })
 
-  it('moves the focus to the Open button when the last source goes away', async () => {
+  it('moves the focus to Open files… when the last source goes away', async () => {
     const wrapper = await mountWorkspace(openSource)
     wrapper.find<HTMLElement>('[role="tab"][aria-selected="true"]').element.focus()
     sources.entries = []
     sources.activeId = null
     await flushPromises()
-    expect(document.activeElement).toBe(wrapper.find('.workspace__open').element)
+    expect(document.activeElement).toBe(wrapper.find('.sources-panel__open-files').element)
   })
 
   it('leaves the focus alone when the source changes under a control that stays', async () => {
@@ -293,7 +297,7 @@ describe('the workspace', () => {
       await first.find('.first-run__continue').trigger('click')
       await flushPromises()
       expect(first.find('.workspace__columns').exists()).toBe(true)
-      expect(document.activeElement).toBe(first.find('.workspace__open').element)
+      expect(document.activeElement).toBe(first.find('.sources-panel__open-files').element)
 
       first.unmount()
       const second = await mountWorkspace(() => {
