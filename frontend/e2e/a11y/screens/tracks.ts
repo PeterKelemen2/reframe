@@ -189,6 +189,21 @@ export const screens: Screen[] = [
     },
   },
   {
+    // In a group, Reload from preset rules is off and says why under its label.
+    id: 'tracks-more-group',
+    area: 'tracks',
+    region: '.p-menu-overlay',
+    async setup(page) {
+      await editSeason(page)
+      await showTab(page, 'Audio')
+      await page.mouse.move(0, 0)
+      await page.locator('[data-list="audio"] [data-action="more"]').focus()
+      await page.keyboard.press('Enter')
+      const reload = page.locator('.p-menu-overlay [role="menuitem"][data-action="reload"]')
+      await expect(reload).toContainText('Not available in a group')
+    },
+  },
+  {
     id: 'apply-to-group',
     area: 'tracks',
     region: DIALOG,

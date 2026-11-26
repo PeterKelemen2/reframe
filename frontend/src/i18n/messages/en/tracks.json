@@ -95,7 +95,7 @@
     "reload": "Reload from preset rules",
     "defaults": "Defaults…",
     "more": "More",
-    "reloadGroup": "Reload from preset rules is not available in a group: Defaults… and Apply to the group give the group's tracks back to the defaults.",
+    "reloadGroup": "Not available in a group: Defaults… and Apply to the group give the group's tracks back to the defaults.",
     "fileScope": "Edits apply to this file only: tracks are added, removed and moved for the whole group. To use another source track or none in this file, pick it in the matrix (Check group).",
     "fileScopeHelp": "Tracks are added for the whole group: choose Group under Apply edits to, or pick another track for this file in the matrix",
     "noAudio": "No audio tracks: the output will have no audio.",
@@ -183,7 +183,7 @@
   "bulk": {
     "select": "Select track {n}",
     "selectColumn": "Select",
-    "selectAll": "Select all tracks",
+    "selectAll": "Select all",
     "selected": "{count} track selected | {count} tracks selected",
     "edit": "Edit selected…",
     "clear": "Clear the selection",
