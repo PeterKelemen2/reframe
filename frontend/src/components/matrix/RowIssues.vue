@@ -24,7 +24,9 @@ const editor = useEditorStore()
 
 const problems = computed(() => bySeverity(props.issues.filter((i) => i.severity !== 'info')))
 const notes = computed(() => props.issues.filter((issue) => issue.severity === 'info'))
-const fixable = computed(() => problems.value.some((issue) => (issue.fixes ?? []).length > 0))
+/** The first problem with a fix: its first fix takes the focus when the popover opens. */
+const firstFixable = computed(() => problems.value.find((issue) => (issue.fixes ?? []).length > 0))
+const fixable = computed(() => firstFixable.value !== undefined)
 /** `autofocus`, which the popover moves the focus to; not a typed attribute of `summary`. */
 const notesFocus = computed((): Record<string, string> => (fixable.value ? {} : { autofocus: '' }))
 /** Every fix button waits for the fix under way, so that two fixes never race. */
@@ -74,7 +76,7 @@ async function apply(fix: Fix): Promise<void> {
             :label="fix.label"
             :loading="applying === fix"
             :disabled="applying !== null"
-            :autofocus="(index === 0 && fixIndex === 0) || undefined"
+            :autofocus="(issue === firstFixable && fixIndex === 0) || undefined"
             data-role="fix"
             @click="apply(fix)"
           />

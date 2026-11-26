@@ -91,12 +91,15 @@ test('the language picker reopens on the chosen language, and its list takes no 
   await expect(trigger).toHaveAttribute('data-tag', 'fr')
 })
 
-test('a matrix row with notes but no fix puts the focus on its notes', async ({ page }) => {
+test('a matrix row with fixes puts the focus on its first fix, and Tab reaches its notes', async ({
+  page,
+}) => {
   await editSeason(page)
   await page.locator('.group-banner [data-action="check-group"]').click()
   const matrix = page.locator('.matrix-dialog')
   await expect(matrix.locator('tbody tr')).toHaveCount(12)
-  // E11 lacks the dub: a near member, a warning and a note, nothing to fix.
+  // E11 lacks the dub (a near member and a note), and its lossless 5.1 is made stereo (a warning
+  // with two fixes).
   const e11 = matrix
     .locator('tbody tr')
     .filter({ has: page.locator('.matrix__label', { hasText: 'E11' }) })
@@ -107,10 +110,16 @@ test('a matrix row with notes but no fix puts the focus on its notes', async ({ 
   await page.keyboard.press('Enter')
   const popover = page.locator('.matrix-popover')
   await expect(popover).toBeVisible()
-  const notes = popover.locator('summary')
-  await expect(notes).toBeFocused()
-  // The popover's focus trap keeps the focus on its one control.
+  await expect(popover.getByRole('button', { name: 'Pass TrueHD through' })).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(popover.getByRole('button', { name: 'Keep the source layout' })).toBeFocused()
+  const notes = popover.locator('summary')
+  await page.keyboard.press('Tab')
+  await expect(notes).toBeFocused()
+  // The popover's focus trap goes round its controls.
+  await page.keyboard.press('Tab')
+  await expect(popover.getByRole('button', { name: 'Pass TrueHD through' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
   await expect(notes).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(popover.locator('details')).toHaveAttribute('open', '')

@@ -409,6 +409,25 @@ describe("a row's issues", () => {
   })
 })
 
+describe('a row whose first problem has no fix', () => {
+  it('gives the first fix of a later problem the focus', async () => {
+    const resolution = animeResolution()
+    const problems = (resolution.rows?.[10]?.issues ?? []).filter((i) => i.severity !== 'info')
+    const fixes = problems.find((issue) => (issue.fixes ?? []).length > 0)?.fixes ?? []
+    for (const issue of problems) issue.fixes = []
+    const last = problems.at(-1)
+    if (problems.length < 2 || last === undefined || fixes.length === 0) throw new Error('no E11')
+    last.fixes = fixes
+    await mountMatrix(resolution)
+    const panel = await open(
+      document.querySelector<HTMLElement>(`[data-row-mark="${sourceIdOf(11)}"]`) as HTMLElement,
+    )
+    const buttons = [...panel.querySelectorAll<HTMLButtonElement>('[data-role="fix"]')]
+    expect(buttons.length).toBeGreaterThan(0)
+    expect(document.activeElement).toBe(buttons[0])
+  })
+})
+
 describe("a row's issues without a fix", () => {
   it('moves the focus onto the folded notes, the one control of the popover', async () => {
     const resolution = animeResolution()
