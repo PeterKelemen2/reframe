@@ -46,6 +46,16 @@ describe('QualitySlider', () => {
     expect(wrapper.find('[data-band-note]').text()).toContain('The value is outside this range.')
   })
 
+  it('names its ends in short, and in full for the handle', async () => {
+    const wrapper = await mountSlider()
+    const ends = wrapper.findAll('.quality-slider__ends span').map((end) => end.text())
+    expect(ends).toEqual(['Higher quality', 'Smaller file'])
+    const described = wrapper.find('.p-slider-handle').attributes('aria-describedby')
+    expect(wrapper.find(`[id="${described}"]`).text()).toBe(
+      'Low end: Higher quality, bigger file. High end: Smaller file.',
+    )
+  })
+
   it('shades nothing without a band', async () => {
     const wrapper = await mountSlider({ band: null })
     expect(wrapper.find('[data-band]').exists()).toBe(false)

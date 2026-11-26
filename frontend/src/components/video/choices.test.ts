@@ -61,6 +61,16 @@ describe('SpeedPresetSlider', () => {
     expect(wrapper.find('.speed-preset__reset').exists()).toBe(false)
   })
 
+  it('names its ends in short, and in full for the handle', async () => {
+    const wrapper = await mount(SpeedPresetSlider, { setting: X265_PRESETS, modelValue: null })
+    const ends = wrapper.findAll('.speed-preset__ends span').map((end) => end.text())
+    expect(ends).toEqual(['Faster', 'Better compression'])
+    const described = wrapper.find('.p-slider-handle').attributes('aria-describedby')
+    expect(wrapper.find(`[id="${described}"]`).text()).toBe(
+      'Low end: Faster. High end: Slower, better compression.',
+    )
+  })
+
   it('names the default of an encoder that has none in the definitions', async () => {
     const wrapper = await mount(SpeedPresetSlider, { setting: AMF_PRESETS, modelValue: null })
     expect(wrapper.find('[data-speed-value]').text()).toBe("The encoder's default")

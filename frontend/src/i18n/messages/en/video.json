@@ -54,6 +54,7 @@
     "label": "Quality ({scale})",
     "valueText": "{scale} {value}",
     "better": "Higher quality, bigger file",
+    "betterShort": "Higher quality",
     "smaller": "Smaller file",
     "recommended": "Recommended for {lines} lines: {scale} {low} to {high}",
     "outside": "The value is outside this range."
@@ -81,7 +82,11 @@
     "encoderDefault": "The encoder's default",
     "faster": "Faster",
     "slower": "Slower, better compression",
+    "slowerShort": "Better compression",
     "useDefault": "Use the encoder's default"
+  },
+  "slider": {
+    "ends": "Low end: {start}. High end: {end}."
   },
   "choice": {
     "default": "{label} (default)",

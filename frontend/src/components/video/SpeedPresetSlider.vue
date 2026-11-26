@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { RotateCcw } from '@lucide/vue'
 import Button from 'primevue/button'
 import Slider from 'primevue/slider'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ChoiceSetting } from './encoders'
@@ -17,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{ 'update:modelValue': [value: string | null]; commit: [] }>()
 
 const { t } = useI18n()
+const endsId = `${useId()}-ends`
 
 const choices = computed(() => props.setting.choices)
 const index = computed(() => {
@@ -64,7 +66,7 @@ function reset(): void {
         :step="1"
         :disabled="disabled"
         :ariaLabelledby="labelledby"
-        :pt="{ handle: { id: inputId, 'aria-valuetext': shown } }"
+        :pt="{ handle: { id: inputId, 'aria-valuetext': shown, 'aria-describedby': endsId } }"
         @update:model-value="update"
         @slideend="emit('commit')"
       />
@@ -72,17 +74,23 @@ function reset(): void {
     </div>
     <div class="speed-preset__ends" aria-hidden="true">
       <span>{{ t('video.speed.faster') }}</span>
-      <span>{{ t('video.speed.slower') }}</span>
+      <span>{{ t('video.speed.slowerShort') }}</span>
     </div>
+    <span :id="endsId" hidden>{{
+      t('video.slider.ends', { start: t('video.speed.faster'), end: t('video.speed.slower') })
+    }}</span>
     <Button
       v-if="modelValue !== null"
       class="speed-preset__reset"
-      link
+      severity="secondary"
+      text
       size="small"
       :label="t('video.speed.useDefault')"
       :disabled="disabled"
       @click="reset"
-    />
+    >
+      <template #icon><RotateCcw :size="16" aria-hidden="true" /></template>
+    </Button>
   </div>
 </template>
 
@@ -112,13 +120,11 @@ function reset(): void {
 .speed-preset__ends {
   display: flex;
   justify-content: space-between;
+  gap: var(--rf-space-3);
   width: 100%;
-  padding-inline-end: calc(7.5rem + var(--rf-space-4));
+  padding-inline: var(--rf-space-2) calc(7.5rem + var(--rf-space-4) + var(--rf-space-2));
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
-}
-
-.speed-preset__reset {
-  padding-inline: 0;
+  white-space: nowrap;
 }
 </style>
