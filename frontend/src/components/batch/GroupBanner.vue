@@ -230,6 +230,7 @@ watch(mode, async () => {
       <div class="group-banner__actions">
         <Button
           size="small"
+          outlined
           :label="t('group.actions.check')"
           data-action="check-group"
           @click="ui.openMatrix()"
