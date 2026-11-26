@@ -336,6 +336,7 @@ const queueSummary = computed(() => {
       </div>
       <Menu
         ref="moreMenu"
+        class="status-bar__menu"
         :model="moreItems"
         :pt="MORE_PT"
         popup
