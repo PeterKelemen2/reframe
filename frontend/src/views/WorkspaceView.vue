@@ -4,6 +4,7 @@ import { useLocalStorage } from '@vueuse/core'
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import FileOnlyNote from '@/components/batch/FileOnlyNote.vue'
 import GroupBanner from '@/components/batch/GroupBanner.vue'
 import ScopeChangeDialog from '@/components/batch/ScopeChangeDialog.vue'
 import { EDITOR_TABS } from '@/components/editor/tabs/registry'
@@ -112,9 +113,10 @@ watch(
         <section class="workspace__editor" :aria-label="t('shell.workspace.tabs')">
           <GroupBanner />
           <EditorTabs v-if="sources.active !== null">
-            <!-- One strip on screen: here while the preview column is collapsed. -->
-            <template v-if="previewCollapsed" #above-panels>
-              <ProgrammeStrip class="workspace__strip" docked />
+            <template #above-panels>
+              <FileOnlyNote />
+              <!-- One strip on screen: here while the preview column is collapsed. -->
+              <ProgrammeStrip v-if="previewCollapsed" class="workspace__strip" docked />
             </template>
           </EditorTabs>
           <div v-else class="workspace__empty" data-state="empty">

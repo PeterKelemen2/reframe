@@ -14,7 +14,8 @@
     "stale": "The file changed or is gone since it was read.",
     "reprobe": "Read it again",
     "menu": "Source actions",
-    "otherFiles": "Other files"
+    "otherFiles": "Other files",
+    "openFolderMore": "More ways to open a folder"
   },
   "probe": {
     "one": "Reading {name}…",
@@ -24,7 +25,7 @@
     "files": "{count} file | {count} files",
     "nearCount": "{count} near match | {count} near matches",
     "exact": "Matches the group",
-    "near": "Near match: added with differences",
+    "near": "Near match: in the group, with small differences",
     "level": {
       "strict": "Same tracks and titles",
       "standard": "Same tracks",
@@ -35,7 +36,15 @@
       "standard": "Grouped because each file's tracks have the same codec, channels and language.",
       "loose": "Grouped because each file's tracks have the same language and kind of codec."
     },
-    "editing": "Editing"
+    "editing": "Editing",
+    "help": {
+      "label": "group “{name}”",
+      "text": "The files of a group share one set of settings, for example the episodes of a season.",
+      "editingText": "This label shows on the group that the tabs edit. An edit changes every file of the group, unless Apply edits to is This file only.",
+      "nearTerm": "Near match",
+      "nearText": "A file with a small difference from the group, for example an extra or a missing track. It is in the group, and the difference shows under its name.",
+      "menu": "About this group"
+    }
   },
   "errors": {
     "probeFailed": "The files could not be read",

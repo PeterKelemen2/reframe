@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { Info } from '@lucide/vue'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
-import Popover from 'primevue/popover'
 import vTooltip from 'primevue/tooltip'
-import { computed, nextTick, ref, useId, useTemplateRef, watchPostEffect } from 'vue'
+import { computed, nextTick, useId, useTemplateRef, watchPostEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ValidationIssue } from '@/api/types'
@@ -12,6 +10,7 @@ import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'
 import { useValidationStore } from '@/stores/validation'
 
+import HelpButton from './HelpButton.vue'
 import { bySeverity, SEVERITY_ICON, useSeverityLabel } from './severity'
 import type { FieldSlotProps } from './types'
 
@@ -48,16 +47,8 @@ const editor = useEditorStore()
 const id = useId()
 const labelId = `${id}-label`
 const issuesId = `${id}-issues`
-const helpId = `${id}-help`
 const root = useTemplateRef<HTMLElement>('root')
-const helpPopover = useTemplateRef<InstanceType<typeof Popover>>('helpPopover')
-const helpOpen = ref(false)
 const overrideMenu = useTemplateRef<InstanceType<typeof Menu>>('overrideMenu')
-
-function toggleHelp(event: Event): void {
-  helpOpen.value = !helpOpen.value
-  helpPopover.value?.toggle(event)
-}
 
 const shown = computed<ValidationIssue[]>(() => {
   if (props.issues) return bySeverity(props.issues)
@@ -180,34 +171,7 @@ const overrideItems = computed(() => {
           </template>
         </Menu>
       </template>
-      <template v-if="help">
-        <Button
-          :id="`${helpId}-button`"
-          class="rf-field__help"
-          text
-          rounded
-          size="small"
-          :aria-label="t('base.field.help', { label })"
-          :aria-expanded="helpOpen"
-          :aria-controls="helpId"
-          @click="toggleHelp"
-        >
-          <template #icon>
-            <Info :size="16" aria-hidden="true" />
-          </template>
-        </Button>
-        <!-- Not modal: the help is a note beside its field, and the page stays usable. -->
-        <Popover
-          ref="helpPopover"
-          :pt="{
-            root: { id: helpId, 'aria-modal': false, 'aria-labelledby': `${helpId}-button` },
-          }"
-          @show="helpOpen = true"
-          @hide="helpOpen = false"
-        >
-          <p class="rf-field__help-text">{{ help }}</p>
-        </Popover>
-      </template>
+      <HelpButton v-if="help" :label="label" :text="help" />
     </div>
     <div class="rf-field__control">
       <slot v-bind="slotProps" />
@@ -256,18 +220,6 @@ const overrideItems = computed(() => {
   min-height: var(--rf-field-label-height);
   color: var(--rf-color-text);
   font-weight: var(--rf-font-weight-medium);
-}
-
-.rf-field__help {
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  color: var(--rf-color-text-muted);
-}
-
-.rf-field__help-text {
-  max-width: 22rem;
-  margin: 0;
 }
 
 .rf-field__override {

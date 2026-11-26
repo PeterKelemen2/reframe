@@ -63,6 +63,19 @@ export const screens: Screen[] = [
     setup: openApp,
   },
   {
+    // Open folder's menu of its other ways, opened from the keyboard: the focus is on its list.
+    id: 'open-folder-menu',
+    area: 'shell',
+    region: '.sources-panel__folder-menu',
+    async setup(page) {
+      await openApp(page)
+      const more = page.getByRole('button', { name: 'More ways to open a folder' })
+      await more.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.sources-panel__folder-menu [role="menu"]')).toBeFocused()
+    },
+  },
+  {
     id: 'file-browser',
     area: 'shell',
     region: '.file-browser-dialog',

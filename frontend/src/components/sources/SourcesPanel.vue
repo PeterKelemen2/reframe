@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The workspace's sources column: open, probe progress, warnings, groups. Takes no props.
-import { ChevronDown, ChevronRight, FolderTree, TriangleAlert } from '@lucide/vue'
+import { ChevronDown, ChevronRight, TriangleAlert } from '@lucide/vue'
 import Button from 'primevue/button'
 import ContextMenu from 'primevue/contextmenu'
+import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import ProgressBar from 'primevue/progressbar'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue'
@@ -10,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { SourceEntry } from '@/api/types'
+import HelpButton from '@/components/base/HelpButton.vue'
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
 import {
   clipboard,
@@ -157,6 +159,39 @@ function nearCount(item: Extract<PanelItem, { kind: 'group' }>): number {
   return item.rows.filter((row) => row.member.match === 'near').length
 }
 
+type GroupItem = Extract<PanelItem, { kind: 'group' }>
+
+const helpButtons = new Map<string, InstanceType<typeof HelpButton>>()
+
+function setHelpButton(groupId: string, button: unknown): void {
+  if (button === null) helpButtons.delete(groupId)
+  else helpButtons.set(groupId, button as InstanceType<typeof HelpButton>)
+}
+
+function groupHelp(item: GroupItem): { term: string; text: string }[] {
+  const { level } = item.group
+  return [
+    { term: t(`sources.group.level.${level}`), text: t(`sources.group.levelHelp.${level}`) },
+    { term: t('sources.group.editing'), text: t('sources.group.help.editingText') },
+    ...(nearCount(item) > 0
+      ? [{ term: t('sources.group.help.nearTerm'), text: t('sources.group.help.nearText') }]
+      : []),
+  ]
+}
+
+/** Escape leaves the focus on the help's button, which is out of the Tab order: back to its row. */
+function helpHidden(groupId: string): void {
+  void nextTick(() => {
+    const row = element(groupKey(groupId))
+    if (
+      document.activeElement?.closest('[data-action="group-help"]') &&
+      row?.contains(document.activeElement)
+    ) {
+      focusNode(groupKey(groupId))
+    }
+  })
+}
+
 function runLabel(run: ProbeRun): string {
   const [only] = run.paths
   return run.paths.length === 1 && only !== undefined
@@ -179,6 +214,31 @@ function openFiles(): Promise<void> {
 
 function openFolder(recursive: boolean): Promise<void> {
   return quietly(() => sources.pickFolder({ recursive }))
+}
+
+const folderMenu = useTemplateRef<InstanceType<typeof Menu>>('folderMenu')
+const folderMenuOpen = ref(false)
+const folderItems = computed<MenuItem[]>(() => [
+  {
+    label: t('sources.panel.openFolderRecursive'),
+    action: 'open-folder-recursive',
+    command: () => openFolder(true),
+  },
+])
+const FOLDER_MENU_PT = {
+  root: { id: `${id}-folder-menu` },
+  item: (options: { context: { item: MenuItem } }) => ({
+    'data-action': options.context.item.action as string,
+  }),
+}
+
+/** A pointer's pick leaves the focus on the closed menu: it goes back to the menu's button. */
+function folderMenuHidden(): void {
+  folderMenuOpen.value = false
+  void nextTick(() => {
+    if (focusLost())
+      root.value?.querySelector<HTMLElement>('[data-action="open-folder-more"]')?.focus()
+  })
 }
 
 function element(key: string): HTMLElement | null {
@@ -389,6 +449,8 @@ function groupMenu(groupId: string): MenuItem[] {
             command: () => paste(copied, () => pasteIntoGroup(groupId, copied), groupName(groupId)),
           },
         ]),
+    { separator: true },
+    { label: t('sources.group.help.menu'), command: () => helpButtons.get(groupId)?.show() },
   ]
 }
 
@@ -508,27 +570,41 @@ onBeforeUnmount(() => stopDrops?.())
         data-action="open-files"
         @click="openFiles"
       />
-      <Button
-        class="sources-panel__open-folder"
-        size="small"
-        severity="secondary"
-        outlined
-        :label="t('sources.panel.openFolder')"
-        data-action="open-folder"
-        @click="openFolder(false)"
+      <!-- Open folder and the menu of its other ways read as one button. -->
+      <div class="sources-panel__split">
+        <Button
+          class="sources-panel__open-folder"
+          size="small"
+          severity="secondary"
+          outlined
+          :label="t('sources.panel.openFolder')"
+          data-action="open-folder"
+          @click="openFolder(false)"
+        />
+        <Button
+          class="sources-panel__open-more"
+          size="small"
+          severity="secondary"
+          outlined
+          :aria-label="t('sources.panel.openFolderMore')"
+          aria-haspopup="menu"
+          :aria-expanded="folderMenuOpen"
+          :aria-controls="folderMenuOpen ? `${id}-folder-menu` : undefined"
+          data-action="open-folder-more"
+          @click="folderMenu?.toggle($event)"
+        >
+          <template #icon><ChevronDown :size="16" aria-hidden="true" /></template>
+        </Button>
+      </div>
+      <Menu
+        ref="folderMenu"
+        class="sources-panel__folder-menu"
+        :model="folderItems"
+        :pt="FOLDER_MENU_PT"
+        popup
+        @show="folderMenuOpen = true"
+        @hide="folderMenuHidden"
       />
-      <Button
-        class="sources-panel__open-recursive"
-        size="small"
-        severity="secondary"
-        text
-        :aria-label="t('sources.panel.openFolderRecursive')"
-        v-tooltip.bottom="t('sources.panel.openFolderRecursive')"
-        data-action="open-folder-recursive"
-        @click="openFolder(true)"
-      >
-        <template #icon><FolderTree :size="16" aria-hidden="true" /></template>
-      </Button>
     </div>
 
     <ul v-if="sources.probing.length > 0" class="sources-panel__runs" aria-live="polite">
@@ -653,10 +729,7 @@ onBeforeUnmount(() => stopDrops?.())
             }}</span>
           </div>
           <div class="sources-panel__group-meta" @click="toggle(item.group.id)">
-            <span
-              class="sources-panel__group-level"
-              :title="t(`sources.group.levelHelp.${item.group.level}`)"
-            >
+            <span class="sources-panel__group-level">
               <template v-if="item.group.level === 'strict'">{{
                 t('sources.group.level.strict')
               }}</template>
@@ -664,6 +737,18 @@ onBeforeUnmount(() => stopDrops?.())
                 t('sources.group.level.loose')
               }}</template>
               <template v-else>{{ t('sources.group.level.standard') }}</template>
+            </span>
+            <!-- Out of the Tab order: the keyboard opens it from the context menu. -->
+            <span class="sources-panel__group-help" @click.stop>
+              <HelpButton
+                :ref="(button) => setHelpButton(item.group.id, button)"
+                :label="t('sources.group.help.label', { name: item.group.name })"
+                :text="t('sources.group.help.text')"
+                :terms="groupHelp(item)"
+                :tabindex="-1"
+                data-action="group-help"
+                @hide="helpHidden(item.group.id)"
+              />
             </span>
             <span
               v-if="editedGroup(item.group.id)"
@@ -791,9 +876,28 @@ onBeforeUnmount(() => stopDrops?.())
   white-space: nowrap;
 }
 
-.sources-panel__open-recursive {
+.sources-panel__split {
+  display: flex;
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.sources-panel__split .sources-panel__open-folder {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* One border between the two halves. */
+.sources-panel__open-more {
   flex: none;
-  color: var(--rf-color-text-muted);
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.sources-panel__open-more.p-button-icon-only {
+  width: auto;
+  padding-inline: var(--rf-space-2);
 }
 
 .sources-panel__runs {
@@ -940,6 +1044,13 @@ onBeforeUnmount(() => stopDrops?.())
 
 .sources-panel__group-actions {
   margin-inline-start: auto;
+}
+
+/* Close to the label it explains; the row keeps its height. */
+.sources-panel__group-help {
+  display: inline-flex;
+  margin-block: -0.25rem;
+  margin-inline-start: calc(-1 * var(--rf-space-2));
 }
 
 .sources-panel__group-actions :deep(.p-button) {
