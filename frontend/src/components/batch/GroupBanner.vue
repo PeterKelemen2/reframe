@@ -304,7 +304,7 @@ watch(mode, async () => {
       <div class="group-banner__actions">
         <Button
           size="small"
-          severity="secondary"
+          outlined
           :label="t('group.actions.applyToGroup')"
           data-action="apply-to-group"
           @click="applyOpen = true"
