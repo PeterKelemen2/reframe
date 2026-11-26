@@ -694,14 +694,14 @@ describe('queueGroup with files that differ from the shown file', () => {
       {
         sourceId: sourceIdOf(5),
         label: 'E05',
-        lines: ['The output also gets eng AC-3 2.0 “Commentary” as AAC Stereo.'],
+        lines: ['The output also gets English AC-3 2.0 “Commentary” as AAC Stereo.'],
       },
       {
         sourceId: sourceIdOf(8),
         label: 'E08',
         lines: [
-          'The output also gets eng DTS-HD MA 5.1 “English Dub” as AAC Stereo.',
-          'The output has English “English Dub” audio only, without jpn TrueHD 5.1 “Japanese”.',
+          'The output also gets English DTS-HD MA 5.1 “English Dub” as AAC Stereo.',
+          'The output has English “English Dub” audio only, without Japanese TrueHD 5.1 “Japanese”.',
         ],
       },
     ])
