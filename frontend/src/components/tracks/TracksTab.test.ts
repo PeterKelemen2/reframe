@@ -135,6 +135,15 @@ async function addUnused(list: Pick<VueWrapper, 'find'>, label: string): Promise
   await flushPromises()
 }
 
+/** Chooses the More menu's item of `action`. */
+async function more(wrapper: Pick<VueWrapper, 'find'>, action: string): Promise<void> {
+  await wrapper.find('[data-action="more"]').trigger('click')
+  document
+    .querySelector<HTMLElement>(`[role="menuitem"][data-action="${action}"] .p-menu-item-content`)!
+    .click()
+  await flushPromises()
+}
+
 function subtitle(source: number) {
   const track = sampleJob().subtitles![0]!
   return { ...track, source, metadata: { ...track.metadata!, default: false } }
@@ -217,7 +226,7 @@ describe('the output audio tracks', () => {
   it("takes the preset's tracks again with Reload from preset rules, as one undo step", async () => {
     const { wrapper, editor } = await mountTab()
     editor.patch([{ op: 'remove', path: '/audio/0' }])
-    await wrapper.find('[data-action="reload"]').trigger('click')
+    await more(wrapper, 'reload')
     await flushPromises()
     const request = server.requests.findLast((sent) => sent.path === '/api/jobs/draft')
     expect(request?.body).toEqual({ source_id: 'src', preset_id: 'h265-mkv-1080p' })
@@ -230,7 +239,7 @@ describe('the output audio tracks', () => {
     const { wrapper, editor } = await mountTab()
     const answer = deferred<JobDraft>()
     server.on('POST /api/jobs/draft', () => answer.promise)
-    await wrapper.find('[data-action="reload"]').trigger('click')
+    await more(wrapper, 'reload')
     // The reload has asked when the server holds a second draft request.
     await vi.waitFor(() => expect(server.count('POST /api/jobs/draft')).toBe(2))
     server.on('POST /api/jobs/draft', () => sampleDraft())

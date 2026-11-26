@@ -33,6 +33,13 @@ async function mountInGroup(scope: GroupScope) {
 const button = (action: string) =>
   document.querySelector<HTMLButtonElement>(`.output-tracks [data-action="${action}"]`)!
 
+/** The More menu's item of `action`, with the menu open. */
+async function moreItem(action: string): Promise<HTMLElement> {
+  button('more').click()
+  await flushPromises()
+  return document.querySelector<HTMLElement>(`[role="menuitem"][data-action="${action}"]`)!
+}
+
 /** The visible text that describes a control, as a screen reader reads it. */
 function description(control: Element): string {
   return (control.getAttribute('aria-describedby') ?? '')
@@ -50,17 +57,18 @@ describe('the output track list in a group', () => {
   it("opens the group's defaults, offers adding tracks, and no preset reload or external file", async () => {
     await mountInGroup('group')
     const open = vi.spyOn(useDefaultsStore(), 'open').mockResolvedValue()
-    button('defaults').click()
+    expect((await moreItem('reload')).getAttribute('aria-disabled')).toBe('true')
+    const defaults = document.querySelector('[role="menuitem"][data-action="defaults"]')
+    defaults!.querySelector<HTMLElement>('.p-menu-item-content')!.click()
     expect(open).toHaveBeenCalledWith('subtitles', { kind: 'group', groupId: 'g1' })
     expect(button('add').disabled).toBe(false)
-    expect(button('reload').disabled).toBe(true)
     expect(button('add-external').disabled).toBe(true)
     expect(document.querySelector('[data-role="file-scope"]')).toBeNull()
   })
 
-  it('says why Reload from preset rules and Add external subtitle are off, in text the buttons point to', async () => {
+  it('says why Reload from preset rules and Add external subtitle are off, in text the controls point to', async () => {
     await mountInGroup('group')
-    expect(description(button('reload'))).toContain(
+    expect(description(await moreItem('reload'))).toContain(
       'Reload from preset rules is not available in a group',
     )
     expect(description(button('add-external'))).toContain('belongs to one file')
