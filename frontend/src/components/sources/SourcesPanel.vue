@@ -650,7 +650,10 @@ onBeforeUnmount(() => stopDrops?.())
             }}</span>
           </div>
           <div class="sources-panel__group-meta" @click="toggle(item.group.id)">
-            <span class="sources-panel__group-level">
+            <span
+              class="sources-panel__group-level"
+              :title="t(`sources.group.levelHelp.${item.group.level}`)"
+            >
               <template v-if="item.group.level === 'strict'">{{
                 t('sources.group.level.strict')
               }}</template>
