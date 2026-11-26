@@ -254,14 +254,18 @@ test('a season with the preset as it is: the matrix and the queue name what diff
   const question = page.getByRole('dialog', { name: 'Episodes differ from E01' })
   await expect(question).toBeVisible({ timeout: CROP_DETECTION })
   await expect(question).toContainText('2 episodes differ from E01')
-  // What each output gets, from the file's own job, and the warning every file shares.
+  // What each output gets, from the file's own job, and what (nearly) every file shares.
   await expect(question.locator('[data-role="differing"] li')).toHaveText([
     /^\s*E05\s+The output also gets English AC-3 2\.0 “Commentary” as AAC Stereo\.$/,
     /^\s*E11\s+The output has Japanese audio only, without English DTS-HD MA 5\.1 “English Dub”\.$/,
   ])
-  await expect(question.locator('[data-role="shared-title"]')).toHaveText('On all 12 episodes:')
+  // The warnings the matrix shows above its rows, with the file that lacks one.
+  await expect(question.locator('[data-role="shared-title"]')).toHaveText(
+    'On most of the 12 episodes:',
+  )
   await expect(question.locator('[data-role="shared"] li')).toHaveText([
-    /lossless 5\.1 \(TrueHD\) is downmixed to AAC Stereo/,
+    /lossless 5\.1 \(TrueHD\) is downmixed to AAC Stereo at 160 kb\/s\.$/,
+    /lossless 5\.1 \(DTS-HD MA\) is downmixed to AAC Stereo at 160 kb\/s\. Not in E11\.$/,
   ])
   // Queueing is the answer it leads to; Check group and Cancel are quieter.
   await expect(question.getByRole('button', { name: 'Queue all' })).toBeFocused()

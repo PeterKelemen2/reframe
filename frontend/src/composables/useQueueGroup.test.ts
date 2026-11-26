@@ -742,7 +742,10 @@ describe('queueGroup with files that differ from the shown file', () => {
     const running = group.queueGroup('g1')
     await flushPromises()
     expect(group.question.value?.shared).toEqual([
-      'Audio track 1: lossless 5.1 (TrueHD) is downmixed to AAC Stereo at 160 kb/s.',
+      {
+        message: 'Audio track 1: lossless 5.1 (TrueHD) is downmixed to AAC Stereo at 160 kb/s.',
+        without: [],
+      },
     ])
     expect(document.querySelector('[data-role="shared-title"]')?.textContent).toBe(
       'On all 12 episodes:',
@@ -754,11 +757,34 @@ describe('queueGroup with files that differ from the shown file', () => {
     await running
   })
 
-  it('leaves out a warning that one file lacks', async () => {
+  it('names a warning that one file lacks as the matrix does, with that file', async () => {
     const group = setup()
     editor.resolveNow.mockImplementation(async () => {
       const resolution = differing()
       const rows = (resolution.rows ?? []).map((row, index) => (index === 3 ? row : downmixed(row)))
+      return { ...resolution, rows }
+    })
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.shared).toEqual([
+      {
+        message: 'Audio track 1: lossless 5.1 (TrueHD) is downmixed to AAC Stereo at 160 kb/s.',
+        without: ['E04'],
+      },
+    ])
+    expect(document.querySelector('[data-role="shared-title"]')?.textContent).toBe(
+      'On most of the 12 episodes:',
+    )
+    expect(document.querySelector('[data-role="without"]')?.textContent).toBe('Not in E04.')
+    button('cancel').click()
+    await running
+  })
+
+  it('leaves out a warning that more than a quarter of the files lack', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => {
+      const resolution = differing()
+      const rows = (resolution.rows ?? []).map((row, index) => (index < 4 ? row : downmixed(row)))
       return { ...resolution, rows }
     })
     const running = group.queueGroup('g1')

@@ -2,14 +2,7 @@ import { type ComputedRef, computed, nextTick, ref, shallowRef } from 'vue'
 
 import { ApiError, apiQuiet, unwrap } from '@/api/client'
 import { listText, text } from '@/api/text'
-import type {
-  BatchResolution,
-  JobSettings,
-  QueueJob,
-  Resolution,
-  SourceEntry,
-  ValidationIssue,
-} from '@/api/types'
+import type { BatchResolution, JobSettings, QueueJob, Resolution, SourceEntry } from '@/api/types'
 import { languageName } from '@/components/base/languages'
 import {
   type CellDifference,
@@ -17,6 +10,7 @@ import {
   entryTracks,
   rowDifference,
   rowLabels,
+  sharedIssues,
   trackLabel,
 } from '@/components/matrix/matrix'
 import type { SourceStream } from '@/components/media/streams'
@@ -70,8 +64,14 @@ export interface GroupQuestion {
   stale: number
   /** Files without errors whose jobs are in the queue already: they are not queued again. */
   duplicates: number
-  /** The messages of the warnings that every valid file has, each once. */
-  shared: string[]
+  /** The warnings that every valid file has, or all but a few (as in the matrix), each once. */
+  shared: SharedWarning[]
+}
+
+export interface SharedWarning {
+  message: string
+  /** The labels of the valid files without it (`E11`). */
+  without: string[]
 }
 
 export interface QueueGroupOptions {
@@ -235,21 +235,24 @@ function differingFiles(
   })
 }
 
-function issueKey(issue: ValidationIssue): string {
-  return `${issue.code}\0${issue.path}\0${issue.message}`
-}
-
-/** The messages of the warnings that every row of `rows` has, each once; none for one row. */
-function sharedWarnings(rows: readonly Resolution[]): string[] {
-  const [first, ...rest] = rows
-  if (first === undefined || rest.length === 0) return []
-
-  const everywhere = (first.issues ?? []).filter(
-    (issue) =>
-      issue.severity === 'warning' &&
-      rest.every((row) => row.issues?.some((other) => issueKey(other) === issueKey(issue))),
-  )
-  return [...new Set(everywhere.map((issue) => issue.message))]
+/** The matrix's shared warnings of `rows`, each message once; none for one row. */
+function sharedWarnings(
+  rows: readonly Resolution[],
+  labelOf: (row: Resolution) => string,
+): SharedWarning[] {
+  const byPath = new Map(rows.map((row) => [row.path, row]))
+  const found = new Map<string, SharedWarning>()
+  for (const { issue, without } of sharedIssues(rows)) {
+    if (issue.severity !== 'warning' || found.has(issue.message)) continue
+    found.set(issue.message, {
+      message: issue.message,
+      without: without.map((path) => {
+        const row = byPath.get(path)
+        return row === undefined ? fileName(path) : labelOf(row)
+      }),
+    })
+  }
+  return [...found.values()]
 }
 
 /** Each row whose crop could not be detected, with the issue that says why. */
@@ -467,7 +470,7 @@ export function useQueueGroup(): QueueGroup {
           valid: rows.length,
           stale: staleCount(rows),
           duplicates: skipped.length,
-          shared: sharedWarnings(rows),
+          shared: sharedWarnings(rows, labelOf),
         })
         if (choice === 'cancel') return false
         if (choice === 'matrix') {

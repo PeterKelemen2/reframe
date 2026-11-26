@@ -118,6 +118,8 @@
       "stale": "{n} of the valid files loses part of its per-file changes: they were made for an earlier version of the group. | {n} of the valid files lose part of their per-file changes: they were made for an earlier version of the group.",
       "shared": "On all {n} episodes:",
       "sharedFiles": "On all {n} files:",
+      "sharedMost": "On most of the {n} episodes:",
+      "sharedMostFiles": "On most of the {n} files:",
       "duplicates": "{n} episode is in the queue already and is not queued again. | {n} episodes are in the queue already and are not queued again.",
       "duplicatesFiles": "{n} file is in the queue already and is not queued again. | {n} files are in the queue already and are not queued again."
     }
