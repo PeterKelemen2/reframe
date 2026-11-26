@@ -48,7 +48,8 @@ const differsText = computed(() => {
         </p>
         <ul class="queue-group-dialog__files" data-role="failed">
           <li v-for="file in question.failed" :key="file.label" :data-source="file.sourceId">
-            <strong dir="ltr">{{ file.label }}</strong>
+            <strong dir="ltr">{{ file.label }}</strong
+            >{{ ' ' }}
             <span class="queue-group-dialog__error">{{ file.message }}</span>
           </li>
         </ul>
@@ -57,11 +58,11 @@ const differsText = computed(() => {
         <p class="queue-group-dialog__text">{{ differsText }}</p>
         <ul class="queue-group-dialog__files" data-role="differing">
           <li v-for="file in question.differing" :key="file.label" :data-source="file.sourceId">
-            <strong dir="ltr">
-              <TriangleAlert :size="16" aria-hidden="true" />
-              {{ file.label }}
-            </strong>
-            <span v-for="(line, index) in file.lines" :key="index">{{ line }}</span>
+            <strong dir="ltr"
+              ><TriangleAlert :size="16" aria-hidden="true" />{{ file.label }}</strong
+            >
+            <!-- The spaces keep the label and the lines apart in the text a reader hears. -->
+            <span v-for="(line, index) in file.lines" :key="index">{{ ' ' }}{{ line }}</span>
           </li>
         </ul>
       </template>

@@ -179,3 +179,50 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   ]
   expect(audio).toEqual(EPISODES.map((episode) => (episode === 'E11' ? both.slice(0, 1) : both)))
 })
+
+test('a season with the preset as it is: the matrix and the queue name what differs from E01', async ({
+  page,
+  request,
+}) => {
+  const known = new Set((await readQueue(request)).jobs.map((job) => job.id))
+  await openApp(page)
+  await page.getByRole('button', { name: 'Open folder…' }).click()
+  const browser = page.locator('.file-browser-dialog')
+  await browser.locator(`.file-browser__entry[data-name="${FOLDER}"]`).click()
+  await browser.getByRole('button', { name: 'Choose this folder' }).click()
+  await expect(browser).toBeHidden()
+  const group = page.getByRole('tree').locator(`[data-group="${GROUP}"]`)
+  await group.getByRole('button', { name: 'Edit group' }).click()
+  await page.locator('.group-banner').getByRole('button', { name: 'Check group' }).click()
+
+  const matrix = page.getByRole('dialog', { name: `Check group “${GROUP}”` })
+  const audio = (episode: string) =>
+    matrix
+      .locator('tbody tr')
+      .filter({ has: page.locator('.matrix__label', { hasText: episode }) })
+      .locator('[data-cell^="audio:"]')
+      .first()
+  await expect(matrix.locator('thead th').nth(2)).toContainText('Audio')
+  await expect(audio('E05')).toHaveAttribute('data-differs', 'true')
+  await expect(audio('E05').locator('[data-sign="extra"]')).toHaveText('eng Commentary')
+  await expect(audio('E05')).toHaveAccessibleName(/^Audio.*, E05: Differs from E01: extra track/)
+  await expect(audio('E11').locator('[data-sign="absent"]')).toHaveText('eng English Dub')
+  await expect(audio('E02')).not.toHaveAttribute('data-differs')
+  await matrix.getByRole('button', { name: 'Close' }).click()
+
+  await page
+    .locator('.status-bar')
+    .getByRole('button', { name: 'Add 12 episodes to queue' })
+    .click()
+  const question = page.getByRole('dialog', { name: 'Episodes differ from E01' })
+  await expect(question).toBeVisible({ timeout: CROP_DETECTION })
+  await expect(question).toContainText('2 episodes differ from E01')
+  await expect(question.locator('[data-role="differing"] li')).toHaveText([
+    /^\s*E05\s+has an extra audio track: eng AC-3 2\.0 “Commentary”$/,
+    /^\s*E11\s+has no audio track eng DTS-HD MA 5\.1 “English Dub”$/,
+  ])
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(question).toBeHidden()
+  const added = (await readQueue(request)).jobs.filter((job) => !known.has(job.id))
+  expect(added).toEqual([])
+})
