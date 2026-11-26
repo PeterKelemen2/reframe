@@ -95,7 +95,7 @@ test('an episode open alone keeps its edits through Edit group and Queue without
   await openSeason(page)
   await page.locator('.group-banner [data-action="close-group"]').click()
   const slim = page.locator('.group-banner[data-state="member"]')
-  await expect(slim).toContainText(`In group “${GROUP}”`)
+  await expect(slim).toContainText(`Editing this file alone, not group “${GROUP}”`)
 
   const rate = await rateControl(page)
   await rate.getByRole('button', { name: 'Average bitrate' }).click()
@@ -105,8 +105,11 @@ test('an episode open alone keeps its edits through Edit group and Queue without
   // Queue without them: the group's settings are queued, the editor keeps the edit.
   const statusBar = page.locator('.status-bar')
   await statusBar.getByRole('button', { name: 'Add 12 episodes to queue' }).click()
-  await statusBar.locator('[data-action="changes-queue"]').click()
-  await expect(page.getByText('Queued 12 jobs')).toBeVisible({ timeout: CROP_DETECTION })
+  await page.locator('[data-action="changes-queue"]').click()
+  // E05 and E11 differ from E01: queued all the same.
+  const differ = page.getByRole('dialog', { name: 'Episodes differ from E01' })
+  await differ.getByRole('button', { name: 'Queue all' }).click({ timeout: CROP_DETECTION })
+  await expect(page.getByText('12 episodes queued')).toBeVisible({ timeout: CROP_DETECTION })
   await expect(slim).toBeVisible()
   await pressed(rate, 'Average bitrate')
   await expect(modified).toBeVisible()

@@ -207,8 +207,7 @@ test('a season with the preset as it is: the matrix and the queue name what diff
   await browser.locator(`.file-browser__entry[data-name="${FOLDER}"]`).click()
   await browser.getByRole('button', { name: 'Choose this folder' }).click()
   await expect(browser).toBeHidden()
-  const group = page.getByRole('tree').locator(`[data-group="${GROUP}"]`)
-  await group.getByRole('button', { name: 'Edit group' }).click()
+  await expect(page.locator('.group-banner[data-state="group"]')).toBeVisible()
   await page.locator('.group-banner').getByRole('button', { name: 'Check group' }).click()
 
   const matrix = page.getByRole('dialog', { name: `Check group “${GROUP}”` })

@@ -119,6 +119,9 @@ export const screens: Screen[] = [
     region: '[data-state="changes"]',
     async setup(page) {
       await openSeason(page)
+      // The question is about E01's own edits: a season opens as its group, Close group leaves E01.
+      await page.locator('.group-banner [data-action="close-group"]').click()
+      await expect(page.locator('.group-banner[data-state="member"]')).toBeVisible()
       await showTab(page, 'Video')
       await page.getByRole('switch', { name: 'Fast decode' }).click()
       await page.locator('.status-bar__add').click()

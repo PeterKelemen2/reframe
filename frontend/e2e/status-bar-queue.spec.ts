@@ -6,6 +6,12 @@ import { expect, test } from './support/test'
 
 const MORE = 'More ways to add to the queue'
 
+/** E01 on its own: a season opens as its group, and Close group leaves its shown file. */
+async function episodeAlone(page: Page) {
+  await page.locator('.group-banner [data-action="close-group"]').click()
+  await expect(page.locator('.group-banner[data-state="member"]')).toBeVisible()
+}
+
 async function ownJobs(page: Page, known: Set<string>) {
   return (await readQueue(page.request)).jobs.filter((job) => !known.has(job.id))
 }
@@ -47,6 +53,7 @@ test('the question about unapplied edits opens over the add with no tooltip on i
   page,
 }) => {
   await openSeason(page)
+  await episodeAlone(page)
   await showTab(page, 'Video')
   await page.getByRole('switch', { name: 'Fast decode' }).click()
 
