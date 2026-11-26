@@ -16,6 +16,7 @@ import { useFirstRun } from '@/components/shell/firstRun'
 import FirstRunScreen from '@/components/shell/FirstRunScreen.vue'
 import { focusLost, focusWorkspace } from '@/components/shell/focus'
 import { fileName, formatDuration } from '@/components/shell/format'
+import { episodeIdentity } from '@/components/shell/identity'
 import PreviewPanel from '@/components/shell/PreviewPanel.vue'
 import StatusBar from '@/components/shell/StatusBar.vue'
 import SourcesPanel from '@/components/sources/SourcesPanel.vue'
@@ -56,10 +57,16 @@ const previewCollapsed = computed({
   },
 })
 
-const title = computed(() => {
-  const entry = sources.active
-  return entry ? fileName(entry.path) : null
+const name = computed(() => (sources.active ? fileName(sources.active.path) : null))
+/** The parsed episode (`Anime Show · S01E01 · Pilot`) once a draft or the group's row has it. */
+const identity = computed(() => {
+  const path = sources.active?.path
+  if (path === undefined) return null
+  const draft = editor.draft?.job.source.path === path ? editor.draft : null
+  const row = editor.resolution?.rows?.find((found) => found.path === path)
+  return episodeIdentity(draft?.naming?.fields ?? row?.naming?.fields)
 })
+const title = computed(() => identity.value ?? name.value)
 const duration = computed(() => formatDuration(sources.active?.source?.container?.duration))
 
 // The first source replaces the empty state's button with the tabs, and removing the last one
@@ -90,7 +97,11 @@ async function open(): Promise<void> {
     <template v-else>
       <header class="workspace__header">
         <div class="workspace__source">
-          <h1 class="workspace__title" data-field="title">
+          <h1
+            class="workspace__title"
+            data-field="title"
+            :title="identity !== null ? (name ?? undefined) : undefined"
+          >
             {{ title ?? t('shell.workspace.noSource') }}
           </h1>
           <span v-if="duration" class="workspace__duration" data-field="duration">

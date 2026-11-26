@@ -1,6 +1,28 @@
 import { describe, expect, it } from 'vitest'
 
-import { episodeCode, identityParts, jobIdentity } from './identity'
+import { episodeCode, episodeIdentity, identityParts, jobIdentity } from './identity'
+
+describe('the episode identity of the workspace title', () => {
+  it('names the show, the episode code and the episode title, with spaces between words', () => {
+    expect(
+      episodeIdentity({
+        kind: 'episode',
+        name: 'Anime.Show',
+        separator: '.',
+        season: 1,
+        episode: 1,
+        sub_title: 'Pilot',
+      }),
+    ).toBe('Anime Show · S01E01 · Pilot')
+    expect(episodeIdentity({ kind: 'episode', name: 'Show', episode: 1071 })).toBe('Show · E1071')
+  })
+
+  it('is none without a show or an episode', () => {
+    expect(episodeIdentity({ kind: 'movie', name: 'Heat', year: 1995 })).toBeNull()
+    expect(episodeIdentity({ kind: 'episode', season: 1, episode: 2 })).toBeNull()
+    expect(episodeIdentity(null)).toBeNull()
+  })
+})
 
 function name(value: string, separator: string | null): string {
   return identityParts({ kind: 'episode', name: value, separator }, '/m/a.mkv', 'mkv').title
