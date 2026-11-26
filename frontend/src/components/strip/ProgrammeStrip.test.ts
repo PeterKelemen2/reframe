@@ -247,6 +247,20 @@ describe('the docked programme strip', () => {
     )
   })
 
+  it('starts folded where it adds nothing, until the user opens or folds it', async () => {
+    const { wrapper } = await strip(chaptersSource(), { docked: true, foldedAtFirst: true })
+    const toggle = wrapper.get('[data-action="fold-strip"]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(localStorage.getItem('reframe.workspace.stripFolded')).toBeNull()
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(localStorage.getItem('reframe.workspace.stripFolded')).toBe('false')
+
+    // The choice made wins on every tab.
+    const again = await strip(chaptersSource(), { docked: true, foldedAtFirst: true })
+    expect(again.wrapper.get('[data-action="fold-strip"]').attributes('aria-expanded')).toBe('true')
+  })
+
   it('does not fold in the preview column', async () => {
     localStorage.setItem('reframe.workspace.stripFolded', 'true')
     const { wrapper } = await strip()

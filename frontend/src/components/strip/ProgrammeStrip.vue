@@ -26,9 +26,10 @@ import {
 
 /**
  * `docked`: at the top of the editor column, where the preview is collapsed. It is shorter there,
- * and folds to its header row.
+ * and folds to its header row. `foldedAtFirst`: docked on a tab where it shows nothing new, it
+ * stays folded until the user opens or folds it.
  */
-const props = defineProps<{ docked?: boolean }>()
+const props = defineProps<{ docked?: boolean; foldedAtFirst?: boolean }>()
 
 /** More lanes than this make the lanes thinner and scroll inside the strip. */
 const ROOMY_LANES = 8
@@ -44,7 +45,12 @@ const { label: rangeLabel } = useRange()
 const headingId = useId()
 const bodyId = `${headingId}-body`
 
-const folded = useLocalStorage('reframe.workspace.stripFolded', false, { writeDefaults: false })
+/** The user's own choice; `null` until they fold or open the strip. */
+const foldChoice = useLocalStorage<boolean | null>('reframe.workspace.stripFolded', null, {
+  writeDefaults: false,
+  serializer: { read: (raw) => raw === 'true', write: String },
+})
+const folded = computed(() => foldChoice.value ?? props.foldedAtFirst ?? false)
 const open = computed(() => !props.docked || !folded.value)
 
 const duration = computed(() => {
@@ -300,7 +306,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
           :aria-expanded="open"
           :aria-controls="bodyId"
           data-action="fold-strip"
-          @click="folded = !folded"
+          @click="foldChoice = !folded"
         >
           <ChevronRight class="programme-strip__chevron" :size="16" aria-hidden="true" />
           <span>{{ t('strip.title') }}</span>

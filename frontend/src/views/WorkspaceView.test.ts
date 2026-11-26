@@ -319,6 +319,38 @@ describe('the workspace', () => {
     expect(docked().exists()).toBe(true)
   })
 
+  it('starts the docked strip folded on Tags, and on Chapters without source chapters', async () => {
+    const wrapper = await mountWorkspace(() => {
+      openSource()
+      editor.job = sampleJob() as never
+      editor.target = { sourceId: 's1' } as never
+    })
+    const ui = useUiStore()
+    const expanded = () =>
+      wrapper.get('.workspace__editor [data-action="fold-strip"]').attributes('aria-expanded')
+
+    ui.activeTab = 'audio'
+    await flushPromises()
+    expect(expanded()).toBe('true')
+    ui.activeTab = 'tags'
+    await flushPromises()
+    expect(expanded()).toBe('false')
+    ui.activeTab = 'chapters'
+    await flushPromises()
+    expect(expanded()).toBe('false')
+    sources.entries = [
+      {
+        ...sources.entries[0]!,
+        source: {
+          container: { duration: 3725.4 },
+          chapters: [{ index: 0, start: 0, end: 60, title: 'Opening' }],
+        } as SourceEntry['source'],
+      },
+    ]
+    await flushPromises()
+    expect(expanded()).toBe('true')
+  })
+
   it('puts the group banner above the editor and the preview, not in the editor column', async () => {
     const wrapper = await mountWorkspace(openSource)
     const banner = wrapper.get('.workspace__banner')

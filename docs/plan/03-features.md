@@ -47,7 +47,9 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
   preview is collapsed, it sits at the top of the editor column
   ([decision 0113](../decisions/0113-the-spotting-list-visual-world.md)), compact (thin lanes,
   the frames on the ruler, the legend in its header row) and foldable to its header row
-  ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
+  ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)). It starts folded on Tags,
+  and on Chapters when the source has no chapters; the user's fold choice wins once made
+  ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - **Status bar**: output path, validation summary (click to see the list), queue actions. While
   the shown file belongs to a batch group, the primary action queues the group (*Add 12 episodes
   to queue*) ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)). It is a split

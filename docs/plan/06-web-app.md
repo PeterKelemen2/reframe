@@ -529,7 +529,8 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       starts collapsed on the tabs that do not work on the picture
       ([decision 0112](../decisions/0112-editor-room-at-1440-px.md)); the programme strip
       docked above those tabs is compact and folds
-      ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
+      ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)); it starts folded on
+      Tags, and on Chapters without source chapters ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - [x] A tab of a later milestone is not shown until it is built, and its `Ctrl+N` does nothing
       ([decision 0063](../decisions/0063-m4-frontend-mvp.md)).
 

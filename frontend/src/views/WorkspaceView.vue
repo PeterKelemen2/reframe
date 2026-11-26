@@ -57,6 +57,14 @@ const previewCollapsed = computed({
   },
 })
 
+// The lanes repeat the track lists; on Tags, and on Chapters without source chapters, the strip
+// adds nothing to the tab.
+const stripFoldedAtFirst = computed(
+  () =>
+    ui.activeTab === 'tags' ||
+    (ui.activeTab === 'chapters' && (sources.active?.source?.chapters?.length ?? 0) === 0),
+)
+
 const name = computed(() => (sources.active ? fileName(sources.active.path) : null))
 /** The parsed episode (`Anime Show · S01E01 · Pilot`) once a draft or the group's row has it. */
 const identity = computed(() => {
@@ -114,7 +122,11 @@ watch(
           <EditorTabs v-if="sources.active !== null">
             <!-- One strip on screen: here while the preview column is collapsed. -->
             <template v-if="previewCollapsed" #above-panels>
-              <ProgrammeStrip class="workspace__strip" docked />
+              <ProgrammeStrip
+                class="workspace__strip"
+                docked
+                :folded-at-first="stripFoldedAtFirst"
+              />
             </template>
           </EditorTabs>
           <div v-else class="workspace__empty" data-state="empty">
