@@ -187,9 +187,7 @@ export function useQueueActions(): QueueActions {
 
   const queuedLabel = computed(() => {
     const count = queued.value ?? 0
-    return activeGroup.value === null
-      ? t('shell.queue.queuedOne')
-      : t('shell.queue.queuedState', { n: count }, count)
+    return t('shell.queue.queuedState', { n: count }, count)
   })
 
   const groupFree = computed(() => !busy.value && !group.busy.value)

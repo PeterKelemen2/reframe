@@ -51,7 +51,7 @@ H.265 MKV 1080p) found:
    other settings"). *Add only E01* and the add of a single file check the same way.
 4. **The primary shows the queued state.** While every file the add would queue has a job in
    the queue with the settings the editor has (a detected crop aside), the add reads *12 queued
-   · Open queue* (*Queued · Open queue* for one file), outlined, and opens the Queue view. It
+   · Open queue* (*1 queued · Open queue* for one file), outlined, and opens the Queue view. It
    comes from the queue's jobs, not from a flag of the last add: it holds after a reload, and a
    changed setting, a removed job or an ended job gives the add back. The button stays enabled
    rather than disabled: a disabled button cannot take or keep the focus, cannot be read by a

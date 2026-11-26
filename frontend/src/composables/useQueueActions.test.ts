@@ -762,7 +762,7 @@ describe('the queued state', () => {
     useQueueStore().jobs = [queued(settings('movie'))]
     const { queued: inQueue, queuedLabel } = actions()
     expect(inQueue.value).toBe(1)
-    expect(queuedLabel.value).toBe('Queued · Open queue')
+    expect(queuedLabel.value).toBe('1 queued · Open queue')
     editor.editing = true
     expect(inQueue.value).toBeNull()
   })

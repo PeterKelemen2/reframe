@@ -53,7 +53,7 @@ const actions = {
   busy: ref(false),
   addLabel: ref('Add to queue'),
   queued: ref(null),
-  queuedLabel: ref('Queued · Open queue'),
+  queuedLabel: ref('1 queued · Open queue'),
   dismissChanges: vi.fn<() => void>(),
   addCurrent: vi.fn<() => Promise<void>>(),
   addAll: vi.fn<() => Promise<void>>(),
