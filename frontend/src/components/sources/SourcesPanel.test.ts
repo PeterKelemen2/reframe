@@ -398,7 +398,15 @@ describe('the sources panel', () => {
     const pickFolder = vi.spyOn(sources, 'pickFolder').mockResolvedValue()
     $('[data-action="open-files"]')?.click()
     $('[data-action="open-folder"]')?.click()
-    $('[data-action="open-folder-recursive"]')?.click()
+    const more = $('[data-action="open-folder-more"]') as HTMLElement
+    expect(more.getAttribute('aria-label')).toBe('More ways to open a folder')
+    expect(more.getAttribute('aria-haspopup')).toBe('menu')
+    more.click()
+    await flushPromises()
+    expect(more.getAttribute('aria-expanded')).toBe('true')
+    const recursive = $('[data-action="open-folder-recursive"]') as HTMLElement
+    expect(text(recursive)).toBe('Open a folder and its subfolders…')
+    recursive.querySelector<HTMLElement>('.p-menu-item-content')?.click()
     await flushPromises()
     expect(pick).toHaveBeenCalledOnce()
     expect(pickFolder.mock.calls).toEqual([[{ recursive: false }], [{ recursive: true }]])

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The workspace's sources column: open, probe progress, warnings, groups. Takes no props.
-import { ChevronDown, ChevronRight, FolderTree, TriangleAlert } from '@lucide/vue'
+import { ChevronDown, ChevronRight, TriangleAlert } from '@lucide/vue'
 import Button from 'primevue/button'
 import ContextMenu from 'primevue/contextmenu'
+import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import ProgressBar from 'primevue/progressbar'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue'
@@ -215,6 +216,31 @@ function toggle(groupId: string): void {
 
 function names(ids: string[]): SourceEntry[] {
   return sources.entries.filter((entry) => ids.includes(entry.id))
+const folderMenu = useTemplateRef<InstanceType<typeof Menu>>('folderMenu')
+const folderMenuOpen = ref(false)
+const folderItems = computed<MenuItem[]>(() => [
+  {
+    label: t('sources.panel.openFolderRecursive'),
+    action: 'open-folder-recursive',
+    command: () => openFolder(true),
+  },
+])
+const FOLDER_MENU_PT = {
+  root: { id: `${id}-folder-menu` },
+  item: (options: { context: { item: MenuItem } }) => ({
+    'data-action': options.context.item.action as string,
+  }),
+}
+
+/** A pointer's pick leaves the focus on the closed menu: it goes back to the menu's button. */
+function folderMenuHidden(): void {
+  folderMenuOpen.value = false
+  void nextTick(() => {
+    if (focusLost())
+      root.value?.querySelector<HTMLElement>('[data-action="open-folder-more"]')?.focus()
+  })
+}
+
 }
 
 async function removeThenFocus(ids: string[], next: string | null): Promise<void> {
@@ -508,27 +534,41 @@ onBeforeUnmount(() => stopDrops?.())
         data-action="open-files"
         @click="openFiles"
       />
-      <Button
-        class="sources-panel__open-folder"
-        size="small"
-        severity="secondary"
-        outlined
-        :label="t('sources.panel.openFolder')"
-        data-action="open-folder"
-        @click="openFolder(false)"
+      <!-- Open folder and the menu of its other ways read as one button. -->
+      <div class="sources-panel__split">
+        <Button
+          class="sources-panel__open-folder"
+          size="small"
+          severity="secondary"
+          outlined
+          :label="t('sources.panel.openFolder')"
+          data-action="open-folder"
+          @click="openFolder(false)"
+        />
+        <Button
+          class="sources-panel__open-more"
+          size="small"
+          severity="secondary"
+          outlined
+          :aria-label="t('sources.panel.openFolderMore')"
+          aria-haspopup="menu"
+          :aria-expanded="folderMenuOpen"
+          :aria-controls="folderMenuOpen ? `${id}-folder-menu` : undefined"
+          data-action="open-folder-more"
+          @click="folderMenu?.toggle($event)"
+        >
+          <template #icon><ChevronDown :size="16" aria-hidden="true" /></template>
+        </Button>
+      </div>
+      <Menu
+        ref="folderMenu"
+        class="sources-panel__folder-menu"
+        :model="folderItems"
+        :pt="FOLDER_MENU_PT"
+        popup
+        @show="folderMenuOpen = true"
+        @hide="folderMenuHidden"
       />
-      <Button
-        class="sources-panel__open-recursive"
-        size="small"
-        severity="secondary"
-        text
-        :aria-label="t('sources.panel.openFolderRecursive')"
-        v-tooltip.bottom="t('sources.panel.openFolderRecursive')"
-        data-action="open-folder-recursive"
-        @click="openFolder(true)"
-      >
-        <template #icon><FolderTree :size="16" aria-hidden="true" /></template>
-      </Button>
     </div>
 
     <ul v-if="sources.probing.length > 0" class="sources-panel__runs" aria-live="polite">
@@ -791,7 +831,19 @@ onBeforeUnmount(() => stopDrops?.())
   white-space: nowrap;
 }
 
-.sources-panel__open-recursive {
+.sources-panel__split {
+  display: flex;
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.sources-panel__split .sources-panel__open-folder {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* One border between the two halves. */
+.sources-panel__open-more {
   flex: none;
   color: var(--rf-color-text-muted);
 }
@@ -819,7 +871,14 @@ onBeforeUnmount(() => stopDrops?.())
 }
 
 .sources-panel__run-message {
-  color: var(--rf-color-text-muted);
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.sources-panel__open-more.p-button-icon-only {
+  width: auto;
+  padding-inline: var(--rf-space-2);
   font-family: var(--rf-font-mono);
   font-size: var(--rf-font-size-xs);
   font-variant-numeric: tabular-nums;
