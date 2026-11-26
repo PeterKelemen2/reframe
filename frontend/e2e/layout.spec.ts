@@ -116,7 +116,12 @@ test('the workspace with a file open is one window high, its icons at full size'
   await page.getByRole('tab', { name: 'Audio' }).click()
   const rows = page.locator('[data-tab="audio"] .track-row')
   await expect(rows.first()).toBeVisible()
-  await expect(page.locator('[data-tab="audio"] .track-table').first()).toBeVisible()
+  // The docked strip and the folded source table leave the first output track in sight.
+  await expect(rows.first()).toBeInViewport()
+  const table = page.locator('[data-tab="audio"] .track-table').first()
+  await expect(table).toBeHidden()
+  await page.getByRole('button', { name: /^Source tracks/ }).click()
+  await expect(table).toBeVisible()
   await expectOneWindowHigh(page, 'Audio')
   await expectIconsAtFullSize(page.locator('.workspace__header .p-button'), 'the header')
   await expectIconsAtFullSize(rows.first().locator('.track-row__buttons'), 'a track row')

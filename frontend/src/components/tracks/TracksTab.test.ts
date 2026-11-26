@@ -39,6 +39,7 @@ beforeAll(() => {
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   document.body.replaceChildren()
+  localStorage.removeItem('reframe.tracks.sourceOpen.audio')
 })
 
 let server: FakeServer
@@ -139,6 +140,34 @@ function subtitle(source: number) {
   const track = sampleJob().subtitles![0]!
   return { ...track, source, metadata: { ...track.metadata!, default: false } }
 }
+
+function sourceToggle(wrapper: VueWrapper) {
+  return wrapper.get('[data-section="source-tracks"] .rf-section__toggle')
+}
+
+describe('the source tracks', () => {
+  it('fold once the job has output tracks, and say how many there are', async () => {
+    const { wrapper } = await mountTab()
+    expect(sourceToggle(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(sourceToggle(wrapper).text()).toMatch(/^Source tracks\s*3$/)
+    const body = wrapper.get('[data-section="source-tracks"] .rf-section__body')
+    expect((body.element as HTMLElement).style.display).toBe('none')
+  })
+
+  it('stay open while the job has no output track', async () => {
+    const { wrapper } = await mountTab({ job: (job) => (job.audio = []) })
+    expect(sourceToggle(wrapper).attributes('aria-expanded')).toBe('true')
+  })
+
+  it("remember the user's choice", async () => {
+    const { wrapper } = await mountTab()
+    await sourceToggle(wrapper).trigger('click')
+    expect(sourceToggle(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(localStorage.getItem('reframe.tracks.sourceOpen.audio')).toBe('true')
+    const again = await mountTab()
+    expect(sourceToggle(again.wrapper).attributes('aria-expanded')).toBe('true')
+  })
+})
 
 describe('the output audio tracks', () => {
   it('adds the source track chosen from Add track, as one undo step', async () => {

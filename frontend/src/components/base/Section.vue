@@ -6,6 +6,8 @@ defineProps<{
   /** Already translated. */
   title: string
   collapsible?: boolean
+  /** How many items the section holds, shown after the title: a folded section still says it. */
+  count?: number
 }>()
 
 const collapsed = defineModel<boolean>('collapsed', { default: false })
@@ -35,8 +37,16 @@ const bodyId = `${id}-body`
         >
           <ChevronRight class="rf-section__chevron" :size="18" aria-hidden="true" />
           <span>{{ title }}</span>
+          <span v-if="count !== undefined" class="rf-section__count" data-field="count">{{
+            count
+          }}</span>
         </button>
-        <template v-else>{{ title }}</template>
+        <template v-else>
+          {{ title }}
+          <span v-if="count !== undefined" class="rf-section__count" data-field="count">{{
+            count
+          }}</span>
+        </template>
       </h2>
       <div v-if="$slots.actions" class="rf-section__actions">
         <slot name="actions" />
@@ -88,12 +98,30 @@ const bodyId = `${id}-body`
   cursor: pointer;
 }
 
+.rf-section__count {
+  margin-inline-start: var(--rf-space-1);
+  color: var(--rf-color-text-muted);
+  font-family: var(--rf-font-mono);
+  font-size: var(--rf-font-size-sm);
+  font-weight: var(--rf-font-weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
 .rf-section__chevron {
   transform: rotate(90deg);
   transition: transform var(--rf-duration) ease;
 }
 
-.rf-section--collapsed .rf-section__chevron {
+.rf-section--collapsed .rf-section__count {
+  margin-inline-start: var(--rf-space-1);
+  color: var(--rf-color-text-muted);
+  font-family: var(--rf-font-mono);
+  font-size: var(--rf-font-size-sm);
+  font-weight: var(--rf-font-weight-normal);
+  font-variant-numeric: tabular-nums;
+}
+
+.rf-section__chevron {
   transform: none;
 }
 
