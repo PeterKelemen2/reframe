@@ -27,7 +27,7 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
 │ sets │   E02 ✓        │   tab content                                  │  crop overlay)                  │
 │ Log  │ ▸ Movie.mkv    │                                                │                                 │
 │ Set. ├────────────────┴────────────────────────────────────────────────┴─────────────────────────────────┤
-│      │ Output: …/S01E01.mkv  ⚠ 1  [Add 12 episodes to queue] [Only E01] [Add all open files] [Start]     │
+│      │ Output: …/S01E01.mkv  ⚠ 1                           [+ Add 12 episodes to queue | ▾] [▷ Start]     │
 └──────┴───────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -46,8 +46,9 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
   ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
 - **Status bar**: output path, validation summary (click to see the list), queue actions. While
   the shown file belongs to a batch group, the primary action queues the group (*Add 12 episodes
-  to queue*) and *Only E01* adds the shown file alone; *Add all open files* adds every open
-  source ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)).
+  to queue*) ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)). It is a split
+  button: its menu has *Add only E01 to queue* (the shown file alone) and, while other sources are
+  open, *Add all open files* ([0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
 - Light, dark and system themes. Compact and comfortable density. Each language has one colour
   everywhere (preferred languages first, [0113](../decisions/0113-the-spotting-list-visual-world.md)).
 - Keyboard: `Ctrl+O` open, `Ctrl+Enter` the status bar's primary add (in a group, the group),
@@ -398,7 +399,8 @@ stereo or mono gets a warning instead
 ([0118](../decisions/0118-a-lossless-surround-track-made-stereo-is-a-warning.md)).
 
 Rows can be reordered by dragging. Buttons: **Add track** (its menu ends with every source
-track not added yet), **Reload from preset rules**.
+track not added yet) and a **More** menu with **Reload from preset rules** and **Defaults…**
+([0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
 
 ### Audio defaults (stored in the preset)
 
@@ -407,7 +409,7 @@ track gets the same encoder list. You cannot say "Hungarian 5.1 → 320 kb/s, En
 384 kb/s".
 
 **Reframe** splits the defaults into three parts: **which tracks**, **how to encode them**,
-and **passthru**. Open them with **Defaults…** on the Audio tab, or in the preset editor. The
+and **passthru**. Open them with **More → Defaults…** on the Audio tab, or in the preset editor. The
 same dialog shows a live preview of the result.
 
 #### 1. Track selection: which source tracks to take

@@ -4,16 +4,28 @@ export const STATUS_BAR_HEIGHT = '--shell-status-bar-height'
 </script>
 
 <script setup lang="ts">
-import { ListVideo, LoaderCircle, Play, Plus } from '@lucide/vue'
+import { ChevronDown, ListVideo, LoaderCircle, Play, Plus, TriangleAlert } from '@lucide/vue'
 import { useResizeObserver } from '@vueuse/core'
 import Button from 'primevue/button'
+import Menu from 'primevue/menu'
+import type { MenuItem } from 'primevue/menuitem'
+import Popover from 'primevue/popover'
 import vTooltip from 'primevue/tooltip'
-import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  useId,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
-import { useQueueActions } from '@/composables/useQueueActions'
+import { type ChangesQuestion, useQueueActions } from '@/composables/useQueueActions'
 import { useEditorStore } from '@/stores/editor'
 import { useQueueStore } from '@/stores/queue'
 import { useSourcesStore } from '@/stores/sources'
@@ -51,16 +63,60 @@ const addLabel = computed(() => {
   return t(key, { n: group.count }, group.count)
 })
 
-const only = computed(() => {
-  const label = activeGroup.value?.label ?? null
-  return label === null
-    ? { text: t('shell.queue.onlyThis'), name: t('shell.queue.onlyThisLabel') }
-    : { text: t('shell.queue.only', { label }), name: t('shell.queue.onlyLabel', { label }) }
-})
+/** Sources open besides the ones the primary add queues. */
+const othersOpen = computed(() => sources.entries.length > (activeGroup.value?.count ?? 1))
 
-const shortcut = computed(() => t('shell.queue.shortcut', { key: t('shell.keys.addToQueue') }))
+/** The primary add's other ways: the shown file alone (in a group), every open file. */
+const moreItems = computed<MenuItem[]>(() => {
+  const items: MenuItem[] = []
+  if (activeGroup.value !== null) {
+    const label = activeGroup.value.label
+    items.push({
+      label:
+        label === null ? t('shell.queue.onlyThisLabel') : t('shell.queue.onlyLabel', { label }),
+      action: 'only',
+      disabled: !canAddOnly.value,
+      command: () => void run('only', actions.addOnly),
+    })
+  }
+  if (othersOpen.value) {
+    items.push({
+      label: t('shell.queue.addAll'),
+      action: 'add-all',
+      disabled: !canAddAll.value,
+      command: () => void run('all', actions.addAll),
+    })
+  }
+  return items
+})
+const moreAvailable = computed(() => moreItems.value.some((item) => !item.disabled))
+const moreMenu = useTemplateRef<InstanceType<typeof Menu>>('moreMenu')
+const moreOpen = ref(false)
+const MORE_PT = {
+  root: { id: `${id}-more` },
+  item: (options: { context: { item: MenuItem } }) => ({
+    'data-action': options.context.item.action as string,
+  }),
+}
+
+/** A pointer's pick leaves the focus on the closed menu: it goes back to the menu's button. */
+function moreHidden(): void {
+  moreOpen.value = false
+  void nextTick(() => {
+    if (focusLost()) root.value?.querySelector<HTMLElement>('.status-bar__more')?.focus()
+  })
+}
+
+const shortcut = computed(() => ({
+  value: t('shell.queue.shortcut', { key: t('shell.keys.addToQueue') }),
+  // A tooltip left over the question would cover its buttons.
+  disabled: changes.value !== null,
+}))
 
 const root = useTemplateRef<HTMLElement>('root')
+/** The question on screen; it stays while the popover fades out. */
+const onScreen = shallowRef<ChangesQuestion | null>(null)
+const guard = useTemplateRef<InstanceType<typeof Popover>>('guard')
 
 // The question belongs to the file it was asked about.
 watch(
@@ -68,20 +124,47 @@ watch(
   () => actions.dismissChanges(),
 )
 
+function addButton(): HTMLElement | null {
+  return root.value?.querySelector<HTMLElement>('.status-bar__add') ?? null
+}
+
+/** The focus that was in the question, or that went away with it, goes back to the add. */
 function focusAdd(): void {
   void nextTick(() => {
-    if (focusLost()) root.value?.querySelector<HTMLElement>('.status-bar__add')?.focus()
+    const inGuard = document.getElementById(`${id}-guard`)?.contains(document.activeElement)
+    if (inGuard || focusLost()) addButton()?.focus()
   })
 }
 
+watch(changes, (question) => {
+  if (question !== null) onScreen.value = question
+})
+
 watch(
   () => changes.value !== null,
-  async (asked) => {
-    if (!asked) return
+  async (open) => {
+    if (!open) {
+      guard.value?.hide()
+      return
+    }
     await nextTick()
-    root.value?.querySelector<HTMLElement>('[data-action="changes-apply"]')?.focus()
+    const anchor = addButton()
+    // The anchor counts as the popover's own trigger: a click on it does not close the question.
+    if (anchor !== null) guard.value?.show({ currentTarget: anchor } as unknown as Event, anchor)
   },
 )
+
+function guardShown(): void {
+  document
+    .getElementById(`${id}-guard`)
+    ?.querySelector<HTMLElement>('[data-action="changes-apply"]')
+    ?.focus()
+}
+
+/** A click outside the question, or Escape, cancels it. */
+function guardHidden(): void {
+  if (changes.value !== null) cancelChanges()
+}
 
 const apply = ref<{ groupId: string; name: string } | null>(null)
 const applyOpen = ref(false)
@@ -136,42 +219,55 @@ const queueSummary = computed(() => {
 
 <template>
   <section ref="root" class="status-bar" :aria-label="t('shell.status.label')">
-    <div
-      v-if="changes"
-      class="status-bar__changes"
-      role="alertdialog"
-      :aria-labelledby="`${id}-changes`"
-      data-state="changes"
-      @keydown.esc.stop.prevent="cancelChanges"
+    <Popover
+      ref="guard"
+      class="status-bar__guard"
+      :pt="{
+        root: {
+          role: 'alertdialog',
+          'aria-labelledby': `${id}-changes`,
+          'data-state': 'changes',
+        },
+      }"
+      @show="guardShown"
+      @hide="guardHidden"
     >
-      <p :id="`${id}-changes`" class="status-bar__changes-text">
-        {{ t('shell.queue.changes.text', { label: changes.label }) }}
-      </p>
-      <div class="status-bar__changes-actions">
-        <Button
-          size="small"
-          :label="t('shell.queue.changes.apply')"
-          data-action="changes-apply"
-          @click="applyFirst"
-        />
-        <Button
-          size="small"
-          severity="secondary"
-          outlined
-          :label="t('shell.queue.changes.queue')"
-          data-action="changes-queue"
-          @click="queueWithoutChanges"
-        />
-        <Button
-          size="small"
-          severity="secondary"
-          text
-          :label="t('shell.queue.changes.cancel')"
-          data-action="changes-cancel"
-          @click="cancelChanges"
-        />
+      <div
+        v-if="onScreen"
+        :id="`${id}-guard`"
+        class="status-bar__changes"
+        @keydown.esc.stop.prevent="cancelChanges"
+      >
+        <p :id="`${id}-changes`" class="status-bar__changes-text">
+          <TriangleAlert class="status-bar__changes-icon" :size="16" aria-hidden="true" />
+          {{ t('shell.queue.changes.text', { label: onScreen.label }) }}
+        </p>
+        <div class="status-bar__changes-actions">
+          <Button
+            size="small"
+            :label="t('shell.queue.changes.apply')"
+            data-action="changes-apply"
+            @click="applyFirst"
+          />
+          <Button
+            size="small"
+            severity="secondary"
+            outlined
+            :label="t('shell.queue.changes.queue')"
+            data-action="changes-queue"
+            @click="queueWithoutChanges"
+          />
+          <Button
+            size="small"
+            severity="secondary"
+            text
+            :label="t('shell.queue.changes.cancel')"
+            data-action="changes-cancel"
+            @click="cancelChanges"
+          />
+        </div>
       </div>
-    </div>
+    </Popover>
     <span v-if="identity" class="status-bar__identity" data-field="identity">{{ identity }}</span>
     <div class="status-bar__output" data-field="output">
       <span class="status-bar__caption">{{ t('shell.status.output') }}</span>
@@ -194,56 +290,58 @@ const queueSummary = computed(() => {
       {{ queueSummary }}
     </RouterLink>
     <div class="status-bar__actions">
-      <FocusSafeButton
-        class="status-bar__add-all"
-        size="small"
-        severity="secondary"
-        text
-        :label="t('shell.queue.addAll')"
-        :disabled="!canAddAll"
-        :aria-busy="(busy && adding === 'all') || undefined"
-        @click="run('all', actions.addAll)"
-      >
-        <template v-if="busy && adding === 'all'" #icon>
-          <LoaderCircle class="status-bar__spin" :size="16" aria-hidden="true" />
-        </template>
-      </FocusSafeButton>
-      <FocusSafeButton
-        v-if="activeGroup"
-        class="status-bar__only"
-        size="small"
-        severity="secondary"
-        outlined
-        :label="only.text"
-        :aria-label="only.name"
-        :disabled="!canAddOnly"
-        :aria-busy="(busy && adding === 'only') || undefined"
-        @click="run('only', actions.addOnly)"
-      >
-        <template v-if="busy && adding === 'only'" #icon>
-          <LoaderCircle class="status-bar__spin" :size="16" aria-hidden="true" />
-        </template>
-      </FocusSafeButton>
-      <FocusSafeButton
-        v-tooltip.top="shortcut"
-        class="status-bar__add"
-        size="small"
-        :label="addLabel"
-        :disabled="!canAdd"
-        :aria-busy="(busy && adding === null) || undefined"
-        aria-keyshortcuts="Control+Enter"
-        @click="actions.addCurrent()"
-      >
-        <template #icon>
-          <LoaderCircle
-            v-if="busy && adding === null"
-            class="status-bar__spin"
-            :size="16"
-            aria-hidden="true"
-          />
-          <Plus v-else :size="16" aria-hidden="true" />
-        </template>
-      </FocusSafeButton>
+      <div class="status-bar__split" :class="{ 'status-bar__split--more': moreItems.length > 0 }">
+        <FocusSafeButton
+          v-tooltip.top="shortcut"
+          class="status-bar__add"
+          size="small"
+          :label="addLabel"
+          :disabled="!canAdd"
+          :aria-busy="(busy && adding === null) || undefined"
+          aria-keyshortcuts="Control+Enter"
+          @click="actions.addCurrent()"
+        >
+          <template #icon>
+            <LoaderCircle
+              v-if="busy && adding === null"
+              class="status-bar__spin"
+              :size="16"
+              aria-hidden="true"
+            />
+            <Plus v-else :size="16" aria-hidden="true" />
+          </template>
+        </FocusSafeButton>
+        <FocusSafeButton
+          v-if="moreItems.length > 0"
+          class="status-bar__more"
+          size="small"
+          :aria-label="t('shell.queue.more')"
+          aria-haspopup="menu"
+          :aria-expanded="moreOpen"
+          :aria-controls="moreOpen ? `${id}-more` : undefined"
+          :disabled="!moreAvailable"
+          :aria-busy="(busy && adding !== null) || undefined"
+          @click="moreMenu?.toggle($event)"
+        >
+          <template #icon>
+            <LoaderCircle
+              v-if="busy && adding !== null"
+              class="status-bar__spin"
+              :size="16"
+              aria-hidden="true"
+            />
+            <ChevronDown v-else :size="16" aria-hidden="true" />
+          </template>
+        </FocusSafeButton>
+      </div>
+      <Menu
+        ref="moreMenu"
+        :model="moreItems"
+        :pt="MORE_PT"
+        popup
+        @show="moreOpen = true"
+        @hide="moreHidden"
+      />
       <FocusSafeButton
         class="status-bar__start"
         size="small"
@@ -357,25 +455,48 @@ const queueSummary = computed(() => {
 }
 
 .status-bar__changes {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--rf-space-2) var(--rf-space-4);
-  padding: var(--rf-space-2) var(--rf-space-3);
-  border: 1px solid var(--p-status-warn-border-color);
-  border-radius: var(--rf-radius-md);
-  background: var(--p-status-warn-background);
+  display: grid;
+  gap: var(--rf-space-3);
+  max-width: 26rem;
 }
 
 .status-bar__changes-text {
-  flex: 1 1 24rem;
+  display: flex;
+  gap: var(--rf-space-2);
   margin: 0;
+  text-wrap: pretty;
+}
+
+.status-bar__changes-icon {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--p-status-warn-color);
 }
 
 .status-bar__changes-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--rf-space-2);
+}
+
+/* The primary add and the menu of its other ways read as one button. */
+.status-bar__split {
+  display: inline-flex;
+}
+
+.status-bar__split--more .status-bar__add {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.status-bar__more {
+  border-inline-start: 1px solid var(--rf-color-surface);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.status-bar__more.p-button-icon-only {
+  width: auto;
+  padding-inline: var(--rf-space-2);
 }
 </style>

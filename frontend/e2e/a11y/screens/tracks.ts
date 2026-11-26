@@ -165,7 +165,13 @@ export const screens: Screen[] = [
     region: '.defaults-dialog',
     async setup(page) {
       await openTab(page, 'multitrack.mkv', 'Audio')
-      await page.locator('[data-action="defaults"]').click()
+      // The scroll that brings the button into view lands after the click and closes the menu.
+      const defaults = page.getByRole('menuitem', { name: 'Defaults…' })
+      await expect(async () => {
+        await page.locator('[data-list="audio"] [data-action="more"]').click()
+        await expect(defaults).toBeVisible({ timeout: 500 })
+      }).toPass({ timeout: 30_000 })
+      await defaults.click()
       await expect(page.locator('.defaults-dialog')).toBeVisible()
     },
   },

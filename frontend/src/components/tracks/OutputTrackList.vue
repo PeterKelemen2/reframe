@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { FilePlus2, PencilLine, Plus, RotateCcw, SlidersHorizontal, X } from '@lucide/vue'
+import { Ellipsis, FilePlus2, PencilLine, Plus, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
 import Menu from 'primevue/menu'
+import type { MenuItem } from 'primevue/menuitem'
 import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -52,6 +53,8 @@ const id = useId()
 
 const root = useTemplateRef<HTMLElement>('root')
 const addMenu = useTemplateRef<InstanceType<typeof Menu>>('addMenu')
+const moreMenu = useTemplateRef<InstanceType<typeof Menu>>('moreMenu')
+const moreOpen = ref(false)
 const reloading = ref(false)
 const defaults = useDefaultsStore()
 const title = computed(() => t('tracks.output.title'))
@@ -248,6 +251,29 @@ async function reload(): Promise<void> {
     reloading.value = false
   }
 }
+
+/** The list's rarer actions. */
+const moreItems = computed<MenuItem[]>(() => [
+  {
+    label: t('tracks.output.reload'),
+    action: 'reload',
+    disabled: inGroup.value || reloading.value,
+    describedby: inGroup.value ? `${id}-reload` : undefined,
+    command: () => void reload(),
+  },
+  {
+    label: t('tracks.output.defaults'),
+    action: 'defaults',
+    command: () => defaults.open(props.list, defaultsTarget.value),
+  },
+])
+const MORE_PT = {
+  root: { id: `${id}-more` },
+  item: (options: { context: { item: MenuItem } }) => ({
+    'data-action': options.context.item.action as string,
+    'aria-describedby': options.context.item.describedby as string | undefined,
+  }),
+}
 </script>
 
 <template>
@@ -258,6 +284,8 @@ async function reload(): Promise<void> {
         <span v-tooltip.top="fixedList ? t('tracks.output.fileScopeHelp') : undefined">
           <Button
             size="small"
+            severity="secondary"
+            outlined
             data-action="add"
             :label="t('tracks.output.add')"
             :disabled="streams.length === 0 || fixedList"
@@ -271,28 +299,13 @@ async function reload(): Promise<void> {
         </span>
         <Menu ref="addMenu" :pt="{ root: { id: `${id}-add` } }" :model="addItems" popup />
         <span
-          v-tooltip.top="inGroup ? t('tracks.output.reloadGroup') : t('tracks.output.reloadHelp')"
-        >
-          <Button
-            size="small"
-            severity="secondary"
-            data-action="reload"
-            :label="t('tracks.output.reload')"
-            :loading="reloading"
-            :disabled="inGroup"
-            :aria-describedby="inGroup ? `${id}-reload` : undefined"
-            @click="reload"
-          >
-            <template #icon><RotateCcw :size="16" aria-hidden="true" /></template>
-          </Button>
-        </span>
-        <span
           v-if="list === 'subtitles'"
           v-tooltip.top="inGroup ? t('tracks.external.addGroup') : t('tracks.external.addHelp')"
         >
           <Button
             size="small"
             severity="secondary"
+            outlined
             data-action="add-external"
             aria-haspopup="dialog"
             :label="t('tracks.external.add')"
@@ -307,13 +320,24 @@ async function reload(): Promise<void> {
         <Button
           size="small"
           severity="secondary"
-          data-action="defaults"
-          aria-haspopup="dialog"
-          :label="t('tracks.output.defaults')"
-          @click="defaults.open(list, defaultsTarget)"
+          text
+          data-action="more"
+          :label="t('tracks.output.more')"
+          aria-haspopup="menu"
+          :aria-expanded="moreOpen"
+          :aria-controls="moreOpen ? `${id}-more` : undefined"
+          @click="moreMenu?.toggle($event)"
         >
-          <template #icon><SlidersHorizontal :size="16" aria-hidden="true" /></template>
+          <template #icon><Ellipsis :size="16" aria-hidden="true" /></template>
         </Button>
+        <Menu
+          ref="moreMenu"
+          :model="moreItems"
+          :pt="MORE_PT"
+          popup
+          @show="moreOpen = true"
+          @hide="moreOpen = false"
+        />
       </template>
       <div
         v-if="selectable"

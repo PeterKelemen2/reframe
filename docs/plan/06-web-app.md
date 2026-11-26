@@ -645,8 +645,11 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] Queue-group flow with the error dialog; it also names the files that differ from the shown
       file ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
 - [x] The status bar owns queueing: in a group its primary add is the group's (*Add 12 episodes
-      to queue*, `Ctrl+Enter`) with *Only E01* beside it; each group action has one place
-      ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)).
+      to queue*, `Ctrl+Enter`); each group action has one place
+      ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)). The add is a split
+      button whose menu has *Add only E01 to queue* and, while other sources are open, *Add all
+      open files*; the question about a member's own edits is a popover over it
+      ([0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
 
 ### F-14 Queue and activity
 - [x] Queue table: drag reorder, live progress, per-job and global controls, edit-back,

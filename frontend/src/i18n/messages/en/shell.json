@@ -111,11 +111,10 @@
     "add": "Add to queue",
     "addEpisodes": "Add {n} episode to queue | Add {n} episodes to queue",
     "addFiles": "Add {n} file to queue | Add {n} files to queue",
-    "only": "Only {label}",
-    "onlyThis": "Only this file",
     "onlyLabel": "Add only {label} to queue",
     "onlyThisLabel": "Add only this file to queue",
     "addAll": "Add all open files",
+    "more": "More ways to add to the queue",
     "shortcut": "Shortcut: {key}",
     "changes": {
       "text": "Your changes to {label} are not in the group's settings. The group is queued without them.",
