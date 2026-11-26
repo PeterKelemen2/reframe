@@ -257,7 +257,7 @@ export function useQueueActions(): QueueActions {
   function ownChanges(): boolean {
     if (editor.target?.kind !== 'job') return false
     commitFocusedField()
-    return (editor.canUndo || editor.editing) && editor.lastMerged !== editor.job
+    return (editor.jobChanged || editor.editing) && editor.lastMerged !== editor.job
   }
 
   function groupToQueue(): string | null {

@@ -5,6 +5,7 @@ import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import GroupBanner from '@/components/batch/GroupBanner.vue'
+import ScopeChangeDialog from '@/components/batch/ScopeChangeDialog.vue'
 import { EDITOR_TABS } from '@/components/editor/tabs/registry'
 import MatrixDialog from '@/components/matrix/MatrixDialog.vue'
 import PresetPicker from '@/components/presets/PresetPicker.vue'
@@ -17,6 +18,7 @@ import { fileName, formatDuration } from '@/components/shell/format'
 import { episodeIdentity } from '@/components/shell/identity'
 import PreviewPanel from '@/components/shell/PreviewPanel.vue'
 import StatusBar from '@/components/shell/StatusBar.vue'
+import UndoButtons from '@/components/shell/UndoButtons.vue'
 import SourcesPanel from '@/components/sources/SourcesPanel.vue'
 import ProgrammeStrip from '@/components/strip/ProgrammeStrip.vue'
 import { useValidation } from '@/composables/useValidation'
@@ -97,7 +99,10 @@ watch(
           </span>
           <RangeSelector v-if="sources.active !== null && editor.job !== null" />
         </div>
-        <PresetPicker />
+        <div class="workspace__tools">
+          <UndoButtons v-if="sources.active !== null" />
+          <PresetPicker />
+        </div>
       </header>
       <div
         class="workspace__columns"
@@ -129,6 +134,7 @@ watch(
       </div>
       <StatusBar />
       <MatrixDialog />
+      <ScopeChangeDialog />
     </template>
   </main>
 </template>
@@ -158,6 +164,13 @@ watch(
   align-items: center;
   gap: var(--rf-space-3);
   min-width: 0;
+}
+
+.workspace__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rf-space-2) var(--rf-space-4);
 }
 
 .workspace__title {

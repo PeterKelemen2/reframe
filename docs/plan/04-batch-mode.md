@@ -71,7 +71,12 @@ files joins it as a near member ([0040](../decisions/0040-batch-engine-and-refra
 1. **Edit group** (main workflow). The editor is bound to the group template. The preview,
    track tables and crop use a **representative file** (the first file by default, and you can
    switch it). Every change goes into the template. A banner says
-   `Editing group "Show S01" (12 files) — showing E01`.
+   `Editing group "Show S01" (12 files) — showing E01`. A season folder opens this way; *Edits
+   go to: This file only* puts the next edits into the shown file's override. When the shown
+   file has edits that the next scope would not show (*Edit group* from an episode open alone,
+   a change of *Edits go to*, *Close group*), a dialog asks *Apply to the group*, *Keep for E01
+   only* or *Discard*; each scope change is one undo step
+   ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 2. **Apply from file.** Edit any single file normally, then choose **Apply to group…**. A
    dialog asks which sections to apply: Dimensions, Filters, Video, Audio, Subtitles, Chapter
    options, Tags, Output naming. Reframe turns the file's settings into a template (see

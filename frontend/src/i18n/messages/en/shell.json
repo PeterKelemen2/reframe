@@ -80,14 +80,19 @@
   },
   "keys": {
     "open": "Ctrl+O",
-    "addToQueue": "Ctrl+Enter"
+    "addToQueue": "Ctrl+Enter",
+    "undo": "Ctrl+Z",
+    "redo": "Ctrl+Y"
   },
   "workspace": {
     "noSource": "No source open",
     "emptyTitle": "Open a video to start",
     "emptyText": "Choose video files, or a season folder. Reframe reads their tracks, and you choose what to keep.",
     "emptyShortcut": "Use Open files… or Open folder… in Sources, or press {key}.",
-    "tabs": "Settings of the job"
+    "tabs": "Settings of the job",
+    "undo": "Undo",
+    "redo": "Redo",
+    "shortcut": "{action} ({key})"
   },
   "preview": {
     "title": "Preview",

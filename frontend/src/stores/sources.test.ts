@@ -217,6 +217,27 @@ describe('the sources store', () => {
       expect(editorOpen).toHaveBeenCalledExactlyOnceWith(idOf('/media/a.mkv'), 'h264')
     })
 
+    it('edits the group that an opened folder makes (a season) instead of its first file', async () => {
+      const files = ['/media/show/e1.mkv', '/media/show/e2.mkv', '/media/show/extra.mkv']
+      for (const file of files) server.add(file)
+      server.folders.set('/media/show/', files)
+      const season = group('Show S01', [{ path: files[0] ?? '' }, { path: files[1] ?? '' }])
+      server.groupings.push({ groups: [season], issues: [] })
+      const editGroup = vi.spyOn(useEditorStore(), 'editGroup').mockResolvedValue(true)
+      await useSourcesStore().open(['/media/show/'])
+      expect(editGroup).toHaveBeenCalledExactlyOnceWith(season.id)
+      expect(editorOpen).not.toHaveBeenCalled()
+    })
+
+    it('opens the first file of files opened one by one, even when they make a group', async () => {
+      const season = group('Show S01', [{ path: '/media/a.mkv' }, { path: '/media/b.mkv' }])
+      server.groupings.push({ groups: [season], issues: [] })
+      const editGroup = vi.spyOn(useEditorStore(), 'editGroup').mockResolvedValue(true)
+      await useSourcesStore().open(['/media/a.mkv', '/media/b.mkv'])
+      expect(editGroup).not.toHaveBeenCalled()
+      expect(editorOpen).toHaveBeenCalledOnce()
+    })
+
     it('makes the first newly opened source the active one', async () => {
       const sources = useSourcesStore()
       await sources.open(['/media/a.mkv'])

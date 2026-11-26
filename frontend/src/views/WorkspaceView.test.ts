@@ -32,6 +32,7 @@ const editor = reactive({
   range: { kind: 'full' },
   draft: null as unknown,
   resolution: null as unknown,
+  scopeQuestion: null,
 })
 const validation = reactive({
   issues: [],

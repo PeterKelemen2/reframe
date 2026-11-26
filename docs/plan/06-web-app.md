@@ -650,6 +650,11 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       button whose menu has *Add only E01 to queue* and, while other sources are open, *Add all
       open files*; the question about a member's own edits is a popover over it
       ([0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
+- [x] A season opens in group editing (*Apply edits to: Group*). *Edit group*, *Close group* and a
+      change of *Apply edits to* ask where the shown file's unplaced edits go (*Apply to the
+      group*, *Keep for E01 only*, *Discard*) and are each one undo step; queueing a group that
+      is not edited leaves the editor as it is. Undo and redo buttons in the workspace header
+      ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 
 ### F-14 Queue and activity
 - [x] Queue table: drag reorder, live progress, per-job and global controls, edit-back,

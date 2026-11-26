@@ -181,7 +181,7 @@ export const screens: Screen[] = [
     region: DIALOG,
     async setup(page) {
       await openSeason(page)
-      await page.getByRole('tree').locator('[aria-level="2"]').first().click()
+      await page.locator('.group-banner [data-action="close-group"]').click()
       await page.locator('.group-banner [data-action="apply-to-group"]').click()
       await expect(page.locator(DIALOG)).toBeVisible()
     },

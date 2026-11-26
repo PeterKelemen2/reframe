@@ -251,7 +251,11 @@ describe('the editor store, group target', () => {
       const editor = await edited()
       await derivedEdit(editor, [{ op: 'replace', path: '/video/encoder', value: 'libx264' }])
       editor.setNameField('e2', 'episode', '2')
-      await editor.setScope('file')
+      const scoped = editor.setScope('file')
+      await flush()
+      // The template's edit stays the group's.
+      editor.answerScope('group')
+      await scoped
       await editor.showFile('e3')
       const before = documentOf(editor)
 
@@ -264,9 +268,11 @@ describe('the editor store, group target', () => {
       expect(documentOf(editor)).toEqual(before)
       expect(editor.target).toMatchObject({ sourceId: 'e3', scope: 'file' })
       expect(useSourcesStore().activeId).toBe('e3')
+      // Coming back is a scope change: its undo shows the other file again.
       editor.undo()
-      editor.undo()
-      expect(documentOf(editor).template.video?.encoder).toBe('libx265')
+      expect(editor.target).toMatchObject({ kind: 'job', sourceId: 'other' })
+      editor.redo()
+      expect(documentOf(editor)).toEqual(before)
     })
 
     it('shows the representative when the kept shown file left the group', async () => {
@@ -631,7 +637,10 @@ describe('the editor store, group target', () => {
       expect(body<ResolveBody>(requests('POST /api/batch/resolve').at(-1)).overrides).toEqual({
         e1: [{ op: 'replace', path: '/job/video/encoder', value: 'libx264' }],
       })
-      await editor.setScope('group')
+      const scoped = editor.setScope('group')
+      await flush()
+      editor.answerScope('file')
+      await scoped
       expect(editor.job?.video?.encoder).toBe('libx265')
       expect(editor.overriddenAt('video.encoder')).toBe(false)
     })
@@ -644,7 +653,9 @@ describe('the editor store, group target', () => {
       editor.patch([{ op: 'move', from: '/audio/2', path: '/audio/0' }])
       expect(editor.job).toBe(job)
       expect(documentOf(editor)).toEqual(before)
-      expect(editor.canUndo).toBe(false)
+      // The only step is the scope change.
+      editor.undo()
+      expect(editor.target).toMatchObject({ scope: 'group' })
       expect(useToastStore().items).toHaveLength(2)
     })
 
@@ -831,8 +842,9 @@ describe('the editor store, group target', () => {
       await editor.editGroup('g1')
       expect(editor.presetId).toBe('h264')
       expect(documentOf(editor).template.video?.preset).toBe('veryslow')
+      // The merge is a step of the group's kept history; the undo here is the scope change.
       editor.undo()
-      expect(documentOf(editor).template).toEqual(templateOfPreset(h264()))
+      expect(editor.target).toMatchObject({ kind: 'job', sourceId: 'other' })
     })
   })
 

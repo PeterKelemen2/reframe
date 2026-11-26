@@ -115,7 +115,7 @@ async function mountPanel(
     select: vi.spyOn(sources, 'select').mockResolvedValue(),
     removeMany: vi.spyOn(sources, 'removeMany').mockResolvedValue(),
     showFile: vi.spyOn(editor, 'showFile').mockResolvedValue(),
-    editGroup: vi.spyOn(editor, 'editGroup').mockResolvedValue(),
+    editGroup: vi.spyOn(editor, 'editGroup').mockResolvedValue(true),
     mergeIntoGroup: vi.spyOn(editor, 'mergeIntoGroup').mockResolvedValue(),
   }
 }

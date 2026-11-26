@@ -35,7 +35,7 @@ export async function goTo(page: Page, link: string): Promise<void> {
   await page.locator('.nav-rail').getByRole('link', { name: link, exact: true }).click()
 }
 
-/** Opens the app and the season folder as one group. */
+/** Opens the app and the season folder, which opens as its group. */
 export async function openSeason(page: Page): Promise<void> {
   await openApp(page)
   await page.getByRole('button', { name: 'Open folder…' }).click()
@@ -46,10 +46,9 @@ export async function openSeason(page: Page): Promise<void> {
   await expect(page.getByRole('tree').locator('[aria-level="1"]')).toHaveCount(1)
 }
 
-/** Opens the season folder and edits it as a group. */
+/** Opens the season folder, edited as a group. */
 export async function editSeason(page: Page): Promise<void> {
   await openSeason(page)
-  await page.getByRole('tree').getByRole('button', { name: 'Edit group' }).click()
-  await expect(page.locator('.group-banner')).toBeVisible()
+  await expect(page.locator('.group-banner[data-state="group"]')).toBeVisible()
   await expect(page.locator('.preset-picker__trigger')).toBeEnabled()
 }

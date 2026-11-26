@@ -36,8 +36,9 @@ const DETECTION_CANCELLED = 'batch.detection_cancelled'
 const editor = reactive({
   target: null as EditorTarget | null,
   group: null as BatchGroup | null,
-  editGroup: vi.fn<(groupId: string) => Promise<void>>(async () => {}),
+  editGroup: vi.fn<(groupId: string) => Promise<boolean>>(async () => true),
   resolveNow: vi.fn<(options?: MatrixOptions) => Promise<BatchResolution>>(),
+  resolveGroup: vi.fn<(groupId: string, options?: MatrixOptions) => Promise<BatchResolution>>(),
 })
 const sources = reactive({ entries: [] as SourceEntry[] })
 vi.mock('@/stores/editor', () => ({
@@ -120,6 +121,7 @@ beforeEach(() => {
   editor.target = editing('g1')
   editor.group = animeResolution().group ?? null
   editor.editGroup.mockClear()
+  editor.resolveGroup.mockReset()
   editor.resolveNow.mockReset()
   editor.resolveNow.mockImplementation(async () => withRow(animeResolution(), fixedE11()))
   sources.entries = animeSources()
@@ -174,14 +176,17 @@ describe('queueGroup without errors', () => {
     expect(group.busy.value).toBe(false)
   })
 
-  it('edits the group first when another target is edited', async () => {
+  it('resolves a group that is not edited without editing it', async () => {
     editor.target = editing('other')
-    editor.editGroup.mockImplementation(async (groupId) => {
-      expect(editor.resolveNow).not.toHaveBeenCalled()
-      editor.target = editing(groupId)
-    })
+    editor.resolveGroup.mockImplementation(async () => withRow(animeResolution(), fixedE11()))
     await setup().queueGroup('g1')
-    expect(editor.editGroup).toHaveBeenCalledExactlyOnceWith('g1')
+    expect(editor.editGroup).not.toHaveBeenCalled()
+    expect(editor.resolveNow).not.toHaveBeenCalled()
+    expect(editor.resolveGroup).toHaveBeenCalledExactlyOnceWith('g1', {
+      detectCrop: true,
+      onTask: expect.any(Function),
+    })
+    expect(editor.target).toEqual(editing('other'))
     expect(queueBodies()).toHaveLength(1)
   })
 

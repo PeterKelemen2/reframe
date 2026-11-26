@@ -174,9 +174,28 @@ export const useSourcesStore = defineStore('sources', () => {
   }
 
   /**
-   * Probes the paths (files or folders; a task), adds the new sources, and selects the first
-   * one (`select: false` leaves the selection). Resolves with the sources of these paths; the
-   * paths that gave none are a toast.
+   * The group that two or more files of an opened folder make (a season), the one with the
+   * most; a path that gave no source of its own path is a folder.
+   */
+  function seasonOf(paths: string[], found: SourceEntry[]): string | null {
+    const folders = paths
+      .filter((path) => !found.some((entry) => entry.path === path))
+      .map((path) => path.replace(/[/\\]+$/, ''))
+    const inFolder = (path: string) =>
+      folders.some((folder) => path.startsWith(`${folder}/`) || path.startsWith(`${folder}\\`))
+    const opened = new Set(found.map((entry) => entry.path).filter(inFolder))
+    let best: { id: string; n: number } | null = null
+    for (const group of grouping.value?.groups ?? []) {
+      const n = (group.members ?? []).filter((member) => opened.has(member.path)).length
+      if (n >= 2 && n > (best?.n ?? 0)) best = { id: group.id, n }
+    }
+    return best?.id ?? null
+  }
+
+  /**
+   * Probes the paths (files or folders; a task), adds the new sources, and, when none is active
+   * (`select: false` leaves the selection), edits the group a folder of them makes, else selects
+   * the first one. Resolves with the sources of these paths; the paths that gave none are a toast.
    */
   async function open(
     paths: string[],
@@ -195,8 +214,10 @@ export const useSourcesStore = defineStore('sources', () => {
     await regroup()
     const [first] = found
     if (first !== undefined && options?.select !== false) {
+      const season = seasonOf(paths, found)
       try {
-        await select(first.id)
+        if (season === null) await select(first.id)
+        else await editor.editGroup(season)
       } catch (error) {
         if (!(error instanceof ApiError)) throw error
       }

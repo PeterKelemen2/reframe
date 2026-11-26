@@ -67,10 +67,11 @@ export interface QueueGroup {
   /** A group is being resolved or queued. */
   busy: ComputedRef<boolean>
   /**
-   * *Add group to queue*: edits the group `groupId` when it is not the edited one, resolves it
-   * with each file's crop detected, and queues one job per file in episode order; when files
-   * have errors or other tracks than the shown file, asks first (queue the valid files, open the
-   * matrix, or cancel).
+   * *Add group to queue*: resolves the group `groupId` with each file's crop detected, and queues
+   * one job per file in episode order. The editor keeps what it shows: a group that is not the
+   * edited one is resolved as its kept state has it. When files have errors or other tracks than
+   * the shown file, it asks first (queue the valid files, open the matrix, or cancel); the matrix
+   * edits the group.
    */
   queueGroup(groupId: string): Promise<void>
   /**
@@ -173,9 +174,17 @@ export function useQueueGroup(): QueueGroup {
   const toasts = useToastStore()
   const ui = useUiStore()
 
+  function edits(groupId: string): boolean {
+    const target = editor.target
+    return target?.kind === 'group' && target.groupId === groupId
+  }
+
   /** The group's files that changed on disk since they were probed (listed without a source). */
-  async function changedFiles(): Promise<string[]> {
-    const members = new Set((editor.group?.members ?? []).map((member) => member.path))
+  async function changedFiles(groupId: string): Promise<string[]> {
+    const group = edits(groupId)
+      ? editor.group
+      : sources.grouping?.groups?.find((found) => found.id === groupId)
+    const members = new Set((group?.members ?? []).map((member) => member.path))
     try {
       return unwrap(await apiQuiet.GET('/api/sources'))
         .filter((entry) => entry.source === null && members.has(entry.path))
@@ -186,10 +195,10 @@ export function useQueueGroup(): QueueGroup {
     }
   }
 
-  async function showProblem(error: ApiError): Promise<void> {
+  async function showProblem(error: ApiError, groupId: string): Promise<void> {
     // The failed edit has shown its own toast.
     if (error.problem.code === 'edit.failed') return
-    const changed = error.problem.code === 'source.stale' ? await changedFiles() : []
+    const changed = error.problem.code === 'source.stale' ? await changedFiles(groupId) : []
     const n = changed.length
     toasts.push(
       n > 0
@@ -267,19 +276,21 @@ export function useQueueGroup(): QueueGroup {
     detectionCancelled = false
     try {
       commitFocusedField()
-      const target = editor.target
-      if (target?.kind !== 'group' || target.groupId !== groupId) await editor.editGroup(groupId)
       let resolution: BatchResolution
+      const edited = edits(groupId)
       try {
         // Queueing detects each file's crop: the matrix shown while editing does not.
-        resolution = await editor.resolveNow({
+        const options = {
           detectCrop: true,
-          onTask: (taskId) => (detectionTask.value = taskId),
-        })
+          onTask: (taskId: string) => (detectionTask.value = taskId),
+        }
+        resolution = edited
+          ? await editor.resolveNow(options)
+          : await editor.resolveGroup(groupId, options)
       } catch (error) {
-        // `resolveNow` shows no toast of its own.
+        // Neither shows a toast of its own.
         if (!(error instanceof ApiError)) throw error
-        if (error.problem.code !== DETECTION_CANCELLED) await showProblem(error)
+        if (error.problem.code !== DETECTION_CANCELLED) await showProblem(error, groupId)
         return
       } finally {
         detectionTask.value = null
@@ -315,7 +326,9 @@ export function useQueueGroup(): QueueGroup {
         })
         if (choice === 'cancel') return
         if (choice === 'matrix') {
-          ui.openMatrix(files[0]?.sourceId ?? differing[0]?.sourceId ?? null)
+          if (edited || (await editor.editGroup(groupId))) {
+            ui.openMatrix(files[0]?.sourceId ?? differing[0]?.sourceId ?? null)
+          }
           return
         }
       }
@@ -335,7 +348,8 @@ export function useQueueGroup(): QueueGroup {
   }
 
   async function queueFile(sourceId: string): Promise<void> {
-    if (busy.value || editor.target?.kind !== 'group') return
+    const target = editor.target
+    if (busy.value || target?.kind !== 'group') return
     busy.value = true
     detectionCancelled = false
     try {
@@ -349,7 +363,7 @@ export function useQueueGroup(): QueueGroup {
         })
       } catch (error) {
         if (!(error instanceof ApiError)) throw error
-        if (error.problem.code !== DETECTION_CANCELLED) await showProblem(error)
+        if (error.problem.code !== DETECTION_CANCELLED) await showProblem(error, target.groupId)
         return
       } finally {
         detectionTask.value = null
