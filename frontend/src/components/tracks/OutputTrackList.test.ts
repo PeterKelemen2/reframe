@@ -69,9 +69,13 @@ describe('the output track list in a group', () => {
   it('says why Reload from preset rules and Add external subtitle are off, in text the controls point to', async () => {
     await mountInGroup('group')
     const reload = await moreItem('reload')
-    expect(description(reload)).toContain('Not available in a group')
-    // The reason is in the item, under its label, not a line of the list.
+    // The reason is in the item, under its label, not a line of the list; the item is named by
+    // its text, so the name holds both.
+    expect(reload.getAttribute('aria-label')).toBeNull()
+    expect(reload.textContent).toContain('Reload from preset rules')
     expect(reload.textContent).toContain('Not available in a group')
+    const defaults = document.querySelector('[role="menuitem"][data-action="defaults"]')
+    expect(defaults?.getAttribute('aria-label')).toBe('Defaults…')
     expect(document.querySelector('.output-tracks [data-role="group"]')).toBeNull()
     expect(description(button('add-external'))).toContain('belongs to one file')
   })

@@ -259,7 +259,6 @@ const moreItems = computed<MenuItem[]>(() => [
     action: 'reload',
     disabled: inGroup.value || reloading.value,
     reason: inGroup.value ? t('tracks.output.reloadGroup') : undefined,
-    reasonId: `${id}-reload`,
     command: () => void reload(),
   },
   {
@@ -270,11 +269,11 @@ const moreItems = computed<MenuItem[]>(() => [
 ])
 const MORE_PT = {
   root: { id: `${id}-more` },
+  // An item with a reason is named by its text, label and reason: PrimeVue's label alone would
+  // leave out text that is on screen.
   item: (options: { context: { item: MenuItem } }) => ({
     'data-action': options.context.item.action as string,
-    'aria-describedby': options.context.item.reason
-      ? (options.context.item.reasonId as string)
-      : undefined,
+    ...(options.context.item.reason ? { 'aria-label': undefined } : {}),
   }),
 }
 </script>
@@ -393,9 +392,7 @@ const MORE_PT = {
           <template #item="{ item, props: itemProps }">
             <a v-bind="itemProps.action" class="output-tracks__more-item">
               <span>{{ item.label }}</span>
-              <small v-if="item.reason" :id="item.reasonId" class="output-tracks__more-reason">{{
-                item.reason
-              }}</small>
+              <small v-if="item.reason" class="output-tracks__more-reason">{{ item.reason }}</small>
             </a>
           </template>
         </Menu>
