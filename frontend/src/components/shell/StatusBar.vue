@@ -348,7 +348,6 @@ const queueSummary = computed(() => {
           class="status-bar__add"
           size="small"
           :label="isQueued ? queuedLabel : addLabel"
-          :pt="{ label: { 'data-other': otherLabel } }"
           :severity="isQueued ? 'secondary' : undefined"
           :outlined="isQueued"
           :disabled="!isQueued && !canAdd"
@@ -357,16 +356,24 @@ const queueSummary = computed(() => {
           :data-state="isQueued ? 'queued' : undefined"
           @click="primary"
         >
-          <template #icon>
-            <LoaderCircle
-              v-if="busy && adding === null"
-              class="status-bar__spin"
-              :size="16"
+          <span class="status-bar__add-faces">
+            <span class="status-bar__add-face">
+              <LoaderCircle
+                v-if="busy && adding === null"
+                class="status-bar__spin"
+                :size="16"
+                aria-hidden="true"
+              />
+              <Check v-else-if="isQueued" :size="16" aria-hidden="true" />
+              <Plus v-else :size="16" aria-hidden="true" />
+              <span class="p-button-label">{{ isQueued ? queuedLabel : addLabel }}</span>
+            </span>
+            <span
+              class="status-bar__add-face status-bar__add-face--other"
+              :data-other="otherLabel"
               aria-hidden="true"
             />
-            <Check v-else-if="isQueued" :size="16" aria-hidden="true" />
-            <Plus v-else :size="16" aria-hidden="true" />
-          </template>
+          </span>
         </FocusSafeButton>
         <FocusSafeButton
           v-if="moreItems.length > 0"
@@ -553,18 +560,32 @@ const queueSummary = computed(() => {
   display: inline-flex;
 }
 
-/* An unseen, unread copy of the other label sizes the button. */
-.status-bar__add :deep(.p-button-label) {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
+/* An unseen, unread copy of the other face (icon and label) sizes the button; the shown face is
+   centred in it. */
+.status-bar__add-faces {
+  display: inline-grid;
+  justify-items: center;
+  font-weight: var(--p-button-label-font-weight);
 }
 
-.status-bar__add :deep(.p-button-label)::after {
-  content: attr(data-other) / '';
-  height: 0;
-  overflow: hidden;
+.status-bar__add-face {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--p-button-gap);
+}
+
+.status-bar__add-face--other {
   visibility: hidden;
+}
+
+.status-bar__add-face--other::before {
+  content: '';
+  width: 1rem;
+}
+
+.status-bar__add-face--other::after {
+  content: attr(data-other) / '';
 }
 
 .status-bar__split--more .status-bar__add {
