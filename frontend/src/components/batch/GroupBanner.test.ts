@@ -258,7 +258,9 @@ describe('the group banner', () => {
   it('offers Apply to group while a file of a group is open as one job', async () => {
     await mountBanner('member')
     expect($('[data-state="group"]')).toBeNull()
-    expect(text($('[data-state="member"] [data-field="title"]'))).toBe('In group “Show S01”')
+    expect(text($('[data-state="member"] [data-field="title"]'))).toBe(
+      'Editing this file alone, not group “Show S01”',
+    )
     // Edit group is the group row's, in the sources panel.
     expect($('[data-action="edit-group"]')).toBeNull()
     await click('[data-action="apply-to-group"]')
