@@ -335,19 +335,21 @@ export const ReframePreset = definePreset(Aura, {
     selectbutton: {
       root: { borderRadius: 'calc({content.border.radius} + 0.25rem)' },
     },
-    // A SelectButton's options: the checked one is filled with the primary colour, since a white
-    // chip in a light grey group is 1.1:1.
+    // A SelectButton's options: the checked one is ink on the selection tint inside an ink
+    // border. The border is what shows the choice (the tint alone is 1.1:1 on the tray); a fill
+    // would compete with the screen's one primary action.
     togglebutton: {
+      content: { checkedShadow: 'inset 0 0 0 1px {primary.color}' },
       colorScheme: {
         light: {
-          root: { color: '{surface.600}', checkedColor: '{primary.contrast.color}' },
-          content: { checkedBackground: '{primary.color}' },
-          icon: { color: '{surface.600}', checkedColor: '{primary.contrast.color}' },
+          root: { color: '{surface.600}', checkedColor: '{highlight.color}' },
+          content: { checkedBackground: '{highlight.background}' },
+          icon: { color: '{surface.600}', checkedColor: '{highlight.color}' },
         },
         dark: {
-          root: { checkedColor: '{primary.contrast.color}' },
-          content: { checkedBackground: '{primary.color}' },
-          icon: { checkedColor: '{primary.contrast.color}' },
+          root: { checkedColor: '{highlight.color}' },
+          content: { checkedBackground: '{highlight.background}' },
+          icon: { checkedColor: '{highlight.color}' },
         },
       },
     },

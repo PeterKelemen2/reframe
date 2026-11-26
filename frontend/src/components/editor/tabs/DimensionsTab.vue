@@ -303,8 +303,8 @@ function setPar(part: 'num' | 'den', value: number | null | undefined): void {
   max-width: 100%;
 }
 
-/* The theme greys the text of a disabled choice but keeps the checked one's primary fill, which
-   leaves the chosen value unreadable; an outline marks it instead. */
+/* The theme greys the text of a disabled choice but keeps the checked one's ink border, which
+   looks enabled; a grey outline marks it instead. */
 .dimensions-tab :deep(.p-togglebutton-checked:disabled .p-togglebutton-content) {
   background: var(--rf-color-surface);
   box-shadow: inset 0 0 0 1px currentcolor;

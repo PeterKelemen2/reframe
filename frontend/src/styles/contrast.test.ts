@@ -167,9 +167,14 @@ const TEXT_PAIRS: Pair[] = [
   ),
   ...[
     'button-link-color',
+    'button-outlined-primary-color',
     'button-outlined-secondary-color',
     'button-text-secondary-color',
   ].flatMap((fg) => ISSUE_TONES.map((tone): Pair => [fg, `status-${tone}-background`])),
+  // The group banner: its band is the stronger selection tint.
+  ...['button-outlined-primary-color', 'button-text-secondary-color', 'text-muted-color'].map(
+    (fg): Pair => [fg, 'highlight-focus-background'],
+  ),
   ...TOASTS.flatMap((kind): Pair[] => [
     [`toast-${kind}-color`, `toast-${kind}-background`],
     [`toast-${kind}-detail-color`, `toast-${kind}-background`],
@@ -208,10 +213,11 @@ const GRAPHIC_PAIRS: Pair[] = [
     PLAIN_BUTTONS.map((kind): Pair => [`button-outlined-${kind}-border-color`, bg]),
   ),
   ...SURFACES.flatMap((bg) => BUTTONS.map((kind): Pair => [`button-${kind}-focus-ring-color`, bg])),
-  ...ISSUE_TONES.map((tone): Pair => [
-    'button-outlined-secondary-border-color',
-    `status-${tone}-background`,
+  ...ISSUE_TONES.flatMap((tone): Pair[] => [
+    ['button-outlined-primary-border-color', `status-${tone}-background`],
+    ['button-outlined-secondary-border-color', `status-${tone}-background`],
   ]),
+  ['button-outlined-primary-border-color', 'highlight-focus-background'],
   // A switch: the track, off and on, against the surface; the handle against its track.
   ...SURFACES.flatMap((bg): Pair[] => [
     ['toggleswitch-background', bg],
@@ -227,8 +233,10 @@ const GRAPHIC_PAIRS: Pair[] = [
     ['slider-handle-background', bg],
     ['slider-range-background', bg],
   ]),
-  // SelectButton: the checked option against its group is what shows the choice.
-  ['togglebutton-content-checked-background', 'togglebutton-checked-background'],
+  // SelectButton: the checked option's ink border shows the choice, against the group around
+  // it and the tint inside it.
+  ['primary-color', 'togglebutton-checked-background'],
+  ['primary-color', 'togglebutton-content-checked-background'],
   // A language's mark and its lane in the programme strip.
   ...SURFACES.flatMap((bg) => LANGUAGE_SLOTS.map((slot): Pair => [`language-${slot}`, bg])),
 ]
@@ -265,6 +273,15 @@ describe.each(['light', 'dark'] as const)('the %s colours', (scheme) => {
       ]),
     ]
     expect(below(pairs, 3, scheme)).toEqual([])
+  })
+
+  it('mark the checked segment with a primary border, not a solid fill', () => {
+    expect(resolve('--p-togglebutton-content-checked-shadow', scheme)).toBe(
+      'inset 0 0 0 1px var(--p-primary-color)',
+    )
+    expect(resolve('--p-togglebutton-content-checked-background', scheme)).not.toBe(
+      resolve('--p-primary-color', scheme),
+    )
   })
 
   it('draw a ring round a focused form field, not only a border colour', () => {
