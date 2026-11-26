@@ -440,10 +440,12 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
   flex: none;
 }
 
-/* Edits go to the shown file only: a mode, so a neutral tint with a full ink border. */
+/* Edits go to the shown file only: a mode, so a neutral tint with a full ink border. An outline,
+   not a shadow: it stays in forced colours, where the tints go. */
 .group-banner[data-scope='file'] {
+  outline: 2px solid var(--p-status-busy-border-color);
+  outline-offset: -2px;
   background: var(--p-status-busy-background);
-  box-shadow: inset 0 0 0 2px var(--p-status-busy-border-color);
 }
 
 .group-banner--slim {
