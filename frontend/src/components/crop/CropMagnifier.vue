@@ -226,6 +226,7 @@ onBeforeUnmount(() => {
       </Button>
       <Button
         size="small"
+        outlined
         :label="t('crop.magnifier.check')"
         :disabled="preview.strip.length === 0"
         data-action="check-crop"

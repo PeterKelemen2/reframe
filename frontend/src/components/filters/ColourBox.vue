@@ -182,6 +182,7 @@ async function applyFix(fix: Fix): Promise<void> {
             :key="fix.label"
             :label="fix.label"
             size="small"
+            outlined
             :disabled="disabled"
             data-action="fix"
             @click="applyFix(fix)"
