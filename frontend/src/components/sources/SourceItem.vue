@@ -19,7 +19,10 @@ const props = defineProps<{
   label?: string
   /** The member's episode title, shown after its label. */
   subTitle?: string | null
-  /** `${idBase}-title` and `${idBase}-details` name the tree item, without its remove button. */
+  /**
+   * `${idBase}-title`, `${idBase}-details` and `${idBase}-queued` name the tree item, without its
+   * remove button.
+   */
   idBase: string
 }>()
 
@@ -65,17 +68,9 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
           </span>
         </template>
         <span v-else class="source-item__name" :title="entry.path">{{ name }}</span>
-        <template v-if="queued">
-          {{ ' ' }}
-          <span
-            v-tooltip.top="t('sources.panel.queued')"
-            class="source-item__queued"
-            data-state="queued"
-          >
-            <ListVideo :size="14" aria-hidden="true" />
-            <span class="rf-sr-only">{{ t('sources.panel.queued') }}</span>
-          </span>
-        </template>
+        <span v-if="queued" class="source-item__queued" data-state="queued" aria-hidden="true">
+          <ListVideo :size="14" />
+        </span>
       </span>
       <Button
         class="source-item__remove"
@@ -125,6 +120,10 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
         </li>
       </ul>
     </div>
+    <!-- Last in the row's name: the visible text before it stays one run (WCAG 2.5.3). -->
+    <span v-if="queued" :id="`${idBase}-queued`" class="rf-sr-only">{{
+      t('sources.panel.queued')
+    }}</span>
   </div>
 </template>
 
