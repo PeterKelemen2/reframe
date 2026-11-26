@@ -353,6 +353,11 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
 </style>
 
 <style>
+/* Every row it can show counts: the height it asks for, not PrimeVue's 90 %. */
+.p-dialog.matrix-dialog {
+  max-height: calc(100vh - 2rem);
+}
+
 .matrix-dialog__content {
   display: flex;
   flex: 1 1 auto;
