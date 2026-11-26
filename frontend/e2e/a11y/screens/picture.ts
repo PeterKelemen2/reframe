@@ -11,7 +11,7 @@ const PREVIEW = '.preview-panel'
 /** multitrack.mkv open, its frames in the preview panel. */
 async function framesShown(page: Page): Promise<void> {
   await openTab(page, 'multitrack.mkv', 'Summary')
-  await expect(page.locator(`${PREVIEW} [data-field="thumb"]`).first()).toBeVisible()
+  await expect(page.locator(`${PREVIEW} [data-field="frame-dot"]`).first()).toBeVisible()
   await expect(page.locator(`${PREVIEW} img[data-field="frame"]`)).toBeVisible()
 }
 

@@ -189,3 +189,20 @@ export function percentAt(seconds: number, duration: number): number {
   if (duration <= 0) return 0
   return Math.min(100, Math.max(0, (seconds / duration) * 100))
 }
+
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** Whether two boxes meet, or come closer than `clearance` pixels side by side. */
+export function overlaps(a: Box, b: Box, clearance = 0): boolean {
+  return (
+    a.left < b.right + clearance &&
+    b.left < a.right + clearance &&
+    a.top < b.bottom &&
+    b.top < a.bottom
+  )
+}

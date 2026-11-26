@@ -11,6 +11,7 @@ import {
   buildLanes,
   chapterSegments,
   clockText,
+  overlaps,
   percentAt,
   type Tick,
   ticks,
@@ -160,5 +161,23 @@ describe('the lanes', () => {
       null,
       'var(--rf-lang-und)',
     ])
+  })
+})
+
+function box(left: number, right: number, top = 0, bottom = 10) {
+  return { left, right, top, bottom }
+}
+
+describe('overlaps', () => {
+  it('meets a box it shares any space with, and one closer than the clearance', () => {
+    expect(overlaps(box(0, 10), box(9, 20))).toBe(true)
+    expect(overlaps(box(0, 10), box(10, 20))).toBe(false)
+    expect(overlaps(box(0, 10), box(13, 20), 4)).toBe(true)
+    expect(overlaps(box(0, 10), box(14, 20), 4)).toBe(false)
+    expect(overlaps(box(14, 20), box(0, 10), 4)).toBe(false)
+  })
+
+  it('does not meet a box above or below it', () => {
+    expect(overlaps(box(0, 10), box(0, 10, 10, 20), 4)).toBe(false)
   })
 })

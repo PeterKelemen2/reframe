@@ -1,6 +1,7 @@
 # 0116 — The editor keeps its height: a compact docked strip, a folded source table
 
-- Status: accepted
+- Status: accepted; the lane size of item 1 and the `toolbar` model of item 2 are superseded by
+  [0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)
 - Date: 2026-11-26
 - Steps: F-3, F-6, F-10, F-11, F-13
 

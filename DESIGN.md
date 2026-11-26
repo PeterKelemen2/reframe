@@ -293,7 +293,7 @@ Bold is 700, medium is 500, normal is 400; no other weights are in use.
 
 ## Layout
 
-A one-window shell: a 5rem nav rail on the left, then three columns (sources list, editor tabs, preview), and a status bar along the bottom. Below 1440 px the sources and preview columns narrow (17rem and 21rem at most) and the tabs close up, so all eight editor tabs fit beside the open preview at 1280 px; the frame thumbnails stay on one row. On the tabs where the preview starts collapsed (Audio, Subtitles, Chapters, Tags) the programme strip docks at the top of the editor column.
+A one-window shell: a 5rem nav rail on the left, then three columns (sources list, editor tabs, preview), and a status bar along the bottom. Below 1440 px the sources and preview columns narrow (17rem and 21rem at most) and the tabs close up, so all eight editor tabs fit beside the open preview at 1280 px. On the tabs where the preview starts collapsed (Audio, Subtitles, Chapters, Tags) the programme strip docks at the top of the editor column.
 
 The editor's tab panels lie on the ground colour; cards sit on it as white (light) or blue-black (dark) panels with a hairline. The rail, the tab strip and the status bar stay on the panel colour.
 
@@ -374,9 +374,9 @@ The rythmo band of the job, under the preview frame (docked at the top of the ed
 - **Ruler:** 1.5rem, muted ink baseline, 7px major and 3px minor ticks, mono micro labels; a range that is not the whole programme shows a 2px ink bracket at each end, facing inwards.
 - **Range:** a 5% ink wash behind every row under the ruler, across the encoded part.
 - **Chapters:** 1.125rem blocks in `panel-hover`, separated by 2px of the strip's ground, numbered in mono micro when wider than 18px; outside the range at 45% opacity.
-- **Frames:** one 24px hit target per sampled frame, drawn as a 5px muted dot; the current frame is a 10px ink dot with a 2px ring of the ground. Click or Arrow Left/Right, Home, End moves the preview.
-- **Lanes:** one per output track (audio, a hairline, then subtitles), each a 24px-minimum full-width button with its mono label (`A1 ja`, `S2 en`, `forced` flag) and a 10px bar in its language colour across the encoded range (6px when there are more than eight lanes; then the lanes scroll). Commentary at 45%; a burned-in subtitle is a 2px outline only. Hover tints the row; click, or Arrow Up/Down, Home, End then Enter, reveals the track's editor. Each group of buttons is one Tab stop.
-- **Playhead:** a 2px ink line at the current frame and, under the strip, its time in mono micro on an ink flag with ground-coloured text, 4px radius, pinned inside the ends.
+- **Frames:** the preview's one frame picker. One 24px hit target per sampled frame, drawn as a 5px muted dot; the current frame is a 10px ink dot with a 2px ring of the ground. Click or Arrow Left/Right, Home, End moves the preview; the group is one Tab stop and each dot is named "Frame 4 of 10 at 0:01.4". There is no thumbnail row.
+- **Lanes:** one per output track (audio, a hairline, then subtitles), each a 24px-minimum full-width button with its mono micro label (`A1 ja`, `S2 en`, `forced` flag) and a 10px bar in its language colour across the encoded range (6px when there are more than eight lanes; then the lanes scroll). Docked, the lanes keep the 24px target with a 6px bar, and at most four are in sight before they scroll. In the large preview and the preview window the lanes are marks, not buttons. Commentary at 45%; a burned-in subtitle is a 2px outline only. Hover tints the row; click, or Arrow Up/Down, Home, End then Enter, reveals the track's editor. Each group of buttons is one Tab stop.
+- **Playhead:** a 2px ink line at the current frame and, on the ruler, its time in mono micro on an ink flag with ground-coloured text, 4px radius, pinned inside the ends. A tick label that the flag would cover, or come within 4px of, is hidden while the playhead is there.
 - **Legend:** a language chip per language in lane order at 0.75rem, then muted keys ("pale = commentary", outline = burned in, forced).
 - **Text alternative:** a screen-reader list of the programme and every lane (language, format, span) is always present.
 

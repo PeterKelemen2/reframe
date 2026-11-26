@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { MediaSource } from '@/api/types'
 import { languages } from '@/components/language/testing'
@@ -17,12 +17,8 @@ import ProgrammeStrip from './ProgrammeStrip.vue'
 
 const mounted: VueWrapper[] = []
 
-beforeAll(() => {
-  // jsdom lays nothing out; the active lane scrolls itself into view.
-  Element.prototype.scrollIntoView ??= () => {}
-})
-
 afterEach(() => {
+  vi.restoreAllMocks()
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   document.body.replaceChildren()
   localStorage.removeItem('reframe.workspace.stripFolded')
@@ -149,6 +145,10 @@ describe('the programme strip', () => {
         .indexOf(0),
     ).toBe(3)
     expect(wrapper.get('[data-field="playhead"]').text()).toBe('0:01.4')
+    expect(dots()[3]!.attributes('aria-label')).toBe('Frame 4 of 10 at 0:01.4')
+    expect(wrapper.get('[data-row="frames"] [role="group"]').attributes('aria-label')).toBe(
+      'Sampled frames',
+    )
 
     press(dots()[3]!.element, 'ArrowRight')
     await flushPromises()
@@ -171,7 +171,7 @@ describe('the programme strip', () => {
     expect(wrapper.classes()).toContain('programme-strip--compact')
   })
 
-  it('says when the source gives no length, and still lists the lanes', async () => {
+  it('says when the source gives no length, and still lists the lanes and picks the frames', async () => {
     const source = chaptersSource()
     source.container = { ...source.container, duration: null }
     source.video = [{ ...source.video![0]!, duration: null }]
@@ -181,6 +181,35 @@ describe('the programme strip', () => {
     expect(wrapper.find('[data-row="chapters"]').exists()).toBe(false)
     expect(wrapper.findAll('[data-field="lane"]')).toHaveLength(4)
     expect(wrapper.get('[data-field="bar"]').attributes('style')).toContain('width: 100%')
+    const dots = wrapper.findAll('[data-field="frame-dot"]')
+    expect(dots).toHaveLength(10)
+    expect(dots[0]!.attributes('style')).toContain('left: 5%')
+    expect(dots[9]!.attributes('style')).toContain('left: 95%')
+  })
+
+  it("puts the playhead's time on the ruler, and hides the tick labels it would cover", async () => {
+    // jsdom lays nothing out: the flag is 50px wide at the playhead, a label 30px at its tick.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: Element,
+    ) {
+      const left = Number.parseFloat((this as HTMLElement).style.left || '0') * 4
+      const width = this.getAttribute('data-field') === 'playhead' ? 50 : 30
+      return { left, right: left + width, top: 0, bottom: 14, width, height: 14 } as DOMRect
+    })
+    const { wrapper, preview } = await strip()
+    const flag = wrapper.get('[data-field="playhead"]')
+    expect(flag.element.closest('.programme-strip__front')).not.toBeNull()
+    expect(wrapper.find('.programme-strip__foot').exists()).toBe(false)
+    const hidden = () =>
+      wrapper
+        .findAll('[data-field="tick"]')
+        .filter((tick) => tick.classes('is-covered'))
+        .map((tick) => tick.text())
+    expect(hidden()).toEqual(['0:00'])
+    preview.select(9)
+    await flushPromises()
+    expect(flag.text()).toBe('0:03.8')
+    expect(hidden()).toEqual(['0:04'])
   })
 
   it('is a second-level heading when docked in the editor column', async () => {
@@ -203,30 +232,19 @@ describe('the docked programme strip', () => {
     expect(wrapper.findAll('[data-field="frame-dot"]')).toHaveLength(10)
   })
 
-  it('is one target for its thin lanes: the arrow keys move the active lane, Enter shows its track', async () => {
+  it('has a button for each lane, one Tab stop that the arrow keys move through', async () => {
     const { wrapper, ui } = await strip(chaptersSource(), { docked: true })
-    const list = wrapper.get('[data-row="lanes"]')
-    const lanes = wrapper.findAll('[data-field="lane"]')
-    expect(list.attributes('role')).toBe('toolbar')
-    expect(list.attributes('tabindex')).toBe('0')
-    expect(lanes.map((lane) => lane.element.tagName)).toEqual(['SPAN', 'SPAN', 'SPAN', 'SPAN'])
-    expect(lanes.every((lane) => lane.attributes('tabindex') === undefined)).toBe(true)
-    expect(list.attributes('aria-activedescendant')).toBe(lanes[0]!.attributes('id'))
-
-    press(list.element, 'ArrowDown')
+    const lanes = () =>
+      wrapper.findAll<HTMLButtonElement>('[data-field="lane"]').map((lane) => lane.element)
+    expect(wrapper.get('[data-row="lanes"]').attributes('role')).toBe('group')
+    expect(lanes().map((lane) => lane.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON', 'BUTTON'])
+    expect(lanes().map((lane) => lane.tabIndex)).toEqual([0, -1, -1, -1])
+    press(lanes()[0]!, 'End')
     await flushPromises()
-    expect(list.attributes('aria-activedescendant')).toBe(lanes[1]!.attributes('id'))
-    expect(description(lanes[1]!.element)).toContain('Audio 2')
-    press(list.element, 'End')
-    await flushPromises()
-    expect(list.attributes('aria-activedescendant')).toBe(lanes[3]!.attributes('id'))
-    press(list.element, 'Enter')
-    await flushPromises()
-    expect(ui.revealed?.path).toBe(lanes[3]!.attributes('data-path'))
-
-    await lanes[1]!.trigger('click')
+    expect(document.activeElement).toBe(lanes()[3])
+    expect(description(lanes()[3]!)).toContain('Subtitles 1')
+    await wrapper.findAll('[data-field="lane"]')[1]!.trigger('click')
     expect(ui.revealed?.path).toBe('audio[1]')
-    expect(list.attributes('aria-activedescendant')).toBe(lanes[1]!.attributes('id'))
   })
 
   it('folds to its header row, and remembers it', async () => {
@@ -245,6 +263,17 @@ describe('the docked programme strip', () => {
     expect(again.wrapper.get('[data-action="fold-strip"]').attributes('aria-expanded')).toBe(
       'false',
     )
+  })
+
+  it('makes the lanes marks, not buttons, where no editor is beside it', async () => {
+    const { wrapper, ui } = await strip(chaptersSource(), { passive: true })
+    const lanes = wrapper.findAll('[data-field="lane"]')
+    expect(lanes.map((lane) => lane.element.tagName)).toEqual(['SPAN', 'SPAN', 'SPAN', 'SPAN'])
+    expect(lanes.every((lane) => lane.attributes('tabindex') === undefined)).toBe(true)
+    await lanes[1]!.trigger('click')
+    press(lanes[1]!.element, 'ArrowDown')
+    expect(ui.revealed).toBeNull()
+    expect(wrapper.findAll('[data-field="frame-dot"]')).toHaveLength(10)
   })
 
   it('does not fold in the preview column', async () => {

@@ -274,34 +274,6 @@ const notes = computed(() => [
         />
       </ScrollStage>
       <slot name="programme" />
-      <div
-        v-if="preview.strip.length > 0"
-        class="frame-viewer__strip"
-        role="group"
-        :aria-label="t('preview.strip')"
-        :aria-busy="preview.loading"
-      >
-        <button
-          v-for="(frame, at) in preview.strip"
-          :key="frame.key"
-          type="button"
-          class="frame-viewer__thumb"
-          :class="{ 'frame-viewer__thumb--current': at === preview.index }"
-          :aria-label="t('preview.frame', { time: time(frame.timestamp) })"
-          :aria-current="at === preview.index ? 'true' : undefined"
-          data-field="thumb"
-          @click="preview.select(at)"
-        >
-          <img
-            :src="frame.url"
-            alt=""
-            draggable="false"
-            :style="{ aspectRatio: `${frame.width} / ${frame.height}` }"
-            @load="preview.imageLoaded(frame)"
-            @error="failed(frame)"
-          />
-        </button>
-      </div>
       <p
         v-if="position !== null"
         class="frame-viewer__position"
@@ -448,53 +420,6 @@ const notes = computed(() => [
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
   font-variant-numeric: tabular-nums;
-}
-
-.frame-viewer__strip {
-  /* One row: the frames are a sequence in time. A long one scrolls instead of wrapping. */
-  display: grid;
-  /* The gap holds a focused thumbnail's ring clear of its neighbours' pictures, and spaces the
-     targets (24px circles do not meet) where a thumbnail is narrower than 24px. */
-  grid-auto-columns: minmax(1.375rem, 1fr);
-  grid-auto-flow: column;
-  gap: 0.5rem;
-  overflow-x: auto;
-  /* Room for a thumbnail's focus ring (2px at a 4px offset): a scrolling box clips what lies
-     outside its padding. The margin keeps the row where it was. */
-  margin: -0.4375rem;
-  padding: 0.4375rem;
-}
-
-.frame-viewer__thumb {
-  overflow: hidden;
-  padding: 0;
-  border: 0;
-  border-radius: 2px;
-  background: #000;
-  cursor: pointer;
-}
-
-.frame-viewer__thumb img {
-  display: block;
-  width: 100%;
-  object-fit: contain;
-}
-
-.frame-viewer__thumb:hover img {
-  opacity: 0.85;
-}
-
-/* The current frame is marked in ink, not a colour: a ring with a gap of the booth around it. */
-.frame-viewer__thumb--current {
-  box-shadow:
-    0 0 0 1px var(--rf-color-booth),
-    0 0 0 3px var(--rf-color-text);
-}
-
-/* Clear of the current frame's 3px ring, inside the row's padding and the gap. */
-.frame-viewer__thumb:focus-visible {
-  outline: 2px solid var(--p-focus-ring-color);
-  outline-offset: 4px;
 }
 
 /* At 100 % and more each source pixel is a block: smoothing would blur what is checked. */

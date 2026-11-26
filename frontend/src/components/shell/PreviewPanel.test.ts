@@ -61,13 +61,13 @@ describe('the preview panel', () => {
 
   it('moves through the frames with the arrow keys while the focus is in it', async () => {
     const { wrapper, preview } = await panel()
-    const thumb = wrapper.find('[data-field="thumb"]').element
-    press(thumb, 'ArrowRight')
-    press(thumb, 'ArrowRight')
+    const frame = wrapper.find('[data-field="frame"]').element
+    press(frame, 'ArrowRight')
+    press(frame, 'ArrowRight')
     expect(preview.index).toBe(2)
-    press(thumb, 'ArrowLeft')
+    press(frame, 'ArrowLeft')
     expect(preview.index).toBe(1)
-    press(thumb, 'ArrowRight', { shiftKey: true })
+    press(frame, 'ArrowRight', { shiftKey: true })
     expect(preview.index).toBe(1)
   })
 
@@ -116,29 +116,44 @@ describe('the preview panel', () => {
     await wrapper.get('[data-action="enlarge"]').trigger('click')
     await flushPromises()
     const dialog = document.querySelector('[data-dialog="preview"]')!
-    const thumb = dialog.querySelector('[data-field="thumb"]')!
+    const frame = dialog.querySelector('[data-field="frame"]')!
     expect(wrapper.find('[data-state="enlarged"]').exists()).toBe(true)
-    expect(wrapper.find('.preview-panel__content [data-field="thumb"]').exists()).toBe(false)
+    expect(wrapper.find('.preview-panel__content [data-field="frame"]').exists()).toBe(false)
     expect(preview.panelOpen).toBe(true)
-    press(thumb, 'ArrowRight')
+    press(frame, 'ArrowRight')
     expect(preview.index).toBe(1)
     dialog.querySelector<HTMLElement>('.p-dialog-close-button')!.click()
     await flushPromises()
     expect(wrapper.find('[data-state="enlarged"]').exists()).toBe(false)
-    expect(wrapper.find('.preview-panel__content [data-field="thumb"]').exists()).toBe(true)
+    expect(wrapper.find('.preview-panel__content [data-field="frame"]').exists()).toBe(true)
   })
 
   it('puts the programme strip directly under the frame, and keeps it while the preview is large', async () => {
     const { wrapper } = await panel()
     const stage = wrapper.get('[data-field="stage"]').element
     expect(stage.nextElementSibling?.getAttribute('data-component')).toBe('programme-strip')
+    expect(wrapper.findAll('[data-field="frame-dot"]')).toHaveLength(10)
     await wrapper.get('[data-action="enlarge"]').trigger('click')
     await flushPromises()
-    const dialog = document.querySelector('[data-dialog="preview"]')!
-    expect(dialog.querySelector('[data-component="programme-strip"]')).toBeNull()
     expect(
       wrapper.findAll('.preview-panel__content [data-component="programme-strip"]'),
     ).toHaveLength(1)
+  })
+
+  it('picks the frames in the large preview on its own strip, whose lanes are only marks', async () => {
+    const { wrapper, preview, ui } = await panel()
+    await wrapper.get('[data-action="enlarge"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector('[data-dialog="preview"]')!
+    const stage = dialog.querySelector('[data-field="stage"]')!
+    expect(stage.nextElementSibling?.getAttribute('data-component')).toBe('programme-strip')
+    dialog.querySelectorAll<HTMLElement>('[data-field="frame-dot"]')[4]!.click()
+    expect(preview.index).toBe(4)
+    const lane = dialog.querySelector<HTMLElement>('[data-field="lane"]')!
+    expect(lane.tagName).toBe('SPAN')
+    expect(lane.tabIndex).toBe(-1)
+    lane.click()
+    expect(ui.revealed).toBeNull()
   })
 
   it('has no strip while collapsed: the editor column shows it then', async () => {
