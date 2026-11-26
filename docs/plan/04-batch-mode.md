@@ -167,6 +167,10 @@ E11         │ ✓ 1080p    │ ✓ #1                   │ ✗ none          
   (`TrackSelector.stream`). `reframe batch` names tracks by their absolute stream index, as
   `reframe probe` does ("✓ #3" for the first subtitle of E01).
 - Columns can be sorted and filtered ("show only problems").
+- A ✓ or ≈ cell whose tracks differ from the same cell of the shown file is a warning: a warning
+  icon and the difference in words ("+ eng Commentary", "− eng English Dub"). Each track shows
+  its language mark, and the headers say "Audio" and "Subtitles" with the rule beneath
+  ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
 
 ## Per-file overrides
 
@@ -212,7 +216,10 @@ group…**, **Queue without them** or **Cancel**
 
 - No errors → one job per file is queued, in episode order.
 - Some files have errors → a dialog lists them. Options: **Queue the valid files, skip the
-  others** · **Open matrix** · **Cancel**.
+  others** · **Check group** · **Cancel**.
+- Some files differ from the shown file (an extra or a missing track in a cell) → the dialog
+  names each file and track. Options: **Queue all** · **Check group** · **Cancel**
+  ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
 
 ## Save as preset
 

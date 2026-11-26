@@ -16,7 +16,20 @@
   "table": "Resolution matrix",
   "keyboard": "Tab moves through the cells; Enter opens a cell.",
   "column": {
-    "file": "File"
+    "file": "File",
+    "video": "Video",
+    "audio": "Audio",
+    "audioN": "Audio {n}",
+    "subtitles": "Subtitles",
+    "subtitlesN": "Subtitles {n}",
+    "named": "{name} ({rule})",
+    "audioDefaults": "From the preset's audio defaults: its languages and track choices",
+    "subtitleDefaults": "From the preset's subtitle defaults: its languages and track choices"
+  },
+  "differs": {
+    "cell": "Differs from {label}: {changes}",
+    "extra": "extra track {track}",
+    "absent": "no {track}"
   },
   "row": {
     "ok": "No problems",
@@ -72,11 +85,22 @@
     "stale": "{n} file is queued without part of its per-file changes: they were made for an earlier version of the group (its warning in the matrix says which). | {n} files are queued without part of their per-file changes: they were made for an earlier version of the group (their warnings in the matrix say which).",
     "changed": "{n} file of the group changed since it was opened | {n} files of the group changed since they were opened",
     "changedHelp": "Remove it from the sources and open it again: | Remove them from the sources and open them again:",
+    "differs": {
+      "extraAudio": "has an extra audio track: {track}",
+      "extraSubtitle": "has an extra subtitle track: {track}",
+      "absentAudio": "has no audio track {track}",
+      "absentSubtitle": "has no subtitle track {track}"
+    },
     "dialog": {
       "title": "Some files have errors",
+      "titleDiffers": "Episodes differ from {label}",
+      "titleDiffersFiles": "Files differ from {label}",
       "text": "{n} file of the group has errors and cannot be queued as it is: | {n} files of the group have errors and cannot be queued as they are:",
+      "differs": "{n} episode differs from {label}, the file the editor shows: | {n} episodes differ from {label}, the file the editor shows:",
+      "differsFiles": "{n} file differs from {label}, the file the editor shows: | {n} files differ from {label}, the file the editor shows:",
       "valid": "Queue the valid files, skip the others",
-      "matrix": "Open matrix",
+      "all": "Queue all",
+      "matrix": "Check group",
       "cancel": "Cancel",
       "stale": "{n} of the valid files loses part of its per-file changes: they were made for an earlier version of the group. | {n} of the valid files lose part of their per-file changes: they were made for an earlier version of the group."
     }

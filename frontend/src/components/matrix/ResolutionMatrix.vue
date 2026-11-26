@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Hand, Pencil } from '@lucide/vue'
+import { Hand, Minus, Pencil, Plus, TriangleAlert } from '@lucide/vue'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
 import Popover from 'primevue/popover'
@@ -15,7 +15,7 @@ import type {
 } from '@/api/types'
 import LanguageChip from '@/components/base/LanguageChip.vue'
 import { findLanguage, isUndetermined } from '@/components/base/languages'
-import { streamLanguage } from '@/components/media/streams'
+import { type SourceStream, streamLanguage } from '@/components/media/streams'
 import { fileName, formatList } from '@/components/shell/format'
 import { useEditorStore } from '@/stores/editor'
 import { useSourcesStore } from '@/stores/sources'
@@ -23,6 +23,9 @@ import { useSystemStore } from '@/stores/system'
 
 import CandidatePicker from './CandidatePicker.vue'
 import {
+  type CellDifference,
+  differencesFrom,
+  entryTracks,
   MATCH_ICON,
   MATCH_MARK,
   matchOf,
@@ -33,6 +36,9 @@ import {
   ROW_MARK,
   rowLabels,
   sortRows,
+  takenStreams,
+  trackLabel,
+  trackShort,
 } from './matrix'
 import NameFields from './NameFields.vue'
 import RowIssues from './RowIssues.vue'
@@ -64,22 +70,49 @@ interface MatrixRow {
   label: string
   /** By column: the rule's match in this file (none for V and the name). */
   cells: (TrackMatch | undefined)[]
+  /** By column: how the cell differs from the shown file's. */
+  differences: (CellDifference | null)[]
+  /** The row's mark: a difference from the shown file is a warning. */
+  status: Resolution['status']
 }
 
 const columns = computed(() => props.resolution.columns ?? [])
 
+const entriesByPath = computed(() => new Map(sources.entries.map((entry) => [entry.path, entry])))
+
+/** The file the editor shows, which the other rows are compared with. */
+const shownPath = computed(() => {
+  const target = editor.target
+  if (target?.kind === 'group') {
+    const shown = sources.entries.find((entry) => entry.id === target.sourceId)
+    if (shown !== undefined) return shown.path
+  }
+  return props.resolution.group?.representative ?? null
+})
+
+const tracksOf = computed(() => entryTracks(sources.entries))
+
 const allRows = computed<MatrixRow[]>(() => {
   const rows = props.resolution.rows ?? []
   const labels = rowLabels(rows, props.resolution.group?.members ?? [])
-  const byPath = new Map(sources.entries.map((entry) => [entry.path, entry]))
-  return rows.map((row, index) => ({
-    path: row.path,
-    row,
-    entry: byPath.get(row.path),
-    label: labels[index] ?? fileName(row.path),
-    cells: columns.value.map((column) => matchOf(row, column)),
-  }))
+  const differences = differencesFrom(rows, columns.value, shownPath.value, tracksOf.value)
+  return rows.map((row, index) => {
+    const differs = differences.get(row.path)
+    return {
+      path: row.path,
+      row,
+      entry: entriesByPath.value.get(row.path),
+      label: labels[index] ?? fileName(row.path),
+      cells: columns.value.map((column) => matchOf(row, column)),
+      differences: differs ?? columns.value.map(() => null),
+      status: row.status === 'ok' && differs !== undefined ? 'warning' : row.status,
+    }
+  })
 })
+
+const shownLabel = computed(
+  () => allRows.value.find((item) => item.path === shownPath.value)?.label ?? '',
+)
 
 /** `null`: episode order; `c<i>`: the status of column `i`. */
 const sortField = ref<string | null>(null)
@@ -87,7 +120,7 @@ const sortOrder = ref<1 | -1>(1)
 
 const shownRows = computed(() => {
   const rows = props.problemsOnly
-    ? allRows.value.filter((item) => item.row.status !== 'ok')
+    ? allRows.value.filter((item) => item.status !== 'ok')
     : allRows.value
   const column = sortField.value?.startsWith('c') ? Number(sortField.value.slice(1)) : null
   return sortRows(rows, columns.value, column, sortOrder.value)
@@ -98,8 +131,48 @@ function onSort(event: { sortField?: unknown; sortOrder?: number | null }): void
   sortOrder.value = event.sortOrder === -1 ? -1 : 1
 }
 
-function rowState(row: Resolution): string {
-  switch (row.status) {
+/** A column's plain name (`Audio`, `Audio 2`) and its rule (`every track`, `jpn TrueHD→Opus`). */
+interface Heading {
+  name: string
+  rule: string
+}
+
+const headings = computed<Heading[]>(() => {
+  const count = { audio: 0, subtitle: 0 }
+  for (const column of columns.value) {
+    if (column.kind === 'audio' || column.kind === 'subtitle') count[column.kind] += 1
+  }
+  const numbers = { audio: 0, subtitle: 0 }
+  return columns.value.map((column) => {
+    if (column.kind === 'video') return { name: t('matrix.column.video'), rule: '' }
+    if (column.kind === 'name') return { name: column.label, rule: '' }
+    const n = (numbers[column.kind] += 1)
+    const key = column.kind === 'audio' ? 'matrix.column.audio' : 'matrix.column.subtitles'
+    const name = count[column.kind] > 1 ? t(`${key}N`, { n }) : t(key)
+    // The server's label is `A1 jpn TrueHD→Opus 5.1`, or `A1 every track (defaults)`.
+    const rule = column.label.replace(/^[AS]\d+\s*/, '').replace(/\s*\(defaults\)$/, '')
+    return { name, rule }
+  })
+})
+
+function headingTitle(column: MatrixColumn): string | undefined {
+  if (!column.defaults) return undefined
+  return column.kind === 'audio'
+    ? t('matrix.column.audioDefaults')
+    : t('matrix.column.subtitleDefaults')
+}
+
+/** `Audio 2 (eng DTS-HD MA→AAC 2.0)`: a column in a sentence. */
+function columnName(index: number): string {
+  const heading = headings.value[index]
+  if (heading === undefined) return ''
+  return heading.rule === ''
+    ? heading.name
+    : t('matrix.column.named', { name: heading.name, rule: heading.rule })
+}
+
+function rowState(status: Resolution['status']): string {
+  switch (status) {
     case 'ok':
       return t('matrix.row.ok')
     case 'warning':
@@ -128,14 +201,62 @@ function streamsText(streams: number[] | undefined): string {
   return (streams ?? []).map((stream) => `#${stream}`).join(' ')
 }
 
-/** The language of the file's track that a cell matched, for its colour mark. */
-function cellLanguage(item: MatrixRow, match: TrackMatch): string | null {
-  const stream = match.streams?.[0]
-  if (stream === undefined) return null
-  const source = item.entry?.source
-  const tracks = (match.kind === 'audio' ? source?.audio : source?.subtitles) ?? []
-  const found = tracks.find((track) => track.index === stream)
-  return found === undefined ? null : streamLanguage(found)
+/** Tracks in a row with one language mark: `Japanese #1`, `English #2 #3`. */
+interface LanguageRun {
+  language: string | null
+  /** A commentary track, drawn pale as on the programme strip. */
+  pale: boolean
+  streams: number[]
+}
+
+function isCommentary(stream: SourceStream): boolean {
+  return (stream.roles ?? []).some((role) => role.role === 'commentary')
+}
+
+/** The tracks a cell took, a language mark before each track of another language than the last. */
+function cellRuns(item: MatrixRow, match: TrackMatch): LanguageRun[] {
+  const tracks = tracksOf.value(item.path, match.kind) ?? []
+  const byIndex = new Map(tracks.map((track) => [track.index, track]))
+  const runs: LanguageRun[] = []
+  for (const index of match.streams ?? []) {
+    const track = byIndex.get(index)
+    const language = track === undefined ? null : streamLanguage(track)
+    const pale = track !== undefined && isCommentary(track)
+    const last = runs.at(-1)
+    if (last !== undefined && last.language === language && last.pale === pale) {
+      last.streams.push(index)
+    } else {
+      runs.push({ language, pale, streams: [index] })
+    }
+  }
+  return runs
+}
+
+/** `Japanese #1, English #2 #3`, as the marks show them. */
+function runsText(runs: readonly LanguageRun[]): string[] {
+  return runs.map((run) =>
+    [languageName(run.language), streamsText(run.streams)].filter(Boolean).join(' '),
+  )
+}
+
+/** `Differs from E01: an extra track eng AC-3 2.0 “Commentary”`, for the cell's label. */
+function differenceText(difference: CellDifference): string {
+  const parts = [
+    ...difference.extra.map((stream) => t('matrix.differs.extra', { track: trackLabel(stream) })),
+    ...difference.absent.map((stream) => t('matrix.differs.absent', { track: trackLabel(stream) })),
+  ]
+  return t('matrix.differs.cell', {
+    label: shownLabel.value,
+    changes: formatList(parts, locale.value),
+  })
+}
+
+/** The visible line of a cell that differs: each track with a plus or minus sign. */
+function differenceLines(difference: CellDifference): { sign: 'extra' | 'absent'; text: string }[] {
+  return [
+    ...difference.extra.map((stream) => ({ sign: 'extra' as const, text: trackShort(stream) })),
+    ...difference.absent.map((stream) => ({ sign: 'absent' as const, text: trackShort(stream) })),
+  ]
 }
 
 /** The name `LanguageChip` shows, so that the cell's name holds its visible words. */
@@ -157,16 +278,22 @@ function picked(item: MatrixRow, column: MatrixColumn): boolean {
   return pickedByHand(target.overrides[item.entry.id], column.kind, column.rule ?? -1)
 }
 
-function cellLabel(item: MatrixRow, column: MatrixColumn, match: TrackMatch): string {
+function cellLabel(
+  item: MatrixRow,
+  index: number,
+  column: MatrixColumn,
+  match: TrackMatch,
+): string {
+  const difference = item.differences[index]
   const state = [
+    difference ? differenceText(difference) : null,
     matchState(match.status),
-    languageName(cellLanguage(item, match)),
-    streamsText(match.streams),
+    ...runsText(cellRuns(item, match)),
     match.message,
   ]
   if (picked(item, column)) state.push(t('matrix.cell.picked'))
   return t('matrix.cell.open', {
-    column: column.label,
+    column: columnName(index),
     label: item.label,
     state: formatList(
       state.filter((part): part is string => Boolean(part)),
@@ -213,8 +340,11 @@ const cellPanel = computed(() => {
   const match = item.cells[panel.value.column]
   if (column === undefined || match === undefined) return null
   const source = item.entry?.source
+  const difference = item.differences[panel.value.column]
   return {
     column,
+    heading: columnName(panel.value.column),
+    difference: difference ? differenceText(difference) : null,
     match,
     tracks: (match.kind === 'audio' ? source?.audio : source?.subtitles) ?? [],
     picked: picked(item, column),
@@ -308,7 +438,7 @@ onMounted(async () => {
           <button
             type="button"
             class="matrix__file"
-            :data-status="data.row.status"
+            :data-status="data.status"
             :data-row-mark="data.entry?.id"
             :data-focus-key="`${data.path}|file`"
             :disabled="data.entry === undefined"
@@ -316,15 +446,17 @@ onMounted(async () => {
               (focus === null ? data.path === shownRows[0]?.path : data.entry?.id === focus) ||
               undefined
             "
-            :aria-label="t('matrix.row.issues', { label: data.label, status: rowState(data.row) })"
+            :aria-label="
+              t('matrix.row.issues', { label: data.label, status: rowState(data.status) })
+            "
             @click="openPanel({ kind: 'issues', path: data.path }, $event)"
           >
             <span
               class="matrix__mark"
-              :data-mark="ROW_MARK[(data.row as Resolution).status]"
+              :data-mark="ROW_MARK[(data as MatrixRow).status]"
               aria-hidden="true"
             >
-              <component :is="ROW_ICON[(data.row as Resolution).status]" :size="16" />
+              <component :is="ROW_ICON[(data as MatrixRow).status]" :size="16" />
             </span>
             <span class="matrix__label" dir="ltr">{{ data.label }}</span>
           </button>
@@ -334,9 +466,16 @@ onMounted(async () => {
         v-for="(column, index) in columns"
         :key="`${column.kind}:${column.rule}`"
         :field="`c${index}`"
-        :header="column.label"
         :sortable="column.kind !== 'video'"
       >
+        <template #header>
+          <span class="matrix__heading" :title="headingTitle(column)">
+            <span class="matrix__heading-name">{{ headings[index]?.name }}</span>
+            <span v-if="headings[index]?.rule" class="matrix__heading-rule">{{
+              headings[index]?.rule
+            }}</span>
+          </span>
+        </template>
         <template #body="{ data }">
           <span v-if="data.row.job == null && column.kind === 'video'" class="matrix__unread">
             {{ firstError(data.row) || t('matrix.row.unreadable') }}
@@ -346,7 +485,7 @@ onMounted(async () => {
             class="matrix__video"
             :aria-label="
               t('matrix.cell.video', {
-                column: column.label,
+                column: columnName(index),
                 label: data.label,
                 state: t('matrix.match.exact'),
                 size: videoSize(data),
@@ -402,27 +541,44 @@ onMounted(async () => {
             type="button"
             class="matrix__cell"
             :data-status="data.cells[index].status"
+            :data-differs="data.differences[index] ? 'true' : undefined"
             :data-cell="`${column.kind}:${column.rule}`"
             :data-focus-key="`${data.path}|${column.kind}:${column.rule}`"
             :disabled="data.entry === undefined"
-            :aria-label="cellLabel(data, column, data.cells[index])"
+            :aria-label="cellLabel(data, index, column, data.cells[index])"
             @click="openPanel({ kind: 'cell', path: data.path, column: index }, $event)"
           >
             <span class="matrix__track">
               <span
+                v-if="data.differences[index]"
+                class="matrix__mark matrix__mark--differs"
+                :data-mark="ROW_MARK.warning"
+                aria-hidden="true"
+              >
+                <TriangleAlert :size="16" />
+              </span>
+              <span
+                v-else
                 class="matrix__mark"
                 :data-mark="MATCH_MARK[(data.cells[index] as TrackMatch).status]"
                 aria-hidden="true"
               >
                 <component :is="MATCH_ICON[(data.cells[index] as TrackMatch).status]" :size="16" />
               </span>
-              <LanguageChip
-                v-if="cellLanguage(data, data.cells[index])"
-                :tag="cellLanguage(data, data.cells[index])"
-                class="matrix__language"
-              />
-              <span class="rf-mono">{{
-                streamsText(data.cells[index].streams) || t('matrix.cell.none')
+              <template
+                v-for="(run, at) in cellRuns(data, data.cells[index])"
+                :key="`${at}:${run.streams[0]}`"
+              >
+                <LanguageChip
+                  v-if="run.language"
+                  :tag="run.language"
+                  :pale="run.pale"
+                  class="matrix__language"
+                />
+                <span class="rf-mono">{{ streamsText(run.streams) }}</span>
+              </template>
+              <span v-if="!data.cells[index].streams?.length" class="rf-mono">{{
+                t('matrix.cell.none')
               }}</span>
               <Hand
                 v-if="picked(data, column)"
@@ -431,7 +587,24 @@ onMounted(async () => {
                 data-role="picked"
               /> </span
             >{{ ' '
-            }}<span class="matrix__message" :title="data.cells[index].message">
+            }}<span
+              v-if="data.differences[index]"
+              class="matrix__differences"
+              :title="data.cells[index].message"
+              data-role="differences"
+            >
+              <span
+                v-for="(line, at) in differenceLines(data.differences[index])"
+                :key="at"
+                class="matrix__difference"
+                :data-sign="line.sign"
+              >
+                <Plus v-if="line.sign === 'extra'" :size="12" aria-hidden="true" />
+                <Minus v-else :size="12" aria-hidden="true" />
+                {{ line.text }}
+              </span>
+            </span>
+            <span v-else class="matrix__message" :title="data.cells[index].message">
               {{ data.cells[index].message }}
             </span>
           </button>
@@ -453,6 +626,8 @@ onMounted(async () => {
           :source-id="panelRow.entry.id"
           :label="panelRow.label"
           :column="cellPanel.column"
+          :heading="cellPanel.heading"
+          :difference="cellPanel.difference"
           :match="cellPanel.match"
           :tracks="cellPanel.tracks"
           :picked="cellPanel.picked"
@@ -533,7 +708,35 @@ onMounted(async () => {
   flex-direction: column;
   align-items: flex-start;
   gap: 0;
-  max-width: 16rem;
+  max-width: 20rem;
+}
+
+.matrix__heading {
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.matrix__heading-rule {
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-xs);
+  font-weight: var(--rf-font-weight-normal);
+}
+
+.matrix__differences {
+  display: flex;
+  overflow: hidden;
+  gap: var(--rf-space-2);
+  max-width: 100%;
+  color: var(--p-status-warn-color);
+  font-size: var(--rf-font-size-xs);
+}
+
+.matrix__difference {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  white-space: nowrap;
 }
 
 .matrix__track {
@@ -564,6 +767,7 @@ onMounted(async () => {
 }
 
 [data-status='warning'] > .matrix__mark,
+.matrix__mark--differs,
 [data-status='relaxed'] .matrix__mark,
 [data-status='ambiguous'] .matrix__mark {
   color: var(--p-status-warn-color);

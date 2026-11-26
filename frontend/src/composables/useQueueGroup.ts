@@ -2,8 +2,15 @@ import { type ComputedRef, computed, nextTick, ref, shallowRef } from 'vue'
 
 import { ApiError, apiQuiet, unwrap } from '@/api/client'
 import { text } from '@/api/text'
-import type { BatchResolution, JobSettings, QueueJob, Resolution } from '@/api/types'
-import { rowLabels } from '@/components/matrix/matrix'
+import type { BatchResolution, JobSettings, QueueJob, Resolution, SourceEntry } from '@/api/types'
+import {
+  differencesFrom,
+  entryTracks,
+  rowDifference,
+  rowLabels,
+  trackLabel,
+} from '@/components/matrix/matrix'
+import type { SourceStream } from '@/components/media/streams'
 import { fileName } from '@/components/shell/format'
 import { commitFocusedField } from '@/editor/focus'
 import { DETECTION_CANCELLED, useEditorStore } from '@/stores/editor'
@@ -22,9 +29,24 @@ export interface FailedFile {
   message: string
 }
 
-/** What *Add group to queue* asks when files have errors. */
+/** A file of the group whose output tracks differ from those of the file the editor shows. */
+export interface DifferingFile {
+  /** `null` when the file is no longer open. */
+  sourceId: string | null
+  label: string
+  /** One sentence per track: `has an extra audio track: eng AC-3 2.0 “Commentary”`. */
+  lines: string[]
+}
+
+/** What *Add group to queue* asks when files have errors or differ from the shown file. */
 export interface GroupQuestion {
   failed: FailedFile[]
+  /** Files without errors whose tracks differ from the shown file's. */
+  differing: DifferingFile[]
+  /** The shown file's label (`E01`). */
+  shown: string
+  /** Every file of the group has an episode number. */
+  episodes: boolean
   /** Files without errors, which *Queue the valid files* queues. */
   valid: number
   /** Valid files with a stale override: they are queued without part of it. */
@@ -45,7 +67,8 @@ export interface QueueGroup {
   /**
    * *Add group to queue*: edits the group `groupId` when it is not the edited one, resolves it
    * with each file's crop detected, and queues one job per file in episode order; when files
-   * have errors, asks first (queue the valid files, open the matrix, or cancel).
+   * have errors or other tracks than the shown file, asks first (queue the valid files, open the
+   * matrix, or cancel).
    */
   queueGroup(groupId: string): Promise<void>
   /**
@@ -91,6 +114,45 @@ function answer(choice: GroupAnswer): void {
 function staleCount(rows: Resolution[]): number {
   return rows.filter((row) => row.issues?.some((issue) => issue.code === 'batch.override_stale'))
     .length
+}
+
+function differenceLine(stream: SourceStream, extra: boolean): string {
+  const track = trackLabel(stream)
+  if (stream.kind === 'audio') {
+    return text(extra ? 'matrix.queue.differs.extraAudio' : 'matrix.queue.differs.absentAudio', {
+      track,
+    })
+  }
+  return text(
+    extra ? 'matrix.queue.differs.extraSubtitle' : 'matrix.queue.differs.absentSubtitle',
+    { track },
+  )
+}
+
+/** Each row without errors whose tracks differ from those of `shownPath`'s row. */
+function differingFiles(
+  resolution: BatchResolution,
+  shownPath: string | null,
+  entries: readonly SourceEntry[],
+): DifferingFile[] {
+  const rows = resolution.rows ?? []
+  const labels = rowLabels(rows, resolution.group?.members ?? [])
+  const found = differencesFrom(rows, resolution.columns ?? [], shownPath, entryTracks(entries))
+  return rows.flatMap((row, index) => {
+    const cells = found.get(row.path)
+    if (cells === undefined || row.status === 'error') return []
+    const { extra, absent } = rowDifference(cells)
+    return [
+      {
+        sourceId: entries.find((entry) => entry.path === row.path)?.id ?? null,
+        label: labels[index] ?? fileName(row.path),
+        lines: [
+          ...extra.map((stream) => differenceLine(stream, true)),
+          ...absent.map((stream) => differenceLine(stream, false)),
+        ],
+      },
+    ]
+  })
 }
 
 /** Each row whose crop could not be detected, with the issue that says why. */
@@ -217,18 +279,34 @@ export function useQueueGroup(): QueueGroup {
       if (detectionCancelled) return
       let rows = resolution.rows ?? []
       const failed = rows.filter((row) => row.status === 'error')
-      if (failed.length > 0) {
-        const labels = rowLabels(failed, resolution.group?.members ?? [])
-        const files = failed.map((row, index) => ({
+      const shownId = editor.target?.kind === 'group' ? editor.target.sourceId : null
+      const shownPath =
+        sources.entries.find((entry) => entry.id === shownId)?.path ??
+        resolution.group?.representative ??
+        null
+      const differing = differingFiles(resolution, shownPath, sources.entries)
+      if (failed.length > 0 || differing.length > 0) {
+        const labels = rowLabels(rows, resolution.group?.members ?? [])
+        const labelOf = (row: Resolution) => labels[rows.indexOf(row)] ?? fileName(row.path)
+        const files = failed.map((row) => ({
           sourceId: sources.entries.find((entry) => entry.path === row.path)?.id ?? null,
-          label: labels[index] ?? fileName(row.path),
+          label: labelOf(row),
           message: row.issues?.find((issue) => issue.severity === 'error')?.message ?? '',
         }))
+        const shownRow = rows.find((row) => row.path === shownPath)
+        const episodes = (resolution.group?.members ?? []).every((member) => member.episode != null)
         rows = rows.filter((row) => row.status !== 'error')
-        choice = await ask({ failed: files, valid: rows.length, stale: staleCount(rows) })
+        choice = await ask({
+          failed: files,
+          differing,
+          shown: shownRow === undefined ? '' : labelOf(shownRow),
+          episodes,
+          valid: rows.length,
+          stale: staleCount(rows),
+        })
         if (choice === 'cancel') return
         if (choice === 'matrix') {
-          ui.openMatrix(files[0]?.sourceId ?? null)
+          ui.openMatrix(files[0]?.sourceId ?? differing[0]?.sourceId ?? null)
           return
         }
       }

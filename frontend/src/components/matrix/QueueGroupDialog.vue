@@ -1,35 +1,70 @@
 <script setup lang="ts">
+import { TriangleAlert } from '@lucide/vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useQueueGroup } from '@/composables/useQueueGroup'
 
-/** *Add group to queue* with files that have errors: queue the others, open the matrix, or not. */
+/**
+ * *Add group to queue* with files that have errors, or whose tracks differ from the shown file's:
+ * queue the others (or all), check the group, or not.
+ */
 const { t } = useI18n()
 const { question, answer } = useQueueGroup()
+
+const title = computed(() => {
+  const asked = question.value
+  if (asked === null || asked.failed.length > 0) return t('matrix.queue.dialog.title')
+  const key = asked.episodes
+    ? 'matrix.queue.dialog.titleDiffers'
+    : 'matrix.queue.dialog.titleDiffersFiles'
+  return t(key, { label: asked.shown })
+})
+
+const differsText = computed(() => {
+  const asked = question.value
+  if (asked === null) return ''
+  const key = asked.episodes ? 'matrix.queue.dialog.differs' : 'matrix.queue.dialog.differsFiles'
+  return t(key, { n: asked.differing.length, label: asked.shown }, asked.differing.length)
+})
 </script>
 
 <template>
   <Dialog
     :visible="question !== null"
     modal
-    :header="t('matrix.queue.dialog.title')"
+    :header="title"
     class="queue-group-dialog"
     :style="{ width: 'min(36rem, calc(100vw - 2rem))' }"
     :draggable="false"
     @update:visible="answer('cancel')"
   >
     <template v-if="question !== null">
-      <p class="queue-group-dialog__text">
-        {{ t('matrix.queue.dialog.text', question.failed.length) }}
-      </p>
-      <ul class="queue-group-dialog__files">
-        <li v-for="file in question.failed" :key="file.label" :data-source="file.sourceId">
-          <strong dir="ltr">{{ file.label }}</strong>
-          <span>{{ file.message }}</span>
-        </li>
-      </ul>
+      <template v-if="question.failed.length > 0">
+        <p class="queue-group-dialog__text">
+          {{ t('matrix.queue.dialog.text', question.failed.length) }}
+        </p>
+        <ul class="queue-group-dialog__files" data-role="failed">
+          <li v-for="file in question.failed" :key="file.label" :data-source="file.sourceId">
+            <strong dir="ltr">{{ file.label }}</strong>
+            <span class="queue-group-dialog__error">{{ file.message }}</span>
+          </li>
+        </ul>
+      </template>
+      <template v-if="question.differing.length > 0">
+        <p class="queue-group-dialog__text">{{ differsText }}</p>
+        <ul class="queue-group-dialog__files" data-role="differing">
+          <li v-for="file in question.differing" :key="file.label" :data-source="file.sourceId">
+            <strong dir="ltr">
+              <TriangleAlert :size="16" aria-hidden="true" />
+              {{ file.label }}
+            </strong>
+            <span v-for="(line, index) in file.lines" :key="index">{{ line }}</span>
+          </li>
+        </ul>
+      </template>
       <p v-if="question.stale > 0" class="queue-group-dialog__stale" data-role="stale">
         {{ t('matrix.queue.dialog.stale', question.stale) }}
       </p>
@@ -49,7 +84,11 @@ const { question, answer } = useQueueGroup()
         @click="answer('matrix')"
       />
       <Button
-        :label="t('matrix.queue.dialog.valid')"
+        :label="
+          question !== null && question.failed.length === 0
+            ? t('matrix.queue.dialog.all')
+            : t('matrix.queue.dialog.valid')
+        "
         :disabled="question === null || question.valid === 0"
         severity="secondary"
         outlined
@@ -65,6 +104,10 @@ const { question, answer } = useQueueGroup()
   margin: 0 0 var(--rf-space-3);
 }
 
+.queue-group-dialog__files + .queue-group-dialog__text {
+  margin-top: var(--rf-space-4);
+}
+
 .queue-group-dialog__stale {
   margin: var(--rf-space-3) 0 0;
 }
@@ -72,7 +115,7 @@ const { question, answer } = useQueueGroup()
 .queue-group-dialog__files {
   display: grid;
   gap: var(--rf-space-2);
-  max-height: 50vh;
+  max-height: 40vh;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -84,8 +127,21 @@ const { question, answer } = useQueueGroup()
   gap: var(--rf-space-1);
 }
 
+.queue-group-dialog__files strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rf-space-1);
+}
+
+.queue-group-dialog__files strong svg {
+  color: var(--p-status-warn-color);
+}
+
 .queue-group-dialog__files span {
-  color: var(--p-status-error-color);
   font-size: var(--rf-font-size-sm);
+}
+
+.queue-group-dialog__files .queue-group-dialog__error {
+  color: var(--p-status-error-color);
 }
 </style>

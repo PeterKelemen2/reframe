@@ -625,10 +625,13 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       switcher.
 - [x] `ApplyToGroupDialog` (section checkboxes). Copy/paste sections from the context menu.
 - [x] `ResolutionMatrix`: virtualised table with ✓/≈/✗ cells, a candidate picker per cell, a
-      "problems only" filter, and an editable naming column.
+      "problems only" filter, and an editable naming column. A cell that differs from the shown
+      file's is a warning that names the difference
+      ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
 - [x] Override dots on `Field` with **Reset to group** and **Apply to whole group**
       ([decision 0066](../decisions/0066-m7-batch-season.md), "Task D").
-- [x] Queue-group flow with the error dialog.
+- [x] Queue-group flow with the error dialog; it also names the files that differ from the shown
+      file ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
 - [x] The status bar owns queueing: in a group its primary add is the group's (*Add 12 episodes
       to queue*, `Ctrl+Enter`) with *Only E01* beside it; each group action has one place
       ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)).
