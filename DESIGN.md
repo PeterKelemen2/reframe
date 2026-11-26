@@ -334,7 +334,7 @@ Ink-filled, flat and quiet; the primary action is rare and obvious.
 - **Disabled:** a coloured button turns grey (the field's disabled fill and text), it does not fade.
 
 ### Segment controls (SelectButton)
-Joined segments on the panel or the booth, the chosen one filled with ink (paper in dark): view modes, zoom, any short exclusive choice. In the frame viewer the group is transparent with `field-stroke` borders between options, options are 0.25rem by 0.75rem at weight 500, the checked one carries the primary fill and border with no inner shadow. A checked option is never a white chip in a grey tray (that was 1.1:1).
+Joined segments on the panel or the booth, the chosen one filled with ink (paper in dark): view modes, any short exclusive choice that is changed often. A choice that is rarely changed (the preview's zoom, the clip length) is a small select with a muted label beside it, so the preview column keeps few targets. In the frame viewer the group is transparent with `field-stroke` borders between options, options are 0.25rem by 0.75rem at weight 500, the checked one carries the primary fill and border with no inner shadow. A checked option is never a white chip in a grey tray (that was 1.1:1).
 
 ### Chips and badges
 - **Language chip:** the 4×16px language mark, a space-2 gap, then the language's English name in body small; the tag and native name in the tooltip. Undetermined: muted italic. Never a coloured pill.

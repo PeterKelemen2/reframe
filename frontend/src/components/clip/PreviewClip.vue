@@ -3,8 +3,8 @@ import { ExternalLink, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
-import SelectButton from 'primevue/selectbutton'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import Select from 'primevue/select'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { apiQuiet, unwrap } from '@/api/client'
@@ -27,6 +27,7 @@ const editor = useEditorStore()
 const preview = usePreviewStore()
 const clips = useClipsStore()
 const root = useTemplateRef<HTMLElement>('root')
+const lengthId = useId()
 
 /** The clip of the shown frame, length and job. */
 const made = computed(() => clips.shown)
@@ -165,16 +166,18 @@ watch(
   >
     <h3 class="preview-clip__title">{{ t('clip.title') }}</h3>
     <div class="preview-clip__controls">
-      <SelectButton
-        v-model="clips.length"
-        :options="lengths"
-        option-label="label"
-        option-value="value"
-        :allow-empty="false"
-        size="small"
-        :pt="{ root: { 'aria-label': t('clip.length') } }"
-        data-field="clip-length"
-      />
+      <span class="preview-clip__length">
+        <span :id="lengthId">{{ t('clip.length') }}</span>
+        <Select
+          v-model="clips.length"
+          :options="lengths"
+          option-label="label"
+          option-value="value"
+          size="small"
+          :ariaLabelledby="lengthId"
+          data-field="clip-length"
+        />
+      </span>
       <template v-if="clips.running">
         <ProgressBar
           class="preview-clip__bar"
@@ -338,26 +341,11 @@ watch(
   background: #000;
 }
 
-/* The same joined segments as the frame viewer's: the preview column has one control style. */
-.preview-clip__controls :deep(.p-selectbutton) {
-  --p-selectbutton-border-radius: var(--rf-radius-md);
-  --p-togglebutton-sm-padding: 0;
-  --p-togglebutton-content-sm-padding: 0.25rem 0.75rem;
-  --p-togglebutton-background: transparent;
-  --p-togglebutton-border-color: var(--p-form-field-border-color);
-  --p-togglebutton-color: var(--rf-color-text);
-  --p-togglebutton-hover-background: var(--rf-color-surface-hover);
-  --p-togglebutton-hover-color: var(--rf-color-text);
-  --p-togglebutton-checked-background: var(--rf-color-primary);
-  --p-togglebutton-checked-border-color: var(--rf-color-primary);
-  --p-togglebutton-checked-color: var(--rf-color-on-primary);
-  --p-togglebutton-content-checked-background: transparent;
-  --p-togglebutton-content-checked-shadow: none;
-
-  background: transparent;
-}
-
-.preview-clip__controls :deep(.p-togglebutton) {
-  font-weight: var(--rf-font-weight-medium);
+.preview-clip__length {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rf-space-2);
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
 }
 </style>

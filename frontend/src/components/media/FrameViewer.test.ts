@@ -85,6 +85,17 @@ describe('the frame viewer', () => {
     expect(wrapper.findAll('button[aria-current]')).toHaveLength(0)
   })
 
+  it('offers the zoom as one control beside the title', async () => {
+    const { wrapper, preview } = await viewer()
+    const zoom = wrapper.get('.frame-viewer__head [data-field="zoom"]')
+    expect(zoom.text()).toContain('Zoom')
+    expect(zoom.text()).toContain('Fit')
+    expect(zoom.findAll('[role="combobox"]')).toHaveLength(1)
+    preview.zoom = 2
+    await flushPromises()
+    expect(zoom.text()).toContain('200 %')
+  })
+
   it('seeks to a typed time', async () => {
     const { wrapper, server } = await viewer()
     const input = wrapper.find('[data-field="seek"] input')

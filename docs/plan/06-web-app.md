@@ -572,9 +572,9 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] Pipeline header from `jobs/geometry`. In a group in a detected crop mode, the shown file's
       detection, and the group's other files measured in the background one at a time
       ([0119](../decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md)).
-- [x] `FrameViewer`: fit/100 %/200 %, timestamp seek, crop overlay in every crop mode, with
-      drag handles in Manual. The frame is picked on the programme strip's frame dots, the one
-      frame picker; there is no thumbnail row
+- [x] `FrameViewer`: fit/100 %/200 % (one select), timestamp seek, crop overlay in every crop
+      mode, with drag handles in Manual. The frame is picked on the programme strip's frame dots,
+      the one frame picker; there is no thumbnail row, and the clip length is a select
       ([decision 0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)).
 - [x] `CropMagnifier`: canvas-based. It loads the full-resolution PNG and draws 4 edge strips at
       2×/4×/8× with `imageSmoothingEnabled = false`, a removed-area tint, the crop lines, and a

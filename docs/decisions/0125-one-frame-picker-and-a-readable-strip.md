@@ -1,4 +1,4 @@
-# 0125 — One frame picker, a readable docked strip
+# 0125 — One frame picker, a readable docked strip, fewer preview controls
 
 - Status: accepted
 - Date: 2026-11-26
@@ -49,12 +49,19 @@ the programme strip and the preview column in the real app (season folder, 1440�
    tick label that it would cover (or come within 4 px of) is hidden while the playhead is
    there. The row under the full strip that held the time goes: the strip under the preview is
    26 px shorter.
-At 1440×900 the preview column has 30 pointer targets and 18 Tab stops. No function is lost;
+5. **Rarely used choices fold into a select.** Zoom (Fit, 100 %, 200 %) is one select beside the
+   frame's title, and the clip length (10, 15, 30, 60 s) one select before *Encode preview*. The
+   clip compare's zoom is the same select. The view modes stay joined segments: each tab
+   switches them, and they are used often.
+
+At 1440×900 the preview column has 25 pointer targets and 13 Tab stops. No function is lost;
 what moved:
 
 | Before | After |
 |---|---|
 | 10 thumbnails (10 Tab stops) | removed; the frame dots pick (1 Tab stop) |
+| Zoom: 3 segments under the view modes | one *Zoom* select beside the frame's title |
+| Clip length: 4 segments | one *Clip length* select before *Encode preview* |
 | Playhead time in a row under the strip | on the ruler; covered tick labels hide |
 | Large preview: thumbnails | the strip under its frame, lanes as marks |
 
@@ -62,7 +69,8 @@ No persisted document changes.
 
 ## Consequences
 
-- Frame picking has one place, on the time axis; the preview column is shorter.
+- Frame picking has one place, on the time axis; the preview column is about 80 px shorter at
+  1440×900 and the encoded preview is in sight.
 - A frame's picture is seen only when it is chosen. The crop check on Dimensions is where all the
   samples are compared side by side.
 - The docked strip is 56 px higher with four lanes. On the tabs where it says nothing the
@@ -72,8 +80,9 @@ No persisted document changes.
 ## Plan changes
 
 - `docs/plan/06-web-app.md` F-3 and F-7: the docked lanes; the frame viewer has no thumbnail
-  row, and the strip's dots pick the frame.
+  row, and the strip's dots pick the frame; zoom and clip length are selects.
 - `docs/plan/03-features.md` §App layout (programme strip) and §Preview (frame strip).
 - [0116](0116-the-editor-keeps-its-height.md): its status says that this record replaces items 1
   and 2 in part.
-- `DESIGN.md` §Programme strip and §Layout: the lanes, the playhead, the frame row.
+- `DESIGN.md` §Programme strip, §Layout and §Components (segments): the lanes, the playhead, the
+  frame row.

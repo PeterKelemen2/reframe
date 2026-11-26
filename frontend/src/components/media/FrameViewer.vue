@@ -10,11 +10,12 @@ import type { FrameLink } from '@/api/types'
 import CropLoupe from '@/components/crop/CropLoupe.vue'
 import CropOverlay from '@/components/dimensions/CropOverlay.vue'
 import { useCropStore } from '@/stores/crop'
-import { usePreviewStore, type ViewMode, type Zoom } from '@/stores/preview'
+import { usePreviewStore, type ViewMode } from '@/stores/preview'
 
 import ScrollStage from './ScrollStage.vue'
 import SplitCompare from './SplitCompare.vue'
 import { boxWidth } from './zoom'
+import ZoomSelect from './ZoomSelect.vue'
 
 const { t, n, locale } = useI18n()
 const preview = usePreviewStore()
@@ -25,12 +26,6 @@ const views = computed(() =>
   (['source', 'output', 'split', 'side'] as const).map((value) => ({
     value,
     label: t(`preview.view.${value}`),
-  })),
-)
-const zooms = computed(() =>
-  (['fit', 1, 2] as const).map((value) => ({
-    value,
-    label: t(`preview.zoom.${value === 'fit' ? 'fit' : value * 100}`),
   })),
 )
 
@@ -120,9 +115,12 @@ const notes = computed(() => [
 
 <template>
   <div class="frame-viewer">
-    <h3 v-if="hasFrames" class="frame-viewer__title" data-field="frame-title">
-      {{ t(`preview.title.${preview.viewMode}`) }}
-    </h3>
+    <div v-if="hasFrames" class="frame-viewer__head">
+      <h3 class="frame-viewer__title" data-field="frame-title">
+        {{ t(`preview.title.${preview.viewMode}`) }}
+      </h3>
+      <ZoomSelect v-model="preview.zoom" data-field="zoom" />
+    </div>
     <div v-if="hasFrames" class="frame-viewer__controls">
       <SelectButton
         :model-value="preview.viewMode"
@@ -134,17 +132,6 @@ const notes = computed(() => [
         :pt="{ root: { 'aria-label': t('preview.view.label') } }"
         data-field="view-mode"
         @update:model-value="preview.viewMode = $event as ViewMode"
-      />
-      <SelectButton
-        :model-value="preview.zoom"
-        :options="zooms"
-        option-label="label"
-        option-value="value"
-        :allow-empty="false"
-        size="small"
-        :pt="{ root: { 'aria-label': t('preview.zoom.label') } }"
-        data-field="zoom"
-        @update:model-value="preview.zoom = $event as Zoom"
       />
     </div>
 
@@ -323,6 +310,14 @@ const notes = computed(() => [
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--rf-space-3);
+}
+
+.frame-viewer__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rf-space-2);
 }
 
 .frame-viewer__title {
