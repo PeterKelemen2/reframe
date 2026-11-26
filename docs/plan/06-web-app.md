@@ -530,7 +530,7 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       ([decision 0112](../decisions/0112-editor-room-at-1440-px.md)); the programme strip
       docked above those tabs is compact and folds
       ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)); its lanes are 24 px
-      targets ([decision 0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)); it
+      targets ([decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)); it
       starts folded on Tags, and on Chapters without source chapters
       ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - [x] A tab of a later milestone is not shown until it is built, and its `Ctrl+N` does nothing
@@ -577,7 +577,7 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] `FrameViewer`: fit/100 %/200 % (one select), timestamp seek, crop overlay in every crop
       mode, with drag handles in Manual. The frame is picked on the programme strip's frame dots,
       the one frame picker; there is no thumbnail row, and the clip length is a select
-      ([decision 0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)).
+      ([decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)).
 - [x] `CropMagnifier`: canvas-based. It loads the full-resolution PNG and draws 4 edge strips at
       2×/4×/8× with `imageSmoothingEnabled = false`, a removed-area tint, the crop lines, and a
       cursor loupe. Shown read-only in Automatic and Conservative too

@@ -1,4 +1,4 @@
-# 0125 — One frame picker, a readable docked strip, fewer preview controls
+# 0123 — One frame picker, a readable docked strip, fewer preview controls
 
 - Status: accepted
 - Date: 2026-11-26

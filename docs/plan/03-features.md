@@ -48,7 +48,7 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
   ([decision 0113](../decisions/0113-the-spotting-list-visual-world.md)), compact (thin bars in
   24 px lanes, at most four in sight, the frames on the ruler, the legend in its header row)
   and foldable to its header row
-  ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md), [decision 0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)).
+  ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md), [decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)).
   It starts folded on Tags, and on Chapters when the source has no chapters; the user's fold
   choice wins once made
   ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
@@ -786,7 +786,7 @@ It is in Settings → Output, in the preset editor, and on the Summary tab's Out
 ## Preview
 
 - **Frame strip**: N evenly spaced frames (default 10, configurable), picked on the programme
-  strip's time axis, or seek to any timestamp ([decision 0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)).
+  strip's time axis, or seek to any timestamp ([decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)).
 - **View modes**: Source · Output (crop + scale + filters, rendered by FFmpeg) · Split slider ·
   Side by side. Zoom: fit / 100% / 200%. A zoomed picture scrolls; holding **Space** and
   dragging scrolls it the same way. Each section has a title that says what it shows: the frame
