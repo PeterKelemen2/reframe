@@ -182,6 +182,7 @@ watch(mode, async () => {
             { name: edited.group.name, count: edited.rows.length, label: shownLabel },
             edited.rows.length,
           )
+      :data-scope="groupTarget.scope"
         }}
       </p>
       <div class="group-banner__controls">
@@ -372,6 +373,12 @@ watch(mode, async () => {
   margin: 0;
   font-size: var(--rf-text-subheading);
   font-weight: var(--rf-font-weight-bold);
+/* Edits go to the shown file only: a mode, so a neutral tint with a full ink border. */
+.group-banner[data-scope='file'] {
+  background: var(--p-status-busy-background);
+  box-shadow: inset 0 0 0 2px var(--p-status-busy-border-color);
+}
+
 }
 
 .group-banner--slim .group-banner__title {

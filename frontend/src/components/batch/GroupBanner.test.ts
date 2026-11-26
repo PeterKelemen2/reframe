@@ -187,6 +187,15 @@ describe('the group banner', () => {
     expect(scope.props('modelValue')).toBe('group')
   })
 
+  it('marks the banner while the edits go to the shown file only', async () => {
+    const { editor } = await mountBanner('group')
+    const banner = $('[data-state="group"]')
+    expect(banner?.dataset.scope).toBe('group')
+    if (editor.target?.kind === 'group') editor.target = { ...editor.target, scope: 'file' }
+    await flushPromises()
+    expect(banner?.dataset.scope).toBe('file')
+  })
+
   it("leaves the group's chapter names to the Chapters tab", async () => {
     const { wrapper } = await mountBanner('group')
     expect(wrapper.find('[data-field="chapter-names"]').exists()).toBe(false)

@@ -82,5 +82,11 @@
     "cancel": "Cancel",
     "keepNot": "{label} cannot keep them alone: a track was added or removed.",
     "undo": "{key} undoes this choice."
+  },
+  "fileOnly": {
+    "note": "Editing {label} only.",
+    "others": "The other file keeps the group's settings. | The other {count} files keep the group's settings.",
+    "announceFile": "Edits now change {label} only.",
+    "announceGroup": "Edits now change every file of the group."
   }
 }

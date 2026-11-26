@@ -62,11 +62,26 @@ test('a season opens as its group; a change of where edits go asks, and Undo tak
   await pressed(rate, 'Average bitrate')
   await expect(rate.locator('.rf-field__override-button')).toBeVisible()
 
+  // The mode shows on the banner and under the tabs, on every tab, and is announced.
+  const fileOnly = page.locator('[data-state="file-only"]')
+  const announced = page.locator('[data-field="scope-announcement"]')
+  await expect(banner).toHaveAttribute('data-scope', 'file')
+  await expect(fileOnly).toHaveText(
+    "Editing E01 only. The other 11 files keep the group's settings.",
+  )
+  await expect(announced).toHaveText('Edits now change E01 only.')
+  await page.getByRole('tab', { name: 'Audio', exact: true }).click()
+  await expect(fileOnly).toBeVisible()
+  await rateControl(page)
+
   // Undo: the group's scope, with the edit in the group again.
   await undo.click()
   await pressed(scope, 'Group')
   await pressed(rate, 'Average bitrate')
   await expect(rate.locator('.rf-field__override-button')).toHaveCount(0)
+  await expect(banner).toHaveAttribute('data-scope', 'group')
+  await expect(fileOnly).toBeHidden()
+  await expect(announced).toHaveText('Edits now change every file of the group.')
 
   // Apply to the group: the edit stays the group's, E01 has no override.
   await toFile()
