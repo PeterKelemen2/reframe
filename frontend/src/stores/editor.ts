@@ -831,6 +831,7 @@ export const useEditorStore = defineStore('editor', () => {
       sourcesStore.value?.grouping?.groups?.find((found) => found.id === current.groupId) ?? null
     )
   })
+  /** The source ids of the edited group's open files, in its order; empty for a job. */
   const members = computed<string[]>(() => {
     const sources = sourcesStore.value
     return group.value === null || sources === null ? [] : memberIdsOf(group.value, sources)
@@ -1733,6 +1734,7 @@ export const useEditorStore = defineStore('editor', () => {
     flushEdits,
     refreshPresetChanges,
     group,
+    members,
     resolution,
     resolving,
     matrixError,

@@ -52,6 +52,23 @@ async function jobsOf(request: APIRequestContext, folder: string) {
   )
 }
 
+test("the Summary shows the shown file's detected crop before the group is queued", async ({
+  page,
+  request,
+}) => {
+  await season(request, 'Boxed Show', 2)
+  await openApp(page)
+  await editSeason(page, 'Boxed Show', 2)
+  await page.getByRole('tab', { name: 'Summary', exact: true }).click()
+  const crop = page.locator('[data-card="picture"] [data-field="crop"]')
+  await expect(crop).toHaveText('T 22 · B 24 · L 0 · R 0 (Automatic, measured in this file)', {
+    timeout: CROP_DETECTION,
+  })
+  await expect(page.locator('[data-card="picture"] [data-field="pipeline"]')).toContainText(
+    'crop 320×134',
+  )
+})
+
 test('Add group to queue detects the crop of each file before it queues them', async ({
   page,
   request,

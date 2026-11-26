@@ -485,7 +485,9 @@ concurrency limit per kind.
       filter graph applied. Cache key: source fingerprint + timestamp + settings hash. LRU with
       a size limit.
 - [ ] **Crop detection**: `cropdetect` on each sample (round=2, a limit that suits HDR/PQ
-      black levels). Results per frame → `detect_crop_consensus` (`C-5`).
+      black levels). Results per frame → `detect_crop_consensus` (`C-5`). One cache of
+      detections (path, fingerprint, sample count) for the preview and the batch
+      ([0119](../decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md)).
 - [ ] **Preview clip**: encode N seconds from timestamp T with the full plan (as an mkv/mp4 in
       the cache).
 - [ ] **Bitrate scan**: packet sizes for one stream (`-show_entries packet=size`) → average
