@@ -157,6 +157,7 @@ export const screens: Screen[] = [
       await page.mouse.move(0, 0)
       await page.getByRole('tree').locator('[data-group="Anime Show S01"]').focus()
       await page.keyboard.press('Shift+F10')
+      await expect(page.locator('[data-menu="sources"] [role="menubar"]')).toBeFocused()
       // The help is the menu's last item.
       await page.keyboard.press('End')
       await page.keyboard.press('Enter')
