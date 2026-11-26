@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import type { MediaSource } from '@/api/types'
 import { languages } from '@/components/language/testing'
@@ -17,9 +17,15 @@ import ProgrammeStrip from './ProgrammeStrip.vue'
 
 const mounted: VueWrapper[] = []
 
+beforeAll(() => {
+  // jsdom lays nothing out; the active lane scrolls itself into view.
+  Element.prototype.scrollIntoView ??= () => {}
+})
+
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   document.body.replaceChildren()
+  localStorage.removeItem('reframe.workspace.stripFolded')
 })
 
 async function strip(source: MediaSource = chaptersSource(), props: Record<string, unknown> = {}) {
@@ -181,5 +187,70 @@ describe('the programme strip', () => {
     const { wrapper } = await strip(chaptersSource(), { docked: true })
     expect(wrapper.get('h2').text()).toBe('Programme')
     expect(wrapper.attributes('data-docked')).toBe('true')
+  })
+})
+
+describe('the docked programme strip', () => {
+  it('keeps the legend in its header row and the playhead time on the ruler', async () => {
+    const { wrapper } = await strip(chaptersSource(), { docked: true })
+    const header = wrapper.get('.programme-strip__header')
+    expect(header.find('[aria-label="Legend"]').exists()).toBe(true)
+    expect(wrapper.findAll('[aria-label="Legend"]')).toHaveLength(1)
+    expect(wrapper.find('.programme-strip__foot').exists()).toBe(false)
+    expect(wrapper.get('.programme-strip__front [data-field="playhead"]').text()).toMatch(
+      /^0:00\.\d$/,
+    )
+    expect(wrapper.findAll('[data-field="frame-dot"]')).toHaveLength(10)
+  })
+
+  it('is one target for its thin lanes: the arrow keys move the active lane, Enter shows its track', async () => {
+    const { wrapper, ui } = await strip(chaptersSource(), { docked: true })
+    const list = wrapper.get('[data-row="lanes"]')
+    const lanes = wrapper.findAll('[data-field="lane"]')
+    expect(list.attributes('role')).toBe('toolbar')
+    expect(list.attributes('tabindex')).toBe('0')
+    expect(lanes.map((lane) => lane.element.tagName)).toEqual(['SPAN', 'SPAN', 'SPAN', 'SPAN'])
+    expect(lanes.every((lane) => lane.attributes('tabindex') === undefined)).toBe(true)
+    expect(list.attributes('aria-activedescendant')).toBe(lanes[0]!.attributes('id'))
+
+    press(list.element, 'ArrowDown')
+    await flushPromises()
+    expect(list.attributes('aria-activedescendant')).toBe(lanes[1]!.attributes('id'))
+    expect(description(lanes[1]!.element)).toContain('Audio 2')
+    press(list.element, 'End')
+    await flushPromises()
+    expect(list.attributes('aria-activedescendant')).toBe(lanes[3]!.attributes('id'))
+    press(list.element, 'Enter')
+    await flushPromises()
+    expect(ui.revealed?.path).toBe(lanes[3]!.attributes('data-path'))
+
+    await lanes[1]!.trigger('click')
+    expect(ui.revealed?.path).toBe('audio[1]')
+    expect(list.attributes('aria-activedescendant')).toBe(lanes[1]!.attributes('id'))
+  })
+
+  it('folds to its header row, and remembers it', async () => {
+    const { wrapper } = await strip(chaptersSource(), { docked: true })
+    const toggle = wrapper.get('[data-action="fold-strip"]')
+    const body = () => wrapper.get('.programme-strip__body').element as HTMLElement
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(toggle.attributes('aria-controls')).toBe(body().id)
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(body().style.display).toBe('none')
+    expect(wrapper.get('[data-field="programme-facts"]').isVisible()).toBe(true)
+    expect(localStorage.getItem('reframe.workspace.stripFolded')).toBe('true')
+
+    const again = await strip(chaptersSource(), { docked: true })
+    expect(again.wrapper.get('[data-action="fold-strip"]').attributes('aria-expanded')).toBe(
+      'false',
+    )
+  })
+
+  it('does not fold in the preview column', async () => {
+    localStorage.setItem('reframe.workspace.stripFolded', 'true')
+    const { wrapper } = await strip()
+    expect(wrapper.find('[data-action="fold-strip"]').exists()).toBe(false)
+    expect((wrapper.get('.programme-strip__body').element as HTMLElement).style.display).toBe('')
   })
 })
