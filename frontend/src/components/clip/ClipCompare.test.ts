@@ -1,4 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import Select from 'primevue/select'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { problem, type FakeServer } from '@/api/testing/fakes'
@@ -101,16 +102,19 @@ describe('the frame compare of a clip', () => {
     const stage = wrapper.find('[data-field="compare-stage"]')
     expect(stage.find('.split-compare').element).toBe(split().element)
     expect(split().attributes('style')).toContain('width: min(100%, 106.66')
-    const zoom = (label: string) =>
+    const zoom = async (value: 'fit' | 1 | 2) => {
       wrapper
-        .findAll('[data-field="compare-zoom"] [role="button"], [data-field="compare-zoom"] button')
-        .find((option) => option.text() === label)
-    await zoom('100 %')?.trigger('click')
+        .get('[data-field="compare-zoom"]')
+        .findComponent(Select)
+        .vm.$emit('update:modelValue', value)
+      await flushPromises()
+    }
+    await zoom(1)
     expect(split().attributes('style')).toContain('width: 320px')
     expect(stage.attributes('tabindex')).toBe('0')
-    await zoom('200 %')?.trigger('click')
+    await zoom(2)
     expect(split().attributes('style')).toContain('width: 640px')
-    await zoom('Fit')?.trigger('click')
+    await zoom('fit')
     expect(stage.attributes('tabindex')).toBe('-1')
   })
 

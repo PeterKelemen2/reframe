@@ -172,7 +172,11 @@ async function openWindow(): Promise<void> {
       data-dialog="preview"
     >
       <div class="preview-dialog__content" @keydown="stepOnArrowKeys">
-        <FrameViewer />
+        <FrameViewer>
+          <template #programme>
+            <ProgrammeStrip passive />
+          </template>
+        </FrameViewer>
         <PreviewClip />
       </div>
     </Dialog>

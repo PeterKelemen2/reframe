@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ChevronRight } from '@lucide/vue'
 import { useElementSize, useLocalStorage } from '@vueuse/core'
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch, watchPostEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useLanguageColor } from '@/components/base/languageColor'
@@ -19,6 +19,7 @@ import {
   chapterSegments,
   clockText,
   type Lane,
+  overlaps,
   percentAt,
   ticks,
   tickStep,
@@ -26,9 +27,10 @@ import {
 
 /**
  * `docked`: at the top of the editor column, where the preview is collapsed. It is shorter there,
- * and folds to its header row.
+ * and folds to its header row. `passive`: no editor beside it (the large preview, the preview
+ * window), so a lane is a mark, not a button that shows its track.
  */
-const props = defineProps<{ docked?: boolean }>()
+const props = defineProps<{ docked?: boolean; passive?: boolean }>()
 
 /** More lanes than this make the lanes thinner and scroll inside the strip. */
 const ROOMY_LANES = 8
@@ -99,6 +101,9 @@ const rulerTicks = computed(() => {
   )
 })
 
+/** Pixels kept clear between the playhead's time and a tick label beside it. */
+const FLAG_CLEARANCE = 4
+
 /** A chapter narrower than this many pixels shows no number. */
 const NUMBER_ROOM = 18
 
@@ -121,6 +126,22 @@ const playhead = computed(() => {
   const total = duration.value
   if (frame === null || total === null) return null
   return { seconds: frame.timestamp, left: at(frame.timestamp) }
+})
+
+// The playhead's time sits on the ruler: the tick labels it would cover give way to it.
+const flag = useTemplateRef<HTMLElement>('flag')
+const covered = ref<ReadonlySet<string>>(new Set())
+watchPostEffect(() => {
+  const box = open.value && playhead.value !== null ? flag.value?.getBoundingClientRect() : null
+  void rulerTicks.value
+  const labels = track.value?.querySelectorAll<HTMLElement>('[data-field="tick"]') ?? []
+  covered.value = new Set(
+    box === null || box === undefined || box.width === 0
+      ? []
+      : [...labels]
+          .filter((label) => overlaps(label.getBoundingClientRect(), box, FLAG_CLEARANCE))
+          .map((label) => label.textContent ?? ''),
+  )
 })
 
 const header = computed(() => {
@@ -204,53 +225,27 @@ watch(
 )
 const laneButtons = useTemplateRef<HTMLElement[]>('laneButtons')
 
-function laneId(index: number): string {
-  return `${headingId}-lane-item-${index}`
-}
-
-function laneTarget(key: string, from: number): number | null {
-  const last = lanes.value.length - 1
-  if (key === 'ArrowDown') return Math.min(last, from + 1)
-  if (key === 'ArrowUp') return Math.max(0, from - 1)
-  if (key === 'Home') return 0
-  if (key === 'End') return last
-  return null
-}
-
 function moveLane(event: KeyboardEvent, from: number): void {
-  const to = laneTarget(event.key, from)
+  if (props.passive) return
+  const last = lanes.value.length - 1
+  const to =
+    event.key === 'ArrowDown'
+      ? Math.min(last, from + 1)
+      : event.key === 'ArrowUp'
+        ? Math.max(0, from - 1)
+        : event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? last
+            : null
   if (to === null) return
   event.preventDefault()
   laneStop.value = to
   laneButtons.value?.[to]?.focus()
 }
 
-// The docked lanes are too thin to be targets of their own: the list is the one focusable
-// target, and the arrow keys move its active lane.
-function moveActiveLane(event: KeyboardEvent): void {
-  const lane = lanes.value[laneStop.value]
-  if (lane === undefined) return
-  if (event.key === 'Enter' || event.key === ' ') {
-    event.preventDefault()
-    ui.reveal(lane.path)
-    return
-  }
-  const to = laneTarget(event.key, laneStop.value)
-  if (to === null) return
-  event.preventDefault()
-  laneStop.value = to
-  laneButtons.value?.[to]?.scrollIntoView({ block: 'nearest' })
-}
-
-function onLanesKeydown(event: KeyboardEvent): void {
-  if (props.docked) moveActiveLane(event)
-}
-
-function onLaneKeydown(event: KeyboardEvent, index: number): void {
-  if (!props.docked) moveLane(event, index)
-}
-
 function pickLane(index: number): void {
+  if (props.passive) return
   laneStop.value = index
   const lane = lanes.value[index]
   if (lane !== undefined) ui.reveal(lane.path)
@@ -260,6 +255,12 @@ const frameStop = computed(() =>
   Math.min(preview.index ?? 0, Math.max(0, preview.strip.length - 1)),
 )
 const frameButtons = useTemplateRef<HTMLButtonElement[]>('frameButtons')
+
+/** Without a length the samples have no place in time: they are spaced evenly, in order. */
+function dotAt(seconds: number, index: number): string {
+  if (duration.value !== null) return at(seconds)
+  return `${((index + 0.5) / preview.strip.length) * 100}%`
+}
 
 async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -354,6 +355,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
               :class="{
                 'programme-strip__tick-label--start': percentAt(tick.seconds, duration) < 6,
                 'programme-strip__tick-label--end': percentAt(tick.seconds, duration) > 94,
+                'is-covered': covered.has(tick.label),
               }"
               :style="{ left: at(tick.seconds) }"
               data-field="tick"
@@ -395,7 +397,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
       </div>
 
       <div
-        v-if="duration !== null && preview.strip.length > 0"
+        v-if="preview.strip.length > 0"
         class="programme-strip__row programme-strip__row--frames"
         data-row="frames"
       >
@@ -413,9 +415,15 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
               'is-current': index === preview.index,
               'is-outside': outside(frame.timestamp),
             }"
-            :style="{ left: at(frame.timestamp) }"
+            :style="{ left: dotAt(frame.timestamp, index) }"
             :tabindex="index === frameStop ? 0 : -1"
-            :aria-label="t('strip.frame', { time: clock(frame.timestamp) })"
+            :aria-label="
+              t('strip.frame', {
+                n: index + 1,
+                count: preview.strip.length,
+                time: clock(frame.timestamp),
+              })
+            "
             :aria-current="index === preview.index ? 'true' : undefined"
             data-field="frame-dot"
             @click="preview.select(index)"
@@ -427,35 +435,28 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
       <div
         v-if="lanes.length > 0"
         class="programme-strip__lanes"
-        :role="props.docked ? 'toolbar' : 'group'"
+        role="group"
         :aria-label="t('strip.lanesLabel')"
-        :aria-orientation="props.docked ? 'vertical' : undefined"
-        :aria-activedescendant="props.docked ? laneId(laneStop) : undefined"
-        :tabindex="props.docked ? 0 : undefined"
         data-row="lanes"
-        @keydown="onLanesKeydown"
       >
         <component
-          :is="props.docked ? 'span' : 'button'"
+          :is="props.passive ? 'span' : 'button'"
           v-for="(lane, index) in lanes"
-          :id="props.docked ? laneId(index) : undefined"
           ref="laneButtons"
           :key="lane.path"
-          :type="props.docked ? undefined : 'button'"
-          :role="props.docked ? 'button' : undefined"
+          :type="props.passive ? undefined : 'button'"
           class="programme-strip__lane"
           :class="{
             'programme-strip__lane--first-subtitle':
               lane.kind === 'subtitle' && lane.number === 1 && audioCount > 0,
-            'is-active': props.docked && index === laneStop,
           }"
-          :tabindex="props.docked ? undefined : index === laneStop ? 0 : -1"
-          :aria-describedby="`${headingId}-lane-${index}`"
+          :tabindex="props.passive ? undefined : index === laneStop ? 0 : -1"
+          :aria-describedby="props.passive ? undefined : `${headingId}-lane-${index}`"
           :data-path="lane.path"
           data-field="lane"
           @click="pickLane(index)"
           @focus="laneStop = index"
-          @keydown="onLaneKeydown($event, index)"
+          @keydown="moveLane($event, index)"
         >
           <span class="programme-strip__gutter programme-strip__lane-label rf-mono">
             {{ laneLabel(lane) }} {{ lane.code }}
@@ -480,29 +481,8 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
 
       <div v-if="playhead !== null" class="programme-strip__front" aria-hidden="true">
         <span class="programme-strip__playhead" :style="{ left: playhead.left }" />
-        <!-- Docked, the playhead's time sits on the ruler, as in an editing timeline. -->
         <span
-          v-if="props.docked"
-          class="programme-strip__time rf-mono"
-          :class="{
-            'is-start': percentAt(playhead.seconds, duration ?? 0) < 8,
-            'is-end': percentAt(playhead.seconds, duration ?? 0) > 92,
-          }"
-          :style="{ left: playhead.left }"
-          data-field="playhead"
-          >{{ clock(playhead.seconds) }}</span
-        >
-      </div>
-    </div>
-
-    <div
-      v-if="playhead !== null && !props.docked"
-      class="programme-strip__row programme-strip__foot"
-      aria-hidden="true"
-    >
-      <span class="programme-strip__gutter" />
-      <div class="programme-strip__track">
-        <span
+          ref="flag"
           class="programme-strip__time rf-mono"
           :class="{
             'is-start': percentAt(playhead.seconds, duration ?? 0) < 8,
@@ -554,12 +534,11 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   color: var(--rf-color-text);
 }
 
-/* Above the track editor, the editor keeps the height: thin lanes, and the frame dots on the ruler. */
+/* Above the track editor, the editor keeps the height: thin bars, at most four lanes in sight,
+   and the frame dots on the ruler. */
 .programme-strip--docked {
   --strip-ground: var(--rf-color-surface);
-  --strip-lane: 0.625rem;
   --strip-bar: 0.375rem;
-  --strip-label: 0.625rem;
 
   gap: var(--rf-space-1);
 }
@@ -669,6 +648,11 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   line-height: 1;
   white-space: nowrap;
   transform: translateX(-50%);
+}
+
+/* Under the playhead's time; hidden, not removed, so the ruler keeps its spacing. */
+.programme-strip__tick-label.is-covered {
+  visibility: hidden;
 }
 
 /* The labels at the ends stay over the track, clear of the row names. */
@@ -789,10 +773,13 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   color: inherit;
   font: inherit;
   text-align: start;
+}
+
+button.programme-strip__lane {
   cursor: pointer;
 }
 
-.programme-strip__lane:hover {
+button.programme-strip__lane:hover {
   background: var(--rf-color-surface-hover);
 }
 
@@ -853,10 +840,6 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   transform: translateX(-50%);
 }
 
-.programme-strip__foot .programme-strip__track {
-  height: 1.125rem;
-}
-
 .programme-strip__time {
   position: absolute;
   top: 0;
@@ -864,8 +847,8 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   border-radius: var(--rf-radius-sm);
   background: var(--strip-ink);
   color: var(--strip-ground);
-  font-size: 0.6875rem;
-  line-height: 1.125rem;
+  font-size: var(--strip-label);
+  line-height: 0.875rem;
   white-space: nowrap;
   transform: translateX(-50%);
 }
@@ -968,27 +951,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
 }
 
 .programme-strip--docked .programme-strip__lanes {
-  max-height: calc(var(--strip-lane) * 8 + var(--rf-space-1));
+  max-height: calc(var(--strip-lane) * 4 + var(--rf-space-1));
   margin-block-start: 0.125rem;
-  border-radius: var(--rf-radius-sm);
-}
-
-.programme-strip--docked .programme-strip__lane-label {
-  line-height: var(--strip-lane);
-}
-
-.programme-strip--docked .programme-strip__lanes:focus-visible {
-  outline: 2px solid var(--p-focus-ring-color, var(--rf-color-primary));
-  outline-offset: 2px;
-}
-
-.programme-strip--docked .programme-strip__lanes:focus-visible .programme-strip__lane.is-active {
-  background: var(--p-highlight-background);
-  font-weight: var(--rf-font-weight-bold);
-}
-
-.programme-strip--docked .programme-strip__time {
-  font-size: var(--strip-label);
-  line-height: 0.875rem;
 }
 </style>

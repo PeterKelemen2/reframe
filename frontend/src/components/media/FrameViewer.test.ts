@@ -69,22 +69,31 @@ describe('the frame viewer', () => {
     previewServer()
     await wrapper.find('[data-action="retry"]').trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('[data-field="thumb"]')).toHaveLength(10)
+    expect(wrapper.find('[data-field="frame"]').exists()).toBe(true)
     expect(document.activeElement).toBe(wrapper.find('[data-field="stage"]').element)
   })
 
-  it('shows the strip, marks the current frame and shows a clicked one', async () => {
-    const { wrapper } = await viewer()
-    const thumbs = wrapper.findAll('[data-field="thumb"]')
-    expect(thumbs).toHaveLength(10)
-    expect(thumbs[0]!.attributes('aria-current')).toBe('true')
-    await thumbs[6]!.trigger('click')
+  it('shows a chosen frame and says which of the samples it is, with no picker of its own', async () => {
+    const { wrapper, preview } = await viewer()
+    expect(wrapper.find('[data-field="position"]').text()).toBe('Frame 1 of 10 · 0.2 s')
+    preview.select(6)
+    await flushPromises()
     expect(wrapper.find('[data-field="frame"]').attributes('src')).toBe(
       'http://server/frames/movie-2600-source.png',
     )
-    expect(thumbs[6]!.attributes('aria-current')).toBe('true')
-    expect(thumbs[0]!.attributes('aria-current')).toBeUndefined()
     expect(wrapper.find('[data-field="position"]').text()).toBe('Frame 7 of 10 · 2.6 s')
+    expect(wrapper.findAll('button[aria-current]')).toHaveLength(0)
+  })
+
+  it('offers the zoom as one control beside the title', async () => {
+    const { wrapper, preview } = await viewer()
+    const zoom = wrapper.get('.frame-viewer__head [data-field="zoom"]')
+    expect(zoom.text()).toContain('Zoom')
+    expect(zoom.text()).toContain('Fit')
+    expect(zoom.findAll('[role="combobox"]')).toHaveLength(1)
+    preview.zoom = 2
+    await flushPromises()
+    expect(zoom.text()).toContain('200 %')
   })
 
   it('seeks to a typed time', async () => {

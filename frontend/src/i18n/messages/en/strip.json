@@ -14,7 +14,7 @@
     "forced": "F"
   },
   "frames": "Sampled frames",
-  "frame": "Frame at {time}",
+  "frame": "Frame {n} of {count} at {time}",
   "lanesLabel": "Output tracks",
   "describe": {
     "audio": "Audio {n}, {language}, {format}, {span}",

@@ -27,9 +27,7 @@
   "rendering": "Rendering the output frame…",
   "renderFailed": "The output frame could not be made: {reason}",
   "imageFailed": "The frame could not be loaded.",
-  "strip": "Frames",
   "stage": "Picture",
-  "frame": "Frame at {time}",
   "position": "Frame {n} of {count} · {time}",
   "seek": {
     "label": "Go to a time (seconds)",

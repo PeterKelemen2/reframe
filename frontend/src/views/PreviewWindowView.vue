@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import PreviewClip from '@/components/clip/PreviewClip.vue'
 import FrameViewer from '@/components/media/FrameViewer.vue'
 import { followMainWindow, stepOnArrowKeys } from '@/components/shell/previewWindow'
+import ProgrammeStrip from '@/components/strip/ProgrammeStrip.vue'
 import { usePreviewStore } from '@/stores/preview'
 
 // The route's source is where the window opened; it then shows the main window's file.
@@ -25,7 +26,11 @@ onScopeDispose(() => {
     data-view="preview-window"
     @keydown="stepOnArrowKeys"
   >
-    <FrameViewer />
+    <FrameViewer>
+      <template #programme>
+        <ProgrammeStrip passive />
+      </template>
+    </FrameViewer>
     <PreviewClip />
   </main>
 </template>
