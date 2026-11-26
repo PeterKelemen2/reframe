@@ -136,6 +136,34 @@ export const screens: Screen[] = [
     },
   },
   {
+    // The banner's help, open over the group's tabs.
+    id: 'group-help',
+    area: 'tracks',
+    region: '.group-banner',
+    async setup(page) {
+      await editSeason(page)
+      await page.locator('.group-banner [data-action="group-help"]').click()
+      await expect(page.getByRole('dialog', { name: 'About group editing' })).toBeVisible()
+    },
+  },
+  {
+    // The group row's help, opened from its context menu with the focus in it.
+    id: 'sources-group-help',
+    area: 'tracks',
+    region: '.sources-panel',
+    async setup(page) {
+      await editSeason(page)
+      // The pointer, left on a language by the folder dialog, would keep its tooltip showing.
+      await page.mouse.move(0, 0)
+      await page.getByRole('tree').locator('[data-group="Anime Show S01"]').focus()
+      await page.keyboard.press('Shift+F10')
+      // The help is the menu's last item.
+      await page.keyboard.press('End')
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.rf-help__content')).toBeFocused()
+    },
+  },
+  {
     id: 'matrix',
     area: 'tracks',
     region: '.matrix-dialog',

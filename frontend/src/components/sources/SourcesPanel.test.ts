@@ -199,7 +199,7 @@ describe('the sources panel', () => {
       'movie.mkv MKV · 1:05 · H.264 1920×1080 The container reports no duration. (probe warning)',
     )
     expect(referenced(item('Show.S01E05.mkv'), 'aria-labelledby')).toBe(
-      'Near match: added with differences E05 1 extra track (eng AC-3 2.0 "Commentary")',
+      'Near match: in the group, with small differences E05 1 extra track (eng AC-3 2.0 "Commentary")',
     )
     expect(referenced(item('Show.S01E01.mkv'), 'aria-labelledby')).toBe(
       'Matches the group E01 Pilot',
@@ -216,9 +216,12 @@ describe('the sources panel', () => {
     expect(text($('.sources-panel__group-name'))).toBe('Show S01')
     expect(text($('.sources-panel__group-count'))).toBe('3 files')
     expect($$('.sources-panel__group-meta').map((meta) => [...meta.children].map(text))).toEqual([
-      ['Same tracks', 'Edit group'],
+      ['Same tracks', '', 'Edit group'],
       ['1 near match'],
     ])
+    expect(
+      groupItem().querySelector('[data-action="group-help"]')?.getAttribute('aria-label'),
+    ).toBe('About group “Show S01”')
     expect($$('.sources-panel__member .source-item__label').map(text)).toEqual([
       'E01',
       'E02',
@@ -607,6 +610,34 @@ describe('a batch group in the sources panel', () => {
     await choose('Check group')
     expect(editGroup).not.toHaveBeenCalled()
     expect(openMatrix).toHaveBeenCalledOnce()
+  })
+
+  it('explains the group row in its help: its level, the Editing mark, a near match', async () => {
+    await mountPanel(editing)
+    const button = groupItem().querySelector<HTMLElement>('[data-action="group-help"]')
+    // Out of the Tab order as the row's other buttons; the context menu opens it.
+    expect(button?.getAttribute('tabindex')).toBe('-1')
+    button?.click()
+    await flushPromises()
+    const popup = document.getElementById(button?.getAttribute('aria-controls') ?? '')
+    expect($$('.rf-help__entry dt').map(text)).toEqual(['Same tracks', 'Editing', 'Near match'])
+    expect(text(popup)).toContain(
+      "Grouped because each file's tracks have the same codec, channels and language.",
+    )
+    expect(text(popup)).toContain('unless Apply edits to is This file only')
+    // A click on the help does not fold the group.
+    expect(groupItem().getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('opens the group help from the context menu with the focus in it', async () => {
+    await mountPanel(withShow)
+    groupItem().focus()
+    await key('ContextMenu')
+    await choose('About this group')
+    await vi.waitFor(() =>
+      expect(document.activeElement?.classList.contains('rf-help__content')).toBe(true),
+    )
+    expect($$('.rf-help__entry dt').map(text)).toContain('Same tracks')
   })
 
   it('offers no Check group for a group that is not edited: it would quietly edit it', async () => {

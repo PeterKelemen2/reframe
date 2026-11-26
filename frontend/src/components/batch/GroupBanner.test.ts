@@ -196,6 +196,21 @@ describe('the group banner', () => {
     expect(banner?.dataset.scope).toBe('file')
   })
 
+  it('explains the shown file, Apply edits to and Check group in its help', async () => {
+    await mountBanner('group')
+    const button = $('[data-action="group-help"]')
+    expect(button?.getAttribute('aria-label')).toBe('About group editing')
+    await click('[data-action="group-help"]')
+    const popup = document.getElementById(button?.getAttribute('aria-controls') ?? '')
+    expect([...(popup?.querySelectorAll('dt') ?? [])].map(text)).toEqual([
+      'Shown file',
+      'Apply edits to: Group',
+      'Apply edits to: This file only',
+      'Check group',
+    ])
+    expect(text(popup)).toContain('An edit changes only the shown file.')
+  })
+
   it("leaves the group's chapter names to the Chapters tab", async () => {
     const { wrapper } = await mountBanner('group')
     expect(wrapper.find('[data-field="chapter-names"]').exists()).toBe(false)

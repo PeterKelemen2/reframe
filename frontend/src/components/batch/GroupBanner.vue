@@ -9,6 +9,7 @@ import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { apiQuiet, ApiError, unwrap } from '@/api/client'
+import HelpButton from '@/components/base/HelpButton.vue'
 import PresetNameDialog, {
   type PresetDetailsInput,
 } from '@/components/presets/PresetNameDialog.vue'
@@ -74,6 +75,13 @@ const scopeOptions = computed(() => [
   { label: t('group.banner.scopeGroup'), value: 'group' },
   { label: t('group.banner.scopeFile', { label: shownLabel.value }), value: 'file' },
 ])
+
+const helpTerms = computed(() =>
+  (['shown', 'group', 'file', 'check'] as const).map((part) => ({
+    term: t(`group.help.${part}Term`),
+    text: t(`group.help.${part}Text`),
+  })),
+)
 
 /** An `ApiError` was shown as a toast by the API client; anything else is a bug. */
 async function quietly(action: () => Promise<unknown>): Promise<void> {
@@ -174,6 +182,7 @@ watch(mode, async () => {
       role="region"
       :aria-label="t('group.banner.label')"
       data-state="group"
+      :data-scope="groupTarget.scope"
     >
       <p class="group-banner__title" data-field="title">
         {{
@@ -182,7 +191,6 @@ watch(mode, async () => {
             { name: edited.group.name, count: edited.rows.length, label: shownLabel },
             edited.rows.length,
           )
-      :data-scope="groupTarget.scope"
         }}
       </p>
       <div class="group-banner__controls">
@@ -213,6 +221,7 @@ watch(mode, async () => {
             data-field="scope"
             @update:model-value="setScope"
           />
+          <HelpButton :label="t('group.help.label')" :terms="helpTerms" data-action="group-help" />
         </span>
       </div>
       <div v-if="editor.matrixError !== null" class="group-banner__error" data-state="matrix-error">
@@ -364,6 +373,12 @@ watch(mode, async () => {
   }
 }
 
+/* Edits go to the shown file only: a mode, so a neutral tint with a full ink border. */
+.group-banner[data-scope='file'] {
+  background: var(--p-status-busy-background);
+  box-shadow: inset 0 0 0 2px var(--p-status-busy-border-color);
+}
+
 .group-banner--slim {
   padding-block: var(--rf-space-1);
   background: var(--rf-color-surface);
@@ -373,12 +388,6 @@ watch(mode, async () => {
   margin: 0;
   font-size: var(--rf-text-subheading);
   font-weight: var(--rf-font-weight-bold);
-/* Edits go to the shown file only: a mode, so a neutral tint with a full ink border. */
-.group-banner[data-scope='file'] {
-  background: var(--p-status-busy-background);
-  box-shadow: inset 0 0 0 2px var(--p-status-busy-border-color);
-}
-
 }
 
 .group-banner--slim .group-banner__title {

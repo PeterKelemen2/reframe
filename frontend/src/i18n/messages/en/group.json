@@ -83,6 +83,17 @@
     "keepNot": "{label} cannot keep them alone: a track was added or removed.",
     "undo": "{key} undoes this choice."
   },
+  "help": {
+    "label": "group editing",
+    "shownTerm": "Shown file",
+    "shownText": "The tabs show this file of the group. Choose another file to see how the group's settings fit it.",
+    "groupTerm": "Apply edits to: Group",
+    "groupText": "An edit changes every file of the group.",
+    "fileTerm": "Apply edits to: This file only",
+    "fileText": "An edit changes only the shown file. The other files keep the group's settings. A dot marks each setting that is different from the group.",
+    "checkTerm": "Check group",
+    "checkText": "Opens a table of every file of the group. It shows which source track each output track uses, and the problems of each file. You can correct them there before you add the group to the queue."
+  },
   "fileOnly": {
     "note": "Editing {label} only.",
     "others": "The other file keeps the group's settings. | The other {count} files keep the group's settings.",
