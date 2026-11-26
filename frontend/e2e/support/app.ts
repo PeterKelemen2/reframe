@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
 import type { AppSettings, JsonPatchOp, MediaSource, QueueJob, TaskInfo } from '../../src/api/types'
 import { TOKEN } from './servers'
@@ -34,6 +34,14 @@ export async function openFile(page: Page, name: string, root?: string): Promise
   await expect(dialog).toBeHidden()
   // The picker is enabled once the editor has the source's job.
   await expect(page.locator('.preset-picker__trigger')).toBeEnabled()
+}
+
+/** Opens the Video tab's command drawer unless it is open, and gives its command. */
+export async function openCommand(page: Page): Promise<Locator> {
+  const toggle = page.getByRole('button', { name: 'FFmpeg command' })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  return page.getByLabel('The FFmpeg command of this job')
 }
 
 /**

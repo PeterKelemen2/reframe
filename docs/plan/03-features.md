@@ -266,7 +266,8 @@ Same as HandBrake, plus:
   Profile, Level, Fast decode, Bit depth (8 / 10).
 - **Advanced…** opens the [advanced options](#advanced-encoder-options).
 - **Command preview** drawer: the full FFmpeg command for this job. It updates live, has
-  syntax highlighting, and has a copy button.
+  syntax highlighting, and has a copy button. It is open at first; the browser keeps it open or
+  closed as the user left it.
 
 ### Missing encoder behaviour (fixes the HandBrake freeze)
 
