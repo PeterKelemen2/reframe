@@ -41,7 +41,9 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
 - **Programme strip**: under the preview frame, the whole programme: time ruler, chapters, the
   range, the sampled frames, and one lane per output track in its language colour. Where the
   preview is collapsed, it sits at the top of the editor column
-  ([decision 0113](../decisions/0113-the-spotting-list-visual-world.md)).
+  ([decision 0113](../decisions/0113-the-spotting-list-visual-world.md)), compact (thin lanes,
+  the frames on the ruler, the legend in its header row) and foldable to its header row
+  ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
 - **Status bar**: output path, validation summary (click to see the list), queue actions. While
   the shown file belongs to a batch group, the primary action queues the group (*Add 12 episodes
   to queue*) and *Only E01* adds the shown file alone; *Add all open files* adds every open
@@ -349,7 +351,10 @@ Option coverage for v1:
 **HandBrake problems:** too little information. Commentary tracks cannot be recognised. Lossless
 tracks (DTS-HD MA) often show no bitrate.
 
-### Source track table (read-only, always visible at the top)
+### Source track table (read-only, at the top)
+
+Once the job has output audio tracks the table is folded to its title and count; the user's
+open or closed choice is kept ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
 
 | # | Lang | Name | Codec | Channels | Role & flags | Rate / depth | Bitrate |
 |---|------|------|-------|----------|--------------|--------------|---------|
@@ -505,6 +510,8 @@ rule does.
 ## Subtitles
 
 ### Source track table
+
+Folded once the job has output subtitle tracks, as on the Audio tab.
 
 | # | Lang | Name | Format | Type | Role & flags | Events |
 |---|------|------|--------|------|--------------|--------|
