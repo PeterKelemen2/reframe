@@ -13,6 +13,7 @@ import type { ChapterFormat, Fix, OutputChapter } from '@/api/types'
 import Field from '@/components/base/Field.vue'
 import IssueList from '@/components/base/IssueList.vue'
 import Section from '@/components/base/Section.vue'
+import GroupChapterNames from '@/components/batch/GroupChapterNames.vue'
 import ChapterRow from '@/components/chapters/ChapterRow.vue'
 import {
   formatTime,
@@ -398,6 +399,8 @@ const hasRows = computed(() => rows.value.length > 0)
           </div>
         </template>
       </Field>
+
+      <GroupChapterNames v-if="editor.target?.kind === 'group'" />
 
       <Message
         v-if="notice"

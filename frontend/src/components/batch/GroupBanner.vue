@@ -22,7 +22,6 @@ import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 
 import ApplyToGroupDialog from './ApplyToGroupDialog.vue'
-import GroupChapterNames from './GroupChapterNames.vue'
 
 type GroupItem = Extract<PanelItem, { kind: 'group' }>
 
@@ -199,7 +198,6 @@ watch(mode, async () => {
           data-field="scope"
           @update:model-value="setScope"
         />
-        <GroupChapterNames />
       </div>
       <div v-if="editor.matrixError !== null" class="group-banner__error" data-state="matrix-error">
         <span role="alert">{{
@@ -293,6 +291,10 @@ watch(mode, async () => {
   }
 }
 
+.group-banner-root {
+  container-type: inline-size;
+}
+
 .group-banner {
   display: flex;
   flex-wrap: wrap;
@@ -302,6 +304,47 @@ watch(mode, async () => {
   border-bottom: 1px solid var(--rf-color-border);
   /* The whole band tinted, as the edited group's row in the sources. */
   background: var(--p-highlight-background);
+}
+
+/* Two rows: what is edited above how, the group's actions beside both. */
+.group-banner[data-state='group'] {
+  display: grid;
+  grid-template-areas:
+    'title actions'
+    'controls actions';
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--rf-space-1) var(--rf-space-4);
+}
+
+.group-banner[data-state='group'] > :is(.group-banner__error, .group-banner__detection) {
+  grid-column: 1 / -1;
+}
+
+.group-banner[data-state='group'] .group-banner__title {
+  grid-area: title;
+}
+
+.group-banner[data-state='group'] .group-banner__controls {
+  grid-area: controls;
+}
+
+.group-banner[data-state='group'] .group-banner__actions {
+  grid-area: actions;
+}
+
+/* Beside the open preview the actions take a row of their own. */
+@container (width < 50rem) {
+  .group-banner[data-state='group'] {
+    grid-template-areas:
+      'title'
+      'controls'
+      'actions';
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .group-banner[data-state='group'] .group-banner__actions {
+    margin-inline-start: 0;
+  }
 }
 
 .group-banner--slim {
