@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { TriangleAlert, X } from '@lucide/vue'
+import { ListVideo, TriangleAlert, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Schemas, SourceEntry } from '@/api/types'
 import { fileName } from '@/components/shell/format'
+import { queuedSources, sourceQueued } from '@/composables/inQueue'
+import { useQueueStore } from '@/stores/queue'
 
 import { sourceSummary } from './panel'
 
@@ -24,6 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{ remove: []; reprobe: [] }>()
 
 const { t } = useI18n()
+const queue = useQueueStore()
 
 const name = computed(() => fileName(props.entry.path))
 const summary = computed(() => sourceSummary(props.entry).join(' · '))
@@ -31,6 +34,8 @@ const warnings = computed(() => props.entry.source?.warnings ?? [])
 const near = computed(() => props.member?.match === 'near')
 /** The label is an episode code (`E05`), not the file name standing in for one. */
 const episodic = computed(() => props.label !== undefined && props.label !== name.value)
+/** A waiting, running or paused job reads this file: the queue's jobs say so after a reload too. */
+const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entry.path))
 </script>
 
 <template>
@@ -60,6 +65,17 @@ const episodic = computed(() => props.label !== undefined && props.label !== nam
           </span>
         </template>
         <span v-else class="source-item__name" :title="entry.path">{{ name }}</span>
+        <template v-if="queued">
+          {{ ' ' }}
+          <span
+            v-tooltip.top="t('sources.panel.queued')"
+            class="source-item__queued"
+            data-state="queued"
+          >
+            <ListVideo :size="14" aria-hidden="true" />
+            <span class="rf-sr-only">{{ t('sources.panel.queued') }}</span>
+          </span>
+        </template>
       </span>
       <Button
         class="source-item__remove"
@@ -131,6 +147,12 @@ const episodic = computed(() => props.label !== undefined && props.label !== nam
 
 .source-item__title {
   flex: 1;
+}
+
+.source-item__queued {
+  display: inline-flex;
+  flex: none;
+  color: var(--rf-color-text-muted);
 }
 
 .source-item__details {
