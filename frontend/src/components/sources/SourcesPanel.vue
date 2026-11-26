@@ -693,7 +693,7 @@ onBeforeUnmount(() => stopDrops?.())
           :aria-posinset="index + 1"
           :tabindex="tabKey === sourceKey(item.entry.id) ? 0 : -1"
           :data-key="sourceKey(item.entry.id)"
-          :aria-labelledby="`${itemId(item.entry.id)}-title ${itemId(item.entry.id)}-details`"
+          :aria-labelledby="`${itemId(item.entry.id)}-title ${itemId(item.entry.id)}-details ${itemId(item.entry.id)}-queued`"
           @click="choose(item.entry.id, null)"
         >
           <SourceItem
@@ -797,7 +797,7 @@ onBeforeUnmount(() => stopDrops?.())
             :tabindex="tabKey === sourceKey(row.entry.id) ? 0 : -1"
             :data-key="sourceKey(row.entry.id)"
             :data-match="row.member.match"
-            :aria-labelledby="`${itemId(row.entry.id)}-title ${itemId(row.entry.id)}-details`"
+            :aria-labelledby="`${itemId(row.entry.id)}-title ${itemId(row.entry.id)}-details ${itemId(row.entry.id)}-queued`"
             @click="choose(row.entry.id, item.group.id)"
           >
             <SourceItem

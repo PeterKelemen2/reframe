@@ -3355,7 +3355,10 @@ on it are tested in `packages/reframe-server/tests/test_subtitles.py` and
 `reframe.command.metadata.TAG_KEYS`), read back with `ffprobe -show_format`: Matroska gives
 `title` and `ARTIST`, `ALBUM_ARTIST`, `DATE`, `COMMENT`, `GENRE`, `DESCRIPTION`, `SYNOPSIS` (upper
 case); MP4 gives the same keys in lower case. `jobs/tags` looks the source's values up without
-case.
+case. With *Passthru common metadata* (`-map_metadata 0`) a tag the job does not set keeps the
+source's value: `ffmpeg -i multitrack.mkv -map 0 -c copy -map_metadata 0 out.mkv` writes
+`title=Reframe multi-track fixture`, and the same with `-map_metadata:g -1` writes no title. So
+an empty tag field writes no tag only while passthru is off.
 
 **Chapter files and mkvmerge.** `mkvmerge -o out.mkv --chapters FILE --no-chapters chapters.mkv`
 reads the OGM and XML files that `jobs/chapters/export` writes (names such as

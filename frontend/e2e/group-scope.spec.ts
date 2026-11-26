@@ -126,6 +126,8 @@ test('an episode open alone keeps its edits through Edit group and Queue without
   const differ = page.getByRole('dialog', { name: 'Episodes differ from E01' })
   await differ.getByRole('button', { name: 'Queue all' }).click({ timeout: CROP_DETECTION })
   await expect(page.getByText('12 episodes queued')).toBeVisible({ timeout: CROP_DETECTION })
+  // The episode alone queued the group: the add says the twelve are in the queue.
+  await expect(statusBar.locator('.status-bar__add')).toHaveText('12 queued · Open queue')
   await expect(slim).toBeVisible()
   await pressed(rate, 'Average bitrate')
   await expect(modified).toBeVisible()
@@ -138,6 +140,8 @@ test('an episode open alone keeps its edits through Edit group and Queue without
   await dialog.getByRole('button', { name: 'Keep for E01 only' }).click()
   const banner = page.locator('.group-banner[data-state="group"]')
   await expect(banner).toBeVisible()
+  // E01's own edit is not in its queued job: the add queues again.
+  await expect(statusBar.locator('.status-bar__add')).toHaveText('Add 12 episodes to queue')
   await pressed(rate, 'Constant quality')
   await banner
     .locator('[data-field="scope"]')

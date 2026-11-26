@@ -4,13 +4,14 @@ import { computed } from 'vue'
 
 import { configureClient } from '@/api/client'
 import { FakeServer } from '@/api/testing/fakes'
-import type { JobSettings, MediaSource, Schemas, SourceEntry } from '@/api/types'
+import type { JobSettings, MediaSource, QueueJob, Schemas, SourceEntry } from '@/api/types'
 import { clipboard } from '@/components/batch/clipboard'
 import { mountShell } from '@/components/shell/testing'
 import { sampleJob, samplePreset } from '@/editor/testing/samples'
 import { platform } from '@/platform'
 import { type EditorTarget, useEditorStore } from '@/stores/editor'
 import { templateOfPreset } from '@/stores/presets'
+import { useQueueStore } from '@/stores/queue'
 import { useSourcesStore } from '@/stores/sources'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -174,6 +175,11 @@ async function key(name: string): Promise<void> {
   await flushPromises()
 }
 
+/** A job of the queue that reads `path`. */
+function queueJob(path: string, state: QueueJob['state']): QueueJob {
+  return { id: path, state, settings: { source: { path } } } as QueueJob
+}
+
 function withShow(sources: ReturnType<typeof useSourcesStore>): void {
   sources.entries = [movie, ...episodes]
   sources.grouping = grouping
@@ -209,6 +215,22 @@ describe('the sources panel', () => {
       const name = referenced(row, 'aria-labelledby')?.replace(/ \(probe warning\)$/, '')
       expect(name).toContain(shown(row))
     }
+  })
+
+  it('marks the files that a waiting, running or paused job of the queue reads', async () => {
+    await mountPanel(withShow)
+    useQueueStore().jobs = [
+      queueJob('/m/show/Show.S01E01.mkv', 'waiting'),
+      queueJob('/m/show/Show.S01E02.mkv', 'done'),
+      queueJob('/m/movie.mkv', 'running'),
+    ]
+    await flushPromises()
+    const marked = $$('[data-state="queued"]').map((mark) => mark.closest('[data-key]'))
+    expect(marked).toEqual([item('Show.S01E01.mkv'), item('movie.mkv')])
+    expect(referenced(item('Show.S01E01.mkv'), 'aria-labelledby')).toBe(
+      'Matches the group E01 Pilot In the queue',
+    )
+    expect($('[data-state="queued"] svg')?.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('shows a group with its size, level and near matches, its members by episode', async () => {

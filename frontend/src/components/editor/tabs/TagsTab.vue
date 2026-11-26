@@ -84,7 +84,10 @@ function sourceText(name: TagName): string {
       {{ editor.loading ? t('tags.loading') : t('tags.noJob') }}
     </p>
     <Section v-else :title="t('tags.title')">
-      <p class="tags-tab__intro">{{ t('tags.intro') }}</p>
+      <p class="tags-tab__intro" data-field="intro">
+        {{ t('tags.intro') }}
+        <template v-if="!passthru">{{ t('tags.introEmpty') }}</template>
+      </p>
       <Message v-if="passthru" severity="info" data-note="passthru">
         <span class="tags-tab__passthru">
           {{ t('tags.passthru') }}

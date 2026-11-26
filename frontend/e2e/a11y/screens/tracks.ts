@@ -189,6 +189,38 @@ export const screens: Screen[] = [
     },
   },
   {
+    // E05 and E11 differ from E01: what their outputs get, and the warning every file has.
+    id: 'queue-group-differs',
+    area: 'tracks',
+    region: '.queue-group-dialog',
+    async setup(page) {
+      await editSeason(page)
+      await page.locator('.status-bar__add').click()
+      await expect(page.locator('.queue-group-dialog [data-role="shared"]')).toBeVisible({
+        timeout: CROP_DETECTION,
+      })
+    },
+  },
+  {
+    // The season queued: the add says so, and each episode's row has its mark.
+    id: 'season-queued',
+    area: 'tracks',
+    async setup(page) {
+      await editSeason(page)
+      await page.locator('.status-bar__add').click()
+      await page
+        .locator('.queue-group-dialog')
+        .getByRole('button', { name: 'Queue all' })
+        .click({ timeout: CROP_DETECTION })
+      await expect(page.locator('.status-bar__add')).toHaveText('12 queued · Open queue', {
+        timeout: CROP_DETECTION,
+      })
+      await expect(page.locator('.sources-panel [data-state="queued"]')).toHaveCount(12)
+      // The pointer, left where the dialog's button was, would keep a tooltip showing.
+      await page.mouse.move(0, 0)
+    },
+  },
+  {
     id: 'defaults',
     area: 'tracks',
     region: '.defaults-dialog',

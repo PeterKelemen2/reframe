@@ -5,7 +5,15 @@ import { computed, defineComponent, reactive, ref, toRefs } from 'vue'
 
 import { configureClient } from '@/api/client'
 import { deferred, FakeServer, problem, settle } from '@/api/testing/fakes'
-import type { JobSettings, QueueJob, Schemas, SourceEntry, ValidationIssue } from '@/api/types'
+import type {
+  BatchResolution,
+  JobSettings,
+  QueueJob,
+  Resolution,
+  Schemas,
+  SourceEntry,
+  ValidationIssue,
+} from '@/api/types'
 import type { EditorTarget } from '@/stores/editor'
 import { createAppI18n } from '@/i18n'
 import { useQueueStore } from '@/stores/queue'
@@ -23,6 +31,8 @@ const editorState = reactive({
   editFailure: null as string | null,
   jobChanged: false,
   lastMerged: null as JobSettings | null,
+  resolution: null as BatchResolution | null,
+  resolving: false,
 })
 const editor = reactive({
   ...toRefs(editorState),
@@ -122,6 +132,8 @@ beforeEach(() => {
   editor.editFailure = null
   editor.jobChanged = false
   editor.lastMerged = null
+  editor.resolution = null
+  editor.resolving = false
   editor.flushEdits.mockReset()
   validation.issues = []
   validation.pending = false
@@ -697,5 +709,87 @@ describe('Only E01 while a group is edited', () => {
     await addOnly()
     expect(queueFile).toHaveBeenCalledExactlyOnceWith('s1')
     expect(queueGroup).not.toHaveBeenCalled()
+  })
+})
+
+/** The matrix of group `g1` with a row per job of `jobs`. */
+function matrix(...jobs: JobSettings[]): BatchResolution {
+  return {
+    rows: jobs.map((job) => ({ path: job.source.path, status: 'ok', job }) as Resolution),
+  } as BatchResolution
+}
+
+describe('the queued state', () => {
+  it('counts an edited group whose every file the queue has with these settings', () => {
+    season()
+    editGroup()
+    editor.resolution = matrix(settings('s1'), settings('s2'))
+    useQueueStore().jobs = [queued(settings('s1'))]
+    const { queued: inQueue, queuedLabel, addLabel } = actions()
+    expect(inQueue.value).toBeNull()
+    expect(addLabel.value).toBe('Add 2 episodes to queue')
+    useQueueStore().jobs = [queued(settings('s1')), queued(settings('s2'), { state: 'running' })]
+    expect(inQueue.value).toBe(2)
+    expect(queuedLabel.value).toBe('2 queued · Open queue')
+  })
+
+  it('ends when the settings change, while they are resolved, and when a job ends', () => {
+    season()
+    editGroup()
+    useQueueStore().jobs = [queued(settings('s1')), queued(settings('s2'))]
+    editor.resolution = matrix(settings('s1'), settings('s2'))
+    const { queued: inQueue } = actions()
+    expect(inQueue.value).toBe(2)
+    editor.resolving = true
+    expect(inQueue.value).toBeNull()
+    editor.resolving = false
+    editor.resolution = matrix(settings('s1'), { ...settings('s2'), preset_name: 'Other' })
+    expect(inQueue.value).toBeNull()
+    editor.resolution = matrix(settings('s1'), settings('s2'))
+    useQueueStore().jobs = [queued(settings('s1')), queued(settings('s2'), { state: 'done' })]
+    expect(inQueue.value).toBeNull()
+  })
+
+  it('counts a file of a group open alone by the sources of the queued jobs', () => {
+    season()
+    open('s1', settings('s1'))
+    useQueueStore().jobs = [queued(settings('s1')), queued({ ...settings('s2'), preset_name: 'X' })]
+    expect(actions().queued.value).toBe(2)
+  })
+
+  it('counts a single job the queue has with its settings, until it is edited', () => {
+    open('movie', settings('movie'))
+    useQueueStore().jobs = [queued(settings('movie'))]
+    const { queued: inQueue, queuedLabel } = actions()
+    expect(inQueue.value).toBe(1)
+    expect(queuedLabel.value).toBe('1 queued · Open queue')
+    editor.editing = true
+    expect(inQueue.value).toBeNull()
+  })
+})
+
+describe('a job that is in the queue already', () => {
+  it('is not sent again, and the toast says so at once', async () => {
+    open('movie', settings('movie'))
+    useQueueStore().jobs = [queued(settings('movie'))]
+    await actions().addCurrent()
+    expect(queueBodies()).toEqual([])
+    expect(toasts()).toEqual([
+      {
+        severity: 'warn',
+        summary: 'The file was not queued',
+        detail: 'movie.mkv: already in the queue',
+      },
+    ])
+  })
+
+  it('names the job with other settings that writes its output', async () => {
+    open('movie', settings('movie'))
+    useQueueStore().jobs = [queued({ ...settings('movie'), preset_name: 'Other' })]
+    await actions().addCurrent()
+    expect(queueBodies()).toEqual([])
+    expect(toasts()[0]?.detail).toBe(
+      'movie.mkv: a job in the queue writes the same output with other settings',
+    )
   })
 })

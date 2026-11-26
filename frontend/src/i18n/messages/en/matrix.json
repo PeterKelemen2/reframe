@@ -92,10 +92,17 @@
     "changed": "{n} file of the group changed since it was opened | {n} files of the group changed since they were opened",
     "changedHelp": "Remove it from the sources and open it again: | Remove them from the sources and open them again:",
     "differs": {
-      "extraAudio": "has an extra audio track: {track}",
-      "extraSubtitle": "has an extra subtitle track: {track}",
-      "absentAudio": "has no audio track {track}",
-      "absentSubtitle": "has no subtitle track {track}"
+      "extraAudio": "Has an extra audio track: {track}.",
+      "extraSubtitle": "Has an extra subtitle track: {track}."
+    },
+    "outcome": {
+      "alsoAudio": "The output also gets {track} as {format}.",
+      "alsoAudioCopied": "The output also gets {track}, copied as it is.",
+      "alsoSubtitle": "The output also gets the subtitle track {track}.",
+      "onlyAudio": "The output has {kept} audio only, without {absent}.",
+      "noAudio": "The output has no audio track; {shown} has {absent}.",
+      "onlySubtitles": "The output has {kept} subtitles only, without {absent}.",
+      "noSubtitles": "The output has no subtitle track; {shown} has {absent}."
     },
     "dialog": {
       "title": "Some files have errors",
@@ -108,7 +115,11 @@
       "all": "Queue all",
       "matrix": "Check group",
       "cancel": "Cancel",
-      "stale": "{n} of the valid files loses part of its per-file changes: they were made for an earlier version of the group. | {n} of the valid files lose part of their per-file changes: they were made for an earlier version of the group."
+      "stale": "{n} of the valid files loses part of its per-file changes: they were made for an earlier version of the group. | {n} of the valid files lose part of their per-file changes: they were made for an earlier version of the group.",
+      "shared": "On all {n} episodes:",
+      "sharedFiles": "On all {n} files:",
+      "duplicates": "{n} episode is in the queue already and is not queued again. | {n} episodes are in the queue already and are not queued again.",
+      "duplicatesFiles": "{n} file is in the queue already and is not queued again. | {n} files are in the queue already and are not queued again."
     }
   },
   "fix": {

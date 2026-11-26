@@ -1,24 +1,60 @@
 <script setup lang="ts">
-import { CircleX, LoaderCircle } from '@lucide/vue'
+import { Check, CircleX, LoaderCircle, Plus } from '@lucide/vue'
 import { useEventListener } from '@vueuse/core'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Dialog from 'primevue/dialog'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 
 import { bySeverity, SEVERITY_ICON, useSeverityLabel } from '@/components/base/severity'
+import FocusSafeButton from '@/components/shell/FocusSafeButton'
+import { focusLost } from '@/components/shell/focus'
+import { useQueueActions } from '@/composables/useQueueActions'
+import { useQueueGroup } from '@/composables/useQueueGroup'
 import { useEditorStore } from '@/stores/editor'
 import { useUiStore } from '@/stores/ui'
 
 import QueueGroupDialog from './QueueGroupDialog.vue'
 import ResolutionMatrix from './ResolutionMatrix.vue'
 
-/** The edited group's resolution matrix, open while `ui.matrixOpen`. */
+/** The edited group's resolution matrix, open while `ui.matrixOpen`; its footer queues the group. */
 const { t } = useI18n()
 const severityLabel = useSeverityLabel()
 const editor = useEditorStore()
 const ui = useUiStore()
+const router = useRouter()
+const { addLabel, queued, queuedLabel, canAdd, busy } = useQueueActions()
+const { queueGroup, detection, cancelDetection } = useQueueGroup()
+
+/** The status bar's queued state: everything is in the queue with these settings. */
+const isQueued = computed(() => queued.value !== null && !busy.value)
+
+// The user has just looked at every file: the files that differ from the shown one are not
+// asked about again. A toast says what went in, as from the status bar.
+async function queue(): Promise<void> {
+  const target = editor.target
+  if (isQueued.value) {
+    close()
+    await router.push({ name: 'queue' })
+    return
+  }
+  if (target?.kind !== 'group') return
+  if (await queueGroup(target.groupId, { reviewed: true })) {
+    queuedHere = true
+    close()
+  }
+}
+
+let queuedHere = false
+
+/** After a queue from here, the status bar's add, which now says so, takes the focus. */
+function afterHide(): void {
+  const queuedNow = queuedHere
+  queuedHere = false
+  if (queuedNow && focusLost()) document.querySelector<HTMLElement>('.status-bar__add')?.focus()
+}
 
 const problemsOnly = ref(false)
 const maximized = ref(false)
@@ -44,6 +80,31 @@ watch(outdated, async (now) => {
 
 function close(): void {
   ui.matrixOpen = false
+}
+
+const FIRST_FOCUS_WAIT = 3000
+
+/**
+ * The dialog gives its first focus as it finishes opening, often before the table has drawn its
+ * rows, and then picks its Maximize button: the row's button takes the focus once it is drawn,
+ * unless the user has moved it.
+ */
+function focusFirstRow(): void {
+  const started = performance.now()
+  const look = (): void => {
+    const root = document.querySelector('.matrix-dialog')
+    if (!ui.matrixOpen || root === null) return
+    const active = document.activeElement
+    const untouched =
+      active === null ||
+      !root.contains(active) ||
+      active.closest('.matrix-dialog .p-dialog-header') !== null
+    if (!untouched) return
+    const row = root.querySelector<HTMLElement>('.matrix [autofocus]')
+    if (row !== null) row.focus({ focusVisible: true })
+    else if (performance.now() - started < FIRST_FOCUS_WAIT) requestAnimationFrame(look)
+  }
+  requestAnimationFrame(look)
 }
 
 // The popovers in the matrix live outside the dialog: Escape there closes only the popover.
@@ -81,6 +142,8 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
     }"
     :pt="{ root: { onKeydown: onKey }, content: { class: 'matrix-dialog__content' } }"
     @update:visible="close"
+    @show="focusFirstRow"
+    @after-hide="afterHide"
     @maximize="maximized = true"
     @unmaximize="maximized = false"
   >
@@ -143,11 +206,71 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
         :focus="ui.matrixFocus"
       />
     </div>
+    <template #footer>
+      <div class="matrix-dialog__footer">
+        <p class="matrix-dialog__detection" :data-state="detection ? 'detecting-crop' : undefined">
+          <LoaderCircle
+            v-if="detection"
+            class="matrix-dialog__spin"
+            :size="14"
+            aria-hidden="true"
+          />
+          <span role="status" data-field="detection">{{ detection?.message ?? '' }}</span>
+          <Button
+            v-if="detection"
+            :label="t('group.banner.cancelDetection')"
+            :aria-label="t('group.banner.cancelDetectionLabel')"
+            size="small"
+            severity="secondary"
+            text
+            data-action="cancel-detection"
+            @click="cancelDetection"
+          />
+        </p>
+        <FocusSafeButton
+          class="matrix-dialog__queue"
+          :label="isQueued ? queuedLabel : addLabel"
+          :severity="isQueued ? 'secondary' : undefined"
+          :outlined="isQueued"
+          :disabled="!isQueued && !canAdd"
+          :aria-busy="busy || undefined"
+          :data-state="isQueued ? 'queued' : undefined"
+          data-action="queue"
+          @click="queue"
+        >
+          <template #icon>
+            <LoaderCircle v-if="busy" class="matrix-dialog__spin" :size="16" aria-hidden="true" />
+            <Check v-else-if="isQueued" :size="16" aria-hidden="true" />
+            <Plus v-else :size="16" aria-hidden="true" />
+          </template>
+        </FocusSafeButton>
+      </div>
+    </template>
   </Dialog>
   <QueueGroupDialog />
 </template>
 
 <style scoped>
+.matrix-dialog__footer {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--rf-space-2) var(--rf-space-4);
+}
+
+.matrix-dialog__detection {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--rf-space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
+}
+
 .matrix-dialog__bar {
   display: flex;
   flex-wrap: wrap;

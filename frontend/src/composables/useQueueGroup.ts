@@ -1,10 +1,18 @@
 import { type ComputedRef, computed, nextTick, ref, shallowRef } from 'vue'
 
 import { ApiError, apiQuiet, unwrap } from '@/api/client'
-import { text } from '@/api/text'
-import type { BatchResolution, JobSettings, QueueJob, Resolution, SourceEntry } from '@/api/types'
+import { listText, text } from '@/api/text'
+import type {
+  BatchResolution,
+  JobSettings,
+  QueueJob,
+  Resolution,
+  SourceEntry,
+  ValidationIssue,
+} from '@/api/types'
 import { languageName } from '@/components/base/languages'
 import {
+  type CellDifference,
   differencesFrom,
   entryTracks,
   rowDifference,
@@ -13,6 +21,7 @@ import {
 } from '@/components/matrix/matrix'
 import type { SourceStream } from '@/components/media/streams'
 import { fileName } from '@/components/shell/format'
+import { audioChips, subtitleChips } from '@/components/summary/tracks'
 import { commitFocusedField } from '@/editor/focus'
 import { DETECTION_CANCELLED, useEditorStore } from '@/stores/editor'
 import { useQueueStore } from '@/stores/queue'
@@ -22,7 +31,8 @@ import { useTasksStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 
-import { notQueued, type QueuedNoun, queuedToast } from './queuedToast'
+import { inQueue } from './inQueue'
+import { notQueued, type NotQueuedFile, type QueuedNoun, queuedToast } from './queuedToast'
 
 /** A file of the group that cannot be queued as it is. */
 export interface FailedFile {
@@ -38,7 +48,10 @@ export interface DifferingFile {
   /** `null` when the file is no longer open. */
   sourceId: string | null
   label: string
-  /** One sentence per track: `has an extra audio track: English AC-3 2.0 “Commentary”`. */
+  /**
+   * What its output gets or lacks, one sentence per difference:
+   * `The output has Japanese audio only, without English DTS-HD MA 5.1 “English Dub”.`
+   */
   lines: string[]
 }
 
@@ -51,10 +64,22 @@ export interface GroupQuestion {
   shown: string
   /** Every file of the group has an episode number. */
   episodes: boolean
-  /** Files without errors, which *Queue the valid files* queues. */
+  /** Files without errors that are not in the queue yet, which *Queue the valid files* queues. */
   valid: number
   /** Valid files with a stale override: they are queued without part of it. */
   stale: number
+  /** Files without errors whose jobs are in the queue already: they are not queued again. */
+  duplicates: number
+  /** The messages of the warnings that every valid file has, each once. */
+  shared: string[]
+}
+
+export interface QueueGroupOptions {
+  /**
+   * The user has seen the files that differ from the shown one (in the matrix): they are
+   * queued without asking. Files with errors are still asked about.
+   */
+  reviewed?: boolean
 }
 
 export type GroupAnswer = 'valid' | 'matrix' | 'cancel'
@@ -71,11 +96,12 @@ export interface QueueGroup {
   /**
    * *Add group to queue*: resolves the group `groupId` with each file's crop detected, and queues
    * one job per file in episode order. The editor keeps what it shows: a group that is not the
-   * edited one is resolved as its kept state has it. When files have errors or other tracks than
-   * the shown file, it asks first (queue the valid files, open the matrix, or cancel); the matrix
-   * edits the group.
+   * edited one is resolved as its kept state has it. Files whose jobs are in the queue already
+   * are left out, and when that leaves nothing, a toast says so without a question. When files
+   * have errors or other tracks than the shown file, it asks first (queue the valid files, open
+   * the matrix, or cancel); the matrix edits the group. Resolves to whether a job went in.
    */
-  queueGroup(groupId: string): Promise<void>
+  queueGroup(groupId: string, options?: QueueGroupOptions): Promise<boolean>
   /**
    * Queues one file of the edited group, resolved with its crop detected as `queueGroup` does;
    * a file with errors is a toast that says why.
@@ -120,46 +146,110 @@ function staleCount(rows: Resolution[]): number {
     .length
 }
 
-function differenceLine(stream: SourceStream, extra: boolean): string {
-  const languages = useSystemStore().languages
-  const track = trackLabel(stream, (tag) =>
-    languageName(languages, tag, text('base.language.undetermined')),
-  )
-  if (stream.kind === 'audio') {
-    return text(extra ? 'matrix.queue.differs.extraAudio' : 'matrix.queue.differs.absentAudio', {
-      track,
-    })
-  }
-  return text(
-    extra ? 'matrix.queue.differs.extraSubtitle' : 'matrix.queue.differs.absentSubtitle',
-    { track },
-  )
+/** The language names a person reads in the dialog. */
+function nameOfLanguage(tag: string | null | undefined): string {
+  return languageName(useSystemStore().languages, tag, text('base.language.undetermined'))
 }
 
-/** Each row without errors whose tracks differ from those of `shownPath`'s row. */
+/** A track the matrix took that the job does not write, as the matrix names it. */
+function extraLine(stream: SourceStream): string {
+  const key = stream.kind === 'audio' ? 'extraAudio' : 'extraSubtitle'
+  return text(`matrix.queue.differs.${key}`, { track: trackLabel(stream, nameOfLanguage) })
+}
+
+/**
+ * What the output of `row` gets that the shown file's does not, and what it has where the shown
+ * file has more, from the file's resolved job.
+ */
+function outcomeLines(
+  row: Resolution,
+  difference: CellDifference,
+  entry: SourceEntry | undefined,
+  shown: string,
+): string[] {
+  const job = row.job
+  if (job == null) return []
+  const system = useSystemStore()
+  const source = entry?.source ?? null
+  const audio = audioChips(job, source, system.definitions)
+  const subtitles = subtitleChips(job, source, undefined, system.definitions)
+  const lines: string[] = []
+  for (const stream of difference.extra) {
+    const track = trackLabel(stream, nameOfLanguage)
+    const chip = (stream.kind === 'audio' ? audio : subtitles).find(
+      (found) => found.stream?.index === stream.index,
+    )
+    if (chip === undefined) {
+      lines.push(extraLine(stream))
+    } else if (stream.kind !== 'audio') {
+      lines.push(text('matrix.queue.outcome.alsoSubtitle', { track }))
+    } else if ('passthru' in chip && chip.passthru) {
+      lines.push(text('matrix.queue.outcome.alsoAudioCopied', { track }))
+    } else if ('encoder' in chip) {
+      const format = [chip.encoder, chip.layout].filter(Boolean).join(' ')
+      lines.push(text('matrix.queue.outcome.alsoAudio', { track, format }))
+    }
+  }
+  for (const kind of ['audio', 'subtitle'] as const) {
+    const absent = difference.absent.filter((stream) => stream.kind === kind)
+    if (absent.length === 0) continue
+    const written = kind === 'audio' ? audio : subtitles
+    const missing = listText(absent.map((stream) => trackLabel(stream, nameOfLanguage)))
+    const names = written.map((chip) => {
+      const language = nameOfLanguage(chip.language)
+      return chip.name && chip.name !== language ? `${language} “${chip.name}”` : language
+    })
+    const kept = listText([...new Set(names)])
+    const key = kind === 'audio' ? 'Audio' : 'Subtitles'
+    lines.push(
+      written.length === 0
+        ? text(`matrix.queue.outcome.no${key}`, { shown, absent: missing })
+        : text(`matrix.queue.outcome.only${key}`, { kept, absent: missing }),
+    )
+  }
+  return lines
+}
+
+/** Each row of `rows` without errors whose tracks differ from those of `shownPath`'s row. */
 function differingFiles(
   resolution: BatchResolution,
+  rows: readonly Resolution[],
   shownPath: string | null,
+  shown: string,
   entries: readonly SourceEntry[],
 ): DifferingFile[] {
-  const rows = resolution.rows ?? []
-  const labels = rowLabels(rows, resolution.group?.members ?? [])
-  const found = differencesFrom(rows, resolution.columns ?? [], shownPath, entryTracks(entries))
-  return rows.flatMap((row, index) => {
+  const all = resolution.rows ?? []
+  const labels = rowLabels(all, resolution.group?.members ?? [])
+  const found = differencesFrom(all, resolution.columns ?? [], shownPath, entryTracks(entries))
+  return rows.flatMap((row) => {
     const cells = found.get(row.path)
     if (cells === undefined || row.status === 'error') return []
-    const { extra, absent } = rowDifference(cells)
+    const entry = entries.find((candidate) => candidate.path === row.path)
     return [
       {
-        sourceId: entries.find((entry) => entry.path === row.path)?.id ?? null,
-        label: labels[index] ?? fileName(row.path),
-        lines: [
-          ...extra.map((stream) => differenceLine(stream, true)),
-          ...absent.map((stream) => differenceLine(stream, false)),
-        ],
+        sourceId: entry?.id ?? null,
+        label: labels[all.indexOf(row)] ?? fileName(row.path),
+        lines: outcomeLines(row, rowDifference(cells), entry, shown),
       },
     ]
   })
+}
+
+function issueKey(issue: ValidationIssue): string {
+  return `${issue.code}\0${issue.path}\0${issue.message}`
+}
+
+/** The messages of the warnings that every row of `rows` has, each once; none for one row. */
+function sharedWarnings(rows: readonly Resolution[]): string[] {
+  const [first, ...rest] = rows
+  if (first === undefined || rest.length === 0) return []
+
+  const everywhere = (first.issues ?? []).filter(
+    (issue) =>
+      issue.severity === 'warning' &&
+      rest.every((row) => row.issues?.some((other) => issueKey(other) === issueKey(issue))),
+  )
+  return [...new Set(everywhere.map((issue) => issue.message))]
 }
 
 /** Each row whose crop could not be detected, with the issue that says why. */
@@ -234,8 +324,40 @@ export function useQueueGroup(): QueueGroup {
       : 'files'
   }
 
-  /** One toast of what the queue did with the jobs of `rows`. */
-  function reportAdded(rows: Resolution[], added: QueueJob[], groupId: string | null): void {
+  /** The rows whose jobs are in the queue already, each with the reason it is not queued. */
+  function alreadyQueued(rows: readonly Resolution[]): Map<Resolution, NotQueuedFile> {
+    const found = new Map<Resolution, NotQueuedFile>()
+    for (const row of rows) {
+      if (row.status === 'error' || row.job == null) continue
+      const place = inQueue(row.job, queue.jobs)
+      if (place === null) continue
+      const reason = text(place === 'same' ? 'shell.queued.claimed' : 'shell.queued.claimedOther')
+      found.set(row, { name: fileName(row.path), reason })
+    }
+    return found
+  }
+
+  /**
+   * The files of the edited group's matrix when every one of them is in the queue already with
+   * its settings, else `null`. The matrix must be current: a newer edit may change the jobs.
+   */
+  function queuedBefore(groupId: string): NotQueuedFile[] | null {
+    const rows = editor.resolution?.rows ?? []
+    if (!edits(groupId) || editor.resolving || editor.editing || rows.length === 0) return null
+    const found = alreadyQueued(rows)
+    return found.size === rows.length ? [...found.values()] : null
+  }
+
+  /**
+   * One toast of what the queue did with the jobs of `rows`, and of `skipped`, the files that
+   * were not sent. Resolves to whether a job went in.
+   */
+  function reportAdded(
+    rows: Resolution[],
+    added: QueueJob[],
+    groupId: string | null,
+    skipped: readonly NotQueuedFile[] = [],
+  ): boolean {
     const noun = nounOf(groupId)
     const failed = added.filter((job) => job.state === 'failed')
     const stale = staleCount(rows)
@@ -243,8 +365,8 @@ export function useQueueGroup(): QueueGroup {
     const queued = queuedToast(added, noun)
     let summary = queued.summary
     let failedText: string[] = []
-    if (failed.length > 0) {
-      ;({ summary, lines: failedText } = notQueued(added, noun, FAILED_LINES))
+    if (failed.length > 0 || skipped.length > 0) {
+      ;({ summary, lines: failedText } = notQueued(added, noun, FAILED_LINES, skipped))
     } else if (notCropped.length > 0) {
       summary = text('matrix.queue.queuedUncropped', {
         n: added.length,
@@ -263,21 +385,23 @@ export function useQueueGroup(): QueueGroup {
         ? [text('matrix.queue.moreUncropped', { n: notCropped.length - FAILED_LINES })]
         : []),
     ]
-    if (failed.length === 0 && lines.length === 0) {
+    const accepted = failed.length < added.length
+    if (failed.length === 0 && skipped.length === 0 && lines.length === 0) {
       toasts.push(queued)
-      return
+      return accepted
     }
     toasts.push({
       severity: 'warn',
       summary,
       detail: lines.length > 0 ? lines.join('\n') : undefined,
-      actions: failed.length < added.length ? ['start', 'openQueue'] : ['openQueue'],
+      actions: accepted ? ['start', 'openQueue'] : ['openQueue'],
       life: NOT_ADDED_LIFE,
     })
+    return accepted
   }
 
-  async function queueGroup(groupId: string): Promise<void> {
-    if (busy.value) return
+  async function queueGroup(groupId: string, options: QueueGroupOptions = {}): Promise<boolean> {
+    if (busy.value) return false
     busy.value = true
     // The dialog gives the focus back to what had it when it opened, which may be the page.
     const opener = document.activeElement
@@ -285,68 +409,81 @@ export function useQueueGroup(): QueueGroup {
     detectionCancelled = false
     try {
       commitFocusedField()
+      // A group queued already needs no crop detection to say so.
+      const before = queuedBefore(groupId)
+      if (before !== null) return reportAdded([], [], groupId, before)
       let resolution: BatchResolution
       const edited = edits(groupId)
       try {
         // Queueing detects each file's crop: the matrix shown while editing does not.
-        const options = {
+        const detect = {
           detectCrop: true,
           onTask: (taskId: string) => (detectionTask.value = taskId),
         }
         resolution = edited
-          ? await editor.resolveNow(options)
-          : await editor.resolveGroup(groupId, options)
+          ? await editor.resolveNow(detect)
+          : await editor.resolveGroup(groupId, detect)
       } catch (error) {
         // Neither shows a toast of its own.
         if (!(error instanceof ApiError)) throw error
         if (error.problem.code !== DETECTION_CANCELLED) await showProblem(error, groupId)
-        return
+        return false
       } finally {
         detectionTask.value = null
       }
       // A Cancel that came as the task ended (the server had nothing left to cancel).
-      if (detectionCancelled) return
-      let rows = resolution.rows ?? []
-      const failed = rows.filter((row) => row.status === 'error')
+      if (detectionCancelled) return false
+      const all = resolution.rows ?? []
+      const duplicates = alreadyQueued(all)
+      const skipped = [...duplicates.values()]
+      const failed = all.filter((row) => row.status === 'error')
+      let rows = all.filter((row) => !duplicates.has(row))
+      if (failed.length === 0 && rows.length === 0) return reportAdded([], [], groupId, skipped)
+      const labels = rowLabels(all, resolution.group?.members ?? [])
+      const labelOf = (row: Resolution) => labels[all.indexOf(row)] ?? fileName(row.path)
       const shownId = editor.target?.kind === 'group' ? editor.target.sourceId : null
       const shownPath =
         sources.entries.find((entry) => entry.id === shownId)?.path ??
         resolution.group?.representative ??
         null
-      const differing = differingFiles(resolution, shownPath, sources.entries)
+      const shownRow = all.find((row) => row.path === shownPath)
+      const shown = shownRow === undefined ? '' : labelOf(shownRow)
+      const differing = options.reviewed
+        ? []
+        : differingFiles(resolution, rows, shownPath, shown, sources.entries)
       if (failed.length > 0 || differing.length > 0) {
-        const labels = rowLabels(rows, resolution.group?.members ?? [])
-        const labelOf = (row: Resolution) => labels[rows.indexOf(row)] ?? fileName(row.path)
         const files = failed.map((row) => ({
           sourceId: sources.entries.find((entry) => entry.path === row.path)?.id ?? null,
           label: labelOf(row),
           message: row.issues?.find((issue) => issue.severity === 'error')?.message ?? '',
         }))
-        const shownRow = rows.find((row) => row.path === shownPath)
         const episodes = (resolution.group?.members ?? []).every((member) => member.episode != null)
         rows = rows.filter((row) => row.status !== 'error')
         choice = await ask({
           failed: files,
           differing,
-          shown: shownRow === undefined ? '' : labelOf(shownRow),
+          shown,
           episodes,
           valid: rows.length,
           stale: staleCount(rows),
+          duplicates: skipped.length,
+          shared: sharedWarnings(rows),
         })
-        if (choice === 'cancel') return
+        if (choice === 'cancel') return false
         if (choice === 'matrix') {
           if (edited || (await editor.editGroup(groupId))) {
             ui.openMatrix(files[0]?.sourceId ?? differing[0]?.sourceId ?? null)
           }
-          return
+          return false
         }
       }
       const jobs = rows.flatMap((row): JobSettings[] => (row.job ? [row.job] : []))
-      if (jobs.length === 0) return
-      reportAdded(rows, await queue.add(jobs), groupId)
+      if (jobs.length === 0) return false
+      return reportAdded(rows, await queue.add(jobs), groupId, skipped)
     } catch (error) {
       // The API client has shown the problem as a toast.
       if (!(error instanceof ApiError)) throw error
+      return false
     } finally {
       busy.value = false
       if (choice !== null && choice !== 'matrix' && opener instanceof HTMLElement) {
@@ -387,6 +524,11 @@ export function useQueueGroup(): QueueGroup {
           detail: row.issues?.find((issue) => issue.severity === 'error')?.message,
           life: NOT_ADDED_LIFE,
         })
+        return
+      }
+      const queuedAlready = alreadyQueued([row])
+      if (queuedAlready.size > 0) {
+        reportAdded([], [], target.groupId, [...queuedAlready.values()])
         return
       }
       reportAdded([row], await queue.add([row.job]), target.groupId)

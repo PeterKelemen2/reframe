@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { openApp, openFile } from '../../support/app'
+import { addJobs, openApp, openFile, readQueue } from '../../support/app'
 import { openFirstRun, withBuildMismatch, withoutFfmpeg } from '../../support/ffmpeg'
 import { expect } from '../../support/test'
 import { choosePreset, goTo, openSeason, openTab, showTab } from '../steps'
@@ -30,14 +30,17 @@ async function addToQueue(page: Page, toast: string | RegExp = /^Queued · /): P
 
 /**
  * The queue with a done, a failed and a waiting job of multitrack.mkv. The failed one is
- * refused when it is added: a waiting job writes the same output.
+ * refused when it is added: a waiting job writes the same output. The app's add would not send
+ * it, so it goes through the API.
  */
 async function queueOfThree(page: Page): Promise<void> {
   await openApp(page)
   await openFile(page, 'multitrack.mkv')
   await choosePreset(page, QUICK_PRESET)
   await addToQueue(page)
-  await addToQueue(page, 'The job was added as failed')
+  const waiting = (await readQueue(page.request)).jobs.find((job) => job.state === 'waiting')
+  expect(waiting).toBeDefined()
+  await addJobs(page.request, [waiting!.settings])
   await goTo(page, 'Queue')
   const view = page.locator('main[data-view="queue"]')
   const jobs = view.locator('[data-job]')
