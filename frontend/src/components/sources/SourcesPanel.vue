@@ -70,6 +70,8 @@ const items = computed(() => {
   ]
 })
 
+const empty = computed(() => sources.entries.length === 0 && sources.probing.length === 0)
+
 /** The files in no group get a heading of their own when a group is above them. */
 const others = computed(() => {
   const first = items.value.findIndex((item) => item.kind === 'source')
@@ -495,11 +497,12 @@ onBeforeUnmount(() => stopDrops?.())
 <template>
   <aside ref="root" class="sources-panel" :aria-label="t('sources.panel.label')">
     <div class="sources-panel__actions">
+      <!-- With nothing open it is the one primary action of the screen. -->
       <Button
         class="sources-panel__open-files"
         size="small"
-        severity="secondary"
-        outlined
+        :severity="empty ? undefined : 'secondary'"
+        :outlined="!empty"
         :label="t('sources.panel.openFiles')"
         aria-keyshortcuts="Control+O"
         data-action="open-files"
@@ -650,7 +653,10 @@ onBeforeUnmount(() => stopDrops?.())
             }}</span>
           </div>
           <div class="sources-panel__group-meta" @click="toggle(item.group.id)">
-            <span class="sources-panel__group-level">
+            <span
+              class="sources-panel__group-level"
+              :title="t(`sources.group.levelHelp.${item.group.level}`)"
+            >
               <template v-if="item.group.level === 'strict'">{{
                 t('sources.group.level.strict')
               }}</template>
@@ -728,7 +734,6 @@ onBeforeUnmount(() => stopDrops?.())
       class="sources-panel__empty"
       data-state="no-sources"
     >
-      <p class="sources-panel__empty-title">{{ t('sources.panel.emptyTitle') }}</p>
       <p class="sources-panel__empty-text">{{ t('sources.panel.emptyText') }}</p>
     </div>
 
@@ -973,10 +978,5 @@ onBeforeUnmount(() => stopDrops?.())
 
 .sources-panel__empty p {
   margin: 0;
-}
-
-.sources-panel__empty-title {
-  color: var(--rf-color-text);
-  font-weight: var(--rf-font-weight-medium);
 }
 </style>

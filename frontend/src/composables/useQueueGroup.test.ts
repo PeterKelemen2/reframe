@@ -545,7 +545,7 @@ describe('queueGroup with errors', () => {
     expect(queueBodies()).toEqual([])
   })
 
-  it('gives the first focus to Open matrix, not to queueing', async () => {
+  it('gives the first focus to Check group, not to queueing', async () => {
     const group = setup()
     const { running } = await asked(group)
     await vi.waitFor(() => expect(document.activeElement).toBe(button('matrix')))
@@ -596,6 +596,80 @@ describe('queueGroup with errors', () => {
     expect(editor.resolveNow).toHaveBeenCalledOnce()
     expect(queueBodies()).toEqual([])
     expect(group.busy.value).toBe(false)
+  })
+})
+
+/** E11 fixed; E05's A2 takes its commentary too, and E08's A1 takes no Japanese track. */
+function differing(): BatchResolution {
+  const resolution = withRow(animeResolution(), fixedE11())
+  const rows = resolution.rows ?? []
+  const match = (episode: number, rule: number) =>
+    rows[episode - 1]?.matches?.find((found) => found.kind === 'audio' && found.rule === rule)
+  const e05 = match(5, 1)
+  const e08 = match(8, 0)
+  if (!e05 || !e08) throw new Error('no audio match')
+  e05.streams = [2, 3]
+  e08.streams = [2]
+  return resolution
+}
+
+describe('queueGroup with files that differ from the shown file', () => {
+  it('names each file and what differs, and queues all of them on Queue all', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => differing())
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.failed).toEqual([])
+    expect(group.question.value?.differing).toEqual([
+      {
+        sourceId: sourceIdOf(5),
+        label: 'E05',
+        lines: ['has an extra audio track: eng AC-3 2.0 “Commentary”'],
+      },
+      {
+        sourceId: sourceIdOf(8),
+        label: 'E08',
+        lines: [
+          'has an extra audio track: eng DTS-HD MA 5.1 “English Dub”',
+          'has no audio track jpn TrueHD 5.1 “Japanese”',
+        ],
+      },
+    ])
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.querySelector('.p-dialog-title')?.textContent).toBe('Episodes differ from E01')
+    expect(dialog?.textContent).toContain('2 episodes differ from E01, the file the editor shows:')
+    expect(queueBodies()).toEqual([])
+    expect(button('valid').textContent?.trim()).toBe('Queue all')
+    button('valid').click()
+    await running
+    expect(queueBodies()[0]).toHaveLength(12)
+  })
+
+  it('opens the matrix at the first file that differs', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => differing())
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(button('matrix').textContent?.trim()).toBe('Check group')
+    button('matrix').click()
+    await running
+    expect(useUiStore().matrixFocus).toBe(sourceIdOf(5))
+    expect(queueBodies()).toEqual([])
+  })
+
+  it('lists the files with errors and the files that differ in one question', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => {
+      const resolution = differing()
+      return withRow(resolution, animeResolution().rows?.[10] as Resolution)
+    })
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.failed.map((file) => file.label)).toEqual(['E11'])
+    expect(group.question.value?.differing.map((file) => file.label)).toEqual(['E05', 'E08'])
+    expect(button('valid').textContent?.trim()).toBe('Queue the valid files, skip the others')
+    button('cancel').click()
+    await running
   })
 })
 

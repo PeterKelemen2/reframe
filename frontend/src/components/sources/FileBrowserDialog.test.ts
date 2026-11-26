@@ -426,7 +426,7 @@ describe('the file browser dialog', () => {
   it('puts the focus on the workspace when it was opened from no control (Ctrl+O)', async () => {
     const { opener } = await mountDialog()
     const workspace = document.createElement('button')
-    workspace.className = 'workspace__open'
+    workspace.className = 'sources-panel__open-files'
     document.body.append(workspace)
     opener.blur()
     const { chosen } = await open({ mode: 'files', multiple: true })

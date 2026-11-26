@@ -6,7 +6,7 @@
   "unknown": "The source does not give its length: the lanes show no times.",
   "row": {
     "chapters": "Ch",
-    "frames": "Fr"
+    "frames": "Frames"
   },
   "lane": {
     "audio": "A{n}",

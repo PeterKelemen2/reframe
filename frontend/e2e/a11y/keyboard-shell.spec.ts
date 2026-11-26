@@ -42,7 +42,10 @@ test('opens a file with Ctrl+O and the keys alone, and the focus lands in the wo
   await expect(dialog).toBeHidden()
   await expect
     .poll(() =>
-      focusedMatches(page, '.editor-tabs [role="tab"][aria-selected="true"], .workspace__open'),
+      focusedMatches(
+        page,
+        '.editor-tabs [role="tab"][aria-selected="true"], .sources-panel__open-files',
+      ),
     )
     .toBe(true)
   await expect(page.locator('.preset-picker__trigger')).toBeEnabled()

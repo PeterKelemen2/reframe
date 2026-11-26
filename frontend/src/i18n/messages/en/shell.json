@@ -85,9 +85,8 @@
   "workspace": {
     "noSource": "No source open",
     "emptyTitle": "Open a video to start",
-    "emptyText": "Choose one or more video files. Reframe reads their tracks, and you choose what to keep.",
-    "emptyShortcut": "Shortcut: {key}",
-    "open": "Open files…",
+    "emptyText": "Choose video files, or a season folder. Reframe reads their tracks, and you choose what to keep.",
+    "emptyShortcut": "Use Open files… or Open folder… in Sources, or press {key}.",
     "tabs": "Settings of the job"
   },
   "preview": {

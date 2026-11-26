@@ -4,8 +4,7 @@
     "openFiles": "Open files…",
     "openFolder": "Open folder…",
     "openFolderRecursive": "Open a folder and its subfolders…",
-    "emptyTitle": "No sources open",
-    "emptyText": "Open video files or a folder. A season folder becomes one group.",
+    "emptyText": "A season folder opens as one group: its episodes share one set of settings.",
     "remove": "Remove {name}",
     "confirmRemoveOne": "Remove {name} from the sources?",
     "confirmRemoveMany": "Remove these {count} sources?",
@@ -27,9 +26,14 @@
     "exact": "Matches the group",
     "near": "Near match: added with differences",
     "level": {
-      "strict": "strict match",
-      "standard": "standard match",
-      "loose": "loose match"
+      "strict": "Same tracks and titles",
+      "standard": "Same tracks",
+      "loose": "Same languages"
+    },
+    "levelHelp": {
+      "strict": "Grouped because each file's tracks have the same codec, profile, channels, language, title and flags.",
+      "standard": "Grouped because each file's tracks have the same codec, channels and language.",
+      "loose": "Grouped because each file's tracks have the same language and kind of codec."
     },
     "editing": "Editing"
   },

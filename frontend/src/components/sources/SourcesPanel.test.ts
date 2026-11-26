@@ -216,7 +216,7 @@ describe('the sources panel', () => {
     expect(text($('.sources-panel__group-name'))).toBe('Show S01')
     expect(text($('.sources-panel__group-count'))).toBe('3 files')
     expect($$('.sources-panel__group-meta').map((meta) => [...meta.children].map(text))).toEqual([
-      ['standard match', 'Edit group'],
+      ['Same tracks', 'Edit group'],
       ['1 near match'],
     ])
     expect($$('.sources-panel__member .source-item__label').map(text)).toEqual([
@@ -385,9 +385,11 @@ describe('the sources panel', () => {
     expect($('[data-state="no-sources"]')).toBeNull()
   })
 
-  it('says how to start when nothing is open', async () => {
+  it('says what a season folder does when nothing is open', async () => {
     await mountPanel()
-    expect(text($('[data-state="no-sources"]'))).toContain('No sources open')
+    expect(text($('[data-state="no-sources"]'))).toBe(
+      'A season folder opens as one group: its episodes share one set of settings.',
+    )
   })
 
   it('opens files, a folder, or a folder with its subfolders', async () => {

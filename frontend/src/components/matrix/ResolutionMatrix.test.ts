@@ -161,11 +161,11 @@ describe('the matrix', () => {
     const headers = [...document.querySelectorAll('th')].map((th) => text(th))
     expect(headers).toEqual([
       'File',
-      'V',
-      'A1 jpn TrueHD→Opus 5.1',
-      'A2 eng DTS-HD MA→AAC 2.0',
-      'S1 eng Signs & Songs',
-      'S2 eng Full',
+      'Video',
+      'Audio 1 jpn TrueHD→Opus 5.1',
+      'Audio 2 eng DTS-HD MA→AAC 2.0',
+      'Subtitles 1 eng Signs & Songs',
+      'Subtitles 2 eng Full',
       'Output name',
     ])
   })
@@ -183,7 +183,7 @@ describe('the matrix', () => {
     expect(cell(11, 'subtitle:0').getAttribute('aria-label')).toContain('Matched after relaxing')
     // The label holds the visible words in order (WCAG 2.5.3): the streams and the message apart.
     expect(cell(11, 'subtitle:0').textContent).toContain('#2 matched without title')
-    expect(cellName(11, 'subtitle:0')).toContain('#2, matched without title')
+    expect(cellName(11, 'subtitle:0')).toContain('eng #2, matched without title')
   })
 
   it('gives the whole message of a cell, which may be cut, as its title and in its picker', async () => {
@@ -199,12 +199,12 @@ describe('the matrix', () => {
   it("lists a cell's state in its label the way the locale writes a list", async () => {
     const wrapper = await mountMatrix()
     expect(cellName(11, 'subtitle:0')).toContain(
-      'Matched after relaxing, eng, #2, matched without title',
+      'Matched after relaxing, eng #2, matched without title',
     )
     // Japanese joins a list without the English comma and space.
     ;(wrapper.vm as unknown as { $i18n: { locale: string } }).$i18n.locale = 'ja'
     await settle()
-    const parts = ['Matched after relaxing', 'eng', '#2', 'matched without title']
+    const parts = ['Matched after relaxing', 'eng #2', 'matched without title']
     const japanese = new Intl.ListFormat('ja', { style: 'short', type: 'unit' }).format(parts)
     expect(japanese).not.toBe(parts.join(', '))
     expect(cellName(11, 'subtitle:0')).toContain(japanese)
@@ -214,15 +214,16 @@ describe('the matrix', () => {
     await mountMatrix()
     const tr = document.querySelector(`[data-row-mark="${sourceIdOf(1)}"]`)?.closest('tr')
     expect(tr?.querySelector('.matrix__video')?.getAttribute('aria-label')).toBe(
-      'V, E01: Exact match, 320×180',
+      'Video, E01: Exact match, 320×180',
     )
   })
 
-  it("shows a skipped rule after E11's fix", async () => {
+  it("shows a skipped rule after E11's fix, which says itself that the track is absent", async () => {
     await mountMatrix(withRow(animeResolution(), fixedE11()))
     expect(text(cell(11, 'audio:1'))).toBe(
       '– none no track matches: skipped (the rule is optional)',
     )
+    expect(cell(11, 'audio:1').dataset.differs).toBeUndefined()
     expect(rowLabels()[10]).toBe('⚠ E11')
   })
 
@@ -233,7 +234,9 @@ describe('the matrix', () => {
 
   it("sorts by a column's status from its header", async () => {
     await mountMatrix()
-    const header = [...document.querySelectorAll('th')].find((th) => text(th).startsWith('S1'))
+    const header = [...document.querySelectorAll('th')].find((th) =>
+      text(th).startsWith('Subtitles 1'),
+    )
     header?.click()
     await flushPromises()
     expect(rowLabels()[0]).toBe('✗ E11')
@@ -255,6 +258,87 @@ describe('the matrix', () => {
     await mountMatrix(resolution)
     const tr = document.querySelector(`[data-row-mark="${sourceIdOf(3)}"]`)?.closest('tr')
     expect(text(tr)).toBe('✗ E03 Unreadable')
+  })
+})
+
+/** The anime season with E05's A1 taking its commentary too, and E02's A1 its English dub. */
+function withExtraTracks(): BatchResolution {
+  const resolution = animeResolution()
+  const rows = resolution.rows ?? []
+  const a1 = (episode: number) =>
+    rows[episode - 1]?.matches?.find((match) => match.kind === 'audio' && match.rule === 0)
+  const e05 = a1(5)
+  const e02 = a1(2)
+  if (!e05 || !e02) throw new Error('no A1')
+  e05.streams = [1, 3]
+  e02.streams = [1, 2]
+  return resolution
+}
+
+describe('cells that differ from the shown file', () => {
+  it('warn in the cell, name the change, and mark each track with its language', async () => {
+    await mountMatrix(withExtraTracks())
+    const e05 = cell(5, 'audio:0')
+    expect(e05.dataset.status).toBe('exact')
+    expect(e05.dataset.differs).toBe('true')
+    expect(text(e05)).toBe('⚠ #1 #3 eng Commentary')
+    expect(e05.querySelector('[data-sign="extra"]')).not.toBeNull()
+    const chips = [...e05.querySelectorAll('.rf-language-chip')]
+    expect(chips.map((chip) => chip.getAttribute('data-tag'))).toEqual(['jpn', 'eng'])
+    // A screen reader hears the problem first, in the cell itself.
+    expect(cellName(5, 'audio:0')).toBe(
+      'Audio 1 (jpn TrueHD→Opus 5.1), E05: Differs from E01: extra track eng AC-3 2.0 ' +
+        '“Commentary”, Exact match, jpn #1, eng #3. Choose the track',
+    )
+    // The cells that took what E01's took stay as they were.
+    expect(cell(5, 'audio:1').dataset.differs).toBeUndefined()
+    expect(text(cell(5, 'audio:1'))).toBe('✓ #2')
+  })
+
+  it("make an otherwise clean row a warning, shown with problems only and first in its column's sort", async () => {
+    await mountMatrix(withExtraTracks(), { problemsOnly: true })
+    expect(rowLabels()).toEqual(['⚠ E02', '⚠ E05', '✗ E11'])
+    expect(cellName(2, 'audio:0')).toContain('Differs from E01: extra track eng DTS-HD MA 5.1')
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount())
+    await mountMatrix(withExtraTracks())
+    const header = [...document.querySelectorAll('th')].find((th) => text(th).startsWith('Audio 1'))
+    header?.click()
+    await flushPromises()
+    expect(rowLabels().slice(0, 2)).toEqual(['⚠ E02', '⚠ E05'])
+  })
+
+  it('compare with the file the editor shows, and say so in the picker', async () => {
+    editor.target = group()
+    editor.target.sourceId = sourceIdOf(5)
+    await mountMatrix(withExtraTracks())
+    expect(cell(5, 'audio:0').dataset.differs).toBeUndefined()
+    expect(cellName(1, 'audio:0')).toContain('Differs from E05: no eng AC-3 2.0 “Commentary”')
+    const panel = await open(cell(1, 'audio:0'))
+    expect(panel.querySelector('[data-role="difference"]')?.textContent?.trim()).toBe(
+      'Differs from E05: no eng AC-3 2.0 “Commentary”',
+    )
+  })
+
+  it('call the columns Audio and Subtitles, with the rule beneath', async () => {
+    const resolution = animeResolution()
+    resolution.columns = [
+      { kind: 'video', label: 'V', defaults: false },
+      { kind: 'audio', rule: 0, label: 'A1 every track (defaults)', defaults: true },
+      { kind: 'subtitle', rule: 0, label: 'S1 every track (defaults)', defaults: true },
+      { kind: 'name', label: 'Output name', defaults: false },
+    ]
+    await mountMatrix(resolution)
+    const headers = [...document.querySelectorAll('th')]
+    expect(headers.map((th) => text(th))).toEqual([
+      'File',
+      'Video',
+      'Audio every track',
+      'Subtitles every track',
+      'Output name',
+    ])
+    expect(headers[2]?.querySelector('[title]')?.getAttribute('title')).toContain(
+      "preset's audio defaults",
+    )
   })
 })
 
@@ -454,7 +538,9 @@ describe('keyboard and size', () => {
   it('names each popover by its title', async () => {
     await mountMatrix()
     const row = cell(11, 'audio:1').closest('tr')
-    expect(await popoverName(cell(11, 'audio:1'))).toBe('dialog: A2 eng DTS-HD MA→AAC 2.0 in E11')
+    expect(await popoverName(cell(11, 'audio:1'))).toBe(
+      'dialog: Audio 2 (eng DTS-HD MA→AAC 2.0) in E11',
+    )
     expect(await popoverName(row?.querySelector<HTMLElement>('[data-row-mark]'))).toBe(
       'dialog: E11',
     )

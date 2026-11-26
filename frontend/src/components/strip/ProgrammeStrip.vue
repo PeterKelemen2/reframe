@@ -143,6 +143,7 @@ const spanText = computed(() => {
 const gutter = computed(() => {
   const longest = Math.max(
     4,
+    preview.strip.length > 0 ? t('strip.row.frames').length : 0,
     ...lanes.value.map(
       (lane) => laneLabel(lane).length + 1 + lane.code.length + (lane.forcedOnly ? 2 : 0),
     ),
