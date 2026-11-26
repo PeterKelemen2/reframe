@@ -1638,7 +1638,15 @@ export const useEditorStore = defineStore('editor', () => {
     const sources = await useSources()
     const found = sources.grouping?.groups?.find((candidate) => candidate.id === groupId)
     if (found === undefined) throw new Error(`editor.editGroup: no group ${groupId}`)
-    if (editedState()?.groupId === groupId) return true
+    const edited = editedState()
+    if (edited?.groupId === groupId) {
+      // The shown file was just removed: the members' watch moves to the representative later,
+      // and a resolve before that would ask for the removed file.
+      if (!memberIdsOf(found, sources).includes(edited.sourceId)) {
+        await showFile(representativeOf(found, sources))
+      }
+      return true
+    }
     const state = await stateOf(found, sources, presetId.value)
     const ids = memberIdsOf(found, sources)
     let sourceId = ids.includes(state.sourceId) ? state.sourceId : representativeOf(found, sources)

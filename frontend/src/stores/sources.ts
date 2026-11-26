@@ -192,10 +192,23 @@ export const useSourcesStore = defineStore('sources', () => {
     return best?.id ?? null
   }
 
+  /** A file opened into the group being edited: shown there, so the group keeps its edits. */
+  function joinsEditedGroup(entry: SourceEntry): boolean {
+    const target = editor.target
+    if (target?.kind !== 'group') return false
+    const shown = entries.value.find((found) => found.id === target.sourceId)?.path
+    if (shown === undefined) return false
+    return (grouping.value?.groups ?? []).some((group) => {
+      const paths = new Set((group.members ?? []).map((member) => member.path))
+      return paths.has(entry.path) && paths.has(shown)
+    })
+  }
+
   /**
-   * Probes the paths (files or folders; a task), adds the new sources, and, when none is active
-   * (`select: false` leaves the selection), edits the group a folder of them makes, else selects
-   * the first one. Resolves with the sources of these paths; the paths that gave none are a toast.
+   * Probes the paths (files or folders; a task), adds the new sources, and shows what was opened
+   * (`select: false` leaves the selection): the group a folder of them makes, else the first
+   * one, inside the edited group when it joined it. Resolves with the sources of these paths;
+   * the paths that gave none are a toast.
    */
   async function open(
     paths: string[],
@@ -216,8 +229,9 @@ export const useSourcesStore = defineStore('sources', () => {
     if (first !== undefined && options?.select !== false) {
       const season = seasonOf(paths, found)
       try {
-        if (season === null) await select(first.id)
-        else await editor.editGroup(season)
+        if (season !== null) await editor.editGroup(season)
+        else if (joinsEditedGroup(first)) await editor.showFile(first.id)
+        else await select(first.id)
       } catch (error) {
         if (!(error instanceof ApiError)) throw error
       }
