@@ -960,4 +960,25 @@ button.programme-strip__lane:hover {
 .programme-strip--docked .programme-strip__lanes {
   max-height: calc(var(--strip-lane) * 4);
 }
+
+/* Forced colours paint every background as the canvas: the marks keep the text colour, and the
+   lane labels name the language. */
+@media (forced-colors: active) {
+  .programme-strip__bar,
+  .programme-strip__playhead,
+  .programme-strip__dot::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .programme-strip__bar.is-burn {
+    border-color: CanvasText;
+    background: transparent;
+  }
+
+  .programme-strip__dot.is-current::before {
+    background: Highlight;
+    box-shadow: none;
+  }
+}
 </style>
