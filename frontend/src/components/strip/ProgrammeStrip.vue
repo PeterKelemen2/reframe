@@ -352,6 +352,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
               v-if="tick.major"
               class="programme-strip__tick-label rf-mono"
               :class="{
+                'programme-strip__tick-label--start': percentAt(tick.seconds, duration) < 6,
                 'programme-strip__tick-label--end': percentAt(tick.seconds, duration) > 94,
               }"
               :style="{ left: at(tick.seconds) }"
@@ -670,6 +671,11 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   transform: translateX(-50%);
 }
 
+/* The labels at the ends stay over the track, clear of the row names. */
+.programme-strip__tick-label--start {
+  transform: none;
+}
+
 .programme-strip__tick-label--end {
   transform: translateX(-100%);
 }
@@ -938,6 +944,12 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
 
 .programme-strip--docked .programme-strip__row--frames {
   z-index: 2;
+}
+
+/* Its name sits on the ruler line beside the dots, below the tick labels. */
+.programme-strip--docked .programme-strip__row--frames > .programme-strip__gutter {
+  align-self: end;
+  line-height: 1;
 }
 
 .programme-strip--docked .programme-strip__dot {
