@@ -114,8 +114,8 @@ def _template(reframe: Reframe, body: BatchResolveRequest) -> JobTemplate | str 
     template = body.template
     if body.preset_id is None or not isinstance(template, JobTemplate):
         return template
-    found = reframe.presets.find(body.preset_id)
-    if found is None or found.id != body.preset_id:
+    found = reframe.presets.get(body.preset_id)
+    if found is None:
         return template
     return Preset.model_validate({**template.model_dump(), "id": found.id, "name": found.name})
 
