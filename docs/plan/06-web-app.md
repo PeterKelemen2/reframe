@@ -593,7 +593,8 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] `AdvancedOptions` is generated from the option schema: categories, search, "show only
       changed", reset, placeholders for defaults, help popovers, "copy HDR metadata"
       (M9, [decision 0068](../decisions/0068-m9-advanced-options.md)).
-- [x] `CommandPreview` drawer (`jobs/plan`), a light syntax highlighter, copy button.
+- [x] `CommandPreview` drawer (`jobs/plan`), a light syntax highlighter, copy button. Open, it
+      shows a few lines and scrolls the rest ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 
 ### F-10 Audio and subtitles tabs
 - [x] `TrackTable` (source, read-only) with expandable details, role badges, and a "Measure"

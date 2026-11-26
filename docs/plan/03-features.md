@@ -278,7 +278,8 @@ Same as HandBrake, plus:
 - **Advanced…** opens the [advanced options](#advanced-encoder-options).
 - **Command preview** drawer: the full FFmpeg command for this job. It updates live, has
   syntax highlighting, and has a copy button. It is open at first; the browser keeps it open or
-  closed as the user left it.
+  closed as the user left it. Open, it shows a few lines and scrolls the rest, so the options
+  keep the tab ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 
 ### Missing encoder behaviour (fixes the HandBrake freeze)
 
