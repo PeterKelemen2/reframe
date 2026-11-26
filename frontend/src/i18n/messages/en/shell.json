@@ -90,7 +90,10 @@
     "emptyText": "Choose one or more video files. Reframe reads their tracks, and you choose what to keep.",
     "emptyShortcut": "Shortcut: {key}",
     "open": "Open files…",
-    "tabs": "Settings of the job"
+    "tabs": "Settings of the job",
+    "undo": "Undo",
+    "redo": "Redo",
+    "shortcut": "{action} ({key})"
   },
   "preview": {
     "title": "Preview",
