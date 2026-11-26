@@ -766,7 +766,7 @@ onMounted(async () => {
 }
 
 [data-status='warning'] > .matrix__mark,
-.matrix__mark--differs,
+[data-differs='true'] .matrix__mark--differs,
 [data-status='relaxed'] .matrix__mark,
 [data-status='ambiguous'] .matrix__mark {
   color: var(--p-status-warn-color);
