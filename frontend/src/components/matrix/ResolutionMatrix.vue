@@ -12,11 +12,13 @@ import type {
   Resolution,
   SourceEntry,
   TrackMatch,
+  ValidationIssue,
 } from '@/api/types'
 import LanguageChip from '@/components/base/LanguageChip.vue'
-import { findLanguage, isUndetermined } from '@/components/base/languages'
+import { findLanguage } from '@/components/base/languages'
 import { type SourceStream, streamLanguage } from '@/components/media/streams'
 import { fileName, formatList } from '@/components/shell/format'
+import { useLanguageName } from '@/composables/useLanguageName'
 import { useEditorStore } from '@/stores/editor'
 import { useSourcesStore } from '@/stores/sources'
 import { useSystemStore } from '@/stores/system'
@@ -31,14 +33,19 @@ import {
   matchOf,
   NAME_FIELDS,
   nameIssues,
+  notableFields,
+  ownIssues,
+  ownStatus,
   pickedByHand,
   ROW_ICON,
   ROW_MARK,
   rowLabels,
+  sharedIssues,
   sortRows,
   trackLabel,
   trackShort,
 } from './matrix'
+import GroupIssues from './GroupIssues.vue'
 import NameFields from './NameFields.vue'
 import RowIssues from './RowIssues.vue'
 
@@ -58,6 +65,7 @@ const { t, locale } = useI18n()
 const editor = useEditorStore()
 const sources = useSourcesStore()
 const system = useSystemStore()
+const nameOf = useLanguageName()
 
 /** Fixed, so that the virtual scroller can place rows without measuring them. */
 const ROW_HEIGHT = 60
@@ -71,7 +79,11 @@ interface MatrixRow {
   cells: (TrackMatch | undefined)[]
   /** By column: how the cell differs from the shown file's. */
   differences: (CellDifference | null)[]
-  /** The row's mark: a difference from the shown file is a warning. */
+  /** The issues of this file that the group does not share. */
+  issues: ValidationIssue[]
+  /** The errors and warnings of this file that the group shares, shown above the rows. */
+  shared: number
+  /** The row's mark, from its own issues; a difference from the shown file is a warning. */
   status: Resolution['status']
 }
 
@@ -91,12 +103,20 @@ const shownPath = computed(() => {
 
 const tracksOf = computed(() => entryTracks(sources.entries))
 
+/** Issues (nearly) every file has: shown once above the rows, and not in any row's mark. */
+const shared = computed(() => sharedIssues(props.resolution.rows ?? []))
+const fileCount = computed(() => (props.resolution.rows ?? []).length)
+
 const allRows = computed<MatrixRow[]>(() => {
   const rows = props.resolution.rows ?? []
   const labels = rowLabels(rows, props.resolution.group?.members ?? [])
   const differences = differencesFrom(rows, columns.value, shownPath.value, tracksOf.value)
   return rows.map((row, index) => {
     const differs = differences.get(row.path)
+    const issues = ownIssues(row, shared.value)
+    const sharedCount = (row.issues ?? []).filter(
+      (issue) => issue.severity !== 'info' && !issues.includes(issue),
+    ).length
     return {
       path: row.path,
       row,
@@ -104,10 +124,24 @@ const allRows = computed<MatrixRow[]>(() => {
       label: labels[index] ?? fileName(row.path),
       cells: columns.value.map((column) => matchOf(row, column)),
       differences: differs ?? columns.value.map(() => null),
-      status: row.status === 'ok' && differs !== undefined ? 'warning' : row.status,
+      issues,
+      shared: sharedCount,
+      status: ownStatus(row, issues, differs !== undefined),
     }
   })
 })
+
+/** The shared issues with the labels of the files that lack them. */
+const sharedLines = computed(() => {
+  const labels = new Map(allRows.value.map((item) => [item.path, item.label]))
+  return shared.value.map(({ issue, without }) => ({
+    issue,
+    without: without.map((path) => labels.get(path) ?? fileName(path)),
+  }))
+})
+
+/** Name fields that stand out, by row path; the other rows show theirs on hover and focus. */
+const notable = computed(() => notableFields(props.resolution.rows ?? []))
 
 const shownLabel = computed(
   () => allRows.value.find((item) => item.path === shownPath.value)?.label ?? '',
@@ -130,7 +164,7 @@ function onSort(event: { sortField?: unknown; sortOrder?: number | null }): void
   sortOrder.value = event.sortOrder === -1 ? -1 : 1
 }
 
-/** A column's plain name (`Audio`, `Audio 2`) and its rule (`every track`, `jpn TrueHD→Opus`). */
+/** A column's plain name (`Audio`, `Audio 2`) and its rule (`Japanese`, `jpn TrueHD→Opus`). */
 interface Heading {
   name: string
   rule: string
@@ -150,9 +184,15 @@ const headings = computed<Heading[]>(() => {
     const name = count[column.kind] > 1 ? t(`${key}N`, { n }) : t(key)
     // The server's label is `A1 jpn TrueHD→Opus 5.1`, or `A1 every track (defaults)`.
     const rule = column.label.replace(/^[AS]\d+\s*/, '').replace(/\s*\(defaults\)$/, '')
-    return { name, rule }
+    return { name, rule: column.defaults ? defaultsRule(rule) : rule }
   })
 })
+
+/** The words of a defaults column: a listed language by its name; every track as kept. */
+function defaultsRule(words: string): string {
+  if (words === 'every track') return t('matrix.column.allTracks')
+  return findLanguage(system.languages, words)?.english_name ?? words
+}
 
 function headingTitle(column: MatrixColumn): string | undefined {
   if (!column.defaults) return undefined
@@ -238,11 +278,15 @@ function runsText(runs: readonly LanguageRun[]): string[] {
   )
 }
 
-/** `Differs from E01: an extra track eng AC-3 2.0 “Commentary”`, for the cell's label. */
+/** `Differs from E01: an extra track English AC-3 2.0 “Commentary”`, for the cell's label. */
 function differenceText(difference: CellDifference): string {
   const parts = [
-    ...difference.extra.map((stream) => t('matrix.differs.extra', { track: trackLabel(stream) })),
-    ...difference.absent.map((stream) => t('matrix.differs.absent', { track: trackLabel(stream) })),
+    ...difference.extra.map((stream) =>
+      t('matrix.differs.extra', { track: trackLabel(stream, nameOf) }),
+    ),
+    ...difference.absent.map((stream) =>
+      t('matrix.differs.absent', { track: trackLabel(stream, nameOf) }),
+    ),
   ]
   return t('matrix.differs.cell', {
     label: shownLabel.value,
@@ -253,16 +297,20 @@ function differenceText(difference: CellDifference): string {
 /** The visible line of a cell that differs: each track with a plus or minus sign. */
 function differenceLines(difference: CellDifference): { sign: 'extra' | 'absent'; text: string }[] {
   return [
-    ...difference.extra.map((stream) => ({ sign: 'extra' as const, text: trackShort(stream) })),
-    ...difference.absent.map((stream) => ({ sign: 'absent' as const, text: trackShort(stream) })),
+    ...difference.extra.map((stream) => ({
+      sign: 'extra' as const,
+      text: trackShort(stream, nameOf),
+    })),
+    ...difference.absent.map((stream) => ({
+      sign: 'absent' as const,
+      text: trackShort(stream, nameOf),
+    })),
   ]
 }
 
 /** The name `LanguageChip` shows, so that the cell's name holds its visible words. */
 function languageName(tag: string | null): string | null {
-  if (tag === null) return null
-  if (isUndetermined(tag)) return t('base.language.undetermined')
-  return findLanguage(system.languages, tag)?.english_name ?? tag
+  return tag === null ? null : nameOf(tag)
 }
 
 function videoSize(item: MatrixRow): string {
@@ -308,6 +356,10 @@ function firstError(row: Resolution): string {
 function fieldValue(row: Resolution, field: (typeof NAME_FIELDS)[number]): string | null {
   const value = row.naming?.fields?.[field]
   return value === null || value === undefined ? null : String(value)
+}
+
+function isNotable(path: string, field: (typeof NAME_FIELDS)[number]): boolean {
+  return notable.value.get(path)?.has(field) ?? false
 }
 
 /** `{season}`, as the naming template writes the field. */
@@ -415,8 +467,13 @@ onMounted(async () => {
 <template>
   <div ref="root" class="matrix" @keydown="onKeydown" @focusin="onFocusin">
     <p class="rf-sr-only">{{ t('matrix.keyboard') }}</p>
+    <GroupIssues v-if="sharedLines.length > 0" :issues="sharedLines" :count="fileCount" />
     <p v-if="shownRows.length === 0" class="matrix__empty" data-state="empty">
-      {{ t('matrix.noProblems') }}
+      {{
+        shared.some(({ issue }) => issue.severity !== 'info')
+          ? t('matrix.noOwnProblems', { label: shownLabel })
+          : t('matrix.noProblems', { label: shownLabel })
+      }}
     </p>
     <DataTable
       v-else
@@ -515,7 +572,13 @@ onMounted(async () => {
             <span class="matrix__output" dir="ltr" :data-status="nameIssues(data.row)[0]?.severity">
               {{ fileName(data.row.job.output?.path ?? '') }}
             </span>
-            <span v-if="data.row.naming" class="matrix__naming">
+            <span
+              v-if="data.row.naming"
+              class="matrix__naming"
+              :data-shown="
+                notable.has(data.path) || (popoverOpen && panel?.path === data.path) || undefined
+              "
+            >
               <span class="matrix__source">
                 {{
                   data.row.naming.source === 'file'
@@ -525,12 +588,13 @@ onMounted(async () => {
               </span>
               <template v-for="field in NAME_FIELDS" :key="field">
                 <span
-                  v-if="fieldValue(data.row, field) !== null"
+                  v-if="fieldValue(data.row, field) !== null || isNotable(data.path, field)"
                   class="matrix__field"
                   :data-field="field"
+                  :data-notable="isNotable(data.path, field) || undefined"
                 >
                   <span class="matrix__variable">{{ variable(field) }}</span>
-                  {{ fieldValue(data.row, field) }}
+                  {{ fieldValue(data.row, field) ?? t('matrix.name.empty') }}
                 </span>
               </template>
             </span>
@@ -637,7 +701,9 @@ onMounted(async () => {
           :title-id="titleId"
           :source-id="panelRow.entry.id"
           :label="panelRow.label"
-          :issues="panelRow.row.issues ?? []"
+          :issues="panelRow.issues"
+          :shared="panelRow.shared"
+          :count="fileCount"
           @done="closePanel"
         />
         <NameFields
@@ -809,11 +875,23 @@ onMounted(async () => {
 }
 
 .matrix__naming {
-  color: var(--rf-color-text-muted);
-  font-size: var(--rf-font-size-xs);
   display: flex;
   grid-column: 2;
   gap: var(--rf-space-2);
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-xs);
+  visibility: hidden;
+}
+
+/* The parsed fields repeat on every row: shown where one stands out, or on the row in use. */
+.matrix__naming[data-shown],
+.matrix__table :deep(tr:hover) .matrix__naming,
+.matrix__table :deep(tr:focus-within) .matrix__naming {
+  visibility: visible;
+}
+
+.matrix__field[data-notable] {
+  color: var(--rf-color-text);
 }
 
 .matrix__edit {

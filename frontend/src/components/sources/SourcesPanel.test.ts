@@ -61,7 +61,7 @@ const grouping: Schemas['BatchGrouping'] = {
         episode: [1, 2, 5][index],
         sub_title: index === 0 ? 'Pilot' : null,
         match: index === 2 ? 'near' : 'exact',
-        differences: index === 2 ? ['1 extra track (eng AC-3 2.0 "Commentary")'] : [],
+        differences: index === 2 ? ['1 extra track (English AC-3 2.0 "Commentary")'] : [],
       })),
     },
   ],
@@ -199,7 +199,7 @@ describe('the sources panel', () => {
       'movie.mkv MKV · 1:05 · H.264 1920×1080 The container reports no duration. (probe warning)',
     )
     expect(referenced(item('Show.S01E05.mkv'), 'aria-labelledby')).toBe(
-      'Near match: added with differences E05 1 extra track (eng AC-3 2.0 "Commentary")',
+      'Near match: added with differences E05 1 extra track (English AC-3 2.0 "Commentary")',
     )
     expect(referenced(item('Show.S01E01.mkv'), 'aria-labelledby')).toBe(
       'Matches the group E01 Pilot',
@@ -236,7 +236,7 @@ describe('the sources panel', () => {
       'near',
     ])
     expect($$('[data-field="difference"]').map(text)).toEqual([
-      '1 extra track (eng AC-3 2.0 "Commentary")',
+      '1 extra track (English AC-3 2.0 "Commentary")',
     ])
   })
 

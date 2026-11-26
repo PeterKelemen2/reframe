@@ -111,7 +111,7 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   const e05 = members.filter({ hasText: 'E05' })
   await expect(e05).toHaveAttribute('data-match', 'near')
   await expect(e05.locator('[data-field="difference"]')).toHaveText(
-    '1 extra track (eng AC-3 2.0 "Commentary")',
+    '1 extra track (English AC-3 2.0 "Commentary")',
   )
 
   // A season folder opens as its group.
@@ -219,10 +219,24 @@ test('a season with the preset as it is: the matrix and the queue name what diff
       .first()
   await expect(matrix.locator('thead th').nth(2)).toContainText('Audio')
   await expect(audio('E05')).toHaveAttribute('data-differs', 'true')
-  await expect(audio('E05').locator('[data-sign="extra"]')).toHaveText('eng Commentary')
+  await expect(audio('E05').locator('[data-sign="extra"]')).toHaveText('English Commentary')
   await expect(audio('E05')).toHaveAccessibleName(/^Audio.*, E05: Differs from E01: extra track/)
-  await expect(audio('E11').locator('[data-sign="absent"]')).toHaveText('eng English Dub')
+  await expect(audio('E11').locator('[data-sign="absent"]')).toHaveText('English Dub')
   await expect(audio('E02')).not.toHaveAttribute('data-differs')
+  // The downmix warnings of (nearly) every episode show once, above the rows, and mark no row.
+  const shared = matrix.locator('[data-role="shared-issues"]')
+  await expect(shared.locator('[data-code="audio.lossless_downmix"]')).toHaveCount(2)
+  await expect(shared.locator('[data-role="without"]')).toHaveText(['Not in E11.'])
+  await expect(shared.locator('[data-scope="group"]').first()).toContainText('For all 12 files:')
+  const marks = () =>
+    matrix
+      .locator('tbody tr .matrix__file')
+      .evaluateAll((els) => els.map((el) => `${el.textContent?.trim()} ${el.dataset.status}`))
+  await expect
+    .poll(marks)
+    .toEqual(EPISODES.map((e) => `${e} ${e === 'E05' || e === 'E11' ? 'warning' : 'ok'}`))
+  await matrix.getByText('Problems only').click()
+  await expect(matrix.locator('tbody tr .matrix__label')).toHaveText(['E05', 'E11'])
   await matrix.getByRole('button', { name: 'Close' }).click()
 
   await page
@@ -233,8 +247,8 @@ test('a season with the preset as it is: the matrix and the queue name what diff
   await expect(question).toBeVisible({ timeout: CROP_DETECTION })
   await expect(question).toContainText('2 episodes differ from E01')
   await expect(question.locator('[data-role="differing"] li')).toHaveText([
-    /^\s*E05\s+has an extra audio track: eng AC-3 2\.0 “Commentary”$/,
-    /^\s*E11\s+has no audio track eng DTS-HD MA 5\.1 “English Dub”$/,
+    /^\s*E05\s+has an extra audio track: English AC-3 2\.0 “Commentary”$/,
+    /^\s*E11\s+has no audio track English DTS-HD MA 5\.1 “English Dub”$/,
   ])
   await question.getByRole('button', { name: 'Cancel' }).click()
   await expect(question).toBeHidden()

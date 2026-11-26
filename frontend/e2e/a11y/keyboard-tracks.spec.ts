@@ -91,38 +91,33 @@ test('the language picker reopens on the chosen language, and its list takes no 
   await expect(trigger).toHaveAttribute('data-tag', 'fr')
 })
 
-test('a matrix row with fixes puts the focus on its first fix, and Tab reaches its notes', async ({
+test('the fixes every file shares are reached with Tab, and a row without a control focuses its title', async ({
   page,
 }) => {
   await editSeason(page)
   await page.locator('.group-banner [data-action="check-group"]').click()
   const matrix = page.locator('.matrix-dialog')
   await expect(matrix.locator('tbody tr')).toHaveCount(12)
-  // E11 lacks the dub (a near member and a note), and its lossless 5.1 is made stereo (a warning
-  // with two fixes).
+  // Every episode's lossless 5.1 is made stereo: one line above the rows, with fixes for the group.
+  const shared = matrix.locator('[data-role="shared-issues"]')
+  const pass = shared.getByRole('button', { name: 'Pass TrueHD through' })
+  await tabUntil(pass)
+  await page.keyboard.press('Tab')
+  await expect(shared.getByRole('button', { name: 'Keep the source layout' }).first()).toBeFocused()
+
+  // E11 lacks the dub: a near member, its one problem of its own, which has no fix.
   const e11 = matrix
     .locator('tbody tr')
     .filter({ has: page.locator('.matrix__label', { hasText: 'E11' }) })
   const file = e11.locator('.matrix__file')
   await expect(file).toHaveAttribute('data-status', 'warning')
   await tabUntil(file)
-
   await page.keyboard.press('Enter')
   const popover = page.locator('.matrix-popover')
   await expect(popover).toBeVisible()
-  await expect(popover.getByRole('button', { name: 'Pass TrueHD through' })).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(popover.getByRole('button', { name: 'Keep the source layout' })).toBeFocused()
-  const notes = popover.locator('summary')
-  await page.keyboard.press('Tab')
-  await expect(notes).toBeFocused()
-  // The popover's focus trap goes round its controls.
-  await page.keyboard.press('Tab')
-  await expect(popover.getByRole('button', { name: 'Pass TrueHD through' })).toBeFocused()
-  await page.keyboard.press('Shift+Tab')
-  await expect(notes).toBeFocused()
-  await page.keyboard.press('Enter')
-  await expect(popover.locator('details')).toHaveAttribute('open', '')
+  await expect(popover.locator('.row-issues__title')).toBeFocused()
+  await expect(popover.locator('[data-code="batch.near_match"]')).toBeVisible()
+  await expect(popover.locator('[data-role="fix"]')).toHaveCount(0)
 
   await page.keyboard.press('Escape')
   await expect(popover).toBeHidden()

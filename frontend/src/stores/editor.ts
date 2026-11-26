@@ -1991,6 +1991,55 @@ export const useEditorStore = defineStore('editor', () => {
     )
   }
 
+  /**
+   * A fix of an issue that every file of the group has: a `job` fix goes into the template, as
+   * an edit of scope `group` would put it, whatever the scope. One undo step.
+   */
+  async function applyGroupFix(fix: Fix): Promise<void> {
+    if (fix.target !== 'job') {
+      await applyFix(fix)
+      return
+    }
+    const state = requireGroup('applyGroupFix')
+    // Derived from an exact member: a near member's tracks would become the group's rules.
+    const found = group.value
+    const sources = sourcesStore.value
+    const sourceId =
+      found !== null && sources !== null ? representativeOf(found, sources) : state.sourceId
+    await settled()
+    const groupJob = (await resolved(api, state.document, sourceId, null)).job as JobSettings
+    let from: JobSettings
+    try {
+      from = applyOps(groupJob, fix.patch)
+    } catch (error) {
+      if (!(error instanceof PatchError)) throw error
+      toast(text('editor.fixFailed'), text('editor.fixStale'))
+      return
+    }
+    const field = perFileChange(groupJob, from)
+    if (field !== null) {
+      refuse(
+        text('editor.group.perFile', { field: text(`editor.group.fields.${field}`) }),
+        text('editor.group.perFileDetail'),
+      )
+      return
+    }
+    const { sections, output } = sectionsOf(diffJson(groupJob, from))
+    if (sections.length === 0 && !output) return
+    await enqueue(() =>
+      deriveInto({
+        state,
+        job: from,
+        sourceId,
+        sections: new Set(sections),
+        output,
+        key: null,
+        endRun: false,
+        dropped: false,
+      }),
+    )
+  }
+
   /** `path` (a validation path) is set per file: the template cannot hold it. */
   function perFile(path: string): boolean {
     return perFilePointer(pointerOf(path), job.value)
@@ -2214,6 +2263,7 @@ export const useEditorStore = defineStore('editor', () => {
     setRange,
     resetRangeToGroup,
     applyRowFix,
+    applyGroupFix,
     overriddenAt,
     resetToGroup,
     applyToWholeGroup,

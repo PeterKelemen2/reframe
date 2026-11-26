@@ -43,3 +43,16 @@ export function findLanguage(
   if (isUndetermined(tag)) return undefined
   return indexOf(languages).get((tag ?? '').trim().toLowerCase())
 }
+
+/**
+ * `English`: a tag as a person reads it. `undetermined` for no language; the tag itself when the
+ * list does not have it.
+ */
+export function languageName(
+  languages: readonly Language[],
+  tag: string | null | undefined,
+  undetermined: string,
+): string {
+  if (isUndetermined(tag)) return undetermined
+  return findLanguage(languages, tag)?.english_name ?? tag ?? ''
+}

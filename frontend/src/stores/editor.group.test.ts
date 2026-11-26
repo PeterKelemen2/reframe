@@ -789,6 +789,40 @@ describe('the editor store, group target', () => {
       expect(documentOf(editor).template.audio_rules?.[0]?.required).toBe(false)
     })
 
+    it('a group fix of target job goes into the template from the representative, in either scope, one undo step', async () => {
+      const editor = await inFile()
+      await editor.showFile('e2')
+      const before = documentOf(editor)
+      await editor.applyGroupFix({
+        label: 'Use libx264',
+        target: 'job',
+        patch: [{ op: 'replace', path: '/video/encoder', value: 'libx264' }],
+      })
+      await flush()
+      const sent = body<{ job: JobSettings; sections: string[]; source_id: string }>(
+        requests('POST /api/batch/derive')[0],
+      )
+      expect(sent).toMatchObject({ source_id: 'e1', sections: ['video'] })
+      expect(sent.job.video?.encoder).toBe('libx264')
+      expect(documentOf(editor).template.video?.encoder).toBe('libx264')
+      expect(documentOf(editor).overrides).toEqual(before.overrides)
+      editor.undo()
+      expect(documentOf(editor)).toEqual(before)
+    })
+
+    it('a group fix refuses a per-file field', async () => {
+      const editor = await withRules()
+      const before = documentOf(editor)
+      await editor.applyGroupFix({
+        label: 'Save as',
+        target: 'job',
+        patch: [{ op: 'replace', path: '/output/path', value: '/out/other.mkv' }],
+      })
+      expect(documentOf(editor)).toEqual(before)
+      expect(requests('POST /api/batch/derive')).toHaveLength(0)
+      expect(useToastStore().items.map((toast) => toast.summary)).toHaveLength(1)
+    })
+
     it('applyFix of target template patches the template', async () => {
       const editor = await withRules()
       await editor.applyFix({
