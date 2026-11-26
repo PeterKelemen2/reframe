@@ -15,6 +15,22 @@ body {
   caret-color: var(--rf-color-primary);
 }
 
+/* No word alone on the last line of a note, and no heading with a short last line. The longhand
+   keeps a `white-space: nowrap` from an ancestor or a class. */
+p,
+li {
+  text-wrap-style: pretty;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  text-wrap-style: balance;
+}
+
 /* The parts the browser draws carry the palette too. */
 ::selection {
   background: color-mix(in srgb, var(--rf-color-primary) 22%, transparent);
