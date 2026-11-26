@@ -62,7 +62,7 @@ test('a chapter range: the header, the output name and the command follow it int
     `${PICKED.label} (${PICKED.length})`,
   )
   await expect(page.locator('[data-card="estimate"] [data-field="range"]')).toHaveText(
-    `Range: ${PICKED.label} (${PICKED.length})`,
+    `${PICKED.label} (${PICKED.length})`,
   )
 
   await expect(name).toHaveText('chapters 2-3.mkv')

@@ -57,13 +57,13 @@ describe('the Summary’s range', () => {
   it('shows in the Source and Estimate cards, and the estimate covers only the range', async () => {
     const { source, estimate, editor } = await mountCards()
     expect(text(source, '[data-field="range"]')).toBe('Whole source (0:05)')
-    expect(text(estimate, '[data-field="range"]')).toBe('Range: Whole source (0:05)')
+    expect(text(estimate, '[data-field="range"]')).toBe('Whole source (0:05)')
     expect(text(estimate, '[data-field="basis"]')).toContain('for 0:05')
 
     editor.setRange({ kind: 'chapters', start: 2, end: 3 })
     await flushPromises()
     expect(text(source, '[data-field="range"]')).toBe('Chapters 2–3 (0:03)')
-    expect(text(estimate, '[data-field="range"]')).toBe('Range: Chapters 2–3 (0:03)')
+    expect(text(estimate, '[data-field="range"]')).toBe('Chapters 2–3 (0:03)')
     expect(text(estimate, '[data-field="basis"]')).toContain('for 0:03')
   })
 
@@ -73,7 +73,7 @@ describe('the Summary’s range', () => {
     const { estimate, editor } = await mountCards(media)
     editor.setRange({ kind: 'chapters', start: 2, end: 3 })
     await flushPromises()
-    expect(text(estimate, '[data-field="range"]')).toBe('Range: Chapters 2–3')
+    expect(text(estimate, '[data-field="range"]')).toBe('Chapters 2–3')
   })
 
   it('stops at the end of the source, as the encode does', async () => {

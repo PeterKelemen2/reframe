@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Card from '@/components/base/Card.vue'
+import KeyValue from '@/components/base/KeyValue.vue'
 import { useRange } from '@/components/range/useRange'
 import { formatDuration } from '@/components/shell/format'
 import { useEditorStore } from '@/stores/editor'
@@ -28,6 +29,21 @@ const estimate = computed<Estimate | null>(() => {
   // In a group the file's range is its override, which the shown job may leave out.
   return estimateSize({ ...job, range: range.range.value }, source.value, system.definitions)
 })
+
+const size = computed<string | null>(() => {
+  const current = estimate.value
+  if (current === null) return null
+  switch (current.kind) {
+    case 'size':
+      return t('summary.estimate.about', { size: formatBytes(current.bytes, t, n) })
+    case 'quality':
+      return t('summary.estimate.dependsOnContent')
+    default:
+      return current.reason === 'video'
+        ? t('summary.estimate.noVideoBitrate')
+        : t('summary.estimate.noDuration')
+  }
+})
 </script>
 
 <template>
@@ -36,11 +52,23 @@ const estimate = computed<Estimate | null>(() => {
     :title="t('summary.estimate.title')"
     data-card="estimate"
   >
-    <template v-if="estimate">
+    <div v-if="estimate" class="summary-estimate__body">
+      <dl class="rf-kv-list">
+        <KeyValue :label="t('summary.estimate.size')" :mono="estimate.kind === 'size'">
+          <span data-field="size">{{ size }}</span>
+        </KeyValue>
+        <KeyValue :label="t('summary.estimate.rangeLabel')">
+          <span data-field="range">{{
+            range.length.value === null
+              ? range.label.value
+              : t('summary.estimate.range', {
+                  range: range.label.value,
+                  length: range.length.value,
+                })
+          }}</span>
+        </KeyValue>
+      </dl>
       <template v-if="estimate.kind === 'size'">
-        <p class="summary-estimate__size" data-field="size">
-          {{ t('summary.estimate.about', { size: formatBytes(estimate.bytes, t, n) }) }}
-        </p>
         <p class="summary-card__note" data-field="basis">
           {{
             t('summary.estimate.basis', {
@@ -54,37 +82,16 @@ const estimate = computed<Estimate | null>(() => {
           {{ t('summary.estimate.unknownTracks', estimate.unknownTracks) }}
         </p>
       </template>
-      <template v-else-if="estimate.kind === 'quality'">
-        <p class="summary-estimate__size" data-field="size">
-          {{ t('summary.estimate.dependsOnContent') }}
-        </p>
-        <p class="summary-card__note">{{ t('summary.estimate.qualityHint') }}</p>
-      </template>
-      <p v-else class="summary-estimate__size" data-field="size">
-        {{
-          estimate.reason === 'video'
-            ? t('summary.estimate.noVideoBitrate')
-            : t('summary.estimate.noDuration')
-        }}
+      <p v-else-if="estimate.kind === 'quality'" class="summary-card__note">
+        {{ t('summary.estimate.qualityHint') }}
       </p>
-      <p class="summary-card__note" data-field="range">
-        {{
-          range.length.value === null
-            ? t('summary.estimate.rangeNoLength', { range: range.label.value })
-            : t('summary.estimate.range', {
-                range: range.label.value,
-                length: range.length.value,
-              })
-        }}
-      </p>
-    </template>
+    </div>
   </Card>
 </template>
 
 <style scoped>
-.summary-estimate__size {
-  margin: 0;
-  font-size: var(--rf-font-size-xl);
-  font-weight: var(--rf-font-weight-bold);
+.summary-estimate__body {
+  display: grid;
+  gap: var(--rf-space-3);
 }
 </style>
