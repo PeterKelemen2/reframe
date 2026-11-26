@@ -63,7 +63,8 @@
   "chapterNames": {
     "label": "Chapter names",
     "source": "From each file",
-    "generated": "Chapter 1, Chapter 2, …"
+    "generated": "Chapter 1, Chapter 2, …",
+    "help": "For every file of the group: each keeps the chapter names of its source, or gets numbered names."
   },
   "preset": {
     "title": "Save the group as a preset",

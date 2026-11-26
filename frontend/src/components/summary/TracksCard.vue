@@ -501,6 +501,21 @@ function flagLabel(flag: Flag): string {
   white-space: nowrap;
 }
 
+/* A wide card: the columns take their content's width and the free space stays at the end, so a
+   row reads across from its codec to its bitrate and roles. */
+@container (width >= 56rem) {
+  .summary-tracks__grid {
+    grid-template-columns:
+      [index] 1.5rem [language] minmax(6rem, max-content) [codec] minmax(0, max-content)
+      [value] minmax(4rem, max-content) [roles] minmax(0, 1fr);
+    column-gap: var(--rf-space-5);
+  }
+
+  .summary-track__roles {
+    justify-content: flex-start;
+  }
+}
+
 /* A narrow card: each row wraps its cells instead of keeping the columns. The Summary is about
    33rem wide beside the open preview at 1280 px, and keeps the columns there. */
 @container (width < 30rem) {

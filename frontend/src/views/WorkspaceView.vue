@@ -230,7 +230,7 @@ async function open(): Promise<void> {
 /* The strip keeps its height when the editor is short; the panels scroll instead. */
 .workspace__strip {
   flex: none;
-  padding: var(--rf-space-3) var(--rf-space-4);
+  padding: var(--rf-space-2) var(--rf-space-4);
   border-bottom: 1px solid var(--rf-color-border);
   background: var(--rf-color-surface);
 }
