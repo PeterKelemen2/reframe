@@ -2535,6 +2535,12 @@ export interface components {
             source_ids: string[];
             /** @description Per-file JSON patches on the job, by ``source_id``. */
             overrides?: components["schemas"]["Overrides"];
+            /**
+             * Preset Id
+             * @description The preset a ``template`` object came from: each job carries its id and name, as a job
+             *     drafted from that preset does. ``null`` or an unknown preset: none.
+             */
+            preset_id?: string | null;
         };
         /**
          * BatchRun
@@ -2556,6 +2562,12 @@ export interface components {
             source_ids: string[];
             /** @description Per-file JSON patches on the job, by ``source_id``. */
             overrides?: components["schemas"]["Overrides"];
+            /**
+             * Preset Id
+             * @description The preset a ``template`` object came from: each job carries its id and name, as a job
+             *     drafted from that preset does. ``null`` or an unknown preset: none.
+             */
+            preset_id?: string | null;
             /**
              * Level
              * @default standard

@@ -114,6 +114,27 @@ async def test_resolve_run_groups_and_resolves(api: Api) -> None:
     }
 
 
+@pytest.mark.parametrize("route", ["resolve", "resolve-run"])
+async def test_the_jobs_of_a_template_name_the_preset_it_came_from(api: Api, route: str) -> None:
+    ids = await add_sources(api)
+    preset = api.reframe.presets.find("H.264 MKV 1080p")
+    assert preset is not None
+    template = {"video": {"encoder": "libx264"}}
+
+    async def presets_of(preset_id: str | None) -> set[tuple[str | None, str | None]]:
+        body = {"template": template, "source_ids": ids, "preset_id": preset_id}
+        response = await api.client.post(f"/api/batch/{route}", json=body)
+        assert response.status_code == 200
+        answer = response.json()
+        rows = answer["rows"] if route == "resolve" else answer["resolutions"][0]["rows"]
+        assert len(rows) == 2
+        return {(row["job"]["preset_id"], row["job"]["preset_name"]) for row in rows}
+
+    assert await presets_of(preset.id) == {(preset.id, preset.name)}
+    assert await presets_of("no-such-preset") == {(None, None)}
+    assert await presets_of(None) == {(None, None)}
+
+
 @pytest.mark.parametrize(
     ("route", "method"), [("resolve", "resolve"), ("resolve-run", "resolve_batch")]
 )

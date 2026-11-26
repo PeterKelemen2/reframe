@@ -91,6 +91,7 @@ async function flush(): Promise<void> {
 
 type ResolveBody = {
   template: JobTemplate
+  preset_id?: string | null
   source_ids: string[]
   overrides: Record<string, JsonPatchOp[]>
   level?: string
@@ -224,10 +225,12 @@ describe('the editor store, group target', () => {
       expect(editor.currentTemplate).toEqual(templateOfPreset(preset))
       expect(body<ResolveBody>(requests('POST /api/batch/resolve')[0])).toEqual({
         template: templateOfPreset(preset),
+        preset_id: PRESET,
         source_ids: ['e1'],
         overrides: {},
       })
       expect(body<ResolveBody>(requests('POST /api/batch/resolve-run')[0])).toMatchObject({
+        preset_id: PRESET,
         source_ids: IDS,
         level: 'standard',
         overrides: {},

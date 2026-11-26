@@ -70,6 +70,9 @@ class BatchResolveRequest(BaseModel):
     source_ids: list[str]
     overrides: Overrides = Field(default_factory=dict)
     """Per-file JSON patches on the job, by ``source_id``."""
+    preset_id: str | None = None
+    """The preset a ``template`` object came from: each job carries its id and name, as a job
+    drafted from that preset does. ``null`` or an unknown preset: none."""
 
 
 class BatchRunRequest(BatchResolveRequest):
@@ -103,6 +106,18 @@ async def _inputs(
     for sid, ops in body.overrides.items():
         overrides[str((await registry.get(reframe, sid)).ref.path)] = ops
     return await sources_of(reframe, registry, body.source_ids), overrides
+
+
+def _template(reframe: Reframe, body: BatchResolveRequest) -> JobTemplate | str | None:
+    """``body.template``; a template object with a known ``preset_id`` as that preset, which the
+    core names each job after."""
+    template = body.template
+    if body.preset_id is None or not isinstance(template, JobTemplate):
+        return template
+    found = reframe.presets.find(body.preset_id)
+    if found is None or found.id != body.preset_id:
+        return template
+    return Preset.model_validate({**template.model_dump(), "id": found.id, "name": found.name})
 
 
 def _jail(config: ServerConfig) -> Callable[[JobSettings], None]:
@@ -156,7 +171,7 @@ async def resolve(
     collisions."""
     sources, overrides = await _inputs(reframe, registry, config, body)
     resolution = await reframe.batch.resolve(
-        body.template, sources, overrides=overrides, check=_jail(config)
+        _template(reframe, body), sources, overrides=overrides, check=_jail(config)
     )
     return await asyncio.to_thread(_checked, config, resolution)
 
@@ -178,7 +193,7 @@ async def _run(
         task.progress(done=number - 1, total=total, message=message)
 
     grouping, resolutions = await reframe.batch.resolve_batch(
-        body.template,
+        _template(reframe, body),
         sources,
         level=body.level,
         overrides=overrides,
