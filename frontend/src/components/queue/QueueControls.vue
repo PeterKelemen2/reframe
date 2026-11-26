@@ -90,6 +90,7 @@ function cancelAll(): void {
         v-tooltip.bottom="t('queue.controls.stopHelp')"
         size="small"
         severity="secondary"
+        outlined
         data-action="stop"
         :label="t('queue.controls.stop')"
         :disabled="!queue.processing || busy"
