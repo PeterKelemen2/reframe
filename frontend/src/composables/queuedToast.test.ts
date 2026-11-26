@@ -112,4 +112,19 @@ describe('notQueued', () => {
       lines: ['a.mkv: already in the queue'],
     })
   })
+
+  it('counts the files left out before the add with the jobs the queue added as failed', () => {
+    const skipped = ['E01', 'E02'].map((name) => ({
+      name: `${name}.mkv`,
+      reason: 'already in the queue',
+    }))
+    expect(notQueued([job('E03', claimed), job('E04')], 'episodes', 3, skipped)).toEqual({
+      summary: '1 of 4 episodes queued',
+      lines: ['3 episodes not queued: already in the queue'],
+    })
+    expect(notQueued([], 'episodes', 3, skipped)).toEqual({
+      summary: '2 episodes not queued: already in the queue',
+      lines: [],
+    })
+  })
 })

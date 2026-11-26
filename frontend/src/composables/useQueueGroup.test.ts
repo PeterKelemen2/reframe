@@ -9,7 +9,9 @@ import { deferred, FakeServer } from '@/api/testing/fakes'
 import type {
   BatchGroup,
   BatchResolution,
+  Definitions,
   JobSettings,
+  Language,
   QueueJob,
   Resolution,
   SourceEntry,
@@ -24,6 +26,8 @@ import {
 } from '@/components/matrix/testing'
 import { createAppI18n } from '@/i18n'
 import type { EditorTarget, MatrixOptions } from '@/stores/editor'
+import { useQueueStore } from '@/stores/queue'
+import { useSystemStore } from '@/stores/system'
 import { useTasksStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -503,7 +507,7 @@ function staleRow(episode: number): Resolution {
   return row
 }
 
-async function asked(group: QueueGroup): Promise<{ running: Promise<void> }> {
+async function asked(group: QueueGroup): Promise<{ running: Promise<boolean> }> {
   editor.resolveNow.mockImplementation(async () => animeResolution())
   const running = group.queueGroup('g1')
   await flushPromises()
@@ -550,9 +554,27 @@ describe('queueGroup with errors', () => {
     expect(queueBodies()).toEqual([])
   })
 
-  it('gives the first focus to Check group, not to queueing', async () => {
+  it('gives the first focus to queueing, the primary answer, and its other answers are quieter', async () => {
     const group = setup()
     const { running } = await asked(group)
+    await vi.waitFor(() => expect(document.activeElement).toBe(button('valid')))
+    expect(button('valid').className).not.toContain('p-button-secondary')
+    expect(button('matrix').className).toContain('p-button-outlined')
+    expect(button('cancel').className).toContain('p-button-text')
+    button('cancel').click()
+    await running
+  })
+
+  it('gives the first focus to Check group when no file can be queued', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => {
+      const resolution = animeResolution()
+      return { ...resolution, rows: (resolution.rows ?? []).slice(10, 11) }
+    })
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.valid).toBe(0)
+    expect(button('valid').disabled).toBe(true)
     await vi.waitFor(() => expect(document.activeElement).toBe(button('matrix')))
     button('cancel').click()
     await running
@@ -570,7 +592,7 @@ describe('queueGroup with errors', () => {
     async function answered(choice: string): Promise<void> {
       opener.focus()
       const running = group.queueGroup('g1')
-      await vi.waitFor(() => expect(document.activeElement).toBe(button('matrix')))
+      await vi.waitFor(() => expect(document.activeElement).toBe(button('valid')))
       button(choice).click()
       await running
       expect(document.activeElement).toBe(opener)
@@ -604,7 +626,15 @@ describe('queueGroup with errors', () => {
   })
 })
 
-/** E11 fixed; E05's A2 takes its commentary too, and E08's A1 takes no Japanese track. */
+/** An AAC stereo track of source stream `stream`, named as the source names it. */
+function aac(stream: number) {
+  return { source_stream: stream, action: 'encode', encoder: 'aac', mixdown: 'stereo' }
+}
+
+/**
+ * E11 fixed; E05's A2 takes its commentary too, and E08's A1 takes no Japanese track. Their jobs
+ * write what their cells took, as the server's resolve does.
+ */
 function differing(): BatchResolution {
   const resolution = withRow(animeResolution(), fixedE11())
   const rows = resolution.rows ?? []
@@ -615,11 +645,46 @@ function differing(): BatchResolution {
   if (!e05 || !e08) throw new Error('no audio match')
   e05.streams = [2, 3]
   e08.streams = [2]
+  for (const [index, row] of rows.entries()) {
+    if (!row.job) continue
+    const streams = index === 4 ? [1, 2, 3] : index === 7 ? [2, 2] : [1, 2]
+    row.job.audio = streams.map(aac) as JobSettings['audio']
+  }
   return resolution
 }
 
+/** The definitions and languages that the dialog's sentences name tracks by. */
+function systemData(): void {
+  const system = useSystemStore()
+  system.definitions = {
+    audio_encoders: { aac: { label: 'AAC', codec: 'aac' } },
+    mixdowns: { stereo: { label: 'Stereo', channels: 2 } },
+  } as unknown as Definitions
+  system.languages = [
+    { tag: 'ja', iso639_2b: 'jpn', english_name: 'Japanese', native_name: '日本語' },
+    { tag: 'en', iso639_2b: 'eng', english_name: 'English', native_name: 'English' },
+  ] as unknown as Language[]
+}
+
+/** `row` with a warning that every row of the season has too. */
+function downmixed(row: Resolution): Resolution {
+  return {
+    ...row,
+    issues: [
+      ...(row.issues ?? []),
+      {
+        severity: 'warning',
+        code: 'audio.lossless_downmix',
+        path: 'audio[0].mixdown',
+        message: 'Audio track 1: lossless 5.1 (TrueHD) is downmixed to AAC Stereo at 160 kb/s.',
+      },
+    ],
+  } as Resolution
+}
+
 describe('queueGroup with files that differ from the shown file', () => {
-  it('names each file and what differs, and queues all of them on Queue all', async () => {
+  it('says what each differing output gets, and queues all of them on Queue all', async () => {
+    systemData()
     const group = setup()
     editor.resolveNow.mockImplementation(async () => differing())
     const running = group.queueGroup('g1')
@@ -629,14 +694,14 @@ describe('queueGroup with files that differ from the shown file', () => {
       {
         sourceId: sourceIdOf(5),
         label: 'E05',
-        lines: ['has an extra audio track: eng AC-3 2.0 “Commentary”'],
+        lines: ['The output also gets eng AC-3 2.0 “Commentary” as AAC Stereo.'],
       },
       {
         sourceId: sourceIdOf(8),
         label: 'E08',
         lines: [
-          'has an extra audio track: eng DTS-HD MA 5.1 “English Dub”',
-          'has no audio track jpn TrueHD 5.1 “Japanese”',
+          'The output also gets eng DTS-HD MA 5.1 “English Dub” as AAC Stereo.',
+          'The output has English “English Dub” audio only, without jpn TrueHD 5.1 “Japanese”.',
         ],
       },
     ])
@@ -648,6 +713,60 @@ describe('queueGroup with files that differ from the shown file', () => {
     button('valid').click()
     await running
     expect(queueBodies()[0]).toHaveLength(12)
+  })
+
+  it('says that an output has no audio track, and which the shown file has', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => {
+      const resolution = differing()
+      const e08 = resolution.rows?.[7]
+      if (e08?.job) e08.job.audio = []
+      return resolution
+    })
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.differing[1]?.lines).toEqual([
+      'Has an extra audio track: eng DTS-HD MA 5.1 “English Dub”.',
+      'The output has no audio track; E01 has jpn TrueHD 5.1 “Japanese”.',
+    ])
+    button('cancel').click()
+    await running
+  })
+
+  it('names the warnings that every file shares, once', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => {
+      const resolution = differing()
+      return { ...resolution, rows: (resolution.rows ?? []).map(downmixed) }
+    })
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.shared).toEqual([
+      'Audio track 1: lossless 5.1 (TrueHD) is downmixed to AAC Stereo at 160 kb/s.',
+    ])
+    expect(document.querySelector('[data-role="shared-title"]')?.textContent).toBe(
+      'On all 12 episodes:',
+    )
+    expect(document.querySelector('[data-role="shared"]')?.textContent).toContain(
+      'Warning: Audio track 1: lossless 5.1 (TrueHD) is downmixed',
+    )
+    button('cancel').click()
+    await running
+  })
+
+  it('leaves out a warning that one file lacks', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => {
+      const resolution = differing()
+      const rows = (resolution.rows ?? []).map((row, index) => (index === 3 ? row : downmixed(row)))
+      return { ...resolution, rows }
+    })
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.shared).toEqual([])
+    expect(document.querySelector('[data-role="shared"]')).toBeNull()
+    button('cancel').click()
+    await running
   })
 
   it('opens the matrix at the first file that differs', async () => {
@@ -675,6 +794,124 @@ describe('queueGroup with files that differ from the shown file', () => {
     expect(button('valid').textContent?.trim()).toBe('Queue the valid files, skip the others')
     button('cancel').click()
     await running
+  })
+
+  it('queues them without asking when the matrix showed them', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => differing())
+    expect(await group.queueGroup('g1', { reviewed: true })).toBe(true)
+    expect(group.question.value).toBeNull()
+    expect(queueBodies()[0]).toHaveLength(12)
+    expect(toasts()).toEqual([
+      { severity: 'success', summary: '12 episodes queued', detail: undefined },
+    ])
+  })
+
+  it('still asks about files with errors when the matrix showed the group', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => animeResolution())
+    const running = group.queueGroup('g1', { reviewed: true })
+    await flushPromises()
+    expect(group.question.value?.failed.map((file) => file.label)).toEqual(['E11'])
+    expect(group.question.value?.differing).toEqual([])
+    button('cancel').click()
+    expect(await running).toBe(false)
+  })
+})
+
+/** The queue with the jobs of `episodes` (from 1) of `resolution`, waiting unless `state`. */
+function waiting(
+  resolution: BatchResolution,
+  episodes: number[],
+  { change = false, state = 'waiting' }: { change?: boolean; state?: QueueJob['state'] } = {},
+): void {
+  useQueueStore().jobs = episodes.map((episode) => {
+    const job = structuredClone(resolution.rows?.[episode - 1]?.job) as JobSettings
+    if (change) job.preset_name = 'Another preset'
+    return queued(job, { state })
+  })
+}
+
+const SEASON = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+describe('queueGroup with files in the queue already', () => {
+  it('says at once that every file is in the queue, and asks nothing', async () => {
+    const group = setup()
+    const resolution = differing()
+    editor.resolveNow.mockImplementation(async () => resolution)
+    waiting(resolution, SEASON)
+    expect(await group.queueGroup('g1')).toBe(false)
+    expect(group.question.value).toBeNull()
+    expect(queueBodies()).toEqual([])
+    expect(toasts()).toEqual([
+      {
+        severity: 'warn',
+        summary: '12 episodes not queued: already in the queue',
+        detail: undefined,
+      },
+    ])
+    expect(useToastStore().items[0]?.actions).toEqual(['openQueue'])
+  })
+
+  it('needs no crop detection when the matrix shows a group the queue has', async () => {
+    const group = setup()
+    const resolution = differing()
+    waiting(resolution, SEASON)
+    Object.assign(editor, { resolution, resolving: false, editing: false })
+    try {
+      expect(await group.queueGroup('g1')).toBe(false)
+    } finally {
+      Object.assign(editor, { resolution: undefined, resolving: undefined, editing: undefined })
+    }
+    expect(editor.resolveNow).not.toHaveBeenCalled()
+    expect(toasts()[0]?.summary).toBe('12 episodes not queued: already in the queue')
+  })
+
+  it('says how many are in the queue in the question, and queues the others', async () => {
+    const group = setup()
+    const resolution = differing()
+    editor.resolveNow.mockImplementation(async () => resolution)
+    waiting(resolution, [1, 2, 3])
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.duplicates).toBe(3)
+    expect(group.question.value?.valid).toBe(9)
+    expect(document.querySelector('[data-role="duplicates"]')?.textContent?.trim()).toBe(
+      '3 episodes are in the queue already and are not queued again.',
+    )
+    button('valid').click()
+    expect(await running).toBe(true)
+    expect(outputs(queueBodies()[0])).toHaveLength(9)
+    expect(outputs(queueBodies()[0])[0]).toBe('Anime.Show.S01E04.Signal.mkv')
+    expect(toasts()).toEqual([
+      {
+        severity: 'warn',
+        summary: '9 of 12 episodes queued',
+        detail: '3 episodes not queued: already in the queue',
+      },
+    ])
+  })
+
+  it('leaves out a file whose output a job with other settings writes, and says why', async () => {
+    const group = setup()
+    const resolution = withRow(animeResolution(), fixedE11())
+    editor.resolveNow.mockImplementation(async () => resolution)
+    waiting(resolution, [2], { change: true })
+    expect(await group.queueGroup('g1')).toBe(true)
+    expect(outputs(queueBodies()[0])).toHaveLength(11)
+    expect(toasts()[0]?.summary).toBe('11 of 12 episodes queued')
+    expect(toasts()[0]?.detail).toMatch(
+      /E02.*: a job in the queue writes the same output with other settings$/,
+    )
+  })
+
+  it('ignores the jobs that have ended', async () => {
+    const group = setup()
+    const resolution = withRow(animeResolution(), fixedE11())
+    editor.resolveNow.mockImplementation(async () => resolution)
+    waiting(resolution, [1, 2], { state: 'done' })
+    await group.queueGroup('g1')
+    expect(queueBodies()[0]).toHaveLength(12)
   })
 })
 

@@ -643,7 +643,10 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] Override dots on `Field` with **Reset to group** and **Apply to whole group**
       ([decision 0066](../decisions/0066-m7-batch-season.md), "Task D").
 - [x] Queue-group flow with the error dialog; it also names the files that differ from the shown
-      file ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
+      file ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)), says
+      what their outputs get and the warnings all files share, and leaves out the files the
+      queue has already. The matrix's footer queues; the add shows the queued state, and the
+      source rows a queued mark ([0121](../decisions/0121-the-queue-review-states-outcomes.md)).
 - [x] The status bar owns queueing: in a group its primary add is the group's (*Add 12 episodes
       to queue*, `Ctrl+Enter`); each group action has one place
       ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)). The add is a split

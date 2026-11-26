@@ -221,11 +221,21 @@ first, in a popover over the button: **Apply to group…**, **Queue without them
 [0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
 
 - No errors → one job per file is queued, in episode order.
+- Files whose jobs are in the queue already are left out first; when that is every file, a
+  toast says so at once and nothing is asked
+  ([0121](../decisions/0121-the-queue-review-states-outcomes.md)).
 - Some files have errors → a dialog lists them. Options: **Queue the valid files, skip the
   others** · **Check group** · **Cancel**.
 - Some files differ from the shown file (an extra or a missing track in a cell) → the dialog
-  names each file and track. Options: **Queue all** · **Check group** · **Cancel**
-  ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
+  says what each one's output gets ("The output has Japanese audio only, without …"), names the
+  warnings every file shares, and how many files are in the queue already. Options: **Queue
+  all** (primary) · **Check group** · **Cancel**
+  ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md),
+  [0121](../decisions/0121-the-queue-review-states-outcomes.md)).
+- The matrix's footer queues the group as the status bar does, without the question about files
+  that differ. While the group is in the queue with these settings, the add reads **12 queued ·
+  Open queue**, and the queued files' rows have a queue mark
+  ([0121](../decisions/0121-the-queue-review-states-outcomes.md)).
 
 ## Save as preset
 

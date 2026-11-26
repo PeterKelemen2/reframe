@@ -58,48 +58,60 @@ function reasonOf(job: QueueJob): string {
   return job.error ?? text('shell.queued.noReason')
 }
 
+/** A file that an add did not queue: its source's file name, and why. */
+export interface NotQueuedFile {
+  name: string
+  reason: string
+}
+
 /**
- * One line per reason of the failed jobs, at most `limit` reasons, then how many more jobs
- * failed: a reason that many jobs share is one line.
+ * One line per reason, at most `limit` reasons, then how many more files were not queued: a
+ * reason that many files share is one line.
  */
-function failedLines(failed: readonly QueueJob[], noun: QueuedNoun, limit: number): string[] {
-  const byReason = new Map<string, QueueJob[]>()
-  for (const job of failed) {
-    const reason = reasonOf(job)
-    byReason.set(reason, [...(byReason.get(reason) ?? []), job])
+function failedLines(failed: readonly NotQueuedFile[], noun: QueuedNoun, limit: number): string[] {
+  const byReason = new Map<string, NotQueuedFile[]>()
+  for (const file of failed) {
+    byReason.set(file.reason, [...(byReason.get(file.reason) ?? []), file])
   }
   const groups = [...byReason]
-  const lines = groups.slice(0, limit).map(([reason, jobs]) =>
-    jobs.length === 1 && jobs[0] !== undefined
-      ? text('shell.queued.failedLine', {
-          name: fileName(jobs[0].settings.source.path),
-          reason,
-        })
-      : text(`shell.queued.notQueued.${noun}`, { n: jobs.length, reason }),
-  )
-  const more = groups.slice(limit).reduce((sum, [, jobs]) => sum + jobs.length, 0)
+  const lines = groups
+    .slice(0, limit)
+    .map(([reason, files]) =>
+      files.length === 1 && files[0] !== undefined
+        ? text('shell.queued.failedLine', { name: files[0].name, reason })
+        : text(`shell.queued.notQueued.${noun}`, { n: files.length, reason }),
+    )
+  const more = groups.slice(limit).reduce((sum, [, files]) => sum + files.length, 0)
   return more > 0 ? [...lines, text('shell.queued.moreFailed', { n: more })] : lines
 }
 
 /**
- * The summary and the lines of an add whose jobs did not all go in waiting. Jobs that all
- * failed for one reason are one summary: "12 episodes not queued: already in the queue".
+ * The summary and the lines of an add whose files did not all go in waiting: the jobs the queue
+ * added as failed, and `skipped`, the files that were not sent. Files left out for one reason
+ * are one summary: "12 episodes not queued: already in the queue".
  */
 export function notQueued(
   added: readonly QueueJob[],
   noun: QueuedNoun,
   limit: number,
+  skipped: readonly NotQueuedFile[] = [],
 ): { summary: string; lines: string[] } {
-  const failed = added.filter((job) => job.state === 'failed')
+  const failed = [
+    ...added
+      .filter((job) => job.state === 'failed')
+      .map((job) => ({ name: fileName(job.settings.source.path), reason: reasonOf(job) })),
+    ...skipped,
+  ]
+  const total = added.length + skipped.length
   const lines = failedLines(failed, noun, limit)
   const [only] = lines
-  if (failed.length === added.length && failed.length > 1 && lines.length === 1 && only) {
+  if (failed.length === total && failed.length > 1 && lines.length === 1 && only) {
     return { summary: only, lines: [] }
   }
-  const waiting = added.length - failed.length
+  const waiting = total - failed.length
   const summary =
     waiting === 0
-      ? text(`shell.queued.none.${noun}`, { n: added.length })
-      : text(`shell.queued.some.${noun}`, { n: added.length, queued: waiting })
+      ? text(`shell.queued.none.${noun}`, { n: total })
+      : text(`shell.queued.some.${noun}`, { n: total, queued: waiting })
   return { summary, lines }
 }

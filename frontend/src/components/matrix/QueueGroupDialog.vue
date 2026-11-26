@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { TriangleAlert } from '@lucide/vue'
+import { ListVideo, TriangleAlert } from '@lucide/vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { useSeverityLabel } from '@/components/base/severity'
 import { useQueueGroup } from '@/composables/useQueueGroup'
 
 /**
  * *Add group to queue* with files that have errors, or whose tracks differ from the shown file's:
- * queue the others (or all), check the group, or not.
+ * what their outputs get, then queue the others (or all), check the group, or not.
  */
 const { t } = useI18n()
+const severityLabel = useSeverityLabel()
+const warningLabel = computed(() => severityLabel('warning'))
 const { question, answer } = useQueueGroup()
 
 const title = computed(() => {
@@ -29,6 +32,25 @@ const differsText = computed(() => {
   const key = asked.episodes ? 'matrix.queue.dialog.differs' : 'matrix.queue.dialog.differsFiles'
   return t(key, { n: asked.differing.length, label: asked.shown }, asked.differing.length)
 })
+
+const sharedText = computed(() => {
+  const asked = question.value
+  if (asked === null) return ''
+  const key = asked.episodes ? 'matrix.queue.dialog.shared' : 'matrix.queue.dialog.sharedFiles'
+  return t(key, { n: asked.valid }, asked.valid)
+})
+
+const duplicatesText = computed(() => {
+  const asked = question.value
+  if (asked === null) return ''
+  const key = asked.episodes
+    ? 'matrix.queue.dialog.duplicates'
+    : 'matrix.queue.dialog.duplicatesFiles'
+  return t(key, { n: asked.duplicates }, asked.duplicates)
+})
+
+/** Queueing is the answer the dialog leads to, unless nothing can be queued. */
+const canQueue = computed(() => question.value !== null && question.value.valid > 0)
 </script>
 
 <template>
@@ -66,7 +88,22 @@ const differsText = computed(() => {
           </li>
         </ul>
       </template>
-      <p v-if="question.stale > 0" class="queue-group-dialog__stale" data-role="stale">
+      <template v-if="question.shared.length > 0">
+        <p class="queue-group-dialog__text" data-role="shared-title">{{ sharedText }}</p>
+        <ul class="queue-group-dialog__shared" data-role="shared">
+          <li v-for="message in question.shared" :key="message">
+            <TriangleAlert :size="16" aria-hidden="true" />
+            <span
+              ><span class="rf-sr-only">{{ warningLabel }}: </span>{{ message }}</span
+            >
+          </li>
+        </ul>
+      </template>
+      <p v-if="question.duplicates > 0" class="queue-group-dialog__note" data-role="duplicates">
+        <ListVideo :size="16" aria-hidden="true" />
+        <span>{{ duplicatesText }}</span>
+      </p>
+      <p v-if="question.stale > 0" class="queue-group-dialog__note" data-role="stale">
         {{ t('matrix.queue.dialog.stale', question.stale) }}
       </p>
     </template>
@@ -80,7 +117,9 @@ const differsText = computed(() => {
       />
       <Button
         :label="t('matrix.queue.dialog.matrix')"
-        autofocus
+        :autofocus="!canQueue"
+        severity="secondary"
+        outlined
         data-role="matrix"
         @click="answer('matrix')"
       />
@@ -90,9 +129,8 @@ const differsText = computed(() => {
             ? t('matrix.queue.dialog.all')
             : t('matrix.queue.dialog.valid')
         "
-        :disabled="question === null || question.valid === 0"
-        severity="secondary"
-        outlined
+        :disabled="!canQueue"
+        :autofocus="canQueue"
         data-role="valid"
         @click="answer('valid')"
       />
@@ -105,12 +143,43 @@ const differsText = computed(() => {
   margin: 0 0 var(--rf-space-3);
 }
 
-.queue-group-dialog__files + .queue-group-dialog__text {
+.queue-group-dialog__note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rf-space-2);
+  margin: var(--rf-space-4) 0 0;
+}
+
+.queue-group-dialog__note svg {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--rf-color-text-muted);
+}
+
+.queue-group-dialog__files + .queue-group-dialog__text,
+.queue-group-dialog__shared + .queue-group-dialog__text {
   margin-top: var(--rf-space-4);
 }
 
-.queue-group-dialog__stale {
-  margin: var(--rf-space-3) 0 0;
+.queue-group-dialog__shared {
+  display: grid;
+  gap: var(--rf-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--rf-font-size-sm);
+}
+
+.queue-group-dialog__shared li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rf-space-2);
+}
+
+.queue-group-dialog__shared svg {
+  flex: none;
+  margin-top: 0.0625rem;
+  color: var(--p-status-warn-color);
 }
 
 .queue-group-dialog__files {
