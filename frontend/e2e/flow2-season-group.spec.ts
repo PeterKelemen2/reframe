@@ -105,7 +105,10 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   await expect(statusBar.locator('.status-bar__add')).toHaveText('Add 12 episodes to queue')
   // Its menu has the shown episode alone; Add all open files would add the same twelve jobs.
   await statusBar.getByRole('button', { name: 'More ways to add to the queue' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Add only E01 to queue'])
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Add 12 episodes to queue Ctrl+Enter',
+    'Add only E01 to queue',
+  ])
   await page.keyboard.press('Escape')
   await expect(members.and(page.locator('[data-match="near"]'))).toHaveCount(2)
   const e05 = members.filter({ hasText: 'E05' })
@@ -168,6 +171,9 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   await expect(toast.getByRole('button', { name: 'Start now' })).toBeVisible()
   const openQueue = toast.getByRole('button', { name: 'Open queue' })
   await expect(openQueue).toBeVisible()
+  // The add says that the season is queued, and each episode's row does too.
+  await expect(statusBar.locator('.status-bar__add')).toHaveText('12 queued · Open queue')
+  await expect(members.locator('[data-state="queued"]')).toHaveCount(12)
   const jobs = (await readQueue(request)).jobs
     .filter((job) => !known.has(job.id))
     .toSorted((a, b) => a.position - b.position)
@@ -217,6 +223,8 @@ test('a season with the preset as it is: the matrix and the queue name what diff
       .filter({ has: page.locator('.matrix__label', { hasText: episode }) })
       .locator('[data-cell^="audio:"]')
       .first()
+  // The first row takes the focus, not the dialog's Maximize.
+  await expect(matrix.locator('[data-row-mark]:focus')).toContainText('E01')
   await expect(matrix.locator('thead th').nth(2)).toContainText('Audio')
   await expect(audio('E05')).toHaveAttribute('data-differs', 'true')
   await expect(audio('E05').locator('[data-sign="extra"]')).toHaveText('eng Commentary')
@@ -232,12 +240,37 @@ test('a season with the preset as it is: the matrix and the queue name what diff
   const question = page.getByRole('dialog', { name: 'Episodes differ from E01' })
   await expect(question).toBeVisible({ timeout: CROP_DETECTION })
   await expect(question).toContainText('2 episodes differ from E01')
+  // What each output gets, from the file's own job, and the warning every file shares.
   await expect(question.locator('[data-role="differing"] li')).toHaveText([
-    /^\s*E05\s+has an extra audio track: eng AC-3 2\.0 “Commentary”$/,
-    /^\s*E11\s+has no audio track eng DTS-HD MA 5\.1 “English Dub”$/,
+    /^\s*E05\s+The output also gets (eng|English) AC-3 2\.0 “Commentary” as AAC Stereo\.$/,
+    /^\s*E11\s+The output has Japanese audio only, without (eng|English) DTS-HD MA 5\.1 “English Dub”\.$/,
   ])
+  await expect(question.locator('[data-role="shared-title"]')).toHaveText('On all 12 episodes:')
+  await expect(question.locator('[data-role="shared"] li')).toHaveText([
+    /lossless 5\.1 \(TrueHD\) is downmixed to AAC Stereo/,
+  ])
+  // Queueing is the answer it leads to; Check group and Cancel are quieter.
+  await expect(question.getByRole('button', { name: 'Queue all' })).toBeFocused()
   await question.getByRole('button', { name: 'Cancel' }).click()
   await expect(question).toBeHidden()
   const added = (await readQueue(request)).jobs.filter((job) => !known.has(job.id))
   expect(added).toEqual([])
+
+  // Check group from the question: the matrix opens on E05, and its footer queues the season
+  // without asking again.
+  await page.locator('.status-bar__add').click()
+  await question.getByRole('button', { name: 'Check group' }).click({ timeout: CROP_DETECTION })
+  await expect(matrix).toBeVisible()
+  await expect(matrix.locator('[data-row-mark]:focus')).toContainText('E05')
+  const queueAll = matrix.getByRole('button', { name: 'Add 12 episodes to queue' })
+  await queueAll.click()
+  await expect(matrix).toBeHidden({ timeout: CROP_DETECTION })
+  await expect(question).toBeHidden()
+  await expect(
+    page.locator('.p-toast-message').filter({ hasText: '12 episodes queued' }),
+  ).toBeVisible()
+  await expect(page.locator('.status-bar__add')).toHaveText('12 queued · Open queue')
+  await expect(page.locator('.status-bar__add')).toBeFocused()
+  const queued = (await readQueue(request)).jobs.filter((job) => !known.has(job.id))
+  expect(queued).toHaveLength(12)
 })
