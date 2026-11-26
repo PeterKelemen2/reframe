@@ -194,13 +194,21 @@ watch(mode, async () => {
   await nextTick()
   if (focusLost()) focusFirstIn(root.value)
 })
+
+/** The detection takes the banner's place while it runs, so the tabs below do not move. */
+const detectingOver = computed(() => detection.value !== null && mode.value !== null)
 </script>
 
 <template>
-  <div ref="root" class="group-banner-root">
+  <div
+    ref="root"
+    class="group-banner-root"
+    :class="{ 'group-banner-root--detecting': detectingOver }"
+  >
     <div
       v-if="edited && groupTarget"
       class="group-banner"
+      :inert="detectingOver || undefined"
       role="region"
       :aria-label="t('group.banner.label')"
       data-state="group"
@@ -297,7 +305,12 @@ watch(mode, async () => {
         />
       </div>
     </div>
-    <div v-else-if="memberOf" class="group-banner group-banner--slim" data-state="member">
+    <div
+      v-else-if="memberOf"
+      class="group-banner group-banner--slim"
+      :inert="detectingOver || undefined"
+      data-state="member"
+    >
       <span class="group-banner__title" data-field="title">{{
         t('group.banner.inGroup', { name: memberOf.group.name })
       }}</span>
@@ -354,6 +367,7 @@ watch(mode, async () => {
 }
 
 .group-banner-root {
+  position: relative;
   container-type: inline-size;
 }
 
@@ -475,6 +489,13 @@ watch(mode, async () => {
   padding: var(--rf-space-1) var(--rf-space-4);
   border-bottom: 1px solid var(--rf-color-border);
   color: var(--rf-color-text-muted);
+}
+
+.group-banner-root--detecting > .group-banner__detection {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: var(--rf-color-surface);
 }
 
 .group-banner__error {
