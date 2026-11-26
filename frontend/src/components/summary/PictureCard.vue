@@ -63,6 +63,11 @@ const measuredHere = computed(
 const cropMode = computed(() =>
   crop.value === null ? null : t(`dimensions.crop.modes.${crop.value.mode}`),
 )
+const cropModeNote = computed(() =>
+  t(measuredHere.value ? 'summary.picture.cropModeFile' : 'summary.picture.cropMode', {
+    mode: cropMode.value,
+  }),
+)
 /** The edges in the order of the inputs, or why there are none. */
 const cropRect = computed(() => {
   const current = crop.value
@@ -90,16 +95,7 @@ const chips = computed(() => filterChips(editor.job?.filters, system.definitions
               <span v-if="cropRect" :class="{ 'rf-mono': crop?.rect }">{{ cropRect }}</span
               >{{ ' ' }}
               <span v-if="cropMode" class="summary-picture__mode">
-                {{
-                  cropRect
-                    ? t(
-                        measuredHere ? 'summary.picture.cropModeFile' : 'summary.picture.cropMode',
-                        {
-                          mode: cropMode,
-                        },
-                      )
-                    : cropMode
-                }}
+                {{ cropRect ? cropModeNote : cropMode }}
               </span>
             </span>
           </SummaryLink>
