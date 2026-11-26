@@ -58,6 +58,14 @@ const previewCollapsed = computed({
   },
 })
 
+// The lanes repeat the track lists; on Tags, and on Chapters without source chapters, the strip
+// adds nothing to the tab.
+const stripFoldedAtFirst = computed(
+  () =>
+    ui.activeTab === 'tags' ||
+    (ui.activeTab === 'chapters' && (sources.active?.source?.chapters?.length ?? 0) === 0),
+)
+
 const name = computed(() => (sources.active ? fileName(sources.active.path) : null))
 /** The parsed episode (`Anime Show · S01E01 · Pilot`) once a draft or the group's row has it. */
 const identity = computed(() => {
@@ -110,13 +118,18 @@ watch(
         :class="{ 'workspace__columns--preview-collapsed': previewCollapsed }"
       >
         <SourcesPanel />
+        <GroupBanner class="workspace__banner" />
         <section class="workspace__editor" :aria-label="t('shell.workspace.tabs')">
-          <GroupBanner />
           <EditorTabs v-if="sources.active !== null">
             <template #above-panels>
               <FileOnlyNote />
               <!-- One strip on screen: here while the preview column is collapsed. -->
-              <ProgrammeStrip v-if="previewCollapsed" class="workspace__strip" docked />
+              <ProgrammeStrip
+                v-if="previewCollapsed"
+                class="workspace__strip"
+                docked
+                :folded-at-first="stripFoldedAtFirst"
+              />
             </template>
           </EditorTabs>
           <div v-else class="workspace__empty" data-state="empty">
@@ -198,6 +211,7 @@ watch(
   flex: 1;
   /* The preview column holds the clip's length buttons and Encode preview on one row. */
   grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr) minmax(16rem, 26rem);
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -222,7 +236,15 @@ watch(
 }
 
 .workspace__columns > :deep(.sources-panel) {
+  grid-row: 1 / -1;
   border-right: 1px solid var(--rf-color-border);
+}
+
+/* The group's band spans the editor and the preview, which both show its file: one row wide
+   enough for all of it, whether the preview is open or not. */
+.workspace__columns > .workspace__banner {
+  grid-column: 2 / -1;
+  overflow: visible;
 }
 
 .workspace__editor {
@@ -283,14 +305,20 @@ kbd {
   .workspace__columns,
   .workspace__columns--preview-collapsed {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     grid-auto-rows: max-content;
     overflow: auto;
   }
 
   .workspace__columns > :deep(.sources-panel) {
+    grid-row: auto;
     max-block-size: 40dvh;
     border-right: none;
     border-bottom: 1px solid var(--rf-color-border);
+  }
+
+  .workspace__columns > .workspace__banner {
+    grid-column: auto;
   }
 
   /* The tab panels are a size container and take no height from their content: in one column

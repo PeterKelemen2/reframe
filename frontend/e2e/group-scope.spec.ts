@@ -108,7 +108,8 @@ test('an episode open alone keeps its edits through Edit group and Queue without
   page,
 }) => {
   await openSeason(page)
-  await page.locator('.group-banner [data-action="close-group"]').click()
+  await page.locator('.group-banner [data-action="group-more"]').click()
+  await page.getByRole('menuitem', { name: 'Close group' }).click()
   const slim = page.locator('.group-banner[data-state="member"]')
   await expect(slim).toContainText(`Editing this file alone, not group “${GROUP}”`)
 
@@ -155,3 +156,42 @@ test('an episode open alone keeps its edits through Edit group and Queue without
   await page.locator('.workspace__header [data-action="redo"]').click()
   await expect(banner).toBeVisible()
 })
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 1440, height: 900 },
+]) {
+  test(`at ${size.width}×${size.height} the group's banner is one row, the tabs stay put and the first track is in sight`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size)
+    await openSeason(page)
+    const banner = page.locator('.group-banner[data-state="group"]')
+    await expect(banner).toBeVisible()
+    const tabs = page.getByRole('tablist')
+    const tops = new Set<number>()
+    /* oxlint-disable eslint/no-await-in-loop -- one tab after the other */
+    for (const name of ['Summary', 'Video', 'Audio', 'Subtitles', 'Chapters', 'Tags']) {
+      const tab = page.getByRole('tab', { name, exact: true })
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      tops.add(Math.round((await tabs.boundingBox())!.y))
+      expect((await banner.boundingBox())!.height, `the banner on ${name}`).toBeLessThanOrEqual(49)
+    }
+    /* oxlint-enable eslint/no-await-in-loop */
+    expect([...tops], 'the tab row on every tab').toHaveLength(1)
+
+    // Tags shows nothing of the strip's: it starts folded there; Audio keeps it open.
+    const fold = page.locator('[data-action="fold-strip"]')
+    await expect(fold).toHaveAttribute('aria-expanded', 'false')
+    await page.getByRole('tab', { name: 'Audio', exact: true }).click()
+    await expect(fold).toHaveAttribute('aria-expanded', 'true')
+    const encoder = page
+      .locator('[data-list="audio"] .track-row')
+      .first()
+      .getByRole('combobox', { name: 'Encoder', exact: true })
+    await expect(encoder).toBeInViewport()
+    // The reload's reason is in the More menu, not a line above the tracks.
+    await expect(page.getByText(/^Not available in a group/)).toBeHidden()
+  })
+}

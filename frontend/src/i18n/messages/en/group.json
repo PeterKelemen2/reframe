@@ -36,12 +36,15 @@
     "queue": "Add group to queue",
     "close": "Close group",
     "saveAsPreset": "Save as preset",
-    "applyToGroup": "Apply to group…"
+    "applyToGroup": "Apply to group…",
+    "more": "More",
+    "moreLabel": "More group actions"
   },
   "banner": {
     "label": "Batch group",
     "editing": "Editing group “{name}” ({count} file) — showing {label} | Editing group “{name}” ({count} files) — showing {label}",
-    "shown": "Shown file",
+    "files": "{count} file | {count} files",
+    "shown": "showing",
     "scope": "Apply edits to",
     "scopeGroup": "Group",
     "scopeFile": "This file only ({label})",

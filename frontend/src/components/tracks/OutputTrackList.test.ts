@@ -68,10 +68,23 @@ describe('the output track list in a group', () => {
 
   it('says why Reload from preset rules and Add external subtitle are off, in text the controls point to', async () => {
     await mountInGroup('group')
-    expect(description(await moreItem('reload'))).toContain(
-      'Reload from preset rules is not available in a group',
-    )
+    const reload = await moreItem('reload')
+    // The reason is in the item, under its label, not a line of the list; the item is named by
+    // its text, so the name holds both.
+    expect(reload.getAttribute('aria-label')).toBeNull()
+    expect(reload.textContent).toContain('Reload from preset rules')
+    expect(reload.textContent).toContain('Not available in a group')
+    const defaults = document.querySelector('[role="menuitem"][data-action="defaults"]')
+    expect(defaults?.getAttribute('aria-label')).toBe('Defaults…')
+    expect(document.querySelector('.output-tracks [data-role="group"]')).toBeNull()
     expect(description(button('add-external'))).toContain('belongs to one file')
+  })
+
+  it('puts Select all in the header row, beside the list actions', async () => {
+    await mountEditor(OutputTrackList, { props: { list: 'audio' } })
+    const header = document.querySelector('.output-tracks .rf-section__header')!
+    expect(header.querySelector('[data-role="selection"] [data-select="all"]')).not.toBeNull()
+    expect(header.querySelector('[data-role="selection"] label')?.textContent).toBe('Select all')
   })
 
   it('in scope group moves and removes tracks', async () => {

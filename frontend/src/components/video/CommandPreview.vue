@@ -147,8 +147,10 @@ async function copyCommand(): Promise<void> {
   max-height: 40cqh;
 }
 
+/* A few lines of the command, scrolled in place: the options above keep most of the tab. */
 .command-preview__body {
   min-height: 0;
+  max-height: 7.5rem;
   overflow: auto;
   border-top: 1px solid var(--rf-color-border);
   padding: var(--rf-space-3);

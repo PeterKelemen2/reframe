@@ -49,6 +49,9 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
   24 px lanes, at most four in sight, the frames on the ruler, the legend in its header row)
   and foldable to its header row
   ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md), [decision 0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)).
+  It starts folded on Tags, and on Chapters when the source has no chapters; the user's fold
+  choice wins once made
+  ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - **Status bar**: output path, validation summary (click to see the list), queue actions. While
   the shown file belongs to a batch group, the primary action queues the group (*Add 12 episodes
   to queue*) ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)). It is a split
@@ -277,7 +280,8 @@ Same as HandBrake, plus:
 - **Advanced…** opens the [advanced options](#advanced-encoder-options).
 - **Command preview** drawer: the full FFmpeg command for this job. It updates live, has
   syntax highlighting, and has a copy button. It is open at first; the browser keeps it open or
-  closed as the user left it.
+  closed as the user left it. Open, it shows a few lines and scrolls the rest, so the options
+  keep the tab ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 
 ### Missing encoder behaviour (fixes the HandBrake freeze)
 

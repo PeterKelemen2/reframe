@@ -139,13 +139,41 @@ async function click(selector: string): Promise<void> {
   await flushPromises()
 }
 
+/** Opens the banner's More menu and picks its item of `action`. */
+async function more(action: string): Promise<void> {
+  await click('[data-action="group-more"]')
+  await click(`[role="menuitem"][data-action="${action}"] .p-menu-item-content`)
+}
+
 describe('the group banner', () => {
-  it('names the edited group, its size and the shown file', async () => {
+  it('names the edited group, its size and the shown file: short on screen, whole to a screen reader', async () => {
     await mountBanner('group')
-    expect(text($('[data-state="group"] [data-field="title"]'))).toBe(
-      'Editing group “Show S01” (3 files) — showing E01',
-    )
+    const title = $('[data-state="group"] [data-field="title"]')
+    expect(text(title)).toBe('Editing group “Show S01” (3 files) — showing E01')
+    expect(title?.classList.contains('rf-sr-only')).toBe(true)
+    expect(text($('.group-banner__name'))).toBe('Show S01')
+    expect($('.group-banner__name')?.getAttribute('aria-hidden')).toBe('true')
+    expect(text($('.group-banner__count'))).toBe('3 files')
+    const shown = $('[data-field="shown"] [aria-labelledby]')
+    const label = document.getElementById(shown?.getAttribute('aria-labelledby') ?? '')
+    expect(text(label)).toBe('showing')
     expect($('[data-state="member"]')).toBeNull()
+  })
+
+  it('keeps Check group in the row, and Save as preset and Close group in More', async () => {
+    await mountBanner('group')
+    expect($('.group-banner__actions [data-action="check-group"]')).not.toBeNull()
+    expect($('[data-action="save-as-preset"]')).toBeNull()
+    expect($('[data-action="close-group"]')).toBeNull()
+    const button = $('[data-action="group-more"]')
+    expect(button?.getAttribute('aria-label')).toBe('More group actions')
+    expect(button?.getAttribute('aria-expanded')).toBe('false')
+    await click('[data-action="group-more"]')
+    expect(button?.getAttribute('aria-expanded')).toBe('true')
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) =>
+      item.getAttribute('data-action'),
+    )
+    expect(items).toEqual(['save-as-preset', 'close-group'])
   })
 
   it('shows another file of the group from the switcher, labelled as in the panel', async () => {
@@ -271,7 +299,7 @@ describe('the group banner', () => {
   it('closes the group through the editor, which asks where unplaced edits go', async () => {
     const { editor } = await mountBanner('group')
     const close = vi.spyOn(editor, 'closeGroup').mockResolvedValue()
-    await click('[data-action="close-group"]')
+    await more('close-group')
     expect(close).toHaveBeenCalledOnce()
   })
 
@@ -316,7 +344,7 @@ describe('the group banner', () => {
 })
 
 async function save(name: string): Promise<void> {
-  await click('[data-action="save-as-preset"]')
+  await more('save-as-preset')
   const input = $('.preset-name-dialog__name') as HTMLInputElement
   input.value = name
   input.dispatchEvent(new Event('input'))

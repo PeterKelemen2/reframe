@@ -530,7 +530,9 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       ([decision 0112](../decisions/0112-editor-room-at-1440-px.md)); the programme strip
       docked above those tabs is compact and folds
       ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)); its lanes are 24 px
-      targets ([decision 0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)).
+      targets ([decision 0125](../decisions/0125-one-frame-picker-and-a-readable-strip.md)); it
+      starts folded on Tags, and on Chapters without source chapters
+      ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - [x] A tab of a later milestone is not shown until it is built, and its `Ctrl+N` does nothing
       ([decision 0063](../decisions/0063-m4-frontend-mvp.md)).
 
@@ -595,7 +597,8 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] `AdvancedOptions` is generated from the option schema: categories, search, "show only
       changed", reset, placeholders for defaults, help popovers, "copy HDR metadata"
       (M9, [decision 0068](../decisions/0068-m9-advanced-options.md)).
-- [x] `CommandPreview` drawer (`jobs/plan`), a light syntax highlighter, copy button.
+- [x] `CommandPreview` drawer (`jobs/plan`), a light syntax highlighter, copy button. Open, it
+      shows a few lines and scrolls the rest ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 
 ### F-10 Audio and subtitles tabs
 - [x] `TrackTable` (source, read-only) with expandable details, role badges, and a "Measure"
@@ -611,7 +614,9 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       (`hun · hu`). With `LanguageListEditor` for ordered language lists (M6,
       [decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task A").
 - [x] Bulk edit for selected tracks. External subtitle import (file picker through `Platform`)
-      (M6, [decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task C").
+      (M6, [decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task C"). *Select all*
+      is in the Output tracks header row, and a subtitle track's action is on its source's line
+      ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - [x] **Defaults dialog** (audio and subtitles), opened from the tab and from the preset editor:
       selection settings, a codec-rule table (drag to reorder, the catch-all row is locked,
       expandable rows for optional settings), passthru check boxes, fallback encoder, and the
@@ -636,8 +641,8 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 
 ### F-13 Batch UI
 - [x] Group rows in the sources panel. **Edit group** mode with banner and representative-file
-      switcher. The banner has two rows at 1440 px
-      ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
+      switcher. The banner is one row across the editor and the preview; *Save as preset* and
+      *Close group* are in its **More** menu ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - [x] `ApplyToGroupDialog` (section checkboxes). Copy/paste sections from the context menu.
 - [x] `ResolutionMatrix`: virtualised table with ✓/≈/✗ cells, a candidate picker per cell, a
       "problems only" filter, and an editable naming column. A cell that differs from the shown
