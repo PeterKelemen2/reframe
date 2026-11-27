@@ -265,6 +265,8 @@ describe('the group banner', () => {
     expect(text($('[data-state="detecting-crop"] [role="status"]'))).toBe(
       'Detecting the crop: file 2 of 8',
     )
+    // It takes the banner's place: the banner's controls are out of reach until it ends.
+    expect($('[data-state="group"]')?.hasAttribute('inert')).toBe(true)
     const cancel = $('[data-action="cancel-detection"]') as HTMLButtonElement
     expect(cancel.getAttribute('aria-label')).toBe('Cancel the crop detection: nothing is queued')
     cancel.focus()
@@ -274,6 +276,7 @@ describe('the group banner', () => {
     queue.detection.value = null
     await flushPromises()
     expect($('[data-state="detecting-crop"]')).toBeNull()
+    expect($('[data-state="group"]')?.hasAttribute('inert')).toBe(false)
     expect(document.activeElement).toBe(add)
   })
 

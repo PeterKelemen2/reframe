@@ -233,7 +233,9 @@ first, in a popover over the button: **Apply to group…**, **Queue without them
   others** · **Check group** · **Cancel**.
 - Some files differ from the shown file (an extra or a missing track in a cell) → the dialog
   says what each one's output gets ("The output has Japanese audio only, without …"), names the
-  warnings every file shares, and how many files are in the queue already. Options: **Queue
+  warnings that the matrix shows above its rows ("Not in E11." where a file lacks one,
+  [0125](../decisions/0125-the-queue-review-lists-the-matrix-s-shared-warnings.md)), and how
+  many files are in the queue already. Options: **Queue
   all** (primary) · **Check group** · **Cancel**
   ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md),
   [0121](../decisions/0121-the-queue-review-states-outcomes.md)).

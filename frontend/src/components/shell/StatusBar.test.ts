@@ -434,6 +434,8 @@ describe('the status bar', () => {
     actions.queued.value = 12
     await flushPromises()
     expect(add().text()).toBe('12 queued · Open queue')
+    // The other label, unseen and unread, keeps the button's width.
+    expect(add().find('[data-other]').attributes('data-other')).toBe('Add 12 episodes to queue')
     expect(add().attributes('data-state')).toBe('queued')
     expect(add().classes()).toContain('p-button-outlined')
     expect(add().attributes('disabled')).toBeUndefined()
@@ -455,6 +457,7 @@ describe('the status bar', () => {
     actions.queued.value = null
     await flushPromises()
     expect(add().text()).toBe('Add 12 episodes to queue')
+    expect(add().find('[data-other]').attributes('data-other')).toBe('12 queued · Open queue')
     expect(add().classes()).not.toContain('p-button-outlined')
     expect(document.activeElement).toBe(add().element)
     await add().trigger('click')

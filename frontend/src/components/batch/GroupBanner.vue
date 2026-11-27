@@ -194,13 +194,21 @@ watch(mode, async () => {
   await nextTick()
   if (focusLost()) focusFirstIn(root.value)
 })
+
+/** The detection takes the banner's place while it runs, so the tabs below do not move. */
+const detectingOver = computed(() => detection.value !== null && mode.value !== null)
 </script>
 
 <template>
-  <div ref="root" class="group-banner-root">
+  <div
+    ref="root"
+    class="group-banner-root"
+    :class="{ 'group-banner-root--detecting': detectingOver }"
+  >
     <div
       v-if="edited && groupTarget"
       class="group-banner"
+      :inert="detectingOver || undefined"
       role="region"
       :aria-label="t('group.banner.label')"
       data-state="group"
@@ -297,14 +305,19 @@ watch(mode, async () => {
         />
       </div>
     </div>
-    <div v-else-if="memberOf" class="group-banner group-banner--slim" data-state="member">
+    <div
+      v-else-if="memberOf"
+      class="group-banner group-banner--slim"
+      :inert="detectingOver || undefined"
+      data-state="member"
+    >
       <span class="group-banner__title" data-field="title">{{
         t('group.banner.inGroup', { name: memberOf.group.name })
       }}</span>
       <div class="group-banner__actions">
         <Button
           size="small"
-          severity="secondary"
+          outlined
           :label="t('group.actions.applyToGroup')"
           data-action="apply-to-group"
           @click="applyOpen = true"
@@ -354,6 +367,7 @@ watch(mode, async () => {
 }
 
 .group-banner-root {
+  position: relative;
   container-type: inline-size;
 }
 
@@ -426,10 +440,12 @@ watch(mode, async () => {
   flex: none;
 }
 
-/* Edits go to the shown file only: a mode, so a neutral tint with a full ink border. */
+/* Edits go to the shown file only: a mode, so a neutral tint with a full ink border. An outline,
+   not a shadow: it stays in forced colours, where the tints go. */
 .group-banner[data-scope='file'] {
+  outline: 2px solid var(--p-status-busy-border-color);
+  outline-offset: -2px;
   background: var(--p-status-busy-background);
-  box-shadow: inset 0 0 0 2px var(--p-status-busy-border-color);
 }
 
 .group-banner--slim {
@@ -475,6 +491,13 @@ watch(mode, async () => {
   padding: var(--rf-space-1) var(--rf-space-4);
   border-bottom: 1px solid var(--rf-color-border);
   color: var(--rf-color-text-muted);
+}
+
+.group-banner-root--detecting > .group-banner__detection {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: var(--rf-color-surface);
 }
 
 .group-banner__error {

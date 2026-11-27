@@ -109,8 +109,8 @@ async function apply(fix: Fix): Promise<void> {
 <style scoped>
 .group-issues {
   display: grid;
-  gap: var(--rf-space-2);
-  margin-bottom: var(--rf-space-3);
+  gap: var(--rf-space-1);
+  margin-bottom: var(--rf-space-2);
 }
 
 .group-issues p {
@@ -123,7 +123,7 @@ async function apply(fix: Fix): Promise<void> {
 
 .group-issues__list {
   display: grid;
-  gap: var(--rf-space-2);
+  gap: var(--rf-space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -134,7 +134,8 @@ async function apply(fix: Fix): Promise<void> {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--rf-space-1) var(--rf-space-3);
-  padding: var(--rf-space-2) var(--rf-space-3);
+  /* The rows under it are what the dialog is for: a line a little taller than its buttons. */
+  padding: var(--rf-space-1) var(--rf-space-3);
   border: 1px solid var(--rf-issue-border);
   border-radius: var(--rf-radius-md);
   background: var(--rf-issue-background);

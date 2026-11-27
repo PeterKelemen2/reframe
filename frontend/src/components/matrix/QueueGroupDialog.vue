@@ -6,13 +6,14 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useSeverityLabel } from '@/components/base/severity'
+import { formatList } from '@/components/shell/format'
 import { useQueueGroup } from '@/composables/useQueueGroup'
 
 /**
  * *Add group to queue* with files that have errors, or whose tracks differ from the shown file's:
  * what their outputs get, then queue the others (or all), check the group, or not.
  */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const severityLabel = useSeverityLabel()
 const warningLabel = computed(() => severityLabel('warning'))
 const { question, answer } = useQueueGroup()
@@ -36,9 +37,16 @@ const differsText = computed(() => {
 const sharedText = computed(() => {
   const asked = question.value
   if (asked === null) return ''
-  const key = asked.episodes ? 'matrix.queue.dialog.shared' : 'matrix.queue.dialog.sharedFiles'
+  const most = asked.shared.some((line) => line.without.length > 0)
+  const key = `matrix.queue.dialog.${most ? 'sharedMost' : 'shared'}${asked.episodes ? '' : 'Files'}`
   return t(key, { n: asked.valid }, asked.valid)
 })
+
+function withoutText(labels: string[]): string {
+  return labels.length === 0
+    ? ''
+    : t('matrix.shared.without', { files: formatList(labels, locale.value) })
+}
 
 const duplicatesText = computed(() => {
   const asked = question.value
@@ -91,10 +99,16 @@ const canQueue = computed(() => question.value !== null && question.value.valid 
       <template v-if="question.shared.length > 0">
         <p class="queue-group-dialog__text" data-role="shared-title">{{ sharedText }}</p>
         <ul class="queue-group-dialog__shared" data-role="shared">
-          <li v-for="message in question.shared" :key="message">
+          <li v-for="line in question.shared" :key="line.message">
             <TriangleAlert :size="16" aria-hidden="true" />
             <span
-              ><span class="rf-sr-only">{{ warningLabel }}: </span>{{ message }}</span
+              ><span class="rf-sr-only">{{ warningLabel }}: </span>{{ line.message
+              }}<template v-if="line.without.length > 0"
+                >{{ ' '
+                }}<span class="queue-group-dialog__without" data-role="without">{{
+                  withoutText(line.without)
+                }}</span></template
+              ></span
             >
           </li>
         </ul>
@@ -180,6 +194,10 @@ const canQueue = computed(() => question.value !== null && question.value.valid 
   flex: none;
   margin-top: 0.0625rem;
   color: var(--p-status-warn-color);
+}
+
+.queue-group-dialog__without {
+  color: var(--rf-color-text-muted);
 }
 
 .queue-group-dialog__files {

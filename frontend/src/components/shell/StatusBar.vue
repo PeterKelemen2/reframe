@@ -74,6 +74,13 @@ async function run(which: 'only' | 'all', action: () => Promise<void>): Promise<
  */
 const isQueued = computed(() => queued.value !== null && !busy.value)
 
+/** The add's other label: the button keeps the width of the longer one, so it does not jump. */
+const otherLabel = computed(() => {
+  if (isQueued.value) return addLabel.value
+  const count = activeGroup.value?.count ?? 1
+  return t('shell.queue.queuedState', { n: count }, count)
+})
+
 function primary(): void {
   if (isQueued.value) void router.push({ name: 'queue' })
   else void actions.addCurrent()
@@ -349,16 +356,24 @@ const queueSummary = computed(() => {
           :data-state="isQueued ? 'queued' : undefined"
           @click="primary"
         >
-          <template #icon>
-            <LoaderCircle
-              v-if="busy && adding === null"
-              class="status-bar__spin"
-              :size="16"
+          <span class="status-bar__add-faces">
+            <span class="status-bar__add-face">
+              <LoaderCircle
+                v-if="busy && adding === null"
+                class="status-bar__spin"
+                :size="16"
+                aria-hidden="true"
+              />
+              <Check v-else-if="isQueued" :size="16" aria-hidden="true" />
+              <Plus v-else :size="16" aria-hidden="true" />
+              <span class="p-button-label">{{ isQueued ? queuedLabel : addLabel }}</span>
+            </span>
+            <span
+              class="status-bar__add-face status-bar__add-face--other"
+              :data-other="otherLabel"
               aria-hidden="true"
             />
-            <Check v-else-if="isQueued" :size="16" aria-hidden="true" />
-            <Plus v-else :size="16" aria-hidden="true" />
-          </template>
+          </span>
         </FocusSafeButton>
         <FocusSafeButton
           v-if="moreItems.length > 0"
@@ -543,6 +558,34 @@ const queueSummary = computed(() => {
 /* The primary add and the menu of its other ways read as one button. */
 .status-bar__split {
   display: inline-flex;
+}
+
+/* An unseen, unread copy of the other face (icon and label) sizes the button; the shown face is
+   centred in it. */
+.status-bar__add-faces {
+  display: inline-grid;
+  justify-items: center;
+  font-weight: var(--p-button-label-font-weight);
+}
+
+.status-bar__add-face {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--p-button-gap);
+}
+
+.status-bar__add-face--other {
+  visibility: hidden;
+}
+
+.status-bar__add-face--other::before {
+  content: '';
+  width: 1rem;
+}
+
+.status-bar__add-face--other::after {
+  content: attr(data-other) / '';
 }
 
 .status-bar__split--more .status-bar__add {
