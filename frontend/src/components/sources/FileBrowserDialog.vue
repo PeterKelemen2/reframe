@@ -698,7 +698,9 @@ const summary = computed(() => {
   color: var(--rf-color-text);
 }
 
-.file-browser__entry[aria-disabled='true'] {
+.file-browser__entry[aria-disabled='true'],
+.file-browser__entry[aria-disabled='true']:hover {
+  background: none;
   color: var(--rf-color-text-muted);
   cursor: default;
 }
