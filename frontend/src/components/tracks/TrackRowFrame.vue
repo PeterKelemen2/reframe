@@ -110,7 +110,8 @@ const unplaced = computed<ValidationIssue[]>(() =>
           text
           rounded
           size="small"
-          severity="danger"
+          severity="secondary"
+          class="track-row__remove"
           data-action="remove"
           :disabled="fixedList"
           :aria-describedby="describedBy"
@@ -127,6 +128,12 @@ const unplaced = computed<ValidationIssue[]>(() =>
 </template>
 
 <style scoped>
+/* Ink at rest, like the move buttons beside it: red on every row would read as trouble. It turns
+   red only when the pointer or the focus is on it. A removal can be undone. */
+.track-row__remove:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--p-status-error-color);
+}
+
 /* Size containment: the row wraps its fields to the tab's width instead of widening the table. */
 .track-row {
   contain: inline-size;

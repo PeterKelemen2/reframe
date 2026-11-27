@@ -46,17 +46,17 @@ colors:
   error: "#b91c1c"
   error-tint: "#fef2f2"
   error-stroke: "#dc2626"
-  warn: "#92400e"
-  warn-tint: "#fffbeb"
-  warn-stroke: "#b45309"
+  warn: "#7a5800"
+  warn-tint: "#fefce8"
+  warn-stroke: "#8f6b00"
   ok: "#15803d"
   ok-tint: "#f0fdf4"
   error-dark: "#fca5a5"
   error-tint-dark: "#450a0a"
   error-stroke-dark: "#f87171"
-  warn-dark: "#fcd34d"
-  warn-tint-dark: "#451a03"
-  warn-stroke-dark: "#fbbf24"
+  warn-dark: "#fde047"
+  warn-tint-dark: "#2e2a14"
+  warn-stroke-dark: "#facc15"
   ok-dark: "#4ade80"
   ok-tint-dark: "#052e16"
   ok-stroke-dark: "#22c55e"
@@ -237,7 +237,7 @@ A commentary or secondary track draws its language colour at 45% opacity (`--rf-
 **Slot assignment** (`languageColor.ts`). Variants share one key (`en`, `eng` and `en-GB` are one language; the key is the ISO 639-3 code). The user's preferred languages take slots 1, 2, 3… in order: preferred audio first, then preferred subtitles, then favourites, duplicates dropped, at most eight. Any other language takes a slot from an FNV-1a hash of its key, among the slots the preferred ones left free (all eight when none are free). A language keeps its colour across sessions and screens.
 
 ### Tertiary: status tones
-Status tones are the only red, amber and green in the app. Text colour / tint / stroke, light then dark:
+Status tones are the only red, ochre and green in the app. Text colour / tint / stroke, light then dark:
 
 - **Error** (`error`, `error-tint`, `error-stroke` / `error-dark`, `error-tint-dark`, `error-stroke-dark`): an issue that stops the job; field outline and issue row.
 - **Warning** (`warn`, `warn-tint`, `warn-stroke` / `warn-dark`, `warn-tint-dark`, `warn-stroke-dark`): a warning row, field outline, the pending-changes bar in the status bar.
@@ -267,7 +267,7 @@ Text selection is the primary colour at 22% over the content; scrollbars use the
 
 **The One Pencil per Language Rule.** A language has one colour on every screen in a session, assigned by `languageSlot`; never colour a language by hand or by its position in a list.
 
-**The Red Means Trouble Rule.** No language slot may sit in the red, orange or amber family; those hues mean an error or a warning. A test checks the slot hues.
+**The Red Means Trouble Rule.** No language slot may sit in the red, orange or amber family; those hues mean an error or a warning. A test checks the slot hues. A warning is ochre (hue about 45°), not rust: beside an error's red it must not read as one, and a test keeps its hue at least 35° from the error's. A control that only might destroy, such as a track's remove button, is ink at rest and red on hover or focus.
 
 **The Ink Note Rule.** Information (`info` issues, toasts, messages) is ink on a neutral tint, never a saturated blue beside the language colours.
 

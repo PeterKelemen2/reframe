@@ -253,6 +253,13 @@ function below(pairs: Pair[], ratio: number, scheme: Scheme): string[] {
   })
 }
 
+/** The hue of a status tone's text colour, in degrees from red; `NaN` when red is not its top. */
+function statusHue(tone: string, scheme: Scheme): number {
+  const { r, g, b } = parse(resolve(`--p-status-${tone}-color`, scheme), scheme)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  return max === min || max !== r ? Number.NaN : (60 * (g - b)) / (max - min)
+}
 describe.each(['light', 'dark'] as const)('the %s colours', (scheme) => {
   it('give text at least 4.5:1', () => {
     expect(below(TEXT_PAIRS, 4.5, scheme)).toEqual([])
@@ -303,6 +310,13 @@ describe.each(['light', 'dark'] as const)('the %s colours', (scheme) => {
       return saturation > 0.45 && hue > -20 && hue < 50
     })
     expect(warm).toEqual([])
+  })
+
+  // A warning that reads as rust beside an error's red is mistaken for one.
+  it('keep a warning ochre, well apart from the red of an error', () => {
+    const warn = statusHue('warn', scheme)
+    expect(warn).toBeGreaterThanOrEqual(40)
+    expect(warn - statusHue('error', scheme)).toBeGreaterThanOrEqual(35)
   })
 
   it('give toasts a background the page does not show through', () => {

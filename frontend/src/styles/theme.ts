@@ -66,11 +66,26 @@ function neutralMessage(scheme: 'light' | 'dark') {
   }
 }
 
-/** Aura's yellow 600 is below 4.5:1 on its own tint: warnings use the 800 shade in light. */
+/**
+ * A warning is ochre (hue about 45°), well apart from an error's red (0°): Aura's amber and
+ * yellow 800 sit at 23° and 32° and read as rust next to it. The light ink is 6.5:1 on white;
+ * the dark tint is an olive ground, not Aura's brown 950.
+ */
+const WARN = {
+  light: { color: '#7a5800', background: '{yellow.50}', borderColor: '#8f6b00' },
+  dark: { color: '{yellow.300}', background: '#2e2a14', borderColor: '{yellow.400}' },
+}
+
 const WARN_NOTICE_LIGHT = {
-  background: '{yellow.50}',
+  background: WARN.light.background,
   borderColor: '{yellow.200}',
-  color: '{yellow.800}',
+  color: WARN.light.color,
+}
+
+const WARN_NOTICE_DARK = {
+  background: WARN.dark.background,
+  borderColor: '{yellow.800}',
+  color: WARN.dark.color,
 }
 
 /**
@@ -191,7 +206,7 @@ export const ReframePreset = definePreset(Aura, {
         language: LANGUAGE_LIGHT,
         status: {
           error: { color: '{red.700}', background: '{red.50}', borderColor: '{red.600}' },
-          warn: { color: '{amber.800}', background: '{amber.50}', borderColor: '{amber.700}' },
+          warn: WARN.light,
           // A note is information, not a state: ink, so that only the picture carries a hue.
           info: {
             color: '{surface.800}',
@@ -241,7 +256,7 @@ export const ReframePreset = definePreset(Aura, {
         language: LANGUAGE_DARK,
         status: {
           error: { color: '{red.300}', background: '{red.950}', borderColor: '{red.400}' },
-          warn: { color: '{amber.300}', background: '{amber.950}', borderColor: '{amber.400}' },
+          warn: WARN.dark,
           info: {
             color: '{surface.100}',
             background: '{surface.800}',
@@ -304,7 +319,7 @@ export const ReframePreset = definePreset(Aura, {
         dark: {
           info: NEUTRAL_NOTICE.dark,
           success: notice('green', 'dark'),
-          warn: notice('yellow', 'dark'),
+          warn: WARN_NOTICE_DARK,
           error: notice('red', 'dark'),
         },
       },
@@ -317,15 +332,19 @@ export const ReframePreset = definePreset(Aura, {
           success: message('green', 'light'),
           warn: {
             ...WARN_NOTICE_LIGHT,
-            outlined: { color: '{yellow.800}', borderColor: '{yellow.800}' },
-            simple: { color: '{yellow.800}' },
+            outlined: { color: WARN.light.color, borderColor: WARN.light.color },
+            simple: { color: WARN.light.color },
           },
           error: message('red', 'light'),
         },
         dark: {
           info: neutralMessage('dark'),
           success: message('green', 'dark'),
-          warn: message('yellow', 'dark'),
+          warn: {
+            ...WARN_NOTICE_DARK,
+            outlined: { color: WARN.dark.color, borderColor: WARN.dark.color },
+            simple: { color: WARN.dark.color },
+          },
           error: message('red', 'dark'),
         },
       },
