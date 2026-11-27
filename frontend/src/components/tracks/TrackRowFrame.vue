@@ -178,16 +178,7 @@ const unplaced = computed<ValidationIssue[]>(() =>
   font-weight: var(--rf-font-weight-medium);
 }
 
-.track-row--error .track-row__number {
-  background: var(--p-status-error-background);
-  color: var(--p-status-error-color);
-}
-
-.track-row--warning .track-row__number {
-  background: var(--p-status-warn-background);
-  color: var(--p-status-warn-color);
-}
-
+/* The icon beside the number marks the issue; the number keeps its neutral disc. */
 .track-row--error .track-row__mark {
   color: var(--p-status-error-color);
 }
