@@ -182,6 +182,25 @@ describe('the Summary tab', () => {
     expect(text(wrapper, '[data-field="crop"]')).toBe('T 22 · B 24 · L 0 · R 0 (Manual)')
   })
 
+  it('names the roles other than main, and says how the badges tell where a role came from', async () => {
+    const { wrapper, editor } = await mountSummary()
+    const evidence = () =>
+      wrapper
+        .findAll('[data-card="tracks"] .rf-role-badge')
+        .map((b) => b.attributes('data-evidence'))
+    expect(wrapper.get('[data-card="tracks"]').text()).not.toMatch(/\bMain\b/)
+    expect(evidence()).not.toContain('title')
+    expect(wrapper.find('[data-field="role-evidence"]').exists()).toBe(false)
+
+    // The Signs & Songs track (stream 6) has a role found in its title.
+    editor.set('/subtitles/-', { ...editor.job!.subtitles![0]!, source: 6 })
+    await flushPromises()
+    expect(evidence()).toContain('title')
+    expect(text(wrapper, '[data-field="role-evidence"]')).toBe(
+      'Grey roles come from a track’s title.',
+    )
+  })
+
   it('nests its headings under the tab, one level at a time', async () => {
     const { wrapper } = await mountSummary()
     const levels = [...wrapper.element.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((heading) =>

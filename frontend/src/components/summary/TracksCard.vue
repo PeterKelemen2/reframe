@@ -90,6 +90,28 @@ const kept = computed(() => {
   return total === 0 ? null : t('summary.tracks.kept', { kept: used.size, total })
 })
 
+/**
+ * The roles a row shows: main is what a track is unless it says otherwise, so only the others
+ * are named here (the track's tab shows every role).
+ */
+function shownRoles(roles: readonly TrackRoleInfo[]): TrackRoleInfo[] {
+  return roles.filter((role) => role.role !== 'main')
+}
+
+/** How the rows' roles were found, when not only from flags: the badges' styles say it. */
+const evidenceNote = computed(() => {
+  const evidence = new Set(
+    [...audio.value, ...subtitles.value].flatMap((chip) =>
+      shownRoles(chip.roles).map((role) => role.evidence),
+    ),
+  )
+  const parts = [
+    evidence.has('title') ? t('summary.tracks.evidence.title') : null,
+    evidence.has('heuristic') ? t('summary.tracks.evidence.heuristic') : null,
+  ].filter((part): part is string => part !== null)
+  return parts.length === 0 ? null : parts.join(' ')
+})
+
 function pale(roles: readonly TrackRoleInfo[], flags: readonly Flag[]): boolean {
   return flags.includes('commentary') || roles.some((role) => role.role === 'commentary')
 }
@@ -205,7 +227,7 @@ function flagLabel(flag: Flag): string {
                 </template>
               </span>
               <span class="summary-track__roles">
-                <RoleBadge v-for="role in chip.roles" :key="role.role" :role="role" />
+                <RoleBadge v-for="role in shownRoles(chip.roles)" :key="role.role" :role="role" />
                 <span v-for="flag in chip.flags" :key="flag" class="summary-track__flag">
                   {{ flagLabel(flag) }}
                 </span>
@@ -274,7 +296,7 @@ function flagLabel(flag: Flag): string {
               </span>
               <span class="summary-track__roles">
                 <RoleBadge
-                  v-for="role in chip.roles"
+                  v-for="role in shownRoles(chip.roles)"
                   :key="role.role"
                   :role="role"
                   kind="subtitle"
@@ -297,6 +319,9 @@ function flagLabel(flag: Flag): string {
         </ul>
       </section>
     </div>
+    <p v-if="evidenceNote" class="summary-tracks__evidence" data-field="role-evidence">
+      {{ evidenceNote }}
+    </p>
   </Card>
 </template>
 
@@ -497,9 +522,24 @@ function flagLabel(flag: Flag): string {
   color: var(--rf-color-text-muted);
 }
 
+/* A flag the output is written with reads like a role set by a flag: the same ink badge. */
 .summary-track__flag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--rf-space-2);
+  border: 1px solid var(--rf-color-border);
+  border-radius: var(--rf-radius-sm);
+  color: var(--rf-color-text);
   font-size: var(--rf-font-size-xs);
+  font-weight: var(--rf-font-weight-medium);
+  line-height: 1.25rem;
   white-space: nowrap;
+}
+
+.summary-tracks__evidence {
+  margin: var(--rf-space-3) 0 0;
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-xs);
 }
 
 /* A wide card: the columns take their content's width and the free space stays at the end, so a

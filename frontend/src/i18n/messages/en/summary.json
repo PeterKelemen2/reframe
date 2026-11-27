@@ -126,6 +126,10 @@
       "hearingImpaired": "Hearing impaired",
       "visualImpaired": "Visually impaired",
       "original": "Original language"
+    },
+    "evidence": {
+      "title": "Grey roles come from a track’s title.",
+      "heuristic": "Dashed roles are guessed from the track layout."
     }
   },
   "issues": {
