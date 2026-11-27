@@ -292,12 +292,14 @@ const hasRows = computed(() => rows.value.length > 0)
       {{ editor.loading ? t('chapters.loading') : t('chapters.noJob') }}
     </p>
     <Section v-else :title="t('chapters.title')">
-      <template #actions>
+      <!-- They work on the output's chapters: without any, the empty state says why there are
+           none, and buttons that cannot act would only be disabled with no reason. -->
+      <template v-if="hasRows" #actions>
         <FocusSafeButton
           size="small"
           severity="secondary"
           :label="t('chapters.import.label')"
-          :disabled="!hasRows || busy"
+          :disabled="busy"
           data-action="import"
           @click="importFile"
         >
@@ -307,7 +309,7 @@ const hasRows = computed(() => rows.value.length > 0)
           size="small"
           severity="secondary"
           :label="t('chapters.export.label')"
-          :disabled="!hasRows || busy"
+          :disabled="busy"
           aria-haspopup="true"
           :aria-controls="`${id}-export`"
           data-action="export"
@@ -320,7 +322,6 @@ const hasRows = computed(() => rows.value.length > 0)
           size="small"
           severity="secondary"
           :label="t('chapters.reset.label')"
-          :disabled="!hasRows"
           aria-haspopup="true"
           :aria-controls="`${id}-reset`"
           data-action="reset"

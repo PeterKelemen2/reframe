@@ -145,6 +145,10 @@ describe('the chapter table', () => {
     })
     expect(wrapper.find('[data-field="reason"]').text()).toBe('Create chapter markers is off.')
     expect(wrapper.find('tbody').exists()).toBe(false)
+    // Import, Export and Reset names work on chapters: without any they are not offered.
+    for (const action of ['import', 'export', 'reset']) {
+      expect(wrapper.find(`[data-action="${action}"]`).exists()).toBe(false)
+    }
   })
 
   it('ends a name edit on Enter and keeps the focus in the field', async () => {
