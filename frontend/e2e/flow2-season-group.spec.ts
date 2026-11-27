@@ -149,7 +149,16 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   await expect(markOf('audio:1')).toHaveAttribute('data-mark', '✗')
   await expect(markOf('subtitle:0')).toHaveAttribute('data-mark', '≈')
 
-  await row('E11').locator('.matrix__file').click()
+  // E11 is below the table's fold. The popover closes when the table scrolls, so the scroll that
+  // brings E11 into view ends before the click.
+  const e11 = row('E11').locator('.matrix__file')
+  await e11.scrollIntoViewIfNeeded()
+  await page.evaluate(() => {
+    // This file is type-checked without the DOM library.
+    const frame = Reflect.get(globalThis, 'requestAnimationFrame') as (next: () => void) => void
+    return new Promise<void>((resolve) => frame(() => frame(resolve)))
+  })
+  await e11.click()
   await page.getByRole('button', { name: 'Make the rule optional' }).click()
   await expect(markOf('audio:1')).toHaveAttribute('data-mark', '–')
   await expect.poll(shownMarks).toEqual(ok({ E05: '⚠', E11: '⚠' }))
