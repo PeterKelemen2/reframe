@@ -344,7 +344,19 @@ function pickLane(index: number): void {
   if (props.passive) return
   laneStop.value = index
   const lane = lanes.value[index]
-  if (lane !== undefined) ui.reveal(lane.path)
+  if (lane === undefined) return
+  const reveal = () => ui.reveal(lane.path)
+  // From the preview column the track's tab may fold the preview and dock the strip above the
+  // editor: a view transition carries it there instead of a jump.
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true
+  if (props.docked || reduced || typeof document.startViewTransition !== 'function') {
+    reveal()
+    return
+  }
+  document.startViewTransition(async () => {
+    reveal()
+    await nextTick()
+  })
 }
 
 const frameStop = computed(() =>
@@ -393,6 +405,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
       '--strip-gutter': gutter,
       '--strip-tail': tail,
       '--strip-scrollbar': `${scrollbar}px`,
+      viewTransitionName: props.passive ? undefined : 'programme-strip',
     }"
     data-component="programme-strip"
     :data-docked="props.docked ? 'true' : undefined"

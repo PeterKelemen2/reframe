@@ -221,6 +221,7 @@ details[open] > summary::before {
  * them, so the class goes at the end with no jump.
  */
 .is-revealed {
+  scroll-margin-block: var(--rf-space-4);
   border-radius: var(--rf-radius-md);
   animation: rf-reveal var(--rf-reveal-duration) ease-in-out both;
   outline: 2px solid transparent;
@@ -260,6 +261,29 @@ details[open] > summary::before {
     outline-color: var(--rf-color-primary);
     background: var(--p-highlight-background);
   }
+}
+
+/*
+ * A lane picked in the preview column opens a track tab, where the preview may fold and the
+ * strip docks above the editor: the strip moves there, so the eye follows it. Each image keeps
+ * its own size, pinned to the top left, while the box changes shape around it.
+ */
+::view-transition-group(programme-strip) {
+  overflow: clip;
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-old(programme-strip),
+::view-transition-new(programme-strip) {
+  block-size: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.16s;
 }
 
 /* A `<dl>` of `KeyValue` rows with the labels in one column. */

@@ -213,6 +213,27 @@ describe('Field', () => {
     expect(document.activeElement).toBe(wrapper.get('input.control').element)
   })
 
+  it('scrolls a revealed target taller than the view to its start, a shorter one to the centre', async () => {
+    const scroll = vi.fn<(options?: ScrollIntoViewOptions) => void>()
+    Element.prototype.scrollIntoView = scroll
+    const wrapper = mountField({ path: 'video.encoder' })
+    const ui = useUiStore()
+    const height = (value: number) =>
+      vi
+        .spyOn(wrapper.element, 'getBoundingClientRect')
+        .mockReturnValue({ height: value } as DOMRect)
+    height(window.innerHeight + 1)
+    ui.reveal('video.encoder')
+    await flushPromises()
+    await nextTick()
+    expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ block: 'start' }))
+    height(window.innerHeight - 1)
+    ui.reveal('video.encoder')
+    await flushPromises()
+    await nextTick()
+    expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ block: 'center' }))
+  })
+
   it('keeps the reveal class until its animation ends, or for its length without one', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
