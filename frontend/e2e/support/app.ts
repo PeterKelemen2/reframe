@@ -55,6 +55,13 @@ export async function openCommand(page: Page): Promise<Locator> {
  * Waits until a value of one of the app's Pinia stores equals `expected` (`path`: `presetId`,
  * `job.video.encoder`). For waiting on state only; the flows act through the UI.
  */
+/** Opens the Output card's *Template and name source*, which is folded until the user opens it. */
+export async function openNaming(output: Locator): Promise<void> {
+  const toggle = output.getByRole('button', { name: 'Template and name source' })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
+
 export async function waitForStore(
   page: Page,
   store: string,

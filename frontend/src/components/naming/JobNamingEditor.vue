@@ -4,6 +4,7 @@ import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
+import { useLocalStorage } from '@vueuse/core'
 import { computed, onScopeDispose, reactive, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -16,6 +17,7 @@ import { platform } from '@/platform'
 import { type PendingEdit, useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
 import { useToastStore } from '@/stores/toasts'
+import { useUiStore } from '@/stores/ui'
 
 import Disclosure from './Disclosure.vue'
 import NamingIssues from './NamingIssues.vue'
@@ -33,7 +35,14 @@ import VariableChips from './VariableChips.vue'
  * job in one patch. Until then it is a pending edit of the editor store, which an add to the
  * queue waits for. An edit on its way when the editor unmounts still goes into the job.
  */
-defineProps<{ disabled?: boolean }>()
+const props = defineProps<{
+  disabled?: boolean
+  /**
+   * The template, the name source and the parsed name behind one disclosure, folded until the
+   * user opens it: the card then reads as what the job writes.
+   */
+  fold?: boolean
+}>()
 
 /** The parts of the output settings between the name and the naming fields (the Output card's). */
 defineSlots<{ default?(): unknown }>()
@@ -71,6 +80,18 @@ function sameNaming(a: JobNaming | undefined, b: JobNaming | undefined): boolean
 const templateField = useTemplateRef<InstanceType<typeof TemplateField>>('templateField')
 const chipsOpen = ref(false)
 const parsedOpen = ref(false)
+const namingOpen = useLocalStorage('reframe.summary.namingOpen', false, { writeDefaults: false })
+
+// A field asked for (an issue's Show) must be in sight before it scrolls there.
+const ui = useUiStore()
+watch(
+  () => ui.revealed?.path,
+  (path) => {
+    if (!path?.startsWith('output.naming')) return
+    namingOpen.value = true
+    if (path.startsWith('output.naming.field_overrides')) parsedOpen.value = true
+  },
+)
 
 /** The naming being edited; it reaches the job with the preview's answer. */
 const local = shallowRef<JobNaming>(namingOf(editor.job))
@@ -515,150 +536,165 @@ function useDefaultFolder(): void {
         <slot />
       </div>
 
-      <div class="job-naming__section job-naming__fields">
-        <p v-if="groupScope" class="job-naming__per-file" data-role="per-file">
-          {{ t('naming.job.perFileInGroup') }}
-        </p>
-        <Field v-else :label="t('naming.job.mode')" path="output.naming.mode" stacked>
-          <template #default="{ labelId }">
-            <SelectButton
-              :ariaLabelledby="labelId"
-              :model-value="local.mode"
-              :options="modes"
-              option-label="label"
-              option-value="value"
-              :allow-empty="false"
-              :disabled="disabled"
-              data-option="mode"
-              @update:model-value="setMode"
-            />
-          </template>
-        </Field>
-
-        <Field
-          v-if="local.mode === 'template'"
-          :label="t('naming.job.template')"
-          path="output.naming.template"
-          :issues="templateIssues"
-          stacked
-        >
-          <template #default="{ id, invalid }">
-            <div class="job-naming__row">
-              <TemplateField
-                :id="id"
-                ref="templateField"
-                class="job-naming__grow"
-                :model-value="templateText"
-                :variables="system.namingVariables"
-                :invalid="invalid"
+      <component
+        :is="props.fold ? Disclosure : 'div'"
+        v-bind="
+          props.fold
+            ? {
+                title: t('naming.job.fold'),
+                open: namingOpen,
+                'onUpdate:open': (open: boolean) => (namingOpen = open),
+              }
+            : {}
+        "
+        class="job-naming__fold"
+        data-part="naming-fields"
+      >
+        <div class="job-naming__section job-naming__fields">
+          <p v-if="groupScope" class="job-naming__per-file" data-role="per-file">
+            {{ t('naming.job.perFileInGroup') }}
+          </p>
+          <Field v-else :label="t('naming.job.mode')" path="output.naming.mode" stacked>
+            <template #default="{ labelId }">
+              <SelectButton
+                :ariaLabelledby="labelId"
+                :model-value="local.mode"
+                :options="modes"
+                option-label="label"
+                option-value="value"
+                :allow-empty="false"
                 :disabled="disabled"
-                @update:model-value="edit({ template: $event }, 'output.naming.template')"
-                @blur="onBlur"
+                data-option="mode"
+                @update:model-value="setMode"
               />
-              <Button
-                v-if="local.template !== null && !groupScope"
-                :label="t('naming.job.resetTemplate')"
-                severity="secondary"
-                text
-                size="small"
-                :disabled="disabled"
-                data-action="reset-template"
-                @click="edit({ template: null })"
-              >
-                <template #icon>
-                  <RotateCcw :size="16" aria-hidden="true" />
-                </template>
-              </Button>
-            </div>
-            <TemplateFixes :issues="templateIssues" :disabled="disabled" @use="useTemplate" />
-          </template>
-        </Field>
-        <Field
-          v-else
-          :label="t('naming.job.manualName')"
-          :help="t('naming.job.manualHelp')"
-          path="output.naming.manual_name"
-          :issues="manualIssues"
-          stacked
-        >
-          <template #default="{ id, invalid }">
-            <div class="job-naming__row">
-              <InputText
-                :id="id"
-                class="job-naming__grow"
-                :model-value="local.manual_name ?? ''"
-                :invalid="invalid"
-                :disabled="disabled"
-                fluid
-                data-option="manual_name"
-                @update:model-value="
-                  edit({ manual_name: $event ?? '' }, 'output.naming.manual_name')
-                "
-                @blur="onBlur"
-              />
-              <Button
-                :label="t('naming.job.backToTemplate')"
-                severity="secondary"
-                text
-                size="small"
-                :disabled="disabled"
-                data-action="back-to-template"
-                @click="setMode('template')"
-              >
-                <template #icon>
-                  <RotateCcw :size="16" aria-hidden="true" />
-                </template>
-              </Button>
-            </div>
-          </template>
-        </Field>
+            </template>
+          </Field>
 
-        <Disclosure
-          v-if="local.mode === 'template'"
-          v-model:open="chipsOpen"
-          :title="t('naming.chips.title')"
-        >
-          <VariableChips
-            :variables="system.namingVariables"
-            :values="result?.variables ?? null"
-            :disabled="disabled"
-            @insert="insertVariable"
-          />
-        </Disclosure>
+          <Field
+            v-if="local.mode === 'template'"
+            :label="t('naming.job.template')"
+            path="output.naming.template"
+            :issues="templateIssues"
+            stacked
+          >
+            <template #default="{ id, invalid }">
+              <div class="job-naming__row">
+                <TemplateField
+                  :id="id"
+                  ref="templateField"
+                  class="job-naming__grow"
+                  :model-value="templateText"
+                  :variables="system.namingVariables"
+                  :invalid="invalid"
+                  :disabled="disabled"
+                  @update:model-value="edit({ template: $event }, 'output.naming.template')"
+                  @blur="onBlur"
+                />
+                <Button
+                  v-if="local.template !== null && !groupScope"
+                  :label="t('naming.job.resetTemplate')"
+                  severity="secondary"
+                  text
+                  size="small"
+                  :disabled="disabled"
+                  data-action="reset-template"
+                  @click="edit({ template: null })"
+                >
+                  <template #icon>
+                    <RotateCcw :size="16" aria-hidden="true" />
+                  </template>
+                </Button>
+              </div>
+              <TemplateFixes :issues="templateIssues" :disabled="disabled" @use="useTemplate" />
+            </template>
+          </Field>
+          <Field
+            v-else
+            :label="t('naming.job.manualName')"
+            :help="t('naming.job.manualHelp')"
+            path="output.naming.manual_name"
+            :issues="manualIssues"
+            stacked
+          >
+            <template #default="{ id, invalid }">
+              <div class="job-naming__row">
+                <InputText
+                  :id="id"
+                  class="job-naming__grow"
+                  :model-value="local.manual_name ?? ''"
+                  :invalid="invalid"
+                  :disabled="disabled"
+                  fluid
+                  data-option="manual_name"
+                  @update:model-value="
+                    edit({ manual_name: $event ?? '' }, 'output.naming.manual_name')
+                  "
+                  @blur="onBlur"
+                />
+                <Button
+                  :label="t('naming.job.backToTemplate')"
+                  severity="secondary"
+                  text
+                  size="small"
+                  :disabled="disabled"
+                  data-action="back-to-template"
+                  @click="setMode('template')"
+                >
+                  <template #icon>
+                    <RotateCcw :size="16" aria-hidden="true" />
+                  </template>
+                </Button>
+              </div>
+            </template>
+          </Field>
 
-        <Field :label="t('naming.job.nameSource')" path="output.naming.name_source" stacked>
-          <template #default="{ id, labelId }">
-            <Select
-              :label-id="id"
-              :ariaLabelledby="labelId"
-              :model-value="shownNameSource"
-              :options="nameSources"
-              option-label="label"
-              option-value="value"
+          <Disclosure
+            v-if="local.mode === 'template'"
+            v-model:open="chipsOpen"
+            :title="t('naming.chips.title')"
+          >
+            <VariableChips
+              :variables="system.namingVariables"
+              :values="result?.variables ?? null"
               :disabled="disabled"
-              data-option="name_source"
-              @update:model-value="edit({ name_source: $event === FROM_OPTIONS ? null : $event })"
+              @insert="insertVariable"
             />
-          </template>
-        </Field>
-        <p v-if="groupScope" class="job-naming__per-file" data-role="group-naming">
-          {{ t('naming.job.groupNaming') }}
-        </p>
-      </div>
+          </Disclosure>
 
-      <div v-if="result" class="job-naming__section">
-        <Disclosure v-if="result" v-model:open="parsedOpen" :title="t('naming.parsed.heading')">
-          <ParsedNamePanel
-            :result="result"
-            :editable="!groupScope"
-            :overrides="local.field_overrides ?? {}"
-            :issues="overrideIssues"
-            :disabled="disabled"
-            @update:overrides="edit({ field_overrides: $event }, 'output.naming.field_overrides')"
-            @commit="onBlur"
-          />
-        </Disclosure>
-      </div>
+          <Field :label="t('naming.job.nameSource')" path="output.naming.name_source" stacked>
+            <template #default="{ id, labelId }">
+              <Select
+                :label-id="id"
+                :ariaLabelledby="labelId"
+                :model-value="shownNameSource"
+                :options="nameSources"
+                option-label="label"
+                option-value="value"
+                :disabled="disabled"
+                data-option="name_source"
+                @update:model-value="edit({ name_source: $event === FROM_OPTIONS ? null : $event })"
+              />
+            </template>
+          </Field>
+          <p v-if="groupScope" class="job-naming__per-file" data-role="group-naming">
+            {{ t('naming.job.groupNaming') }}
+          </p>
+        </div>
+
+        <div v-if="result" class="job-naming__section">
+          <Disclosure v-if="result" v-model:open="parsedOpen" :title="t('naming.parsed.heading')">
+            <ParsedNamePanel
+              :result="result"
+              :editable="!groupScope"
+              :overrides="local.field_overrides ?? {}"
+              :issues="overrideIssues"
+              :disabled="disabled"
+              @update:overrides="edit({ field_overrides: $event }, 'output.naming.field_overrides')"
+              @commit="onBlur"
+            />
+          </Disclosure>
+        </div>
+      </component>
     </template>
   </div>
 </template>
@@ -672,6 +708,19 @@ function useDefaultFolder(): void {
 
 /* A hairline between the parts: the name and its folder, the output options, the naming. */
 .job-naming__section + .job-naming__section {
+  padding-top: var(--rf-space-4);
+  border-top: 1px solid var(--rf-color-border);
+}
+
+/* The naming: after the output options, and folded on the Output card. */
+.job-naming__fold,
+.job-naming__fold > :deep(.naming-disclosure__body) {
+  display: grid;
+  gap: var(--rf-space-4);
+  min-width: 0;
+}
+
+.job-naming__fold {
   padding-top: var(--rf-space-4);
   border-top: 1px solid var(--rf-color-border);
 }

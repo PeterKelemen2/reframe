@@ -17,9 +17,11 @@ const { t } = useI18n()
 const editor = useEditorStore()
 const validation = useValidationStore()
 
-// Only an error leads: the job cannot run as it is. Warnings and notes follow the job's facts,
-// so that the tracks stay the first thing the Summary shows.
-const blocked = computed(() => validation.issues.some((issue) => issue.severity === 'error'))
+// An error or a warning leads: the job cannot run, or writes something the owner should see
+// first. Notes alone follow the job's facts, so that they never push the tracks down.
+const leads = computed(() =>
+  validation.issues.some((issue) => issue.severity === 'error' || issue.severity === 'warning'),
+)
 </script>
 
 <template>
@@ -31,7 +33,7 @@ const blocked = computed(() => validation.issues.some((issue) => issue.severity 
     </p>
     <!-- What the job writes, in the order of the output file; the source's own facts come last. -->
     <div v-else class="summary-tab__grid">
-      <IssuesCard v-if="blocked" />
+      <IssuesCard v-if="leads" />
       <TracksCard />
       <PictureCard />
       <VideoCard />
@@ -39,7 +41,7 @@ const blocked = computed(() => validation.issues.some((issue) => issue.severity 
       <OutputCard />
       <EstimateCard />
       <SourceCard />
-      <IssuesCard v-if="!blocked" />
+      <IssuesCard v-if="!leads" />
     </div>
   </section>
 </template>

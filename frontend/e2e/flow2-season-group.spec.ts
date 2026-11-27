@@ -1,6 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
 
-import { CROP_DETECTION, changeSettings, openApp, readQueue, readSettings } from './support/app'
+import {
+  CROP_DETECTION,
+  changeSettings,
+  openApp,
+  openNaming,
+  readQueue,
+  readSettings,
+} from './support/app'
 import { expect, test } from './support/test'
 
 const FOLDER = 'Anime.Show.S01.BluRay.x264-GRP'
@@ -167,6 +174,7 @@ test('a season folder: edit the group, check the matrix, queue the group', async
 
   await page.getByRole('tab', { name: 'Summary' }).click()
   const output = page.locator('[data-card="output"]')
+  await openNaming(output)
   const template = output.getByRole('combobox', { name: 'Template', exact: true })
   await template.fill(TEMPLATE)
   await template.blur()

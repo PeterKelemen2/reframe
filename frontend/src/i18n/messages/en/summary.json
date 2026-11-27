@@ -63,7 +63,7 @@
     "editInPlaceHelp": "Reframe writes the new track languages, names and flags, and the title, into the MKV source itself, in seconds, and no new file is written. This works only when nothing but metadata changes.",
     "inPlace": "The source file itself is changed: {path}. No new file is written, so the output name and folder are not used.",
     "canEditInPlace": "Only metadata changes: with Edit in place, {name} itself is changed in seconds instead of a new file being written.",
-    "blocked": "Edit in place is not possible because:",
+    "blocked": "Why Edit in place is not possible ({n})",
     "remuxOnly": "Remux only",
     "remuxOnlyHelp": "Drafts the job again so that the video and every audio and subtitle track are copied as they are into a new file: only languages, names and flags change.",
     "remuxOnlyInPlaceHelp": "Drafts the job again so that the video and every audio and subtitle track are copied as they are. Edit in place is on: the source file itself is edited, and no new file is written."

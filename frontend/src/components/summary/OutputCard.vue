@@ -132,7 +132,7 @@ function setFlag(flag: OutputFlag, value: boolean): void {
     :title="t('summary.output.title')"
     data-card="output"
   >
-    <JobNamingEditor v-if="output">
+    <JobNamingEditor v-if="output" fold>
       <div class="summary-output__options">
         <Field :label="t('summary.output.container')" path="output.container">
           <template #default="{ labelId }">

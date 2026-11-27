@@ -72,9 +72,11 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
 
 **Reframe:** a grid of cards, in the order of what the job writes: Tracks, Picture pipeline,
 Video, Job type, Output, Estimate, then Source. Issues is the first card when an issue is an
-error, and the last otherwise: warnings and notes follow the job's facts
+error or a warning, and the last when there are only notes
 ([decisions 0112](../decisions/0112-editor-room-at-1440-px.md),
-[0113](../decisions/0113-the-spotting-list-visual-world.md)).
+[0113](../decisions/0113-the-spotting-list-visual-world.md),
+[0126](../decisions/0126-the-summary-reads-as-a-receipt.md)). The Output card's naming editor
+and the Job type card's reasons are folded until opened.
 
 | Card | Content |
 |------|---------|
@@ -771,7 +773,8 @@ Output to MKV at 1080p:
 
 ### Naming editor
 
-It is in Settings → Output, in the preset editor, and on the Summary tab's Output card:
+It is in Settings → Output, in the preset editor, and on the Summary tab's Output card (folded
+there under *Template and name source* until opened; [0126](../decisions/0126-the-summary-reads-as-a-receipt.md)):
 
 - A template field with autocomplete after `{`, and variable chips that show the value for the
   current source (click to insert).

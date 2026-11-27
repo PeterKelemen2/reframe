@@ -303,7 +303,16 @@ describe('the Summary tab', () => {
     expect(useUiStore().activeTab).toBe('filters')
   })
 
-  it('puts warnings and notes after the job, so the tracks lead', async () => {
+  it('puts notes alone after the job, so the tracks lead', async () => {
+    const { wrapper } = await mountSummary({
+      issues: [issue('crop.note', 'dimensions.crop', 'info')],
+    })
+    const cards = wrapper.findAll('[data-card]').map((card) => card.attributes('data-card'))
+    expect(cards[0]).toBe('tracks')
+    expect(cards.at(-1)).toBe('issues')
+  })
+
+  it('leads with the issues when one is a warning', async () => {
     const { wrapper } = await mountSummary({
       issues: [
         issue('crop.note', 'dimensions.crop', 'info'),
@@ -311,8 +320,8 @@ describe('the Summary tab', () => {
       ],
     })
     const cards = wrapper.findAll('[data-card]').map((card) => card.attributes('data-card'))
-    expect(cards[0]).toBe('tracks')
-    expect(cards.at(-1)).toBe('issues')
+    expect(cards[0]).toBe('issues')
+    expect(cards.filter((card) => card === 'issues')).toHaveLength(1)
   })
 
   it('leads with the issues when one is an error, grouped by severity with their fix buttons; a fix changes the job', async () => {

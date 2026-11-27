@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { CROP_DETECTION, openApp, openFile, waitForStore } from '../../support/app'
+import { CROP_DETECTION, openApp, openFile, openNaming, waitForStore } from '../../support/app'
 import { expect } from '../../support/test'
 import { editSeason, openSeason, openTab, showTab } from '../steps'
 import type { Screen } from '../types'
@@ -105,6 +105,7 @@ export const screens: Screen[] = [
       await openTab(page, 'multitrack.mkv', 'Summary')
       const output = page.locator('[data-card="output"]')
       await expect(output.getByTestId('naming-result')).toBeVisible()
+      await openNaming(output)
       const parsed = output.getByRole('button', { name: 'Parsed name' })
       if ((await parsed.getAttribute('aria-expanded')) !== 'true') await parsed.click()
       await expect(parsed).toHaveAttribute('aria-expanded', 'true')

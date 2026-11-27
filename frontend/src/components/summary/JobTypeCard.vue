@@ -9,6 +9,7 @@ import type { JobType } from '@/api/types'
 import Card from '@/components/base/Card.vue'
 import Field from '@/components/base/Field.vue'
 import IssueList from '@/components/base/IssueList.vue'
+import Disclosure from '@/components/naming/Disclosure.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { focusLost } from '@/components/shell/focus'
 import { fileName } from '@/components/shell/format'
@@ -54,6 +55,7 @@ function setEditInPlace(value: boolean): void {
   editor.set('/output/edit_in_place', value)
 }
 
+const blockersOpen = ref(false)
 const drafting = ref(false)
 const remuxHelpId = `${useId()}-remux-help`
 /** *Remux only* keeps the switch's choice; only a Matroska source can be edited in place. */
@@ -154,12 +156,18 @@ watch(
         {{ t('summary.jobType.canEditInPlace', { name: fileName(sourcePath) }) }}
       </p>
 
-      <div v-if="blockers.length > 0" class="summary-job-type__blockers" data-state="blocked">
-        <p class="summary-card__note">{{ t('summary.jobType.blocked') }}</p>
+      <!-- Why not is for the moment the owner wants it: folded, the card says what the job is. -->
+      <Disclosure
+        v-if="blockers.length > 0"
+        v-model:open="blockersOpen"
+        class="summary-job-type__blockers"
+        :title="t('summary.jobType.blocked', { n: blockers.length })"
+        data-state="blocked"
+      >
         <ul class="summary-card__notes">
           <li v-for="blocker in blockers" :key="blocker" data-field="blocker">{{ blocker }}</li>
         </ul>
-      </div>
+      </Disclosure>
 
       <div v-if="issues.length > 0" @focusin="onIssueFocus">
         <IssueList :issues="issues" />

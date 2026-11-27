@@ -2,7 +2,7 @@
 import { ChevronRight } from '@lucide/vue'
 import { useId } from 'vue'
 
-/** A titled part of a naming editor that can be folded away (chips, the parsed name). */
+/** A titled part that can be folded away: the naming chips, the parsed name, a card's reasons. */
 defineProps<{
   /** Already translated. */
   title: string

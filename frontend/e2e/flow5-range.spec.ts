@@ -1,4 +1,4 @@
-import { openApp, openCommand, openFile, readQueue } from './support/app'
+import { openApp, openCommand, openFile, openNaming, readQueue } from './support/app'
 import { expect, test } from './support/test'
 
 // chapters.mkv (5.021 s): 1 Opening 0–1 s, 2 Part One 1–2.5 s, 3 Part Two 2.5–4 s, 4 Credits.
@@ -27,6 +27,7 @@ test('a chapter range: the header, the output name and the command follow it int
   // A template with {chapters} first, so the name has to change when the range does.
   await page.getByRole('tab', { name: 'Summary' }).click()
   const output = page.locator('[data-card="output"]')
+  await openNaming(output)
   const template = output.getByRole('combobox', { name: 'Template', exact: true })
   await template.fill(TEMPLATE)
   await template.blur()
