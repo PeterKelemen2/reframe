@@ -145,4 +145,12 @@ async function logout(): Promise<void> {
 .nav-rail__button {
   color: var(--rf-color-text-muted);
 }
+
+/* Forced colours drop the item's tint: a ring in the system's selection colour marks it. */
+@media (forced-colors: active) {
+  .nav-rail__link[aria-current='page'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 </style>

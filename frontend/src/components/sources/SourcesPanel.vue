@@ -1090,4 +1090,12 @@ onBeforeUnmount(() => stopDrops?.())
 .sources-panel__empty p {
   margin: 0;
 }
+
+/* Forced colours drop the row's tint: a ring in the system's selection colour marks it. */
+@media (forced-colors: active) {
+  .sources-panel__source--active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 </style>

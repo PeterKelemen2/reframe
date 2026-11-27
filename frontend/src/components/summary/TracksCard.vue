@@ -538,4 +538,11 @@ function flagLabel(flag: Flag): string {
     justify-content: flex-start;
   }
 }
+
+@media (forced-colors: active) {
+  .summary-track__mark {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 </style>

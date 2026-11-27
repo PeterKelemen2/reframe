@@ -78,4 +78,18 @@ const tooltip = computed(() => {
   color: var(--rf-color-text-muted);
   font-style: italic;
 }
+
+/* Forced colours paint a background as the canvas, so the mark would vanish: it keeps the text
+   colour, and the name beside it says the language. */
+@media (forced-colors: active) {
+  .rf-language-chip__mark {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+
+  .rf-language-chip__mark.is-pale {
+    background: GrayText;
+    opacity: 1;
+  }
+}
 </style>
