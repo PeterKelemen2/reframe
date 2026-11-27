@@ -22,7 +22,7 @@
   --rf-line-height-tight: 1.2;
 
   /* Type roles: headings step up in size, not only in weight, from the body's 1rem. */
-  --rf-text-title: var(--rf-font-size-xl);
+  --rf-text-title: var(--rf-font-size-2xl);
   --rf-text-heading: var(--rf-font-size-lg);
   --rf-text-subheading: var(--rf-font-size-md);
   /* A group label inside a card (Audio, Subtitles): small capitals, never above a heading. */

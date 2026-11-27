@@ -63,7 +63,7 @@ colors:
 typography:
   title:
     fontFamily: "Red Hat Text Variable, system-ui, -apple-system, Segoe UI, Roboto, Noto Sans, sans-serif"
-    fontSize: "1.25rem"
+    fontSize: "1.5rem"
     fontWeight: 700
     lineHeight: 1.2
   heading:
@@ -207,7 +207,7 @@ The world refuses the category default (a grey admin panel with one indigo accen
 - Ink and paper neutrals; the primary action is ink-filled in light, paper-filled in dark, and it is the one solid block on a screen.
 - Eight coloured-pencil language slots plus a neutral `und`, one colour per language everywhere.
 - Red Hat Text for the interface, Red Hat Mono for every number, path, code and timecode.
-- Headings step up in size (20 / 18 / 16 px), all at weight 700.
+- Headings step up in size (24 / 18 / 16 px), all at weight 700.
 - Full-row selection tints, joined segment controls, hairline panels on a cool ground.
 - The programme strip: ruler, chapters, range, sampled frames and one coloured lane per track.
 
@@ -281,7 +281,7 @@ Both are bundled from Fontsource (`@fontsource-variable/red-hat-text`, `@fontsou
 **Character:** A warm, open humanist sans for words and a matching mono for what is measured or copied: sizes, bitrates, timecodes, paths, episode codes, lane labels. Mono and tabular figures (`font-variant-numeric: tabular-nums` on tables, code and `.rf-mono`) make values line up in columns.
 
 ### Hierarchy
-- **Title** (700, 1.25rem, 1.2): view titles and the lead card of a tab (the Summary's Tracks).
+- **Title** (700, 1.5rem, 1.2): view titles and the lead card of a tab (the Summary's Tracks).
 - **Heading** (700, 1.125rem, 1.2): card headings.
 - **Subheading** (700, 1rem, 1.2): a section inside a column, such as the Programme strip's title.
 - **Body** (400, 1rem, 1.45): the default text; medium (500) for field labels, tab labels, codec names and the open source row's name.
@@ -293,7 +293,7 @@ Both are bundled from Fontsource (`@fontsource-variable/red-hat-text`, `@fontsou
 Bold is 700, medium is 500, normal is 400; no other weights are in use.
 
 ### Named Rules
-**The Real Steps Rule.** Headings step up in size, not only in weight, from the 1rem body: 1rem, 1.125rem, 1.25rem, each at 700.
+**The Real Steps Rule.** Headings step up in size, not only in weight, from the 1rem body: 1rem, 1.125rem, 1.5rem, each at 700. The dense steps (subheading, heading) keep the panels compact; the title's larger step makes a view's head stand clear of its cards.
 
 **The Measured Is Mono Rule.** A number, path, timecode or code that a person reads as a value or copies is set in Red Hat Mono with tabular figures. Prose numbers ("5 of 5 source tracks kept") stay in the text face.
 
@@ -405,7 +405,7 @@ Following an issue or a lane to its field: the target's ring closes in from 8px 
 - **Do** put panels on the ground as a fill plus a 1px hairline, and give a resting surface no shadow.
 - **Do** use joined segments for short exclusive choices, the checked option ink text on the selection tint inside an ink border.
 - **Do** design every colour pair in both schemes and add it to `contrast.test.ts`.
-- **Do** step headings by size (1rem, 1.125rem, 1.25rem) at weight 700.
+- **Do** step headings by size (1rem, 1.125rem, 1.5rem) at weight 700.
 
 ### Don't:
 - **Don't** give the chrome a brand hue: no indigo or blue accent buttons, links, tabs or info notes.
