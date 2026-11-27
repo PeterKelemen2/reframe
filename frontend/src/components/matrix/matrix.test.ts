@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { AudioStream, MatrixColumn, Resolution } from '@/api/types'
+import type { AudioStream, MatrixColumn, Resolution, ValidationIssue } from '@/api/types'
 
 import {
   cellRank,
@@ -12,6 +12,7 @@ import {
   rowDifference,
   rowLabels,
   sharedIssues,
+  withoutUndetectedCrop,
   sortRows,
   trackDifference,
   trackLabel,
@@ -252,5 +253,23 @@ describe('notableFields', () => {
     expect(found.get(e02.path)).toEqual(new Set(['season']))
     expect(found.get(e03.path)).toEqual(new Set(['episode']))
     expect(found.size).toBe(3)
+  })
+})
+
+describe('withoutUndetectedCrop', () => {
+  it("drops the note that crop detection did not run, and keeps the row's other issues", () => {
+    const note = {
+      code: 'dimensions.crop_not_detected',
+      severity: 'info',
+      path: 'dimensions.crop',
+      message: 'Crop detection did not run for this job',
+    } as ValidationIssue
+    const other = { ...note, code: 'audio.bitrate', severity: 'warning' } as ValidationIssue
+    const [noted, plain] = withoutUndetectedCrop([
+      { path: '/a.mkv', status: 'warning', issues: [note, other] },
+      { path: '/b.mkv', status: 'ok', issues: [] },
+    ])
+    expect(noted!.issues).toEqual([other])
+    expect(plain!.issues).toEqual([])
   })
 })

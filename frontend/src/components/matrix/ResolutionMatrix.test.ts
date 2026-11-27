@@ -428,7 +428,9 @@ describe('issues every file has', () => {
     expect(
       [...(shared?.querySelectorAll('[data-role="without"]') ?? [])].map((line) => text(line)),
     ).toEqual(['Not in E11.'])
-    expect(text(shared?.querySelector('details summary'))).toBe('1 note')
+    // The files' crop is detected when the group is queued: no note says it did not run.
+    expect(shared?.querySelector('details summary')).toBeNull()
+    expect(document.body.textContent).not.toContain('Crop detection did not run')
     expect(rowLabels()).toEqual([
       '✓ E01',
       '✓ E02',

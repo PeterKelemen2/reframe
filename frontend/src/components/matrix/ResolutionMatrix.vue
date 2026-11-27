@@ -41,6 +41,7 @@ import {
   ROW_MARK,
   rowLabels,
   sharedIssues,
+  withoutUndetectedCrop,
   sortRows,
   trackLabel,
   trackShort,
@@ -103,12 +104,14 @@ const shownPath = computed(() => {
 
 const tracksOf = computed(() => entryTracks(sources.entries))
 
+const resolvedRows = computed(() => withoutUndetectedCrop(props.resolution.rows ?? []))
+
 /** Issues (nearly) every file has: shown once above the rows, and not in any row's mark. */
-const shared = computed(() => sharedIssues(props.resolution.rows ?? []))
-const fileCount = computed(() => (props.resolution.rows ?? []).length)
+const shared = computed(() => sharedIssues(resolvedRows.value))
+const fileCount = computed(() => resolvedRows.value.length)
 
 const allRows = computed<MatrixRow[]>(() => {
-  const rows = props.resolution.rows ?? []
+  const rows = resolvedRows.value
   const labels = rowLabels(rows, props.resolution.group?.members ?? [])
   const differences = differencesFrom(rows, columns.value, shownPath.value, tracksOf.value)
   return rows.map((row, index) => {
@@ -141,7 +144,7 @@ const sharedLines = computed(() => {
 })
 
 /** Name fields that stand out, by row path; the other rows show theirs on hover and focus. */
-const notable = computed(() => notableFields(props.resolution.rows ?? []))
+const notable = computed(() => notableFields(resolvedRows.value))
 
 const shownLabel = computed(
   () => allRows.value.find((item) => item.path === shownPath.value)?.label ?? '',

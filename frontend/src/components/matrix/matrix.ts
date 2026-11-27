@@ -77,6 +77,21 @@ export interface SharedIssue {
   without: string[]
 }
 
+const UNDETECTED_CROP = 'dimensions.crop_not_detected'
+
+/**
+ * The rows without the note that crop detection did not run: a group's files are measured when
+ * the group is queued (and the shown one at once), so the note is true only of this resolve and
+ * would contradict the Dimensions tab.
+ */
+export function withoutUndetectedCrop(rows: readonly Resolution[]): Resolution[] {
+  return rows.map((row) =>
+    row.issues?.some((issue) => issue.code === UNDETECTED_CROP)
+      ? { ...row, issues: row.issues.filter((issue) => issue.code !== UNDETECTED_CROP) }
+      : row,
+  )
+}
+
 /**
  * The issues that every resolved file has, word for word on the same field, or all but a
  * quarter of them (a file without the track has no issue of it), in the order the files have
