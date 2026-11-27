@@ -95,7 +95,7 @@ watch(active, () => {
 
 /* A size container: a tab can size itself by the panels' height. */
 .editor-tabs__panels {
-  container-type: size;
+  container: editor-panels / size;
   flex: 1;
   min-height: 0;
   padding-bottom: 0;

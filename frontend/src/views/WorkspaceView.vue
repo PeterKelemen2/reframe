@@ -230,6 +230,19 @@ watch(
   }
 }
 
+/* A grid gives the side columns their largest size before the editor's 1fr: below 1200 px that
+   left the editor no wider than the preview. Here the sources keep their smallest size and the
+   preview the least its view buttons and strip need, and the editor takes the rest. */
+@media (60rem <= width < 75rem) {
+  .workspace__columns {
+    grid-template-columns: 13rem minmax(0, 1fr) 20rem;
+  }
+
+  .workspace__columns--preview-collapsed {
+    grid-template-columns: 13rem minmax(0, 1fr) 3rem;
+  }
+}
+
 .workspace__columns > :deep(*) {
   min-height: 0;
   overflow: auto;

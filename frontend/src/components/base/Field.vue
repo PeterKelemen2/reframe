@@ -212,6 +212,18 @@ const overrideItems = computed(() => {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* In a narrow editor (the 1024 px window) a label column leaves a segmented control no room:
+   the label goes above its control instead. */
+@container editor-panels (width < 30rem) {
+  .rf-field--inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rf-field--inline .rf-field__issues {
+    grid-column: 1;
+  }
+}
+
 .rf-field__label {
   display: flex;
   align-items: center;
