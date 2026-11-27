@@ -1,6 +1,14 @@
-import type { Definitions, JobSettings, Language, MediaSource } from '@/api/types'
+import type {
+  BatchResolution,
+  Definitions,
+  JobSettings,
+  Language,
+  MediaSource,
+  TrackRoleInfo,
+} from '@/api/types'
 import { findLanguage, isUndetermined } from '@/components/base/languages'
-import { audioChips, subtitleChips } from '@/components/summary/tracks'
+import { matchOf, takenStreams, trackDifference, type TracksOf } from '@/components/matrix/matrix'
+import { audioChips, type Flag, subtitleChips } from '@/components/summary/tracks'
 
 /** Ruler steps in seconds, from a tenth of a second to six hours. */
 const STEPS = [
@@ -108,6 +116,32 @@ export interface Lane {
   forcedOnly: boolean
   /** The codec it is written in (`AAC Stereo`, `DTS-HD MA passthru`, `PGS`). */
   format: string
+  /** The name the track is written with; `null` when it has none. */
+  name: string | null
+  /** Its roles other than main, the one the lane label shows first. */
+  roles: LaneRole[]
+}
+
+/** The roles a lane names, in the order the label prefers them. */
+export const LANE_ROLES = ['forced', 'sdh', 'signs', 'description', 'commentary', 'music'] as const
+export type LaneRole = (typeof LANE_ROLES)[number]
+
+/** The output flags that name a role when the source's disposition does not. */
+const ROLE_OF_FLAG: Partial<Record<Flag, LaneRole>> = {
+  forced: 'forced',
+  hearing_impaired: 'sdh',
+  commentary: 'commentary',
+  visual_impaired: 'description',
+}
+
+/** The roles the Tracks card shows for the track (its source's and its flags'), main left out. */
+function rolesOf(roles: readonly TrackRoleInfo[], flags: readonly Flag[]): LaneRole[] {
+  const found = new Set<TrackRoleInfo['role']>(roles.map((info) => info.role))
+  for (const flag of flags) {
+    const role = ROLE_OF_FLAG[flag]
+    if (role !== undefined) found.add(role)
+  }
+  return LANE_ROLES.filter((role) => found.has(role))
 }
 
 export interface LaneContext {
@@ -144,7 +178,7 @@ export function buildLanes(
     kind: LaneKind,
     index: number,
     language: string | null,
-    traits: Pick<Lane, 'commentary' | 'burn' | 'forcedOnly' | 'format'>,
+    traits: Pick<Lane, 'commentary' | 'burn' | 'forcedOnly' | 'format' | 'name' | 'roles'>,
   ): Lane => ({
     path,
     kind,
@@ -159,6 +193,8 @@ export function buildLanes(
     burn: traits.burn,
     forcedOnly: traits.forcedOnly,
     format: traits.format,
+    name: traits.name,
+    roles: traits.roles,
   })
   const audio = audioChips(job, source, definitions).map((chip, index) => {
     const codec = chip.stream?.display_codec || chip.stream?.codec || ''
@@ -169,6 +205,8 @@ export function buildLanes(
       format: chip.passthru
         ? [codec, context.passthru].filter(Boolean).join(' ')
         : [chip.encoder, chip.layout].filter(Boolean).join(' '),
+      name: chip.name,
+      roles: rolesOf(chip.roles, chip.flags),
     })
   })
   const subtitles = subtitleChips(job, source, undefined, definitions).map((chip, index) => {
@@ -179,9 +217,66 @@ export function buildLanes(
       forcedOnly: track?.forced_only === true,
       format:
         chip.convertTo ?? (chip.stream?.display_codec || chip.stream?.codec || chip.external || ''),
+      name: chip.name,
+      roles: rolesOf(chip.roles, chip.flags),
     })
   })
   return [...audio, ...subtitles]
+}
+
+/**
+ * By lane path, the labels of the group's other files without the lane's source track: their
+ * rule took no track, or took tracks that do not include one like it (as the matrix compares
+ * them). A file that could not be resolved, or whose tracks are not known, is left out.
+ */
+export function laneGaps(
+  job: JobSettings,
+  resolution: Pick<BatchResolution, 'rows' | 'columns'>,
+  shownPath: string | null,
+  tracksOf: TracksOf,
+  labelOf: (path: string) => string,
+): Map<string, string[]> {
+  const rows = resolution.rows ?? []
+  const shown = rows.find((row) => row.path === shownPath)
+  const gaps = new Map<string, string[]>()
+  if (shown === undefined) return gaps
+  // By `kind:stream` of the shown file, the files without that track.
+  const lacking = new Map<string, string[]>()
+  for (const row of rows) {
+    if (row === shown || row.job == null) continue
+    const absent = new Set<string>()
+    for (const column of resolution.columns ?? []) {
+      const kind = column.kind
+      if (kind !== 'audio' && kind !== 'subtitle') continue
+      const shownTracks = tracksOf(shown.path, kind)
+      if (shownTracks === null) continue
+      const mine = takenStreams(matchOf(shown, column), shownTracks)
+      const theirs = matchOf(row, column)
+      const tracks = tracksOf(row.path, kind)
+      const gone =
+        theirs === undefined || theirs.status === 'missing' || theirs.status === 'skipped'
+          ? mine
+          : tracks === null
+            ? []
+            : (trackDifference(takenStreams(theirs, tracks), mine)?.absent ?? [])
+      for (const stream of gone) absent.add(`${kind}:${stream.index}`)
+    }
+    for (const key of absent) lacking.set(key, [...(lacking.get(key) ?? []), labelOf(row.path)])
+  }
+  const tracks: [string, string][] = [
+    ...(job.audio ?? []).map((track, index): [string, string] => [
+      `audio[${index}]`,
+      `audio:${track.source_stream}`,
+    ]),
+    ...(job.subtitles ?? []).flatMap((track, index): [string, string][] =>
+      typeof track.source === 'number' ? [[`subtitles[${index}]`, `subtitle:${track.source}`]] : [],
+    ),
+  ]
+  for (const [path, key] of tracks) {
+    const files = lacking.get(key)
+    if (files !== undefined) gaps.set(path, files)
+  }
+  return gaps
 }
 
 /** Where `seconds` falls on a programme of `duration` seconds, in percent, clamped to it. */

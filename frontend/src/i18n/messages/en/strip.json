@@ -10,8 +10,7 @@
   },
   "lane": {
     "audio": "A{n}",
-    "subtitle": "S{n}",
-    "forced": "F"
+    "subtitle": "S{n}"
   },
   "frames": "Sampled frames",
   "frame": "Frame {n} of {count} at {time}",
@@ -26,12 +25,26 @@
     "range": "{start} to {end}",
     "undetermined": "language not set",
     "programme": "Programme {start} to {end}, range {range}.",
-    "chapters": "no chapters | {n} chapter | {n} chapters"
+    "chapters": "no chapters | {n} chapter | {n} chapters",
+    "gaps": "Not in {files}."
   },
   "legend": {
     "label": "Legend",
     "pale": "pale = commentary",
     "outline": "outline = burned in",
-    "forced": "F = forced only"
-  }
+    "sparse": "dashed = forced events only"
+  },
+  "role": {
+    "forced": "forced",
+    "sdh": "SDH",
+    "signs": "signs",
+    "description": "AD",
+    "commentary": "comm.",
+    "music": "music"
+  },
+  "gaps": {
+    "named": "not in {files}",
+    "count": "not in {n} files"
+  },
+  "tip": "{name} · {roles}"
 }

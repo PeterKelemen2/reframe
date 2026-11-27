@@ -1,16 +1,19 @@
 <script setup lang="ts">
 import { ChevronRight } from '@lucide/vue'
-import { useElementSize, useLocalStorage } from '@vueuse/core'
+import { useElementSize, useLocalStorage, useResizeObserver } from '@vueuse/core'
 import { computed, nextTick, ref, useId, useTemplateRef, watch, watchPostEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { listText } from '@/api/text'
 import { useLanguageColor } from '@/components/base/languageColor'
 import LanguageChip from '@/components/base/LanguageChip.vue'
+import { entryTracks, rowLabels } from '@/components/matrix/matrix'
 import { rangeSpan } from '@/components/range/range'
 import { useRange } from '@/components/range/useRange'
 import { useJobSource } from '@/components/summary/useJobSource'
 import { useEditorStore } from '@/stores/editor'
 import { usePreviewStore } from '@/stores/preview'
+import { useSourcesStore } from '@/stores/sources'
 import { useSystemStore } from '@/stores/system'
 import { useUiStore } from '@/stores/ui'
 
@@ -19,6 +22,8 @@ import {
   chapterSegments,
   clockText,
   type Lane,
+  laneGaps,
+  type LaneRole,
   overlaps,
   percentAt,
   ticks,
@@ -41,6 +46,7 @@ const editor = useEditorStore()
 const preview = usePreviewStore()
 const system = useSystemStore()
 const ui = useUiStore()
+const sources = useSourcesStore()
 const colorOf = useLanguageColor()
 const { source } = useJobSource()
 const { label: rangeLabel } = useRange()
@@ -73,6 +79,41 @@ const lanes = computed<Lane[]>(() =>
         passthru: t('summary.tracks.passthru'),
       }),
 )
+/**
+ * By lane path, the other files of the edited group that lack the lane's track; empty outside a
+ * group, and in the windows without an editor.
+ */
+const gaps = computed<ReadonlyMap<string, string[]>>(() => {
+  const target = editor.target
+  const resolution = editor.resolution
+  if (props.passive || target?.kind !== 'group' || editor.job === null || resolution === null) {
+    return new Map()
+  }
+  const rows = resolution.rows ?? []
+  const shownPath = sources.entries.find((entry) => entry.id === target.sourceId)?.path ?? null
+  const labels = rowLabels(rows, resolution.group?.members ?? [])
+  const byPath = new Map(rows.map((row, index) => [row.path, labels[index] ?? row.path]))
+  return laneGaps(
+    editor.job,
+    resolution,
+    shownPath,
+    entryTracks(sources.entries),
+    (path) => byPath.get(path) ?? path,
+  )
+})
+const hasGaps = computed(() => gaps.value.size > 0)
+
+/** At most this many files are named in a lane; more are counted. */
+const NAMED_GAPS = 2
+
+function gapText(lane: Lane): string | null {
+  const lacking = gaps.value.get(lane.path)
+  if (lacking === undefined) return null
+  return lacking.length > NAMED_GAPS
+    ? t('strip.gaps.count', { n: lacking.length })
+    : t('strip.gaps.named', { files: lacking.join(' ') })
+}
+
 const audioCount = computed(() => lanes.value.filter((lane) => lane.kind === 'audio').length)
 const compact = computed(() => !props.docked && lanes.value.length > ROOMY_LANES)
 
@@ -172,29 +213,69 @@ const gutter = computed(() => {
     4,
     preview.strip.length > 0 ? t('strip.row.frames').length : 0,
     ...lanes.value.map(
-      (lane) => laneLabel(lane).length + 1 + lane.code.length + (lane.forcedOnly ? 2 : 0),
+      (lane) =>
+        laneLabel(lane).length +
+        1 +
+        lane.code.length +
+        (lane.roles[0] === undefined ? 0 : 1 + roleTag(lane.roles[0]).length),
     ),
   )
   return `calc(${longest} * var(--strip-char) + 0.25rem)`
+})
+
+/** The width of the column of files without the track; none when no lane has one. */
+const tail = computed(() => {
+  if (!hasGaps.value) return undefined
+  const longest = Math.max(...lanes.value.map((lane) => gapText(lane)?.length ?? 0))
+  return `calc(${longest} * var(--strip-char))`
 })
 
 function laneLabel(lane: Lane): string {
   return t(lane.kind === 'audio' ? 'strip.lane.audio' : 'strip.lane.subtitle', { n: lane.number })
 }
 
+/** The role's short word in the lane label. */
+function roleTag(role: LaneRole): string {
+  return t(`strip.role.${role}`)
+}
+
+/** The role's name as the Tracks card's badge has it. */
+function roleName(lane: Lane, role: LaneRole): string {
+  return role === 'description' && lane.kind === 'subtitle'
+    ? t('base.role.descriptionText')
+    : t(`base.role.${role}`)
+}
+
+function gapSentence(lane: Lane): string | null {
+  const lacking = gaps.value.get(lane.path)
+  return lacking === undefined ? null : t('strip.describe.gaps', { files: listText(lacking) })
+}
+
 function describe(lane: Lane): string {
   const extras = [
+    ...lane.roles.filter((role) => role !== 'commentary').map((role) => roleName(lane, role)),
     lane.commentary ? t('strip.describe.commentary') : null,
     lane.burn ? t('strip.describe.burn') : null,
     lane.forcedOnly ? t('strip.describe.forcedOnly') : null,
   ].filter((extra): extra is string => extra !== null)
   const format = [lane.format, ...extras].filter(Boolean).join(', ')
-  return t(lane.kind === 'audio' ? 'strip.describe.audio' : 'strip.describe.subtitle', {
+  const text = t(lane.kind === 'audio' ? 'strip.describe.audio' : 'strip.describe.subtitle', {
     n: lane.number,
     language: lane.languageName ?? t('strip.describe.undetermined'),
     format,
     span: spanText.value,
   })
+  const gap = gapSentence(lane)
+  return gap === null ? text : `${text}. ${gap}`
+}
+
+/** On hover and focus: the track's name and roles, then the files without it. */
+function tip(lane: Lane): string {
+  const roles = lane.roles.map((role) => roleName(lane, role)).join(', ')
+  const name = lane.name ?? lane.languageName ?? t('strip.describe.undetermined')
+  const head = roles === '' ? name : t('strip.tip', { name, roles })
+  const gap = gapSentence(lane)
+  return gap === null ? head : `${head}. ${gap}`
 }
 
 const programmeText = computed(() => {
@@ -219,7 +300,7 @@ const languages = computed(() => {
   return [...seen].map(([code, tag]) => ({ code, tag }))
 })
 const hasBurn = computed(() => lanes.value.some((lane) => lane.burn))
-const hasForced = computed(() => lanes.value.some((lane) => lane.forcedOnly))
+const hasSparse = computed(() => lanes.value.some((lane) => lane.forcedOnly))
 
 // Each group is one Tab stop: the arrow keys move inside it.
 const laneStop = ref(0)
@@ -230,6 +311,15 @@ watch(
   },
 )
 const laneButtons = useTemplateRef<HTMLElement[]>('laneButtons')
+
+// When the lanes scroll, their scroll bar narrows them: the other rows give up the same width,
+// so a time is at one place in every row.
+const laneList = useTemplateRef<HTMLElement>('laneList')
+const scrollbar = ref(0)
+useResizeObserver(laneList, () => {
+  const list = laneList.value
+  scrollbar.value = list === null ? 0 : list.offsetWidth - list.clientWidth
+})
 
 function moveLane(event: KeyboardEvent, from: number): void {
   if (props.passive) return
@@ -293,9 +383,17 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   <section
     v-if="editor.job !== null"
     class="programme-strip"
-    :class="{ 'programme-strip--docked': props.docked, 'programme-strip--compact': compact }"
+    :class="{
+      'programme-strip--docked': props.docked,
+      'programme-strip--compact': compact,
+      'programme-strip--gaps': hasGaps,
+    }"
     :aria-labelledby="headingId"
-    :style="{ '--strip-gutter': gutter }"
+    :style="{
+      '--strip-gutter': gutter,
+      '--strip-tail': tail,
+      '--strip-scrollbar': `${scrollbar}px`,
+    }"
     data-component="programme-strip"
     :data-docked="props.docked ? 'true' : undefined"
   >
@@ -324,7 +422,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
         </li>
         <li class="programme-strip__key">{{ t('strip.legend.pale') }}</li>
         <li v-if="hasBurn" class="programme-strip__key">{{ t('strip.legend.outline') }}</li>
-        <li v-if="hasForced" class="programme-strip__key">{{ t('strip.legend.forced') }}</li>
+        <li v-if="hasSparse" class="programme-strip__key">{{ t('strip.legend.sparse') }}</li>
       </ul>
       <span class="programme-strip__facts rf-mono" data-field="programme-facts">{{ header }}</span>
     </header>
@@ -440,6 +538,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
 
       <div
         v-if="lanes.length > 0"
+        ref="laneList"
         class="programme-strip__lanes"
         role="group"
         :aria-label="t('strip.lanesLabel')"
@@ -451,6 +550,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
           ref="laneButtons"
           :key="lane.path"
           :type="props.passive ? undefined : 'button'"
+          v-tooltip.left="{ value: tip(lane), showDelay: 300 }"
           class="programme-strip__lane"
           :class="{
             'programme-strip__lane--first-subtitle':
@@ -466,14 +566,18 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
         >
           <span class="programme-strip__gutter programme-strip__lane-label rf-mono">
             {{ laneLabel(lane) }} {{ lane.code }}
-            <span v-if="lane.forcedOnly" class="programme-strip__forced">{{
-              t('strip.lane.forced')
+            <span v-if="lane.roles[0]" class="programme-strip__role" data-field="lane-role">{{
+              roleTag(lane.roles[0])
             }}</span>
           </span>
           <span class="programme-strip__track">
             <span
               class="programme-strip__bar"
-              :class="{ 'is-pale': lane.commentary, 'is-burn': lane.burn }"
+              :class="{
+                'is-pale': lane.commentary,
+                'is-burn': lane.burn,
+                'is-sparse': lane.forcedOnly,
+              }"
               :style="{
                 '--lane-color': lane.color,
                 left: span === null ? '0%' : at(span.start),
@@ -482,6 +586,12 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
               data-field="bar"
             />
           </span>
+          <span
+            v-if="hasGaps"
+            class="programme-strip__gaps rf-mono"
+            :data-field="gaps.has(lane.path) ? 'lane-gaps' : undefined"
+            >{{ gapText(lane) }}</span
+          >
         </component>
       </div>
 
@@ -511,7 +621,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
       </li>
       <li class="programme-strip__key">{{ t('strip.legend.pale') }}</li>
       <li v-if="hasBurn" class="programme-strip__key">{{ t('strip.legend.outline') }}</li>
-      <li v-if="hasForced" class="programme-strip__key">{{ t('strip.legend.forced') }}</li>
+      <li v-if="hasSparse" class="programme-strip__key">{{ t('strip.legend.sparse') }}</li>
     </ul>
 
     <ul class="rf-sr-only" data-field="programme-text">
@@ -596,6 +706,10 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   align-items: center;
 }
 
+.programme-strip__row {
+  padding-inline-end: var(--strip-scrollbar, 0px);
+}
+
 .programme-strip__gutter {
   overflow: hidden;
   color: var(--rf-color-text-muted);
@@ -614,7 +728,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
 .programme-strip__front {
   position: absolute;
   inset-block: 0;
-  inset-inline: calc(var(--strip-gutter) + var(--strip-gap)) 0;
+  inset-inline: calc(var(--strip-gutter) + var(--strip-gap)) var(--strip-scrollbar, 0px);
   pointer-events: none;
 }
 
@@ -803,12 +917,29 @@ button.programme-strip__lane:hover {
   padding-inline-start: 1px;
 }
 
-.programme-strip__forced {
-  padding: 0 0.2em;
-  border: 1px solid currentcolor;
-  border-radius: 2px;
-  font-size: 0.5625rem;
-  vertical-align: 0.1em;
+.programme-strip__role {
+  color: var(--rf-color-text-muted);
+}
+
+/* The files of the group without the track: a third column on every row, so the times of all
+   rows stay in line, only when some lane has one. */
+.programme-strip--gaps :is(.programme-strip__row, .programme-strip__lane) {
+  grid-template-columns: var(--strip-gutter) minmax(0, 1fr) var(--strip-tail);
+}
+
+.programme-strip--gaps :is(.programme-strip__backdrop, .programme-strip__front) {
+  inset-inline-end: calc(var(--strip-tail) + var(--strip-gap) + var(--strip-scrollbar, 0px));
+}
+
+.programme-strip--gaps .programme-strip__lane--first-subtitle::before {
+  inset-inline-end: calc(var(--strip-tail) + var(--strip-gap));
+}
+
+.programme-strip__gaps {
+  /* The tone of the near-match lines under the files in the sources list. */
+  color: var(--p-status-warn-color);
+  font-size: var(--strip-label);
+  white-space: nowrap;
 }
 
 .programme-strip__lane .programme-strip__track {
@@ -826,6 +957,20 @@ button.programme-strip__lane:hover {
 
 .programme-strip__bar.is-pale {
   opacity: var(--rf-lang-pale);
+}
+
+/* Only the forced events: few cues, so the bar is broken. */
+.programme-strip__bar.is-sparse {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--lane-color) 0 0.375rem,
+    transparent 0.375rem 0.625rem
+  );
+}
+
+.programme-strip__bar.is-burn.is-sparse {
+  border-style: dashed;
+  background: transparent;
 }
 
 /* Burned into the picture: no track of its own in the output, so only its outline. */

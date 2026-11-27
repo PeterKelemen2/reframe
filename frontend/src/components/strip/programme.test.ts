@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import type { JobSettings } from '@/api/types'
+import type { JobSettings, MatrixColumn, Resolution, TrackMatch } from '@/api/types'
+import type { TracksOf } from '@/components/matrix/matrix'
+import type { SourceStream } from '@/components/media/streams'
 import { languageSlot, slotColor } from '@/components/base/languageColor'
 import { languages } from '@/components/language/testing'
 import { chaptersSource } from '@/components/range/testing'
@@ -11,6 +13,7 @@ import {
   buildLanes,
   chapterSegments,
   clockText,
+  laneGaps,
   overlaps,
   percentAt,
   type Tick,
@@ -152,6 +155,21 @@ describe('the lanes', () => {
     expect(lanes[3]!.format).toBe('SRT')
   })
 
+  it("names each lane's roles, from its source and its output flags, main left out", () => {
+    const job = sampleJob()
+    const before = lanesOf(job)
+    expect(before[0]!.roles).not.toContain('main')
+    expect(before[2]!.roles).toContain('commentary')
+    Object.assign(job.subtitles![0]!.metadata!, { hearing_impaired: true, forced: true })
+    expect(lanesOf(job)[3]!.roles.slice(0, 2)).toEqual(['forced', 'sdh'])
+  })
+
+  it('keeps the name the track is written with', () => {
+    const job = sampleJob()
+    job.audio![0]!.metadata!.name = 'Japanese 5.1'
+    expect(lanesOf(job)[0]!.name).toBe('Japanese 5.1')
+  })
+
   it('draws an undetermined language in the neutral colour', () => {
     const job = sampleJob()
     job.audio![0]!.metadata!.language = 'und'
@@ -161,6 +179,93 @@ describe('the lanes', () => {
       null,
       'var(--rf-lang-und)',
     ])
+  })
+})
+
+const gapMatch = (kind: TrackMatch['kind'], status: TrackMatch['status'], streams: number[] = []) =>
+  ({ kind, rule: 0, status, streams, message: '' }) as TrackMatch
+const gapAudio = (index: number, language: string, title: string) =>
+  ({ kind: 'audio', index, language, codec: 'aac', channels: 2, title }) as SourceStream
+const gapSubtitle = (index: number, title: string) =>
+  ({ kind: 'subtitle', index, language: 'eng', codec: 'subrip', title }) as SourceStream
+const gapRow = (path: string, matches: TrackMatch[], resolved = true): Resolution => ({
+  path,
+  job: resolved ? sampleJob() : null,
+  matches,
+  status: 'ok',
+})
+
+describe('the files a lane is missing from', () => {
+  const columns: MatrixColumn[] = [
+    { kind: 'video', label: 'V', defaults: false },
+    { kind: 'audio', rule: 0, label: 'A1 every track', defaults: true },
+    { kind: 'subtitle', rule: 0, label: 'S1 every track', defaults: true },
+  ]
+  // E01 has Japanese, English and a commentary; E02 lacks the English, E03 has every track.
+  const tracks: Record<string, SourceStream[]> = {
+    '/e01.mkv': [
+      gapAudio(1, 'jpn', 'Japanese'),
+      gapAudio(2, 'eng', 'English'),
+      gapAudio(3, 'eng', 'Commentary'),
+      gapSubtitle(4, 'English'),
+    ],
+    '/e02.mkv': [
+      gapAudio(1, 'jpn', 'Japanese'),
+      gapAudio(2, 'eng', 'Commentary'),
+      gapSubtitle(3, 'English'),
+    ],
+    '/e03.mkv': [
+      gapAudio(1, 'jpn', 'Japanese'),
+      gapAudio(2, 'eng', 'English'),
+      gapAudio(3, 'eng', 'Commentary'),
+      gapSubtitle(4, 'English'),
+    ],
+  }
+  const tracksOf: TracksOf = (path, kind) =>
+    tracks[path]?.filter((track) => track.kind === kind) ?? null
+
+  function gapsOf(rows: Resolution[], shown = '/e01.mkv') {
+    const job = sampleJob()
+    const [first] = job.audio!
+    job.audio = [1, 2, 3].map((stream) =>
+      Object.assign(structuredClone(first!), { source_stream: stream }),
+    )
+    job.subtitles = [{ ...job.subtitles![0]!, source: 4 }]
+    return laneGaps(job, { rows, columns }, shown, tracksOf, (path) =>
+      path.slice(1, 4).toUpperCase(),
+    )
+  }
+
+  const e01 = gapRow('/e01.mkv', [
+    gapMatch('audio', 'exact', [1, 2, 3]),
+    gapMatch('subtitle', 'exact', [4]),
+  ])
+
+  it("names the other files without a track like the lane's, as the matrix pairs them", () => {
+    const gaps = gapsOf([
+      e01,
+      gapRow('/e02.mkv', [gapMatch('audio', 'exact', [1, 2]), gapMatch('subtitle', 'exact', [3])]),
+      gapRow('/e03.mkv', [
+        gapMatch('audio', 'exact', [1, 2, 3]),
+        gapMatch('subtitle', 'exact', [4]),
+      ]),
+    ])
+    expect([...gaps]).toEqual([['audio[1]', ['E02']]])
+  })
+
+  it('counts every track of a rule that took none as missing, and leaves out an unresolved file', () => {
+    const gaps = gapsOf([
+      e01,
+      gapRow('/e02.mkv', [gapMatch('audio', 'exact', [1, 2]), gapMatch('subtitle', 'missing')]),
+      gapRow('/e03.mkv', [], false),
+    ])
+    expect(gaps.get('audio[1]')).toEqual(['E02'])
+    expect(gaps.get('subtitles[0]')).toEqual(['E02'])
+    expect(gaps.has('audio[0]')).toBe(false)
+  })
+
+  it('has nothing when the shown file is not among the rows', () => {
+    expect(gapsOf([e01, gapRow('/e02.mkv', [])], '/e09.mkv').size).toBe(0)
   })
 })
 

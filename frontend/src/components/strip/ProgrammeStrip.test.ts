@@ -1,13 +1,13 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { MediaSource } from '@/api/types'
+import type { BatchResolution, MediaSource, TrackMatch } from '@/api/types'
 import { languages } from '@/components/language/testing'
 import { previewServer } from '@/components/preview/testing'
 import { chaptersSource } from '@/components/range/testing'
 import { mountShell } from '@/components/shell/testing'
 import { sampleDefinitions } from '@/components/summary/testing'
-import { useEditorStore } from '@/stores/editor'
+import { type EditorTarget, useEditorStore } from '@/stores/editor'
 import { usePreviewStore } from '@/stores/preview'
 import { useSourcesStore } from '@/stores/sources'
 import { useSystemStore } from '@/stores/system'
@@ -41,6 +41,10 @@ async function strip(source: MediaSource = chaptersSource(), props: Record<strin
   return { wrapper, editor, preview: usePreviewStore(), ui: useUiStore() }
 }
 
+function member(episode: number) {
+  return { path: `/media/e0${episode}.mkv`, season: 1, episode }
+}
+
 /** The text a lane's `aria-describedby` points to. */
 function description(element: Element): string {
   const id = element.getAttribute('aria-describedby') ?? ''
@@ -67,7 +71,7 @@ describe('the programme strip', () => {
     expect(wrapper.findAll('[data-field="lane"]').map((lane) => lane.text())).toEqual([
       'A1 ja',
       'A2 en',
-      'A3 en',
+      'A3 en comm.',
       'S1 en',
     ])
     const bars = wrapper.findAll('[data-field="bar"]')
@@ -86,6 +90,58 @@ describe('the programme strip', () => {
     const lane = wrapper.get('[data-path="subtitles[0]"]')
     expect(lane.text()).toBe('S1 en')
     expect(description(lane.element)).toBe('Subtitles 1, English, SRT, whole programme')
+  })
+
+  it("names a lane's role in its label and its words, and breaks the bar of forced events only", async () => {
+    const { wrapper, editor } = await strip()
+    editor.set('/subtitles/0/metadata/hearing_impaired', true)
+    editor.set('/subtitles/0/forced_only', true)
+    await flushPromises()
+    const lane = wrapper.get('[data-path="subtitles[0]"]')
+    expect(lane.get('[data-field="lane-role"]').text()).toBe('SDH')
+    expect(lane.get('[data-field="bar"]').classes()).toContain('is-sparse')
+    expect(description(lane.element)).toBe(
+      'Subtitles 1, English, SRT, SDH, forced only, whole programme',
+    )
+    expect(wrapper.text()).toContain('dashed = forced events only')
+  })
+
+  it("names the files of the group that lack a lane's track, beside the lane", async () => {
+    const { wrapper, editor } = await strip()
+    const job = editor.job!
+    const streams = (job.audio ?? []).map((track) => track.source_stream)
+    const matches = (missing: number | null): TrackMatch[] =>
+      streams.map((stream, rule) => ({
+        kind: 'audio',
+        rule,
+        status: rule === missing ? 'missing' : 'exact',
+        streams: rule === missing ? [] : [stream],
+        message: '',
+      })) as TrackMatch[]
+    editor.target = {
+      kind: 'group',
+      groupId: 'g',
+      sourceId: 'movie',
+      job,
+      overrides: {},
+    } as unknown as EditorTarget
+    editor.resolution = {
+      group: { members: [member(1), member(2), member(3)] },
+      columns: streams.map((_, rule) => ({ kind: 'audio', rule, label: '', defaults: false })),
+      rows: [
+        { path: '/media/chapters.mkv', job, matches: matches(null), status: 'ok' },
+        { path: '/media/e02.mkv', job, matches: matches(1), status: 'error' },
+        { path: '/media/e03.mkv', job, matches: matches(1), status: 'error' },
+      ],
+    } as unknown as BatchResolution
+    await flushPromises()
+    expect(wrapper.classes()).toContain('programme-strip--gaps')
+    const gap = wrapper.get('[data-path="audio[1]"] [data-field="lane-gaps"]')
+    expect(gap.text()).toBe('not in E02 E03')
+    expect(wrapper.find('[data-path="audio[0]"] [data-field="lane-gaps"]').exists()).toBe(false)
+    expect(description(wrapper.get('[data-path="audio[1]"]').element)).toMatch(
+      /whole programme\. Not in E02 and E03\.$/,
+    )
   })
 
   it('shades the range and dims the chapters outside it', async () => {
