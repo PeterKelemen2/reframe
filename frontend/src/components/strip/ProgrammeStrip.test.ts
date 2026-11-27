@@ -99,6 +99,7 @@ describe('the programme strip', () => {
     await flushPromises()
     const lane = wrapper.get('[data-path="subtitles[0]"]')
     expect(lane.get('[data-field="lane-role"]').text()).toBe('SDH')
+    expect(lane.attributes('title')).toMatch(/ · SDH$/)
     expect(lane.get('[data-field="bar"]').classes()).toContain('is-sparse')
     expect(description(lane.element)).toBe(
       'Subtitles 1, English, SRT, SDH, forced only, whole programme',
@@ -138,6 +139,9 @@ describe('the programme strip', () => {
     expect(wrapper.classes()).toContain('programme-strip--gaps')
     const gap = wrapper.get('[data-path="audio[1]"] [data-field="lane-gaps"]')
     expect(gap.text()).toBe('not in E02 E03')
+    expect(wrapper.get('[data-path="audio[1]"]').attributes('title')).toMatch(
+      /\. Not in E02 and E03\.$/,
+    )
     expect(wrapper.find('[data-path="audio[0]"] [data-field="lane-gaps"]').exists()).toBe(false)
     expect(description(wrapper.get('[data-path="audio[1]"]').element)).toMatch(
       /whole programme\. Not in E02 and E03\.$/,

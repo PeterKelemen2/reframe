@@ -269,7 +269,11 @@ function describe(lane: Lane): string {
   return gap === null ? text : `${text}. ${gap}`
 }
 
-/** On hover and focus: the track's name and roles, then the files without it. */
+/**
+ * On hover: the track's name and roles, then the files without it. A title, not a tooltip: one
+ * would follow the lane while the preview column scrolls under a resting pointer. The lane's
+ * description says the same to a screen reader.
+ */
 function tip(lane: Lane): string {
   const roles = lane.roles.map((role) => roleName(lane, role)).join(', ')
   const name = lane.name ?? lane.languageName ?? t('strip.describe.undetermined')
@@ -563,7 +567,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
           ref="laneButtons"
           :key="lane.path"
           :type="props.passive ? undefined : 'button'"
-          v-tooltip.left="{ value: tip(lane), showDelay: 300 }"
+          :title="tip(lane)"
           class="programme-strip__lane"
           :class="{
             'programme-strip__lane--first-subtitle':
