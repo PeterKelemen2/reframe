@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { GroupScope } from '@/stores/editor'
 import { templateOfPreset } from '@/stores/presets'
 import { samplePreset } from '@/editor/testing/samples'
+import { platform } from '@/platform'
 import { useDefaultsStore } from '@/stores/defaults'
 
 import { mountEditor, prepareDom, unmountAll } from './editorTesting'
@@ -62,7 +63,13 @@ describe('the output track list in a group', () => {
     defaults!.querySelector<HTMLElement>('.p-menu-item-content')!.click()
     expect(open).toHaveBeenCalledWith('subtitles', { kind: 'group', groupId: 'g1' })
     expect(button('add').disabled).toBe(false)
-    expect(button('add-external').disabled).toBe(true)
+    // Off, yet focusable, so a keyboard user hears why; a click does nothing.
+    const external = button('add-external')
+    expect(external.disabled).toBe(false)
+    expect(external.getAttribute('aria-disabled')).toBe('true')
+    const pick = vi.spyOn(platform, 'pickFiles')
+    external.click()
+    expect(pick).not.toHaveBeenCalled()
     expect(document.querySelector('[data-role="file-scope"]')).toBeNull()
   })
 

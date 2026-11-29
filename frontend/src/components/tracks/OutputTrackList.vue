@@ -135,7 +135,7 @@ function selectAll(on: boolean): void {
 const addingExternal = ref(false)
 
 async function addExternal(): Promise<void> {
-  if (addingExternal.value) return
+  if (addingExternal.value || inGroup.value) return
   const session = editor.session
   addingExternal.value = true
   try {
@@ -358,8 +358,9 @@ const MORE_PT = {
             data-action="add-external"
             aria-haspopup="dialog"
             :label="t('tracks.external.add')"
+            class="output-tracks__external"
             :loading="addingExternal"
-            :disabled="inGroup"
+            :aria-disabled="inGroup || undefined"
             :aria-describedby="inGroup ? `${id}-external` : undefined"
             @click="addExternal"
           >
@@ -485,6 +486,21 @@ const MORE_PT = {
 </template>
 
 <style scoped>
+/* Off in a group, yet focusable: a keyboard user reaches it and hears why it is off. */
+.output-tracks__external[aria-disabled='true'] {
+  cursor: default;
+  border-color: color-mix(
+    in srgb,
+    var(--p-button-outlined-secondary-border-color) calc(var(--p-disabled-opacity) * 100%),
+    transparent
+  );
+  background: transparent;
+}
+
+.output-tracks__external[aria-disabled='true'] > * {
+  opacity: var(--p-disabled-opacity);
+}
+
 /* The actions do not fit beside the title in a narrow panel: they go below it and wrap. */
 .output-tracks :deep(.rf-section__header) {
   flex-wrap: wrap;
