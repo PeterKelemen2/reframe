@@ -376,7 +376,7 @@ An issue is a row with a 1px status-stroke border, 6px radius, the status tint b
 
 ### Navigation
 - **Nav rail:** 5rem wide on the panel colour, a hairline on its right. Items stack a 24px line icon over a 0.75rem label, 8px radius; muted at rest, hover `panel-hover` with ink text, the open view in the selection tint with ink text at 500.
-- **Editor tabs:** text tabs at weight 500 for all (a tab keeps its width when it opens), muted at rest; the open tab in ink over a 2px ink rule (paper in dark). Tabs are 0.6875rem by 0.5rem padded. When one row cannot hold all eight (beside the open preview at about 1024 px) they wrap to a second row and the open tab carries its own rule; no tab hides behind a scroll arrow.
+- **Editor tabs:** text tabs at weight 500 for all (a tab keeps its width when it opens), muted at rest; the open tab in ink over a 2px ink rule (paper in dark). Tabs are 0.6875rem by 0.5rem padded. When one row cannot hold all eight (beside the open preview at about 1024 px) they wrap to a second row and the open tab carries its own rule; no tab hides behind a scroll arrow. The rows break where they break beside the open preview, also on a tab that folds it, so the panels keep their place between tabs.
 - **Status bar:** 3.5rem high on the panel colour with a hairline above. From left: the job's identity line (`Anime Show · S01E01 · MKV`, 0.75rem muted, ellipsis at 22rem), the output path in 0.75rem mono with the ellipsis cutting the start so the file name stays, the queue state, then the actions with the ink primary at the end. Below 1200 px the identity line gives way, so the bar keeps one row.
 
 ### Programme strip (signature component)

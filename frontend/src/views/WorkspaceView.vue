@@ -215,7 +215,12 @@ watch(
   min-height: 0;
 }
 
+/* `--workspace-preview-gain`: how much wider the editor is with the preview folded than open (the
+   grid gives the open preview its largest size). The editor's tabs wrap as they would beside the
+   open preview, so the row does not change between a tab that folds it and one that does not. */
 .workspace__columns--preview-collapsed {
+  --workspace-preview-gain: 23rem;
+
   grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr) 3rem;
 }
 
@@ -226,6 +231,8 @@ watch(
   }
 
   .workspace__columns--preview-collapsed {
+    --workspace-preview-gain: 18rem;
+
     grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr) 3rem;
   }
 }
@@ -239,6 +246,8 @@ watch(
   }
 
   .workspace__columns--preview-collapsed {
+    --workspace-preview-gain: 17rem;
+
     grid-template-columns: 13rem minmax(0, 1fr) 3rem;
   }
 }
@@ -317,6 +326,8 @@ kbd {
   /* One column that scrolls: each part keeps its own height instead of sharing the screen. */
   .workspace__columns,
   .workspace__columns--preview-collapsed {
+    --workspace-preview-gain: 0rem;
+
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
     grid-auto-rows: max-content;

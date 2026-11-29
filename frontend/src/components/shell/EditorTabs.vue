@@ -30,10 +30,19 @@ const active = computed({
 const panels = useTemplateRef<{ $el: HTMLElement }>('panels')
 const tabs = useTemplateRef<{ $el: HTMLElement }>('tabs')
 
+/** `--workspace-preview-gain` of `element`, in pixels: 0 where it is not set. */
+function previewGain(element: HTMLElement): number {
+  const value = getComputedStyle(element).getPropertyValue('--workspace-preview-gain').trim()
+  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+  return value.endsWith('rem') ? (Number.parseFloat(value) || 0) * rem : 0
+}
+
 /**
  * The eight tabs wrap to a second row when one row cannot hold them (beside the open preview at
- * about 1024 px): a tab behind the scroll arrow is a tab nobody finds. The tabs' widths do not
- * change when they wrap, so the choice cannot flip back and forth.
+ * about 1024 px): a tab behind the scroll arrow is a tab nobody finds. The choice is made for the
+ * width beside the open preview, also on a tab that folds it, so the panels do not move up and
+ * down between tabs. The tabs' widths do not change when they wrap, so it cannot flip back and
+ * forth.
  */
 const wrapped = ref(false)
 
@@ -48,7 +57,7 @@ useResizeObserver(
       (sum, tab) => sum + tab.offsetWidth,
       start,
     )
-    wrapped.value = needed > viewport.clientWidth + 0.5
+    wrapped.value = needed > viewport.clientWidth - previewGain(viewport) + 0.5
   },
 )
 
@@ -119,9 +128,11 @@ watch(active, () => {
   }
 }
 
-/* Two rows: the open tab carries its own rule, since PrimeVue's moving bar knows only one row. */
+/* Two rows: the open tab carries its own rule, since PrimeVue's moving bar knows only one row.
+   The rows break where they break beside the open preview, also on a tab that folds it. */
 .editor-tabs--wrapped :deep(.p-tablist-tab-list) {
   flex-wrap: wrap;
+  padding-inline-end: var(--workspace-preview-gain, 0rem);
 }
 
 .editor-tabs--wrapped :deep(.p-tablist-active-bar) {
