@@ -9,6 +9,7 @@ import CodecLabel from '@/components/base/CodecLabel.vue'
 import LanguageChip from '@/components/base/LanguageChip.vue'
 import RoleBadge from '@/components/base/RoleBadge.vue'
 import { SEVERITY_ICON, useSeverityLabel } from '@/components/base/severity'
+import { useTrackGaps } from '@/components/strip/useTrackGaps'
 import { useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
 import { useUiStore } from '@/stores/ui'
@@ -26,6 +27,7 @@ const ui = useUiStore()
 const validation = useValidationStore()
 const { source } = useJobSource()
 const { names } = useTrackNames()
+const { gapText } = useTrackGaps()
 
 /** The most severe issue of the track or one of its fields marks its row. */
 function severityOf(path: string): Severity | null {
@@ -227,6 +229,12 @@ function flagLabel(flag: Flag): string {
                 </template>
               </span>
               <span class="summary-track__roles">
+                <span
+                  v-if="gapText(chip.path)"
+                  class="summary-track__gaps rf-mono"
+                  data-field="track-gaps"
+                  >{{ gapText(chip.path) }}</span
+                >
                 <RoleBadge v-for="role in shownRoles(chip.roles)" :key="role.role" :role="role" />
                 <span v-for="flag in chip.flags" :key="flag" class="summary-track__flag">
                   {{ flagLabel(flag) }}
@@ -295,6 +303,12 @@ function flagLabel(flag: Flag): string {
                 </template>
               </span>
               <span class="summary-track__roles">
+                <span
+                  v-if="gapText(chip.path)"
+                  class="summary-track__gaps rf-mono"
+                  data-field="track-gaps"
+                  >{{ gapText(chip.path) }}</span
+                >
                 <RoleBadge
                   v-for="role in shownRoles(chip.roles)"
                   :key="role.role"
@@ -510,6 +524,12 @@ function flagLabel(flag: Flag): string {
 }
 
 .summary-track__value {
+  white-space: nowrap;
+}
+
+.summary-track__gaps {
+  color: var(--p-status-warn-color);
+  font-size: var(--rf-font-size-xs);
   white-space: nowrap;
 }
 
