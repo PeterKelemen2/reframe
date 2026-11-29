@@ -226,7 +226,7 @@ describe('addCurrent', () => {
     ])
     expect(useToastStore().items[0]).toMatchObject({
       path: '/out',
-      actions: ['start', 'openQueue'],
+      actions: ['start', 'openQueue', 'undo'],
     })
   })
 

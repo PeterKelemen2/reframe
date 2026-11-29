@@ -242,7 +242,10 @@ first, in a popover over the button: **Apply to group…**, **Queue without them
   [0121](../decisions/0121-the-queue-review-states-outcomes.md),
   [0127](../decisions/0127-queue-only-the-files-like-the-shown-one.md)).
 - The matrix's footer queues the group as the status bar does, without the question about files
-  that differ. While the group is in the queue with these settings, the add reads **12 queued ·
+  that differ. When some valid files differ from the shown file and some match, it leads with
+  **Queue N like E01** (primary) beside **Queue all N**
+  ([0128](../decisions/0128-check-group-leads-with-the-files-like-the-shown-one.md)). The toast
+  of an add has **Undo**, which removes its jobs that still wait. While the group is in the queue with these settings, the add reads **12 queued ·
   Open queue**, and the queued files' rows have a queue mark
   ([0121](../decisions/0121-the-queue-review-states-outcomes.md)).
 

@@ -35,14 +35,15 @@ const claimed = {
 beforeEach(() => setActivePinia(createPinia()))
 
 describe('queuedToast', () => {
-  it('counts the episodes and names their preset and folder, with Start now and Open queue', () => {
+  it('counts the episodes and names their preset and folder, with Start now, Open queue and Undo', () => {
     const jobs = ['E01', 'E02', 'E03'].map((name) => job(name))
     expect(queuedToast(jobs, 'episodes')).toEqual({
       severity: 'success',
       summary: '3 episodes queued',
       detail: 'H.265 MKV 1080p',
       path: '/output/Show',
-      actions: ['start', 'openQueue'],
+      actions: ['start', 'openQueue', 'undo'],
+      jobs: jobs.map((queued) => queued.id),
       life: QUEUED_LIFE,
     })
   })

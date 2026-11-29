@@ -14,8 +14,10 @@ import { focusLost } from '@/components/shell/focus'
 import { useQueueActions } from '@/composables/useQueueActions'
 import { useQueueGroup } from '@/composables/useQueueGroup'
 import { useEditorStore } from '@/stores/editor'
+import { useSourcesStore } from '@/stores/sources'
 import { useUiStore } from '@/stores/ui'
 
+import { differencesFrom, entryTracks, rowLabels } from './matrix'
 import QueueGroupDialog from './QueueGroupDialog.vue'
 import ResolutionMatrix from './ResolutionMatrix.vue'
 
@@ -23,6 +25,7 @@ import ResolutionMatrix from './ResolutionMatrix.vue'
 const { t } = useI18n()
 const severityLabel = useSeverityLabel()
 const editor = useEditorStore()
+const sources = useSourcesStore()
 const ui = useUiStore()
 const router = useRouter()
 const { addLabel, queued, queuedLabel, canAdd, busy } = useQueueActions()
@@ -31,9 +34,38 @@ const { queueGroup, detection, cancelDetection } = useQueueGroup()
 /** The status bar's queued state: everything is in the queue with these settings. */
 const isQueued = computed(() => queued.value !== null && !busy.value)
 
+/**
+ * The files without errors, split by whether their tracks match the shown file's; `null` when
+ * they all match or none does, and one button queues them all.
+ */
+const split = computed(() => {
+  const resolution = editor.resolution
+  const target = editor.target
+  if (resolution === null || target?.kind !== 'group') return null
+  const all = resolution.rows ?? []
+  const shownPath =
+    sources.entries.find((entry) => entry.id === target.sourceId)?.path ??
+    resolution.group?.representative ??
+    null
+  const shownIndex = all.findIndex((row) => row.path === shownPath)
+  if (shownIndex < 0) return null
+  const differs = differencesFrom(
+    all,
+    resolution.columns ?? [],
+    shownPath,
+    entryTracks(sources.entries),
+  )
+  const valid = all.filter((row) => row.status !== 'error')
+  const matching = valid.filter((row) => !differs.has(row.path)).length
+  if (matching === 0 || matching === valid.length) return null
+  const shown = rowLabels(all, resolution.group?.members ?? [])[shownIndex] ?? ''
+  return { shown, matching, valid: valid.length }
+})
+
 // The user has just looked at every file: the files that differ from the shown one are not
-// asked about again. A toast says what went in, as from the status bar.
-async function queue(): Promise<void> {
+// asked about again. When some differ, the safe choice leads: the matching files go in and the
+// others wait to be set up. A toast says what went in, with Undo, as from the status bar.
+async function queue(matching = false): Promise<void> {
   const target = editor.target
   if (isQueued.value) {
     close()
@@ -41,7 +73,7 @@ async function queue(): Promise<void> {
     return
   }
   if (target?.kind !== 'group') return
-  if (await queueGroup(target.groupId, { reviewed: true })) {
+  if (await queueGroup(target.groupId, { reviewed: true, matching })) {
     queuedHere = true
     close()
   }
@@ -227,7 +259,33 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
             @click="cancelDetection"
           />
         </p>
+        <template v-if="split && !isQueued">
+          <FocusSafeButton
+            class="matrix-dialog__queue"
+            :label="t('matrix.queueAll', { n: split.valid })"
+            severity="secondary"
+            outlined
+            :disabled="!canAdd"
+            :aria-busy="busy || undefined"
+            data-action="queue"
+            @click="queue()"
+          />
+          <FocusSafeButton
+            class="matrix-dialog__queue"
+            :label="t('matrix.queue.dialog.matching', { n: split.matching, label: split.shown })"
+            :disabled="!canAdd"
+            :aria-busy="busy || undefined"
+            data-action="queue-matching"
+            @click="queue(true)"
+          >
+            <template #icon>
+              <LoaderCircle v-if="busy" class="matrix-dialog__spin" :size="16" aria-hidden="true" />
+              <Plus v-else :size="16" aria-hidden="true" />
+            </template>
+          </FocusSafeButton>
+        </template>
         <FocusSafeButton
+          v-else
           class="matrix-dialog__queue"
           :label="isQueued ? queuedLabel : addLabel"
           :severity="isQueued ? 'secondary' : undefined"
@@ -236,7 +294,7 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
           :aria-busy="busy || undefined"
           :data-state="isQueued ? 'queued' : undefined"
           data-action="queue"
-          @click="queue"
+          @click="queue()"
         >
           <template #icon>
             <LoaderCircle v-if="busy" class="matrix-dialog__spin" :size="16" aria-hidden="true" />

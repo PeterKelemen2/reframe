@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, CircleX, Info, Play, TriangleAlert } from '@lucide/vue'
+import { Check, CircleX, Info, Play, TriangleAlert, Undo2 } from '@lucide/vue'
 import { useEventListener } from '@vueuse/core'
 import Button from 'primevue/button'
 import Toast, { type ToastMessageOptions } from 'primevue/toast'
@@ -8,7 +8,9 @@ import { type Component, computed, nextTick, onMounted, ref, toRaw, watch } from
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
+import { ApiError } from '@/api/client'
 import { useQueueStart } from '@/composables/useQueueStart'
+import { useQueueStore } from '@/stores/queue'
 import {
   type Toast as StoreToast,
   type ToastAction,
@@ -24,6 +26,7 @@ const route = useRoute()
 const toasts = useToastStore()
 const toast = useToast()
 const { canStart, start } = useQueueStart()
+const queue = useQueueStore()
 
 const ICONS: Record<ToastSeverity, Component> = {
   success: Check,
@@ -105,11 +108,21 @@ function itemOf(message: ToastMessageOptions): StoreToast | undefined {
   return toasts.items.find((item) => item.id === id)
 }
 
+/** The toast's jobs that still wait: a job that has started or gone is not undone. */
+function waitingOf(message: ToastMessageOptions): string[] {
+  const added = new Set(itemOf(message)?.jobs ?? [])
+  return queue.jobs
+    .filter((job) => added.has(job.id) && job.state === 'waiting')
+    .map((job) => job.id)
+}
+
 /** The toast's actions that would do something now: Open queue is no use on the Queue view. */
 function actionsOf(message: ToastMessageOptions): ToastAction[] {
-  return (itemOf(message)?.actions ?? []).filter((action) =>
-    action === 'start' ? canStart.value : route.name !== 'queue',
-  )
+  return (itemOf(message)?.actions ?? []).filter((action) => {
+    if (action === 'start') return canStart.value
+    if (action === 'undo') return waitingOf(message).length > 0
+    return route.name !== 'queue'
+  })
 }
 
 function iconOf(message: ToastMessageOptions): Component {
@@ -119,6 +132,17 @@ function iconOf(message: ToastMessageOptions): Component {
 async function startNow(message: ToastMessageOptions): Promise<void> {
   toast.remove(message)
   await start()
+}
+
+async function undo(message: ToastMessageOptions): Promise<void> {
+  const waiting = waitingOf(message)
+  toast.remove(message)
+  try {
+    await Promise.all(waiting.map((id) => queue.remove(id)))
+  } catch (error) {
+    // The API client has shown the problem as a toast.
+    if (!(error instanceof ApiError)) throw error
+  }
 }
 
 async function openQueue(message: ToastMessageOptions): Promise<void> {
@@ -172,6 +196,19 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
             :label="t('shell.queued.openQueue')"
             @click="openQueue(message)"
           />
+          <Button
+            v-if="actionsOf(message).includes('undo')"
+            size="small"
+            severity="secondary"
+            text
+            data-action="undo"
+            :label="t('shell.queued.undo')"
+            @click="undo(message)"
+          >
+            <template #icon>
+              <Undo2 :size="14" aria-hidden="true" />
+            </template>
+          </Button>
         </div>
       </div>
     </template>

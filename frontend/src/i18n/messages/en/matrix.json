@@ -84,6 +84,7 @@
     "corrected": "corrected",
     "empty": "none"
   },
+  "queueAll": "Queue all {n}",
   "queue": {
     "failedLine": "{name}: {reason}",
     "queuedUncropped": "Queued {n} job; its crop could not be detected | Queued {n} jobs; the crop of {uncropped} could not be detected",

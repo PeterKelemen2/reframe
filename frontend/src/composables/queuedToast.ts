@@ -27,7 +27,7 @@ function shared<T>(jobs: readonly QueueJob[], value: (job: QueueJob) => T | null
 
 /**
  * The toast of jobs that went into the queue waiting: one by its output name, more by their
- * count; their preset and output folder when they share them; Start now and Open queue.
+ * count; their preset and output folder when they share them; Start now, Open queue and Undo.
  */
 export function queuedToast(jobs: readonly QueueJob[], noun: QueuedNoun): Omit<Toast, 'id'> {
   const [first] = jobs
@@ -45,7 +45,8 @@ export function queuedToast(jobs: readonly QueueJob[], noun: QueuedNoun): Omit<T
     summary,
     detail: preset ?? undefined,
     path: folder ?? undefined,
-    actions: ['start', 'openQueue'],
+    actions: ['start', 'openQueue', 'undo'],
+    jobs: jobs.map((job) => job.id),
     life: QUEUED_LIFE,
   }
 }

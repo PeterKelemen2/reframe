@@ -35,9 +35,9 @@ const actions = {
 }
 const detection = ref<GroupDetection | null>(null)
 const group = {
-  queueGroup: vi.fn<(groupId: string, options?: { reviewed?: boolean }) => Promise<boolean>>(
-    async () => true,
-  ),
+  queueGroup: vi.fn<
+    (groupId: string, options?: { reviewed?: boolean; matching?: boolean }) => Promise<boolean>
+  >(async () => true),
   detection: computed(() => detection.value),
   cancelDetection: vi.fn<() => Promise<void>>(async () => {}),
   question: computed(() => null),
@@ -213,7 +213,33 @@ describe('the matrix footer', () => {
     expect(queueButton().className).not.toContain('p-button-secondary')
     queueButton().click()
     await settle()
-    expect(group.queueGroup).toHaveBeenCalledExactlyOnceWith('g', { reviewed: true })
+    expect(group.queueGroup).toHaveBeenCalledExactlyOnceWith('g', {
+      reviewed: true,
+      matching: false,
+    })
+    expect(ui.matrixOpen).toBe(false)
+  })
+
+  it('leads with the files like the shown one when some differ, and still queues all', async () => {
+    // E05's A2 takes its commentary too: it differs from E01. E11 has an error.
+    const resolution = animeResolution()
+    const e05 = resolution.rows?.[4]
+    const a2 = e05?.matches?.find((match) => match.kind === 'audio' && match.rule === 1)
+    if (!a2) throw new Error('no A2 match')
+    a2.streams = [2, 3]
+    editor.resolution = resolution
+    const ui = await mountDialog()
+    const matching = dialog()?.querySelector<HTMLButtonElement>('[data-action="queue-matching"]')
+    expect(matching?.textContent?.trim()).toBe('Queue 10 like E01')
+    expect(matching?.className).not.toContain('p-button-outlined')
+    expect(queueButton().textContent?.trim()).toBe('Queue all 11')
+    expect(queueButton().className).toContain('p-button-outlined')
+    matching?.click()
+    await settle()
+    expect(group.queueGroup).toHaveBeenCalledExactlyOnceWith('g', {
+      reviewed: true,
+      matching: true,
+    })
     expect(ui.matrixOpen).toBe(false)
   })
 

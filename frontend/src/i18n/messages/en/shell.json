@@ -163,6 +163,7 @@
     "noReason": "no reason given",
     "moreFailed": "… and {n} more: the queue lists it as failed. | … and {n} more: the queue lists them as failed.",
     "startNow": "Start now",
-    "openQueue": "Open queue"
+    "openQueue": "Open queue",
+    "undo": "Undo"
   }
 }

@@ -128,7 +128,8 @@ async function pushQueued(setup?: () => void) {
     summary: '12 episodes queued',
     detail: 'H.265 MKV 1080p',
     path: '/output/Anime Show',
-    actions: ['start', 'openQueue'],
+    actions: ['start', 'openQueue', 'undo'],
+    jobs: ['a', 'b'],
   })
   await flushPromises()
   return result
@@ -163,6 +164,29 @@ describe('the toast of an add', () => {
     expect(start).toHaveBeenCalledExactlyOnceWith()
     expect(useToastStore().items).toEqual([])
     expect(shown()).toEqual([])
+  })
+
+  it('takes out the jobs that still wait with Undo, and closes', async () => {
+    await pushQueued(() => {
+      useQueueStore().jobs = [
+        { id: 'a', state: 'running' } as QueueJob,
+        { id: 'b', state: 'waiting' } as QueueJob,
+        { id: 'c', state: 'waiting' } as QueueJob,
+      ]
+    })
+    const remove = vi.spyOn(useQueueStore(), 'remove').mockResolvedValue()
+    expect(action('undo')?.textContent?.trim()).toBe('Undo')
+    action('undo')?.click()
+    await flushPromises()
+    expect(remove).toHaveBeenCalledExactlyOnceWith('b')
+    expect(shown()).toEqual([])
+  })
+
+  it('has no Undo once none of its jobs waits', async () => {
+    await pushQueued(() => {
+      useQueueStore().jobs = [{ id: 'a', state: 'running' } as QueueJob]
+    })
+    expect(action('undo')).toBeNull()
   })
 
   it('has no Open queue on the Queue view, and no actions when none is left', async () => {

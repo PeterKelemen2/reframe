@@ -175,7 +175,7 @@ describe('queueGroup without errors', () => {
     ])
     expect(useToastStore().items[0]).toMatchObject({
       path: '/output',
-      actions: ['start', 'openQueue'],
+      actions: ['start', 'openQueue', 'undo'],
     })
     expect(group.busy.value).toBe(false)
   })
@@ -727,6 +727,14 @@ describe('queueGroup with files that differ from the shown file', () => {
     expect(button('matching').textContent?.trim()).toBe('Queue 10 like E01')
     button('matching').click()
     await running
+    expect(queueBodies()[0]).toHaveLength(10)
+  })
+
+  it('queues only the files like the shown one without asking, from the matrix', async () => {
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => differing())
+    await group.queueGroup('g1', { reviewed: true, matching: true })
+    expect(group.question.value).toBeNull()
     expect(queueBodies()[0]).toHaveLength(10)
   })
 

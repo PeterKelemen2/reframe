@@ -659,8 +659,10 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       file ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)), says
       what their outputs get and the warnings the matrix shows above its rows
       ([0125](../decisions/0125-the-queue-review-lists-the-matrix-s-shared-warnings.md)), and
-      leaves out the files the queue has already. The matrix's footer queues; the add shows the queued state, and the
-      source rows a queued mark ([0121](../decisions/0121-the-queue-review-states-outcomes.md)).
+      leaves out the files the queue has already. The matrix's footer queues (*Queue N like
+      E01* first when files differ, [0128](../decisions/0128-check-group-leads-with-the-files-like-the-shown-one.md));
+      the add shows the queued state, the source rows a queued mark
+      ([0121](../decisions/0121-the-queue-review-states-outcomes.md)), and the toast has Undo.
 - [x] The status bar owns queueing: in a group its primary add is the group's (*Add 12 episodes
       to queue*, `Ctrl+Enter`); each group action has one place
       ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)). The add is a split

@@ -83,6 +83,11 @@ export interface QueueGroupOptions {
    * queued without asking. Files with errors are still asked about.
    */
   reviewed?: boolean
+  /**
+   * Only the files whose tracks match the shown file's are queued: the ones that differ are left
+   * out, as *Queue N like E01* does.
+   */
+  matching?: boolean
 }
 
 export type GroupAnswer = 'valid' | 'matching' | 'matrix' | 'cancel'
@@ -401,7 +406,8 @@ export function useQueueGroup(): QueueGroup {
       severity: 'warn',
       summary,
       detail: lines.length > 0 ? lines.join('\n') : undefined,
-      actions: accepted ? ['start', 'openQueue'] : ['openQueue'],
+      actions: accepted ? ['start', 'openQueue', 'undo'] : ['openQueue'],
+      jobs: added.map((job) => job.id),
       life: NOT_ADDED_LIFE,
     })
     return accepted
@@ -455,9 +461,9 @@ export function useQueueGroup(): QueueGroup {
         null
       const shownRow = all.find((row) => row.path === shownPath)
       const shown = shownRow === undefined ? '' : labelOf(shownRow)
-      const differing = options.reviewed
-        ? []
-        : differingFiles(resolution, rows, shownPath, shown, sources.entries)
+      const differs = differingFiles(resolution, rows, shownPath, shown, sources.entries)
+      // The user who has looked at the matrix, or who leaves them out, is not asked about them.
+      const differing = options.reviewed || options.matching ? [] : differs
       if (failed.length > 0 || differing.length > 0) {
         const files = failed.map((row) => ({
           sourceId: sources.entries.find((entry) => entry.path === row.path)?.id ?? null,
@@ -484,10 +490,10 @@ export function useQueueGroup(): QueueGroup {
           }
           return false
         }
-        if (choice === 'matching') {
-          const differs = new Set(differing.map((file) => file.path))
-          rows = rows.filter((row) => !differs.has(row.path))
-        }
+      }
+      if (choice === 'matching' || options.matching) {
+        const left = new Set(differs.map((file) => file.path))
+        rows = rows.filter((row) => !left.has(row.path))
       }
       const jobs = rows.flatMap((row): JobSettings[] => (row.job ? [row.job] : []))
       if (jobs.length === 0) return false
