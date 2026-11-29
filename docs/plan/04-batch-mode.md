@@ -236,9 +236,11 @@ first, in a popover over the button: **Apply to group…**, **Queue without them
   warnings that the matrix shows above its rows ("Not in E11." where a file lacks one,
   [0125](../decisions/0125-the-queue-review-lists-the-matrix-s-shared-warnings.md)), and how
   many files are in the queue already. Options: **Queue
-  all** (primary) · **Check group** · **Cancel**
+  all** (primary) · **Queue N like E01** (only the files whose tracks match the shown file's) ·
+  **Check group** · **Cancel**
   ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md),
-  [0121](../decisions/0121-the-queue-review-states-outcomes.md)).
+  [0121](../decisions/0121-the-queue-review-states-outcomes.md),
+  [0127](../decisions/0127-queue-only-the-files-like-the-shown-one.md)).
 - The matrix's footer queues the group as the status bar does, without the question about files
   that differ. While the group is in the queue with these settings, the add reads **12 queued ·
   Open queue**, and the queued files' rows have a queue mark

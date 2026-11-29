@@ -112,6 +112,7 @@
       "differs": "{n} episode differs from {label}, the file the editor shows: | {n} episodes differ from {label}, the file the editor shows:",
       "differsFiles": "{n} file differs from {label}, the file the editor shows: | {n} files differ from {label}, the file the editor shows:",
       "valid": "Queue the valid files, skip the others",
+      "matching": "Queue {n} like {label}",
       "all": "Queue all",
       "matrix": "Check group",
       "cancel": "Cancel",

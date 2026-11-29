@@ -693,11 +693,13 @@ describe('queueGroup with files that differ from the shown file', () => {
     expect(group.question.value?.differing).toEqual([
       {
         sourceId: sourceIdOf(5),
+        path: expect.stringContaining('E05'),
         label: 'E05',
         lines: ['The output also gets English AC-3 2.0 “Commentary” as AAC Stereo.'],
       },
       {
         sourceId: sourceIdOf(8),
+        path: expect.stringContaining('E08'),
         label: 'E08',
         lines: [
           'The output also gets English DTS-HD MA 5.1 “English Dub” as AAC Stereo.',
@@ -713,6 +715,19 @@ describe('queueGroup with files that differ from the shown file', () => {
     button('valid').click()
     await running
     expect(queueBodies()[0]).toHaveLength(12)
+  })
+
+  it('queues only the files like the shown one on Queue 10 like E01', async () => {
+    systemData()
+    const group = setup()
+    editor.resolveNow.mockImplementation(async () => differing())
+    const running = group.queueGroup('g1')
+    await flushPromises()
+    expect(group.question.value?.matching).toBe(10)
+    expect(button('matching').textContent?.trim()).toBe('Queue 10 like E01')
+    button('matching').click()
+    await running
+    expect(queueBodies()[0]).toHaveLength(10)
   })
 
   it('says that an output has no audio track, and which the shown file has', async () => {

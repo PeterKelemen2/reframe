@@ -41,6 +41,7 @@ export interface FailedFile {
 export interface DifferingFile {
   /** `null` when the file is no longer open. */
   sourceId: string | null
+  path: string
   label: string
   /**
    * What its output gets or lacks, one sentence per difference:
@@ -60,6 +61,8 @@ export interface GroupQuestion {
   episodes: boolean
   /** Files without errors that are not in the queue yet, which *Queue the valid files* queues. */
   valid: number
+  /** The valid files whose tracks match the shown file's, which *Queue N like E01* queues. */
+  matching: number
   /** Valid files with a stale override: they are queued without part of it. */
   stale: number
   /** Files without errors whose jobs are in the queue already: they are not queued again. */
@@ -82,7 +85,7 @@ export interface QueueGroupOptions {
   reviewed?: boolean
 }
 
-export type GroupAnswer = 'valid' | 'matrix' | 'cancel'
+export type GroupAnswer = 'valid' | 'matching' | 'matrix' | 'cancel'
 
 /** The crop detection that runs before a group is queued. */
 export interface GroupDetection {
@@ -228,6 +231,7 @@ function differingFiles(
     return [
       {
         sourceId: entry?.id ?? null,
+        path: row.path,
         label: labels[all.indexOf(row)] ?? fileName(row.path),
         lines: outcomeLines(row, rowDifference(cells), entry, shown),
       },
@@ -468,6 +472,7 @@ export function useQueueGroup(): QueueGroup {
           shown,
           episodes,
           valid: rows.length,
+          matching: rows.length - differing.length,
           stale: staleCount(rows),
           duplicates: skipped.length,
           shared: sharedWarnings(rows, labelOf),
@@ -478,6 +483,10 @@ export function useQueueGroup(): QueueGroup {
             ui.openMatrix(files[0]?.sourceId ?? differing[0]?.sourceId ?? null)
           }
           return false
+        }
+        if (choice === 'matching') {
+          const differs = new Set(differing.map((file) => file.path))
+          rows = rows.filter((row) => !differs.has(row.path))
         }
       }
       const jobs = rows.flatMap((row): JobSettings[] => (row.job ? [row.job] : []))

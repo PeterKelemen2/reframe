@@ -138,6 +138,14 @@ const canQueue = computed(() => question.value !== null && question.value.valid 
         @click="answer('matrix')"
       />
       <Button
+        v-if="question !== null && question.differing.length > 0 && question.matching > 0"
+        :label="t('matrix.queue.dialog.matching', { n: question.matching, label: question.shown })"
+        severity="secondary"
+        outlined
+        data-role="matching"
+        @click="answer('matching')"
+      />
+      <Button
         :label="
           question !== null && question.failed.length === 0
             ? t('matrix.queue.dialog.all')
