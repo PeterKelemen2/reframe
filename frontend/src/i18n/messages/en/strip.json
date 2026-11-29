@@ -32,7 +32,8 @@
     "label": "Legend",
     "pale": "pale = commentary",
     "outline": "outline = burned in",
-    "sparse": "dashed = forced events only"
+    "sparse": "dashed = forced events only",
+    "gaps": "{mark} = {text}"
   },
   "role": {
     "forced": "forced",
@@ -44,7 +45,9 @@
   },
   "gaps": {
     "named": "not in {files}",
-    "count": "not in {n} files"
+    "count": "not in {n} files",
+    "markNamed": "−{file}",
+    "markCount": "−{n}"
   },
   "tip": "{name} · {roles}"
 }

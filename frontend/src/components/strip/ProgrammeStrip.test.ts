@@ -138,7 +138,10 @@ describe('the programme strip', () => {
     await flushPromises()
     expect(wrapper.classes()).toContain('programme-strip--gaps')
     const gap = wrapper.get('[data-path="audio[1]"] [data-field="lane-gaps"]')
-    expect(gap.text()).toBe('not in E02 E03')
+    expect(gap.get('.programme-strip__gap-text').text()).toBe('not in E02 E03')
+    // A narrow strip shows the short mark instead, and the legend says what it means.
+    expect(gap.get('[data-field="lane-gap-mark"]').text()).toBe('−2')
+    expect(wrapper.get('.programme-strip__gap-key').text()).toBe('−2 = not in E02 E03')
     expect(wrapper.get('[data-path="audio[1]"]').attributes('title')).toMatch(
       /\. Not in E02 and E03\.$/,
     )

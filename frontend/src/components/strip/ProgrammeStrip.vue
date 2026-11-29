@@ -114,6 +114,23 @@ function gapText(lane: Lane): string | null {
     : t('strip.gaps.named', { files: lacking.join(' ') })
 }
 
+/** The gap in a narrow strip: `−E09`, or `−3` for more files. The lane's title says it in full. */
+function gapMark(lane: Lane): string | null {
+  const lacking = gaps.value.get(lane.path)
+  if (lacking === undefined) return null
+  return lacking.length === 1
+    ? t('strip.gaps.markNamed', { file: lacking[0] })
+    : t('strip.gaps.markCount', { n: lacking.length })
+}
+
+/** The legend's key to the narrow strip's gap marks, made from the first lane that has one. */
+const gapKey = computed(() => {
+  const lane = lanes.value.find((candidate) => gaps.value.has(candidate.path))
+  return lane === undefined
+    ? null
+    : t('strip.legend.gaps', { mark: gapMark(lane), text: gapText(lane) })
+})
+
 const audioCount = computed(() => lanes.value.filter((lane) => lane.kind === 'audio').length)
 const compact = computed(() => !props.docked && lanes.value.length > ROOMY_LANES)
 
@@ -143,9 +160,18 @@ const rulerTicks = computed(() => {
   // About 0.6em per mono character at the ruler's 0.6875rem, with room between two labels.
   const room = trackWidth.value > 0 ? trackWidth.value / ((longest + 3) * 7) : 6
   const step = tickStep(total, room)
-  return ticks(total, step).map((tick) =>
-    Object.assign(tick, { label: clockText(tick.seconds, step < 1) }),
-  )
+  const found = ticks(total, step)
+  // A long step can leave the end unlabelled: it gets a label when one fits after the last.
+  const last = found.findLast((tick) => tick.major)?.seconds ?? 0
+  const labelRoom = (longest + 3) * 7
+  if (
+    last < total &&
+    trackWidth.value > 0 &&
+    ((total - last) / total) * trackWidth.value >= labelRoom
+  ) {
+    found.push({ seconds: total, major: true })
+  }
+  return found.map((tick) => Object.assign(tick, { label: clockText(tick.seconds, step < 1) }))
 })
 
 /** Pixels kept clear between the playhead's time and a tick label beside it. */
@@ -227,6 +253,13 @@ const gutter = computed(() => {
 const tail = computed(() => {
   if (!hasGaps.value) return undefined
   const longest = Math.max(...lanes.value.map((lane) => gapText(lane)?.length ?? 0))
+  return `calc(${longest} * var(--strip-char))`
+})
+
+/** The same column in a narrow strip, where each lane has its short gap mark. */
+const tailMark = computed(() => {
+  if (!hasGaps.value) return undefined
+  const longest = Math.max(...lanes.value.map((lane) => gapMark(lane)?.length ?? 0))
   return `calc(${longest} * var(--strip-char))`
 })
 
@@ -368,6 +401,26 @@ const frameStop = computed(() =>
 )
 const frameButtons = useTemplateRef<HTMLButtonElement[]>('frameButtons')
 
+/** Each frame dot is a 24 px target: a narrow ruler shows every few, so no two overlap. */
+const DOT_ROOM = 24
+
+const frameEvery = computed(() => {
+  const count = preview.strip.length
+  if (count < 2 || trackWidth.value === 0) return 1
+  return Math.max(1, Math.ceil((count * DOT_ROOM) / trackWidth.value))
+})
+
+/**
+ * The shown frame always has its dot, and the dots next to it that would overlap it give way.
+ * The arrow keys still step through every frame.
+ */
+function dotShown(index: number): boolean {
+  const every = frameEvery.value
+  const current = preview.index
+  if (every === 1 || index === current) return true
+  return index % every === 0 && (current === null || Math.abs(index - current) >= every)
+}
+
 /** Without a length the samples have no place in time: they are spaced evenly, in order. */
 function dotAt(seconds: number, index: number): string {
   if (duration.value !== null) return at(seconds)
@@ -408,6 +461,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
     :style="{
       '--strip-gutter': gutter,
       '--strip-tail': tail,
+      '--strip-tail-mark': tailMark,
       '--strip-scrollbar': `${scrollbar}px`,
       viewTransitionName: props.passive ? undefined : 'programme-strip',
     }"
@@ -440,6 +494,9 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
         <li class="programme-strip__key">{{ t('strip.legend.pale') }}</li>
         <li v-if="hasBurn" class="programme-strip__key">{{ t('strip.legend.outline') }}</li>
         <li v-if="hasSparse" class="programme-strip__key">{{ t('strip.legend.sparse') }}</li>
+        <li v-if="gapKey !== null" class="programme-strip__key programme-strip__gap-key">
+          {{ gapKey }}
+        </li>
       </ul>
       <span class="programme-strip__facts rf-mono" data-field="programme-facts">{{ header }}</span>
     </header>
@@ -528,6 +585,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
         <div class="programme-strip__track" role="group" :aria-label="t('strip.frames')">
           <button
             v-for="(frame, index) in preview.strip"
+            v-show="dotShown(index)"
             ref="frameButtons"
             :key="frame.key"
             type="button"
@@ -607,7 +665,10 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
             v-if="hasGaps"
             class="programme-strip__gaps rf-mono"
             :data-field="gaps.has(lane.path) ? 'lane-gaps' : undefined"
-            >{{ gapText(lane) }}</span
+            ><span class="programme-strip__gap-text">{{ gapText(lane) }}</span
+            ><span class="programme-strip__gap-mark" data-field="lane-gap-mark">{{
+              gapMark(lane)
+            }}</span></span
           >
         </component>
       </div>
@@ -639,6 +700,9 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
       <li class="programme-strip__key">{{ t('strip.legend.pale') }}</li>
       <li v-if="hasBurn" class="programme-strip__key">{{ t('strip.legend.outline') }}</li>
       <li v-if="hasSparse" class="programme-strip__key">{{ t('strip.legend.sparse') }}</li>
+      <li v-if="gapKey !== null" class="programme-strip__key programme-strip__gap-key">
+        {{ gapKey }}
+      </li>
     </ul>
 
     <ul class="rf-sr-only" data-field="programme-text">
@@ -661,6 +725,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   --strip-label: 0.6875rem;
   --strip-char: calc(var(--strip-label) * 0.6);
 
+  container: programme-strip / inline-size;
   display: grid;
   gap: var(--rf-space-2);
   min-width: 0;
@@ -957,6 +1022,31 @@ button.programme-strip__lane:hover {
   color: var(--p-status-warn-color);
   font-size: var(--strip-label);
   white-space: nowrap;
+}
+
+.programme-strip__gap-mark,
+.programme-strip__legend > .programme-strip__gap-key {
+  display: none;
+}
+
+/* A narrow strip would give the gap text more room than the time: each lane has a short mark
+   instead, and the legend says what the mark means. */
+@container programme-strip (width < 26rem) {
+  .programme-strip > * {
+    --strip-tail: var(--strip-tail-mark);
+  }
+
+  .programme-strip__gap-text {
+    display: none;
+  }
+
+  .programme-strip__gap-mark {
+    display: inline;
+  }
+
+  .programme-strip__legend > .programme-strip__gap-key {
+    display: flex;
+  }
 }
 
 .programme-strip__lane .programme-strip__track {
