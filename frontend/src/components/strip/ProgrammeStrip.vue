@@ -354,7 +354,8 @@ useResizeObserver(laneList, () => {
 const TAB_LANES: Partial<Record<string, Lane['kind']>> = { audio: 'audio', subtitles: 'subtitle' }
 
 // Docked over a track tab, the lanes scroll to that tab's tracks (on Subtitles the subtitle lanes,
-// not the audio above them), then as far as the current lane needs to be in sight.
+// not the audio above them), then as far as the current lane needs to be in sight. The Tab stop
+// goes with them: a stop on a lane scrolled out of sight would scroll the list back to it.
 watch(
   [() => ui.activeTab, currentLane, () => lanes.value.length, open],
   async () => {
@@ -370,7 +371,11 @@ watch(
       return { top, bottom: top + button.offsetHeight }
     }
     const kind = TAB_LANES[ui.activeTab]
-    const start = offset(lanes.value.find((lane) => lane.kind === kind)?.path)
+    const first = lanes.value.findIndex((lane) => lane.kind === kind)
+    if (first >= 0 && currentLane.value === null && !list.contains(document.activeElement)) {
+      laneStop.value = first
+    }
+    const start = offset(lanes.value[first]?.path)
     if (start !== null) list.scrollTop += start.top
     const current = offset(currentLane.value ?? undefined)
     if (current !== null && (current.top < 0 || current.bottom > list.clientHeight)) {

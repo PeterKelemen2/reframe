@@ -326,6 +326,18 @@ describe('the docked programme strip', () => {
     expect(ui.revealed?.path).toBe('audio[1]')
   })
 
+  it('moves its Tab stop to the first lane of the open track tab', async () => {
+    const { wrapper, ui } = await strip(chaptersSource(), { docked: true })
+    const stops = () =>
+      wrapper.findAll<HTMLButtonElement>('[data-field="lane"]').map((lane) => lane.element.tabIndex)
+    ui.activeTab = 'subtitles'
+    await flushPromises()
+    expect(stops()).toEqual([-1, -1, -1, 0])
+    ui.activeTab = 'audio'
+    await flushPromises()
+    expect(stops()).toEqual([0, -1, -1, -1])
+  })
+
   it('folds to its header row, and remembers it', async () => {
     const { wrapper } = await strip(chaptersSource(), { docked: true })
     const toggle = wrapper.get('[data-action="fold-strip"]')
