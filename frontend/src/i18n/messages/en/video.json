@@ -57,6 +57,7 @@
     "betterShort": "Higher quality",
     "smaller": "Smaller file",
     "recommended": "Recommended for {lines} lines: {scale} {low} to {high}",
+    "bandRange": "{low}–{high}",
     "outside": "The value is outside this range."
   },
   "bitrate": {

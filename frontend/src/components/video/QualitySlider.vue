@@ -163,9 +163,9 @@ function typed(value: number | null | undefined): void {
     </div>
     <div v-if="bandStyle && band" class="quality-slider__bracket-row" aria-hidden="true">
       <span class="quality-slider__band" :style="bandStyle" data-band>
-        <span class="quality-slider__band-range"
-          >{{ format(band.low) }}–{{ format(band.high) }}</span
-        >
+        <span class="quality-slider__band-range">{{
+          t('video.quality.bandRange', { low: format(band.low), high: format(band.high) })
+        }}</span>
       </span>
     </div>
     <div class="quality-slider__ends" aria-hidden="true">

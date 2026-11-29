@@ -279,6 +279,7 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
         </Field>
         <Field
           v-if="rc?.mode === 'quality' && quality"
+          class="video-tab__quality"
           :label="t('video.quality.label', { scale: quality.label })"
           path="video.rate_control.value"
           :help="quality.help || undefined"
@@ -530,6 +531,18 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
 </template>
 
 <style scoped>
+/* The slider's block is four rows high (track, band, ends, note): beside it, the label stands
+   level with the track, not with the middle of the block. */
+@container editor-panels (width >= 30rem) {
+  .video-tab__quality {
+    align-items: start;
+  }
+
+  .video-tab__quality :deep(.rf-field__label) {
+    min-height: var(--rf-control-height);
+  }
+}
+
 /*
  * The tab is as tall as the panels (a size container); the options scroll above the command
  * drawer, so the drawer covers none of them.
