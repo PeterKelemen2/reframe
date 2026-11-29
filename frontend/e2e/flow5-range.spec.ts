@@ -69,7 +69,10 @@ test('a chapter range: the header, the output name and the command follow it int
   await expect(name).toHaveText('chapters 2-3.mkv')
   // A change from outside the naming editor leaves the job's path; the editor offers the new one.
   await output.getByRole('button', { name: 'Use this path' }).click()
-  await expect(output.locator('[data-testid="job-path"]')).toHaveText(/\/chapters 2-3\.mkv$/)
+  await expect(page.locator('.status-bar [data-field="output-path"]')).toHaveText(
+    /\/chapters 2-3\.mkv$/,
+  )
+  await expect(output.locator('[data-testid="stale-path"]')).toHaveCount(0)
 
   await page.getByRole('tab', { name: 'Video' }).click()
   const command = await openCommand(page)

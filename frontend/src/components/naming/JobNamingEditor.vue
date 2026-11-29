@@ -399,6 +399,16 @@ const outputPath = computed(() => editor.job?.output?.path ?? null)
 const folder = computed(() =>
   folderOf(outputPath.value, applied.value?.result.relative_path ?? null),
 )
+/**
+ * The output path says more than the folder and the name above it: it is not the name in that
+ * folder (an older name, or an extension a change has not reached yet).
+ */
+const pathDiffers = computed(() => {
+  const path = outputPath.value
+  const name = result.value?.relative_path
+  if (path === null) return false
+  return folder.value === null || !name || joinPath(folder.value, name) !== path
+})
 /** The folder of the naming options: where the job goes when no folder was chosen for it. */
 const defaultFolder = computed(() => {
   const named = applied.value?.result ?? result.value
@@ -480,13 +490,13 @@ function useDefaultFolder(): void {
         }}</code>
         <dl class="rf-kv-list job-naming__paths">
           <KeyValue :label="t('naming.job.folder')">
-            <span class="job-naming__folder" data-testid="job-folder">{{ folder ?? '—' }}</span
+            <code class="job-naming__folder" data-testid="job-folder">{{ folder ?? '—' }}</code
             >{{ ' '
             }}<span class="job-naming__origin">{{
               ownFolder ? t('naming.job.folderOwn') : t('naming.job.folderDefault')
             }}</span>
           </KeyValue>
-          <KeyValue :label="t('naming.job.path')">
+          <KeyValue v-if="pathDiffers" :label="t('naming.job.path')">
             <code class="job-naming__path" :title="outputPath ?? undefined" data-testid="job-path"
               ><span dir="ltr">{{ outputPath ?? '—' }}</span></code
             >
@@ -793,10 +803,18 @@ function useDefaultFolder(): void {
   margin: 0;
 }
 
+.job-naming__folder {
+  font-family: var(--rf-font-mono);
+  font-size: var(--rf-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
 .job-naming__origin {
   margin-left: var(--rf-space-2);
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
+  /* It goes under the folder whole rather than broken after its first word. */
+  white-space: nowrap;
 }
 
 .job-naming__path {

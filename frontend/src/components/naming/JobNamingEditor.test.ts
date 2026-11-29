@@ -149,7 +149,9 @@ describe('JobNamingEditor', () => {
     await settle()
     expect(previews()).toHaveLength(0)
     expect(wrapper.get('[data-testid="naming-result"]').text()).toBe('Hacksaw.Ridge.mkv')
-    expect(wrapper.get('[data-testid="job-path"]').text()).toBe('/output/Hacksaw.Ridge.mkv')
+    // The path is the name in the folder: it is not said a second time.
+    expect(wrapper.get('[data-testid="job-folder"]').text()).toBe('/output')
+    expect(wrapper.find('[data-testid="job-path"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="name-reason"]').text()).toBe(hacksawResult().reason)
     expect((wrapper.get('input[role="combobox"]').element as HTMLInputElement).value).toBe(
       '{main_title}',
@@ -283,6 +285,13 @@ describe('JobNamingEditor', () => {
     expect(wrapper.get('[data-testid="job-folder"]').element.parentElement?.textContent).toBe(
       '/picked chosen for this file',
     )
+  })
+
+  it('shows the output path where it is not the name in the folder', async () => {
+    const { editor, wrapper } = await mountOpened()
+    editor.set('/output/path', '/picked/Older.Name.mkv')
+    await settle()
+    expect(wrapper.get('[data-testid="job-path"]').text()).toBe('/picked/Older.Name.mkv')
   })
 
   it('previews a per-file field override and keeps it in the job', async () => {
@@ -493,6 +502,7 @@ describe('JobNamingEditor', () => {
     )
     expect(wrapper.find('[data-action="default-folder"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="stale-path"]').text()).toContain('/encoded/Hacksaw.Ridge.mkv')
+    expect(wrapper.find('[data-testid="job-path"]').exists()).toBe(false)
     await wrapper.get('[data-action="update-path"]').trigger('click')
     expect(editor.job?.output?.path).toBe('/encoded/Hacksaw.Ridge.mkv')
     await settle()

@@ -55,7 +55,7 @@ const chapters = computed(() => {
     <div class="summary-source__body">
       <dl class="rf-kv-list">
         <KeyValue :label="t('summary.source.file')">
-          <span class="summary-source__name" data-field="file">{{ name }}</span>
+          <code class="summary-source__name" data-field="file">{{ name }}</code>
         </KeyValue>
         <template v-if="source">
           <KeyValue
@@ -97,6 +97,8 @@ const chapters = computed(() => {
 }
 
 .summary-source__name {
+  font-family: var(--rf-font-mono);
   font-weight: var(--rf-font-weight-medium);
+  overflow-wrap: anywhere;
 }
 </style>
