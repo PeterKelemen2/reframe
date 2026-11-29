@@ -1030,10 +1030,15 @@ onBeforeUnmount(() => stopDrops?.())
   cursor: pointer;
 }
 
+/* The count is muted text with a warning icon: a whole line in the warning colour, on every
+   group with a near match, outshouted the files' real warnings. */
 .sources-panel__group-near {
   min-height: 0;
-  color: var(--p-status-warn-color);
   font-size: var(--rf-font-size-xs);
+}
+
+.sources-panel__group-near svg {
+  color: var(--p-status-warn-color);
 }
 
 .sources-panel__group-near > span {
@@ -1044,6 +1049,14 @@ onBeforeUnmount(() => stopDrops?.())
 
 .sources-panel__group-actions {
   margin-inline-start: auto;
+}
+
+/* In the 13rem column the badge cannot share the level's line: it starts the next one, under
+   the level, instead of hanging at the far end of it. */
+@media (60rem <= width < 75rem) {
+  .sources-panel__group-editing {
+    margin-inline-start: 0;
+  }
 }
 
 /* Close to the label it explains; the row keeps its height. */

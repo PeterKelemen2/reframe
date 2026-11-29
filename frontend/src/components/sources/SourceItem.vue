@@ -96,7 +96,7 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
       <ul v-if="near && member?.differences?.length" class="source-item__differences">
         <li v-for="line in member.differences" :key="line" data-field="difference">
           <TriangleAlert :size="14" aria-hidden="true" />
-          <span>{{ line }}</span>
+          <span class="source-item__difference" :title="line">{{ line }}</span>
         </li>
       </ul>
       <div v-if="entry.source === null" class="source-item__stale" data-state="stale">
@@ -256,6 +256,28 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
   align-items: flex-start;
   gap: var(--rf-space-1);
   color: var(--p-status-warn-color);
+}
+
+/* How a near member differs is a note, in muted text beside its warning icon: the file's own
+   warnings keep the warning colour. */
+.source-item__differences li {
+  color: var(--rf-color-text-muted);
+}
+
+.source-item__differences li > svg {
+  color: var(--p-status-warn-color);
+}
+
+/* In the 13rem column a difference with its track's full name took four lines under every near
+   member: two are kept, the rest is in its title and in the matrix. */
+@media (60rem <= width < 75rem) {
+  .source-item__difference {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 }
 
 .source-item__differences li > svg,
