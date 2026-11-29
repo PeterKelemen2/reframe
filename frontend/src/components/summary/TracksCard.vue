@@ -209,6 +209,7 @@ function flagLabel(flag: Flag): string {
                     <span v-if="chip.layout">{{ chip.layout }}</span>
                   </template>
                 </span>
+                <span v-if="chip.name" class="summary-track__break" aria-hidden="true" />
                 <span
                   v-if="chip.name && chip.sourceName"
                   class="summary-track__from"
@@ -284,6 +285,7 @@ function flagLabel(flag: Flag): string {
                   <span>{{ chip.convertTo }}</span>
                 </template>
                 <span v-else-if="chip.action === 'burn'">{{ t('summary.tracks.burn') }}</span>
+                <span v-if="chip.name" class="summary-track__break" aria-hidden="true" />
                 <span
                   v-if="chip.name && chip.sourceName"
                   class="summary-track__from"
@@ -492,8 +494,11 @@ function flagLabel(flag: Flag): string {
   white-space: nowrap;
 }
 
-.summary-track__codec > .summary-track__name {
-  margin-inline-start: var(--rf-space-1);
+/* A track's name is on the line under what is written, on every row that has one: a name that
+   wrapped only where it did not fit gave rows of uneven heights. */
+.summary-track__break {
+  flex-basis: 100%;
+  height: 0;
 }
 
 .summary-track__codec :deep(.rf-codec-label) {

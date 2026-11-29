@@ -810,7 +810,6 @@ function useDefaultFolder(): void {
 }
 
 .job-naming__origin {
-  margin-left: var(--rf-space-2);
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
   /* It goes under the folder whole rather than broken after its first word. */
