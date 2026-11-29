@@ -7,28 +7,26 @@ import { useI18n } from 'vue-i18n'
 import { listText } from '@/api/text'
 import { useLanguageColor } from '@/components/base/languageColor'
 import LanguageChip from '@/components/base/LanguageChip.vue'
-import { entryTracks, rowLabels } from '@/components/matrix/matrix'
 import { rangeSpan } from '@/components/range/range'
 import { useRange } from '@/components/range/useRange'
 import { useJobSource } from '@/components/summary/useJobSource'
 import { useEditorStore } from '@/stores/editor'
 import { usePreviewStore } from '@/stores/preview'
-import { useSourcesStore } from '@/stores/sources'
 import { useSystemStore } from '@/stores/system'
-import { useUiStore } from '@/stores/ui'
+import { tabForPath, useUiStore } from '@/stores/ui'
 
 import {
   buildLanes,
   chapterSegments,
   clockText,
   type Lane,
-  laneGaps,
   type LaneRole,
   overlaps,
   percentAt,
   ticks,
   tickStep,
 } from './programme'
+import { useTrackGaps } from './useTrackGaps'
 
 /**
  * `docked`: at the top of the editor column, where the preview is collapsed. It is shorter there,
@@ -46,7 +44,6 @@ const editor = useEditorStore()
 const preview = usePreviewStore()
 const system = useSystemStore()
 const ui = useUiStore()
-const sources = useSourcesStore()
 const colorOf = useLanguageColor()
 const { source } = useJobSource()
 const { label: rangeLabel } = useRange()
@@ -79,39 +76,13 @@ const lanes = computed<Lane[]>(() =>
         passthru: t('summary.tracks.passthru'),
       }),
 )
-/**
- * By lane path, the other files of the edited group that lack the lane's track; empty outside a
- * group, and in the windows without an editor.
- */
-const gaps = computed<ReadonlyMap<string, string[]>>(() => {
-  const target = editor.target
-  const resolution = editor.resolution
-  if (props.passive || target?.kind !== 'group' || editor.job === null || resolution === null) {
-    return new Map()
-  }
-  const rows = resolution.rows ?? []
-  const shownPath = sources.entries.find((entry) => entry.id === target.sourceId)?.path ?? null
-  const labels = rowLabels(rows, resolution.group?.members ?? [])
-  const byPath = new Map(rows.map((row, index) => [row.path, labels[index] ?? row.path]))
-  return laneGaps(
-    editor.job,
-    resolution,
-    shownPath,
-    entryTracks(sources.entries),
-    (path) => byPath.get(path) ?? path,
-  )
-})
+/** None in the windows without an editor. */
+const trackGaps = useTrackGaps()
+const gaps = computed(() => (props.passive ? new Map<string, string[]>() : trackGaps.gaps.value))
 const hasGaps = computed(() => gaps.value.size > 0)
 
-/** At most this many files are named in a lane; more are counted. */
-const NAMED_GAPS = 2
-
 function gapText(lane: Lane): string | null {
-  const lacking = gaps.value.get(lane.path)
-  if (lacking === undefined) return null
-  return lacking.length > NAMED_GAPS
-    ? t('strip.gaps.count', { n: lacking.length })
-    : t('strip.gaps.named', { files: lacking.join(' ') })
+  return gaps.value.has(lane.path) ? trackGaps.gapText(lane.path) : null
 }
 
 /** The gap in a narrow strip: `−E09`, or `−3` for more files. The lane's title says it in full. */
@@ -349,6 +320,27 @@ watch(
 )
 const laneButtons = useTemplateRef<HTMLElement[]>('laneButtons')
 
+/**
+ * The lane of the track the editor shows: the last track revealed, while its tab is open. It
+ * keeps a tint and `aria-current`, so the link from the lane to the editor outlasts the ring.
+ */
+const currentLane = computed(() => {
+  const shown = ui.lastRevealed
+  if (props.passive || shown === null) return null
+  const lane = lanes.value.find(
+    (candidate) =>
+      shown === candidate.path ||
+      shown.startsWith(`${candidate.path}.`) ||
+      shown.startsWith(`${candidate.path}[`),
+  )
+  return lane !== undefined && tabForPath(lane.path) === ui.activeTab ? lane.path : null
+})
+
+watch(currentLane, (path) => {
+  const index = lanes.value.findIndex((lane) => lane.path === path)
+  if (index >= 0) laneStop.value = index
+})
+
 // When the lanes scroll, their scroll bar narrows them: the other rows give up the same width,
 // so a time is at one place in every row.
 const laneList = useTemplateRef<HTMLElement>('laneList')
@@ -357,6 +349,36 @@ useResizeObserver(laneList, () => {
   const list = laneList.value
   scrollbar.value = list === null ? 0 : list.offsetWidth - list.clientWidth
 })
+
+/** The lane kind a track tab edits. */
+const TAB_LANES: Partial<Record<string, Lane['kind']>> = { audio: 'audio', subtitles: 'subtitle' }
+
+// Docked over a track tab, the lanes scroll to that tab's tracks (on Subtitles the subtitle lanes,
+// not the audio above them), then as far as the current lane needs to be in sight.
+watch(
+  [() => ui.activeTab, currentLane, () => lanes.value.length, open],
+  async () => {
+    if (!props.docked || !open.value) return
+    await nextTick()
+    const list = laneList.value
+    if (list === null) return
+    const offset = (path: string | undefined) => {
+      const button =
+        path === undefined ? null : list.querySelector<HTMLElement>(`[data-path="${path}"]`)
+      if (button === null) return null
+      const top = button.getBoundingClientRect().top - list.getBoundingClientRect().top
+      return { top, bottom: top + button.offsetHeight }
+    }
+    const kind = TAB_LANES[ui.activeTab]
+    const start = offset(lanes.value.find((lane) => lane.kind === kind)?.path)
+    if (start !== null) list.scrollTop += start.top
+    const current = offset(currentLane.value ?? undefined)
+    if (current !== null && (current.top < 0 || current.bottom > list.clientHeight)) {
+      list.scrollTop += current.top
+    }
+  },
+  { immediate: true, flush: 'post' },
+)
 
 function moveLane(event: KeyboardEvent, from: number): void {
   if (props.passive) return
@@ -630,7 +652,9 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
           :class="{
             'programme-strip__lane--first-subtitle':
               lane.kind === 'subtitle' && lane.number === 1 && audioCount > 0,
+            'is-current': lane.path === currentLane,
           }"
+          :aria-current="lane.path === currentLane ? 'true' : undefined"
           :tabindex="props.passive ? undefined : index === laneStop ? 0 : -1"
           :aria-describedby="props.passive ? undefined : `${headingId}-lane-${index}`"
           :data-path="lane.path"
@@ -985,6 +1009,12 @@ button.programme-strip__lane:hover {
   background: var(--rf-color-surface-hover);
 }
 
+/* The open file's tint in the sources list: the whole row, never a stripe. */
+.programme-strip__lane.is-current,
+.programme-strip__lane.is-current:hover {
+  background: var(--p-highlight-background);
+}
+
 /* Audio and subtitles are two groups: a hairline between them, inside the lane's own height. */
 .programme-strip__lane--first-subtitle::before {
   content: '';
@@ -1231,6 +1261,11 @@ button.programme-strip__lane:hover {
   .programme-strip__dot.is-current::before {
     background: Highlight;
     box-shadow: none;
+  }
+
+  .programme-strip__lane.is-current {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 </style>

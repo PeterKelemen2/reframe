@@ -167,6 +167,22 @@ describe('the programme strip', () => {
     expect(description(wrapper.get('[data-path="audio[0]"]').element)).toContain('0:01.0 to 0:04.0')
   })
 
+  it('marks the lane of the track the editor shows, while its tab is open', async () => {
+    const { wrapper, ui } = await strip()
+    const current = () =>
+      wrapper
+        .findAll('[data-field="lane"][aria-current="true"]')
+        .map((lane) => lane.attributes('data-path'))
+    expect(current()).toEqual([])
+    ui.reveal('audio[1].name')
+    await flushPromises()
+    expect(current()).toEqual(['audio[1]'])
+    expect(wrapper.get('[data-path="audio[1]"]').classes()).toContain('is-current')
+    ui.activeTab = 'summary'
+    await flushPromises()
+    expect(current()).toEqual([])
+  })
+
   it('focuses the track of a lane', async () => {
     const { wrapper, ui } = await strip()
     await wrapper.get('[data-path="audio[1]"]').trigger('click')

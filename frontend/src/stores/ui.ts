@@ -43,6 +43,8 @@ function inAdvancedPanel(path: string): boolean {
 export const useUiStore = defineStore('ui', () => {
   const activeTab = ref<EditorTabId>('summary')
   const revealed = ref<RevealRequest | null>(null)
+  /** The last path shown with `reveal`; it stays after the target has shown itself. */
+  const lastRevealed = ref<string | null>(null)
   /** The Video tab's advanced options panel is open (for the page, across tabs and jobs). */
   const advancedOpen = ref(false)
 
@@ -51,6 +53,7 @@ export const useUiStore = defineStore('ui', () => {
     activeTab.value = tabForPath(path)
     if (inAdvancedPanel(path)) advancedOpen.value = true
     revealed.value = { path, at: performance.now() }
+    lastRevealed.value = path
   }
 
   /** The target of the request calls this once it has shown itself. */
@@ -80,6 +83,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     activeTab,
     revealed,
+    lastRevealed,
     reveal,
     revealDone,
     cropCheckOpen,
