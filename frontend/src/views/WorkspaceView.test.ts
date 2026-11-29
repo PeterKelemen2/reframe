@@ -82,6 +82,7 @@ beforeEach(() => {
   sources.entries = []
   sources.activeId = null
   editor.job = null
+  editor.range = { kind: 'full' }
   editor.target = null
   editor.draft = null
   editor.resolution = null
@@ -290,6 +291,18 @@ describe('the workspace', () => {
     useUiStore().activeTab = 'subtitles'
     await flushPromises()
     expect(again.find('.workspace__columns--preview-collapsed').exists()).toBe(false)
+  })
+
+  it("leaves the source's length to the range button while the range is the whole source", async () => {
+    const wrapper = await mountWorkspace(() => {
+      openSource()
+      editor.job = sampleJob() as never
+      editor.target = { sourceId: 's1' } as never
+    })
+    expect(wrapper.find('[data-field="duration"]').exists()).toBe(false)
+    editor.range = { kind: 'chapters', start: 2, end: 3 } as never
+    await flushPromises()
+    expect(wrapper.find('[data-field="duration"]').text()).toBe('1:02:05')
   })
 
   it('shows one programme strip: under the frame, or on top of the editor while the preview is collapsed', async () => {

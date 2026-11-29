@@ -76,7 +76,15 @@ const identity = computed(() => {
   return episodeIdentity(draft?.naming?.fields ?? row?.naming?.fields)
 })
 const title = computed(() => identity.value ?? name.value)
-const duration = computed(() => formatDuration(sources.active?.source?.container?.duration))
+/**
+ * The source's length, where the range beside it does not say it already: the whole source's
+ * range button reads "Whole source 0:04".
+ */
+const duration = computed(() => {
+  const ranged = sources.active !== null && editor.job !== null
+  if (ranged && editor.range.kind === 'full') return null
+  return formatDuration(sources.active?.source?.container?.duration)
+})
 
 // Removing the last source takes the tabs, and the focused tab with them.
 watch(
