@@ -4,7 +4,8 @@ import TabList from 'primevue/tablist'
 import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
-import { type Component, computed, defineAsyncComponent, useTemplateRef, watch } from 'vue'
+import { useResizeObserver } from '@vueuse/core'
+import { type Component, computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { EDITOR_TABS, type EditorTabId } from '@/components/editor/tabs/registry'
@@ -27,6 +28,29 @@ const active = computed({
 })
 
 const panels = useTemplateRef<{ $el: HTMLElement }>('panels')
+const tabs = useTemplateRef<{ $el: HTMLElement }>('tabs')
+
+/**
+ * The eight tabs wrap to a second row when one row cannot hold them (beside the open preview at
+ * about 1024 px): a tab behind the scroll arrow is a tab nobody finds. The tabs' widths do not
+ * change when they wrap, so the choice cannot flip back and forth.
+ */
+const wrapped = ref(false)
+
+useResizeObserver(
+  () => tabs.value?.$el,
+  () => {
+    const list = tabs.value?.$el.querySelector<HTMLElement>('[role="tablist"]')
+    const viewport = list?.parentElement
+    if (!list || !viewport) return
+    const start = Number.parseFloat(getComputedStyle(list).paddingInlineStart) || 0
+    const needed = [...list.querySelectorAll<HTMLElement>('[role="tab"]')].reduce(
+      (sum, tab) => sum + tab.offsetWidth,
+      start,
+    )
+    wrapped.value = needed > viewport.clientWidth + 0.5
+  },
+)
 
 // The panels are the one scroller of every tab: a new tab would open at the old tab's offset.
 watch(active, () => {
@@ -35,7 +59,14 @@ watch(active, () => {
 </script>
 
 <template>
-  <Tabs v-model:value="active" class="editor-tabs" lazy scrollable>
+  <Tabs
+    ref="tabs"
+    v-model:value="active"
+    class="editor-tabs"
+    :class="{ 'editor-tabs--wrapped': wrapped }"
+    lazy
+    scrollable
+  >
     <TabList :pt="{ tabList: { 'aria-label': t('shell.workspace.tabs') } }">
       <Tab
         v-for="tab in EDITOR_TABS"
@@ -86,6 +117,24 @@ watch(active, () => {
   .editor-tabs :deep([role='tab']) {
     padding-inline: 0.375rem;
   }
+}
+
+/* Two rows: the open tab carries its own rule, since PrimeVue's moving bar knows only one row. */
+.editor-tabs--wrapped :deep(.p-tablist-tab-list) {
+  flex-wrap: wrap;
+}
+
+.editor-tabs--wrapped :deep(.p-tablist-active-bar) {
+  display: none;
+}
+
+.editor-tabs--wrapped :deep([role='tab']) {
+  margin-bottom: 0;
+  border-bottom: 2px solid transparent;
+}
+
+.editor-tabs--wrapped :deep([role='tab'][aria-selected='true']) {
+  border-bottom-color: var(--rf-color-text);
 }
 
 /* The first label lines up with the panels' content. */

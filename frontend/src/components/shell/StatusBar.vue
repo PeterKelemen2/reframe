@@ -466,6 +466,13 @@ const queueSummary = computed(() => {
   white-space: nowrap;
 }
 
+/* Below 1200 px the bar keeps one row: the identity gives way, as the title above says it. */
+@media (width < 75rem) {
+  .status-bar__identity {
+    display: none;
+  }
+}
+
 .status-bar__output {
   display: flex;
   flex: 1 1 8rem;

@@ -156,6 +156,13 @@ async function copyCommand(): Promise<void> {
   padding: var(--rf-space-3);
 }
 
+/* In a short editor (a window under about 800 px) two lines show, so the options keep the room. */
+@container editor-panels (height < 40rem) {
+  .command-preview__body {
+    max-height: 4.5rem;
+  }
+}
+
 .command-preview__code {
   margin: 0;
   font-family: var(--rf-font-mono);
