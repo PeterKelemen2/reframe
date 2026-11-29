@@ -361,13 +361,14 @@ function flagLabel(flag: Flag): string {
   font-size: var(--rf-font-size-sm);
 }
 
-/* One grid for every group, so that the columns line up from Video to Subtitles. In a card of
-   about 30rem the roles wrap before the codec does: "TrueHD 5.1 → AAC Stereo" keeps two lines. */
+/* One grid for every group, so that the columns line up from Video to Subtitles. Two badges
+   ("Forced", "Signs & Songs") keep one line; in a card of about 30rem a third wraps before the
+   codec does, and "TrueHD 5.1 → AAC Stereo" keeps two lines. */
 .summary-tracks__grid {
   display: grid;
   grid-template-columns:
     [index] 1.5rem [language] minmax(4.5rem, max-content) [codec] minmax(0, 1fr)
-    [value] minmax(4rem, max-content) [roles] fit-content(7.5rem);
+    [value] minmax(4rem, max-content) [roles] fit-content(10rem);
   column-gap: var(--rf-space-2);
 }
 

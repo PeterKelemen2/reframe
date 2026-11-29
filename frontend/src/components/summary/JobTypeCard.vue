@@ -214,28 +214,12 @@ watch(
 }
 
 .summary-job-type__badge {
+  /* A value, not a control: plain ink beside its icon, so it never reads as a button. */
   display: inline-flex;
   align-items: center;
   gap: var(--rf-space-1);
-  padding: 0 var(--rf-space-2);
-  border: 1px solid var(--p-status-off-border-color);
-  border-radius: var(--rf-radius-pill);
-  background: var(--p-status-off-background);
-  color: var(--p-status-off-color);
+  color: var(--rf-color-text);
   font-weight: var(--rf-font-weight-bold);
-  line-height: 1.75rem;
-}
-
-.summary-job-type__badge.is-remux {
-  border-color: var(--p-status-info-border-color);
-  background: var(--p-status-info-background);
-  color: var(--p-status-info-color);
-}
-
-.summary-job-type__badge.is-metadata_edit {
-  border-color: var(--p-status-ok-border-color);
-  background: var(--p-status-ok-background);
-  color: var(--p-status-ok-color);
 }
 
 .summary-job-type__reason,
