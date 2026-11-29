@@ -193,10 +193,12 @@ describe('the group banner', () => {
     const { wrapper, setScope } = await mountBanner('group')
     const scope = wrapper.findComponent(SelectButton)
     expect(scope.props('modelValue')).toBe('group')
-    expect((scope.props('options') as { label: string }[]).map((option) => option.label)).toEqual([
+    expect(scope.findAll('[role="radio"], button').map((option) => option.text())).toEqual([
       'Group',
       'This file only (E01)',
     ])
+    // A narrow banner hides the shown file, which the switcher beside it names.
+    expect(scope.get('.group-banner__scope-shown').text()).toBe('(E01)')
     scope.vm.$emit('update:modelValue', 'file')
     await flushPromises()
     expect(setScope).toHaveBeenCalledExactlyOnceWith('file')

@@ -47,13 +47,14 @@
     "shown": "showing",
     "scope": "Apply edits to",
     "scopeGroup": "Group",
-    "scopeFile": "This file only ({label})",
+    "scopeFile": "This file only",
     "inGroup": "Editing this file alone, not group “{name}”",
     "matrixError": "The group could not be checked: {reason}",
     "retry": "Try again",
     "detecting": "Detecting the crop…",
     "cancelDetection": "Cancel",
-    "cancelDetectionLabel": "Cancel the crop detection: nothing is queued"
+    "cancelDetectionLabel": "Cancel the crop detection: nothing is queued",
+    "scopeFileShown": "({label})"
   },
   "apply": {
     "title": "Apply to group “{name}”",

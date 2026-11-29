@@ -76,8 +76,12 @@ const fileOptions = computed(() =>
 )
 
 const scopeOptions = computed(() => [
-  { label: t('group.banner.scopeGroup'), value: 'group' },
-  { label: t('group.banner.scopeFile', { label: shownLabel.value }), value: 'file' },
+  { label: t('group.banner.scopeGroup'), shown: null, value: 'group' },
+  {
+    label: t('group.banner.scopeFile'),
+    shown: t('group.banner.scopeFileShown', { label: shownLabel.value }),
+    value: 'file',
+  },
 ])
 
 const helpTerms = computed(() =>
@@ -256,7 +260,14 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
             size="small"
             data-field="scope"
             @update:model-value="setScope"
-          />
+          >
+            <template #option="{ option }">
+              {{ option.label
+              }}<span v-if="option.shown" class="group-banner__scope-shown">{{
+                ` ${option.shown}`
+              }}</span>
+            </template>
+          </SelectButton>
           <HelpButton :label="t('group.help.label')" :terms="helpTerms" data-action="group-help" />
         </span>
       </div>
@@ -272,6 +283,7 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
           size="small"
           severity="secondary"
           text
+          class="group-banner__more"
           :label="t('group.actions.more')"
           :aria-label="t('group.actions.moreLabel')"
           data-action="group-more"
@@ -399,6 +411,38 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
 
   .group-banner__error {
     grid-column: 1 / -1;
+  }
+}
+
+/* Under 56rem the banner keeps one row: what the panel beside it already says gives way (the
+   file count, the shown file in the scope, the switcher's label), More keeps only its icon, and
+   the name truncates last. */
+@container (width < 56rem) {
+  .group-banner__count,
+  .group-banner__scope-shown,
+  .group-banner__more :deep(.p-button-label) {
+    display: none;
+  }
+
+  /* The switcher keeps its name for a screen reader; beside the group's name it reads alone. */
+  .group-banner__identity > .group-banner__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+@container (40rem <= width < 56rem) {
+  .group-banner[data-state='group'],
+  .group-banner[data-state='group'] :is(.group-banner__controls, .group-banner__actions) {
+    flex-wrap: nowrap;
+  }
+
+  .group-banner[data-state='group'] :is(.group-banner__controls, .group-banner__actions) {
+    flex: none;
   }
 }
 
