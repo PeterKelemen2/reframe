@@ -9,7 +9,7 @@ import { decimals } from '@/components/summary/format'
 import { type QualityBand, type QualityMode, roundToStep } from './encoders'
 
 /**
- * A constant-quality value on the encoder's scale, with the recommended band shaded. Emits
+ * A constant-quality value on the encoder's scale, with the recommended band bracketed under it. Emits
  * `update:modelValue` for every step of a drag or a key, and `commit` when the gesture ends.
  */
 const props = defineProps<{
@@ -124,13 +124,6 @@ function typed(value: number | null | undefined): void {
   <div class="quality-slider" :class="{ 'quality-slider--disabled': disabled }">
     <div class="quality-slider__row">
       <div class="quality-slider__track" @keydown.capture="onKey" @keyup="emit('commit')">
-        <span
-          v-if="bandStyle"
-          class="quality-slider__band"
-          :style="bandStyle"
-          data-band
-          aria-hidden="true"
-        />
         <Slider
           class="quality-slider__slider"
           :model-value="modelValue"
@@ -168,6 +161,13 @@ function typed(value: number | null | undefined): void {
         @update:model-value="typed"
       />
     </div>
+    <div v-if="bandStyle && band" class="quality-slider__bracket-row" aria-hidden="true">
+      <span class="quality-slider__band" :style="bandStyle" data-band>
+        <span class="quality-slider__band-range"
+          >{{ format(band.low) }}–{{ format(band.high) }}</span
+        >
+      </span>
+    </div>
     <div class="quality-slider__ends" aria-hidden="true">
       <span>{{ ends[0]!.short }}</span>
       <span>{{ ends[1]!.short }}</span>
@@ -203,11 +203,11 @@ function typed(value: number | null | undefined): void {
   gap: var(--rf-space-4);
 }
 
-/* The recommended band is advice, not a state: ink on a neutral tint, as the Ink Note Rule
-   asks, so green keeps meaning that something is fine. */
+/* The recommended band is advice, not a state: an ink bracket under the track, as the Ink Note
+   Rule asks, so green keeps meaning that something is fine. Under the track the handle never
+   covers it, and its range is read where it is. */
 .quality-slider {
-  --quality-band-tint: color-mix(in srgb, var(--rf-color-text) 12%, transparent);
-  --quality-band-stroke: color-mix(in srgb, var(--rf-color-text) 45%, transparent);
+  --quality-band-stroke: var(--rf-color-text-muted);
 }
 
 .quality-slider__track {
@@ -215,15 +215,33 @@ function typed(value: number | null | undefined): void {
   margin-inline: var(--rf-space-2);
 }
 
+/* The ends row's insets: the bracket lines up with the track, left of the number field. */
+.quality-slider__bracket-row {
+  position: relative;
+  height: 1.375rem;
+  margin-inline: var(--rf-space-2) calc(7.5rem + var(--rf-space-4) + var(--rf-space-2));
+}
+
 .quality-slider__band {
   position: absolute;
-  top: 50%;
-  height: 1.25rem;
-  transform: translateY(-50%);
-  border: 1px solid var(--quality-band-stroke);
-  border-radius: var(--rf-radius-sm);
-  background: var(--quality-band-tint);
+  top: 0;
+  height: 0.375rem;
+  border: 1.5px solid var(--quality-band-stroke);
+  border-top: none;
   pointer-events: none;
+}
+
+.quality-slider__band-range {
+  position: absolute;
+  top: 0.375rem;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--rf-color-text);
+  font-family: var(--rf-font-mono);
+  font-size: var(--rf-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .quality-slider__slider {
@@ -257,12 +275,12 @@ function typed(value: number | null | undefined): void {
   font-size: var(--rf-font-size-sm);
 }
 
+/* The bracket in small, as a legend's key is the mark it explains. */
 .quality-slider__swatch {
   width: 1rem;
-  height: 0.625rem;
-  border: 1px solid var(--quality-band-stroke);
-  border-radius: 2px;
-  background: var(--quality-band-tint);
+  height: 0.375rem;
+  border: 1.5px solid var(--quality-band-stroke);
+  border-top: none;
 }
 
 .quality-slider__outside {

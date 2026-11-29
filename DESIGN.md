@@ -241,7 +241,7 @@ Status tones are the only red, ochre and green in the app. Text colour / tint / 
 
 - **Error** (`error`, `error-tint`, `error-stroke` / `error-dark`, `error-tint-dark`, `error-stroke-dark`): an issue that stops the job; field outline and issue row.
 - **Warning** (`warn`, `warn-tint`, `warn-stroke` / `warn-dark`, `warn-tint-dark`, `warn-stroke-dark`): a warning row, field outline, the pending-changes bar in the status bar.
-- **OK** (`ok`, `ok-tint` / `ok-dark`, `ok-tint-dark`, `ok-stroke-dark`): a finished or healthy state. Advice is not a state: the RF slider's recommended band is ink on a neutral tint.
+- **OK** (`ok`, `ok-tint` / `ok-dark`, `ok-tint-dark`, `ok-stroke-dark`): a finished or healthy state. Advice is not a state: the RF slider's recommended band is a muted ink bracket under the track with its range in mono ("18–22"), where the handle never covers it; the note's key is the same bracket in small.
 - **Note (info)**: not a hue. Ink on a neutral tint: `ink-hover` text on `panel-hover` with a `field-stroke` border in light; `paper-light` on `blue-black-panel-hover` with `field-stroke-dark` in dark. Info toasts and info messages use the same ink-on-panel treatment.
 - **Busy** and **off** are neutral too: ink on a pale ink tint, muted ink on `panel-hover` (dark: paper-light / muted-paper on `blue-black-panel-hover`).
 
