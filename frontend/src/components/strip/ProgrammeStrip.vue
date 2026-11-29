@@ -1097,8 +1097,11 @@ button.programme-strip__lane:hover {
   transform: translateY(-50%);
 }
 
+/* Paler, not fainter: the fill fades while an edge in the full colour keeps the language. A bar
+   faded whole went grey on the dark booth and read as a track that is off. */
 .programme-strip__bar.is-pale {
-  opacity: var(--rf-lang-pale);
+  background: color-mix(in srgb, var(--lane-color) calc(var(--rf-lang-pale) * 100%), transparent);
+  box-shadow: inset 0 0 0 1px var(--lane-color);
 }
 
 /* Only the forced events: few cues, so the bar is broken. */

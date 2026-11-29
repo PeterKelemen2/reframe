@@ -232,7 +232,7 @@ One slot per language, light value first, dark value second. Each is at least 3:
 - **Ultramarine** (`lang-8-ultramarine` / `lang-8-ultramarine-dark`)
 - **Undetermined Grey** (`lang-und` / `lang-und-dark`): a track with no language (`und`, or none); its name is set in italic muted text.
 
-A commentary or secondary track draws its language colour at 45% opacity (`--rf-lang-pale: 0.45`). The video track has no language: its mark is ink.
+A commentary or secondary track draws its language colour at 45% opacity (`--rf-lang-pale: 0.45`). Its lane is paler, not fainter: a 45% fill inside a 1px edge in the full colour, so on the dark booth it keeps its language instead of reading as a track that is off (a burned-in lane is the 2px outline with no fill). The video track has no language: its mark is ink.
 
 **Slot assignment** (`languageColor.ts`). Variants share one key (`en`, `eng` and `en-GB` are one language; the key is the ISO 639-3 code). The user's preferred languages take slots 1, 2, 3… in order: preferred audio first, then preferred subtitles, then favourites, duplicates dropped, at most eight. Any other language takes a slot from an FNV-1a hash of its key, among the slots the preferred ones left free (all eight when none are free). A language keeps its colour across sessions and screens.
 
