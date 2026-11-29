@@ -203,6 +203,13 @@ function typed(value: number | null | undefined): void {
   gap: var(--rf-space-4);
 }
 
+/* The recommended band is advice, not a state: ink on a neutral tint, as the Ink Note Rule
+   asks, so green keeps meaning that something is fine. */
+.quality-slider {
+  --quality-band-tint: color-mix(in srgb, var(--rf-color-text) 12%, transparent);
+  --quality-band-stroke: color-mix(in srgb, var(--rf-color-text) 45%, transparent);
+}
+
 .quality-slider__track {
   position: relative;
   margin-inline: var(--rf-space-2);
@@ -213,9 +220,9 @@ function typed(value: number | null | undefined): void {
   top: 50%;
   height: 1.25rem;
   transform: translateY(-50%);
-  border: 1px solid var(--p-status-ok-border-color);
+  border: 1px solid var(--quality-band-stroke);
   border-radius: var(--rf-radius-sm);
-  background: color-mix(in srgb, var(--p-status-ok-color) 22%, transparent);
+  background: var(--quality-band-tint);
   pointer-events: none;
 }
 
@@ -253,9 +260,9 @@ function typed(value: number | null | undefined): void {
 .quality-slider__swatch {
   width: 1rem;
   height: 0.625rem;
-  border: 1px solid var(--p-status-ok-border-color);
+  border: 1px solid var(--quality-band-stroke);
   border-radius: 2px;
-  background: color-mix(in srgb, var(--p-status-ok-color) 22%, transparent);
+  background: var(--quality-band-tint);
 }
 
 .quality-slider__outside {
