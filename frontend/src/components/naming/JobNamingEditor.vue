@@ -466,7 +466,8 @@ function useDefaultFolder(): void {
         :aria-label="t('naming.preview.title')"
       >
         <div class="job-naming__head">
-          <h4>{{ t('naming.preview.title') }}</h4>
+          <!-- In the Summary the card's own title says it. -->
+          <h4 :class="{ 'rf-sr-only': props.fold }">{{ t('naming.preview.title') }}</h4>
           <span class="job-naming__status" aria-live="polite">{{
             pending ? t('naming.preview.updating') : ''
           }}</span>
@@ -486,7 +487,9 @@ function useDefaultFolder(): void {
             }}</span>
           </KeyValue>
           <KeyValue :label="t('naming.job.path')">
-            <code class="job-naming__path" data-testid="job-path">{{ outputPath ?? '—' }}</code>
+            <code class="job-naming__path" :title="outputPath ?? undefined" data-testid="job-path"
+              ><span dir="ltr">{{ outputPath ?? '—' }}</span></code
+            >
           </KeyValue>
         </dl>
         <div v-if="!groupScope" class="job-naming__actions">
@@ -797,8 +800,15 @@ function useDefaultFolder(): void {
 }
 
 .job-naming__path {
+  display: block;
+  overflow: hidden;
   font-family: var(--rf-font-mono);
   font-size: var(--rf-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* One line, as in the status bar: the ellipsis cuts the start, so the file name stays. */
+  direction: rtl;
+  text-align: left;
 }
 
 .job-naming__actions,
