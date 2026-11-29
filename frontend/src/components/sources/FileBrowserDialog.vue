@@ -652,8 +652,9 @@ const summary = computed(() => {
 
 .file-browser__list {
   flex: 1;
+  /* One height for every folder: the dialog does not jump as a folder opens. */
+  height: 50vh;
   min-height: 14rem;
-  max-height: 50vh;
   overflow: auto;
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-md);
