@@ -3,7 +3,6 @@ import { Palette } from '@lucide/vue'
 import Button from 'primevue/button'
 import Popover from 'primevue/popover'
 import SelectButton from 'primevue/selectbutton'
-import vTooltip from 'primevue/tooltip'
 import { computed, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -45,11 +44,11 @@ function shown(): void {
 
 <template>
   <Button
-    v-tooltip.right="t('shell.theme.button')"
     class="theme-switch__button"
     text
     severity="secondary"
-    :aria-label="t('shell.theme.button')"
+    :label="t('shell.theme.button')"
+    icon-pos="top"
     aria-haspopup="dialog"
     :aria-expanded="open"
     :aria-controls="open ? `${id}-panel` : undefined"
@@ -91,8 +90,20 @@ function shown(): void {
 </template>
 
 <style scoped>
+/* Labelled under its icon like the rail's views: an icon alone was the one item without a name
+   on screen. */
 .theme-switch__button {
+  align-self: stretch;
+  gap: 0.2rem;
+  padding: 0.5625rem 0 0.4375rem;
+  border-radius: var(--rf-radius-lg);
   color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-xs);
+  line-height: var(--rf-line-height-tight);
+}
+
+.theme-switch__button :deep(.p-button-label) {
+  font-weight: var(--rf-font-weight-normal);
 }
 
 .theme-switch {
