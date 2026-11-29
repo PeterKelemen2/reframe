@@ -600,6 +600,12 @@ function flagLabel(flag: Flag): string {
     width: calc(100% + 2 * var(--rf-space-2));
   }
 
+  /* The row wraps its cells already: a line of its own for the name would stretch the codec
+     across the row and push the bitrate under it. */
+  .summary-track__break {
+    display: none;
+  }
+
   .summary-track__roles {
     justify-content: flex-start;
   }
