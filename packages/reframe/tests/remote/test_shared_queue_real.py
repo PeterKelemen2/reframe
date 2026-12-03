@@ -4,6 +4,7 @@ the teardown kills the CLIs and the owners it started (an owner is known by its 
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
@@ -182,7 +183,8 @@ class Home:
     def owners(self) -> list[psutil.Process]:
         """The running servers of this data folder (the test started them, through its CLIs)."""
         found = []
-        for process in psutil.process_iter(["cmdline", "environ"]):
+        # The ppid is read in the same pass: a server may end before a later ppid() call.
+        for process in psutil.process_iter(["cmdline", "environ", "ppid"]):
             try:
                 cmdline = " ".join(process.info["cmdline"] or [])
                 environ = process.info["environ"] or {}
@@ -192,7 +194,7 @@ class Home:
                 found.append(process)
         # On Windows a venv's python.exe is a launcher with the same command line as its
         # interpreter child: the server is the child.
-        parents = {process.ppid() for process in found}
+        parents = {process.info["ppid"] for process in found}
         return [process for process in found if process.pid not in parents]
 
     def stop_everything(self) -> None:
@@ -204,8 +206,9 @@ class Home:
                     stream.close()
             process.wait(30)
         for owner in self.owners():
-            owner.kill()
-            owner.wait(30)
+            with contextlib.suppress(psutil.NoSuchProcess):  # it ended since owners() saw it
+                owner.kill()
+                owner.wait(30)
 
 
 SOURCES = media.DEFAULT_MEDIA_DIR / "queue-sources"
