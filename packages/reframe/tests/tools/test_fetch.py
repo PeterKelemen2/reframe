@@ -745,8 +745,12 @@ def test_an_error_in_the_middle_of_the_transfer_is_retried(
     assert not (tmp_path / "a").exists()
 
 
-def test_a_tls_failure_with_a_real_server_is_not_retried(tmp_path: Path) -> None:
+def test_a_tls_failure_with_a_real_server_is_not_retried(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """A server that answers the TLS handshake with plain text: ssl's own error."""
+    waits: list[float] = []
+    monkeypatch.setattr(fetch_module, "_sleep", lambda seconds, cancel: waits.append(seconds))
     connections: list[int] = []
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -766,18 +770,16 @@ def test_a_tls_failure_with_a_real_server_is_not_retried(tmp_path: Path) -> None
         thread = threading.Thread(target=serve, daemon=True)
         thread.start()
         port = listener.getsockname()[1]
-        started = time.monotonic()
         with pytest.raises(FetchError) as caught:
             fetch_module.download(
                 f"https://127.0.0.1:{port}/a.tar.xz", tmp_path / "a", size=100,
                 cancel=CancelToken(), timeout=5.0,
             )  # fmt: skip
-        took = time.monotonic() - started
     assert caught.value.code is None
     assert str(caught.value).startswith("the download failed after 1 attempt(s): ")
     assert "SSL" in str(caught.value)
     assert connections == [1]
-    assert took < 2.0
+    assert waits == []
 
 
 def _tar_case(kind: str) -> bytes:
