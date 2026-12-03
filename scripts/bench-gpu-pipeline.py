@@ -25,6 +25,10 @@ from pathlib import Path
 
 from reframe.tools import locate_tools
 
+# mypy reads this assert as a platform check: on other platforms it skips the rest of the module,
+# which uses os.wait4 and resource.struct_rusage.
+assert sys.platform.startswith("linux"), "VAAPI is Linux only"
+
 VARIANTS = ("current", "hwdecode", "gpu")
 HWACCEL = ["-hwaccel", "vaapi", "-hwaccel_device", "va"]
 # FFmpeg prints this and decodes on the CPU when the GPU cannot decode the source.
@@ -78,9 +82,6 @@ class Summary:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    if not sys.platform.startswith("linux"):
-        print("VAAPI is Linux only", file=sys.stderr)
-        return 2
     work: Path = args.work_dir
     work.mkdir(parents=True, exist_ok=True)
     ffmpeg, env = find_ffmpeg(args.ffmpeg)
