@@ -292,13 +292,14 @@ test('a season with the preset as it is: the matrix and the queue name what diff
   expect(added).toEqual([])
 
   // Check group from the question: the matrix opens on E05, and its footer queues the season
-  // without asking again.
+  // without asking again. With two episodes that differ, its primary queues only the ten like
+  // E01; Queue all takes every episode.
   await page.locator('.status-bar__add').click()
   await question.getByRole('button', { name: 'Check group' }).click({ timeout: CROP_DETECTION })
   await expect(matrix).toBeVisible()
   await expect(matrix.locator('[data-row-mark]:focus')).toContainText('E05')
-  const queueAll = matrix.getByRole('button', { name: 'Add 12 episodes to queue' })
-  await queueAll.click()
+  await expect(matrix.getByRole('button', { name: 'Queue 10 like E01' })).toBeVisible()
+  await matrix.getByRole('button', { name: 'Queue all 12' }).click()
   await expect(matrix).toBeHidden({ timeout: CROP_DETECTION })
   await expect(question).toBeHidden()
   await expect(
