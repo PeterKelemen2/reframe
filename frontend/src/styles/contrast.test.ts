@@ -119,7 +119,7 @@ function contrast(foreground: string, background: string, scheme: Scheme): numbe
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
 }
 
-const SURFACES = ['content-background', 'app-background']
+const SURFACES = ['content-background', 'app-background', 'app-booth']
 const TONES = ['error', 'warn', 'info', 'ok', 'busy', 'off']
 /** The tones of an issue: IssueList puts links and outlined fix buttons on their background. */
 const ISSUE_TONES = ['error', 'warn', 'info']
@@ -129,6 +129,8 @@ const TOASTS = ['info', 'success', 'warn', 'error', 'secondary', 'contrast']
 const TAGS = ['primary', 'secondary', 'success', 'info', 'warn', 'danger', 'contrast']
 
 type Pair = [foreground: string, background: string]
+
+const LANGUAGE_SLOTS = ['1', '2', '3', '4', '5', '6', '7', '8', 'und']
 
 /** WCAG AA: 4.5:1 for text. */
 const TEXT_PAIRS: Pair[] = [
@@ -165,9 +167,14 @@ const TEXT_PAIRS: Pair[] = [
   ),
   ...[
     'button-link-color',
+    'button-outlined-primary-color',
     'button-outlined-secondary-color',
     'button-text-secondary-color',
   ].flatMap((fg) => ISSUE_TONES.map((tone): Pair => [fg, `status-${tone}-background`])),
+  // The group banner: its band is the stronger selection tint.
+  ...['button-outlined-primary-color', 'button-text-secondary-color', 'text-muted-color'].map(
+    (fg): Pair => [fg, 'highlight-focus-background'],
+  ),
   ...TOASTS.flatMap((kind): Pair[] => [
     [`toast-${kind}-color`, `toast-${kind}-background`],
     [`toast-${kind}-detail-color`, `toast-${kind}-background`],
@@ -206,10 +213,11 @@ const GRAPHIC_PAIRS: Pair[] = [
     PLAIN_BUTTONS.map((kind): Pair => [`button-outlined-${kind}-border-color`, bg]),
   ),
   ...SURFACES.flatMap((bg) => BUTTONS.map((kind): Pair => [`button-${kind}-focus-ring-color`, bg])),
-  ...ISSUE_TONES.map((tone): Pair => [
-    'button-outlined-secondary-border-color',
-    `status-${tone}-background`,
+  ...ISSUE_TONES.flatMap((tone): Pair[] => [
+    ['button-outlined-primary-border-color', `status-${tone}-background`],
+    ['button-outlined-secondary-border-color', `status-${tone}-background`],
   ]),
+  ['button-outlined-primary-border-color', 'highlight-focus-background'],
   // A switch: the track, off and on, against the surface; the handle against its track.
   ...SURFACES.flatMap((bg): Pair[] => [
     ['toggleswitch-background', bg],
@@ -225,8 +233,12 @@ const GRAPHIC_PAIRS: Pair[] = [
     ['slider-handle-background', bg],
     ['slider-range-background', bg],
   ]),
-  // SelectButton: the checked option against its group is what shows the choice.
-  ['togglebutton-content-checked-background', 'togglebutton-checked-background'],
+  // SelectButton: the checked option's ink border shows the choice, against the group around
+  // it and the tint inside it.
+  ['primary-color', 'togglebutton-checked-background'],
+  ['primary-color', 'togglebutton-content-checked-background'],
+  // A language's mark and its lane in the programme strip.
+  ...SURFACES.flatMap((bg) => LANGUAGE_SLOTS.map((slot): Pair => [`language-${slot}`, bg])),
 ]
 
 /** Each pair below the ratio, with its ratio, or with the reason it cannot be measured. */
@@ -241,6 +253,13 @@ function below(pairs: Pair[], ratio: number, scheme: Scheme): string[] {
   })
 }
 
+/** The hue of a status tone's text colour, in degrees from red; `NaN` when red is not its top. */
+function statusHue(tone: string, scheme: Scheme): number {
+  const { r, g, b } = parse(resolve(`--p-status-${tone}-color`, scheme), scheme)
+  const max = Math.max(r, g, b)
+  const min = Math.min(r, g, b)
+  return max === min || max !== r ? Number.NaN : (60 * (g - b)) / (max - min)
+}
 describe.each(['light', 'dark'] as const)('the %s colours', (scheme) => {
   it('give text at least 4.5:1', () => {
     expect(below(TEXT_PAIRS, 4.5, scheme)).toEqual([])
@@ -263,11 +282,41 @@ describe.each(['light', 'dark'] as const)('the %s colours', (scheme) => {
     expect(below(pairs, 3, scheme)).toEqual([])
   })
 
+  it('mark the checked segment with a primary border, not a solid fill', () => {
+    expect(resolve('--p-togglebutton-content-checked-shadow', scheme)).toBe(
+      'inset 0 0 0 1px var(--p-primary-color)',
+    )
+    expect(resolve('--p-togglebutton-content-checked-background', scheme)).not.toBe(
+      resolve('--p-primary-color', scheme),
+    )
+  })
+
   it('draw a ring round a focused form field, not only a border colour', () => {
     expect(resolve('--p-form-field-focus-ring-style', scheme)).toBe('solid')
     expect(
       Number.parseFloat(resolve('--p-form-field-focus-ring-width', scheme)),
     ).toBeGreaterThanOrEqual(2)
+  })
+
+  // Red and amber mean a problem; a language never takes their hue.
+  it('keep the language colours out of the red and amber family', () => {
+    const warm = LANGUAGE_SLOTS.filter((slot) => {
+      const { r, g, b } = parse(resolve(`--p-language-${slot}`, scheme), scheme)
+      const max = Math.max(r, g, b)
+      const min = Math.min(r, g, b)
+      if (max === min || max !== r) return false
+      const hue = (60 * (g - b)) / (max - min)
+      const saturation = (max - min) / max
+      return saturation > 0.45 && hue > -20 && hue < 50
+    })
+    expect(warm).toEqual([])
+  })
+
+  // A warning that reads as rust beside an error's red is mistaken for one.
+  it('keep a warning ochre, well apart from the red of an error', () => {
+    const warn = statusHue('warn', scheme)
+    expect(warn).toBeGreaterThanOrEqual(40)
+    expect(warn - statusHue('error', scheme)).toBeGreaterThanOrEqual(35)
   })
 
   it('give toasts a background the page does not show through', () => {

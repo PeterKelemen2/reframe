@@ -30,7 +30,7 @@ async function season(request: APIRequestContext, show: string, count: number): 
   return folder
 }
 
-/** Opens the folder `show` and edits its group; the banner is returned. */
+/** Opens the folder `show`, which opens as its group. */
 async function editSeason(page: Page, show: string, count: number) {
   await page.getByRole('button', { name: 'Open folder…' }).click()
   const browser = page.locator('.file-browser-dialog')
@@ -40,10 +40,8 @@ async function editSeason(page: Page, show: string, count: number) {
   await expect(browser).toBeHidden()
   const group = page.getByRole('tree').locator(`[data-group^="${show}"]`)
   await expect(group.locator('[data-field="count"]')).toHaveText(`${count} files`)
-  await group.getByRole('button', { name: 'Edit group' }).click()
   const banner = page.locator('.group-banner')
   await expect(banner.locator('[data-field="title"]')).toContainText(`(${count} files)`)
-  return banner
 }
 
 async function jobsOf(request: APIRequestContext, folder: string) {
@@ -52,17 +50,34 @@ async function jobsOf(request: APIRequestContext, folder: string) {
   )
 }
 
+test("the Summary shows the shown file's detected crop before the group is queued", async ({
+  page,
+  request,
+}) => {
+  await season(request, 'Boxed Show', 2)
+  await openApp(page)
+  await editSeason(page, 'Boxed Show', 2)
+  await page.getByRole('tab', { name: 'Summary', exact: true }).click()
+  const crop = page.locator('[data-card="picture"] [data-field="crop"]')
+  await expect(crop).toHaveText('T 22 · B 24 · L 0 · R 0 (Automatic, measured in this file)', {
+    timeout: CROP_DETECTION,
+  })
+  await expect(page.locator('[data-card="picture"] [data-field="pipeline"]')).toContainText(
+    'crop 320×134',
+  )
+})
+
 test('Add group to queue detects the crop of each file before it queues them', async ({
   page,
   request,
 }) => {
   const folder = await season(request, 'Wide Show', 3)
   await openApp(page)
-  const banner = await editSeason(page, 'Wide Show', 3)
+  await editSeason(page, 'Wide Show', 3)
 
-  await banner.getByRole('button', { name: 'Add group to queue' }).click()
-  await expect(page.getByText('Queued 3 jobs')).toBeVisible({ timeout: CROP_DETECTION })
-  await expect(banner.locator('[data-state="detecting-crop"]')).toHaveCount(0)
+  await page.locator('.status-bar__add').click()
+  await expect(page.getByText('3 episodes queued')).toBeVisible({ timeout: CROP_DETECTION })
+  await expect(page.locator('[data-state="detecting-crop"]')).toHaveCount(0)
   const jobs = await jobsOf(request, folder)
   expect(jobs.map((job) => job.settings.dimensions?.crop)).toEqual(
     Array.from({ length: 3 }, () => ({ mode: 'auto', rect: BARS, detection_error: null })),
@@ -87,11 +102,11 @@ test.describe('a slow detection', () => {
   test('shows the file it measures, and Cancel queues nothing', async ({ page, request }) => {
     const folder = await season(request, 'Tall Show', 8)
     await openApp(page)
-    const banner = await editSeason(page, 'Tall Show', 8)
+    await editSeason(page, 'Tall Show', 8)
 
-    const queue = banner.getByRole('button', { name: 'Add group to queue' })
+    const queue = page.locator('.status-bar__add')
     await queue.click()
-    const detection = banner.locator('[data-state="detecting-crop"]')
+    const detection = page.locator('[data-state="detecting-crop"]')
     await expect(detection.getByRole('status')).toHaveText(/^Detecting the crop: file [1-7] of 8$/)
     await expect(queue).toHaveAttribute('aria-busy', 'true')
     await detection.getByRole('button', { name: 'Cancel the crop detection' }).click()
@@ -102,7 +117,7 @@ test.describe('a slow detection', () => {
     await expect
       .poll(async () => (await readTasks(request, 'batch_cropdetect')).at(-1)?.state)
       .toBe('cancelled')
-    await expect(page.getByText(/^Queued \d+ jobs?$/)).toHaveCount(0)
+    await expect(page.getByText(/^(Queued · |\d+ episodes? queued$)/)).toHaveCount(0)
     expect(await jobsOf(request, folder)).toEqual([])
   })
 })

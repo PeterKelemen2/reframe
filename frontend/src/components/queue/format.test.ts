@@ -10,6 +10,7 @@ import {
   jobActions,
   jobStateLabel,
   liveColumns,
+  splitStamp,
   runState,
   stepText,
 } from './format'
@@ -106,6 +107,13 @@ describe('the live columns', () => {
   it('shows a done job full and a waiting or ended one empty', () => {
     expect(liveColumns(job('a', 'done'), t, n).percent).toBe(100)
     expect(liveColumns(job('a', 'done'), t, n).percentText).toBe('100.0 %')
+    expect(liveColumns(job('a', 'done'), t, n).size).toBeNull()
+    // The finished file's size, not the last size the encode reported.
+    const done = job('a', 'done', {
+      output_size: 5 * 1024 ** 3,
+      progress: progress({ eta: 0, fps: 90, output_size: 4 * 1024 ** 3 }),
+    })
+    expect(liveColumns(done, t, n)).toMatchObject({ size: '5.00 GiB', eta: null, fps: null })
     // A progress left on a job that is no longer running is not shown.
     expect(liveColumns(job('a', 'failed', { progress: progress() }), t, n).percent).toBeNull()
     expect(liveColumns(job('a', 'waiting'), t, n).percentText).toBeNull()
@@ -197,5 +205,15 @@ describe('the run state', () => {
     // `gone` left the queue; the server keeps its id until the run goes idle.
     expect(runState(true, ['a', 'gone'], jobs)).toEqual({ mode: 'only', onlyCount: 1, held: 2 })
     expect(runState(true, ['b'], jobs)).toEqual({ mode: 'only', onlyCount: 1, held: 1 })
+  })
+})
+
+describe('a log line', () => {
+  it('sets Reframe’s time stamp apart from the text', () => {
+    expect(splitStamp('[2026-11-25 18:02:27] step 1 of 2')).toEqual([
+      '[2026-11-25 18:02:27] ',
+      'step 1 of 2',
+    ])
+    expect(splitStamp('frame=7720 fps=61')).toEqual(['', 'frame=7720 fps=61'])
   })
 })

@@ -1,4 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import Select from 'primevue/select'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { deferred, problem, type FakeServer } from '@/api/testing/fakes'
@@ -125,10 +126,20 @@ function sentJob(server: FakeServer): JobSettings | undefined {
 }
 
 describe('the preview clip', () => {
+  it('is titled as the encoded preview, to tell it from the source frames above it', async () => {
+    const { wrapper } = await panel()
+    expect(wrapper.find('.preview-clip__title').text()).toBe('Encoded preview')
+    expect(wrapper.find('section').attributes('aria-label')).toBe('Encoded preview')
+  })
+
   it('encodes the chosen length from the current frame with the editor job', async () => {
     const { wrapper, server } = await panel()
     usePreviewStore().select(2)
-    await wrapper.find('[data-field="clip-length"]').findAll('button')[2]!.trigger('click')
+    const length = wrapper.findComponent(Select)
+    expect(length.attributes('data-field')).toBe('clip-length')
+    expect(wrapper.find('.preview-clip__length').text()).toContain('Clip length')
+    length.vm.$emit('update:modelValue', 30)
+    await flushPromises()
     await wrapper.find('[data-action="encode-clip"]').trigger('click')
     await flushPromises()
     const sent = server.requests.find((request) => request.path === '/api/preview/clip')

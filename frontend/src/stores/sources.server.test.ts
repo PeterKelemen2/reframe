@@ -62,8 +62,8 @@ describe('the sources against a real server', () => {
     ])
     const near = (groups[0]?.members ?? []).filter((member) => member.match === 'near')
     expect(near.map((member) => [member.episode, member.differences])).toEqual([
-      [5, ['1 extra track (eng AC-3 2.0 "Commentary")']],
-      [9, ['1 track missing (eng AAC-LC 2.0 "English Stereo")']],
+      [5, ['1 extra track (English AC-3 2.0 "Commentary")']],
+      [9, ['1 track missing (English AAC-LC 2.0 "English Stereo")']],
     ])
 
     expect(name(sources.active)).toBe('Show.S01E01.Title.mkv')

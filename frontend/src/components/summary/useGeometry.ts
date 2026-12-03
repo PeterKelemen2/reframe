@@ -16,11 +16,12 @@ function geometryKey(job: JobSettings): string {
 }
 
 /**
- * `jobs/geometry` of the editor's job: at once for a new job, 250 ms after the last edit that
- * changes it, and only the newest answer is shown.
+ * `jobs/geometry` of the editor's job, or of `jobOf`'s view of it: at once for a new job, 250 ms
+ * after the last edit that changes it, and only the newest answer is shown.
  */
-export function useGeometry() {
+export function useGeometry(jobOf?: () => JobSettings | null) {
   const editor = useEditorStore()
+  const shown = jobOf ?? (() => editor.job)
   const answer = shallowRef<JobGeometry | null>(null)
   /** Why the server could not compute it (the problem's title). */
   const error = ref<string | null>(null)
@@ -28,7 +29,7 @@ export function useGeometry() {
 
   const request = latestRequest<JobGeometry>({
     async send(signal) {
-      const job = editor.job as JobSettings
+      const job = shown() as JobSettings
       return unwrap(await apiQuiet.POST('/api/jobs/geometry', { body: { job }, signal }))
     },
     done(value) {
@@ -43,7 +44,10 @@ export function useGeometry() {
     },
   })
 
-  const key = computed(() => (editor.job === null ? null : geometryKey(editor.job)))
+  const key = computed(() => {
+    const job = shown()
+    return job === null ? null : geometryKey(job)
+  })
   let session: number | null = null
 
   watch(

@@ -1,0 +1,53 @@
+{
+  "title": "Programme",
+  "span": "{start}–{end}",
+  "chapters": "no chapters | {n} chapter | {n} chapters",
+  "lanes": "no lanes | {n} lane | {n} lanes",
+  "unknown": "The source does not give its length: the lanes show no times.",
+  "row": {
+    "chapters": "Ch",
+    "frames": "Frames"
+  },
+  "lane": {
+    "audio": "A{n}",
+    "subtitle": "S{n}"
+  },
+  "frames": "Sampled frames",
+  "frame": "Frame {n} of {count} at {time}",
+  "lanesLabel": "Output tracks",
+  "describe": {
+    "audio": "Audio {n}, {language}, {format}, {span}",
+    "subtitle": "Subtitles {n}, {language}, {format}, {span}",
+    "commentary": "commentary",
+    "burn": "burned in",
+    "forcedOnly": "forced only",
+    "whole": "whole programme",
+    "range": "{start} to {end}",
+    "undetermined": "language not set",
+    "programme": "Programme {start} to {end}, range {range}.",
+    "chapters": "no chapters | {n} chapter | {n} chapters",
+    "gaps": "Not in {files}."
+  },
+  "legend": {
+    "label": "Legend",
+    "pale": "pale = commentary",
+    "outline": "outline = burned in",
+    "sparse": "dashed = forced events only",
+    "gaps": "{mark} = {text}"
+  },
+  "role": {
+    "forced": "forced",
+    "sdh": "SDH",
+    "signs": "signs",
+    "description": "AD",
+    "commentary": "comm.",
+    "music": "music"
+  },
+  "gaps": {
+    "named": "not in {files}",
+    "count": "not in {n} files",
+    "markNamed": "−{file}",
+    "markCount": "−{n}"
+  },
+  "tip": "{name} · {roles}"
+}

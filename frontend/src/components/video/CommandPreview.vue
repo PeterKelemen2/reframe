@@ -14,7 +14,7 @@ import { useCommandPlan } from './useCommandPlan'
 const { t } = useI18n()
 const bodyId = useId()
 
-const open = useLocalStorage('reframe.video.commandOpen', false)
+const open = useLocalStorage('reframe.video.commandOpen', true)
 const { plan, problem, pending } = useCommandPlan(open)
 const { copy, copied, isSupported } = useClipboard({ legacy: true, copiedDuring: 2000 })
 
@@ -147,11 +147,20 @@ async function copyCommand(): Promise<void> {
   max-height: 40cqh;
 }
 
+/* A few lines of the command, scrolled in place: the options above keep most of the tab. */
 .command-preview__body {
   min-height: 0;
+  max-height: 7.5rem;
   overflow: auto;
   border-top: 1px solid var(--rf-color-border);
   padding: var(--rf-space-3);
+}
+
+/* In a short editor (a window under about 800 px) two lines show, so the options keep the room. */
+@container editor-panels (height < 40rem) {
+  .command-preview__body {
+    max-height: 4.5rem;
+  }
 }
 
 .command-preview__code {
@@ -202,17 +211,16 @@ async function copyCommand(): Promise<void> {
   font-weight: var(--rf-font-weight-medium);
 }
 
+/* Ink and muted only: green and amber would read as a state. */
 .cmd-option {
-  color: var(--rf-color-primary);
+  color: var(--rf-color-text);
+  font-weight: var(--rf-font-weight-medium);
   white-space: nowrap;
 }
 
-.cmd-path {
-  color: var(--p-status-ok-color);
-}
-
+.cmd-path,
 .cmd-filter {
-  color: var(--p-status-warn-color);
+  color: var(--rf-color-text-muted);
 }
 
 .cmd-operator {

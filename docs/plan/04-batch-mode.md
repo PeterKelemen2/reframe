@@ -45,13 +45,21 @@ the HDR type ([0040](../decisions/0040-batch-engine-and-reframe-batch.md)).
 The sources panel shows a group like this:
 
 ```
-▾ Show S01  ·  12 files  ·  standard match                     [Edit group] [Add group to queue]
-    E01  ✓
-    E02  ✓
+▾ Show S01  ·  12 files  ·  standard match                                          [Edit group]
+    ✓ E01 · Pilot
+    ✓ E02 · Departure
     …
-    E05  ⚠ 1 extra track (eng AC-3 2.0 "Commentary")
-    E11  ✗ no match for output audio #2 (eng DTS-HD MA 5.1)
+    ⚠ E05 · Echoes      1 extra track (English AC-3 2.0 "Commentary")
+    ⚠ E11 · Static      1 track missing (English DTS-HD MA 5.1 "English Dub")
 ```
+
+A member's row leads with its episode label and the episode title from its file name; the file
+name is its tooltip. Each group action has one place
+([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)): the group's row has
+**Edit group**; the banner of the edited group has **Check group**, **Save as preset** and
+**Close group**; the status bar queues (below, [Queueing a group](#queueing-a-group)). The row's
+context menu has them all for the keyboard, and **Check group** only for the edited group: the
+matrix is the edited group's.
 
 A file that does not match the group at all is shown as a **near match**: "differs in 1
 track". You can add it anyway. It then gets per-file overrides. A file within 2 differences
@@ -63,7 +71,12 @@ files joins it as a near member ([0040](../decisions/0040-batch-engine-and-refra
 1. **Edit group** (main workflow). The editor is bound to the group template. The preview,
    track tables and crop use a **representative file** (the first file by default, and you can
    switch it). Every change goes into the template. A banner says
-   `Editing group "Show S01" (12 files) — showing E01`.
+   `Editing group "Show S01" (12 files) — showing E01`. A season folder opens this way; *Edits
+   go to: This file only* puts the next edits into the shown file's override. When the shown
+   file has edits that the next scope would not show (*Edit group* from an episode open alone,
+   a change of *Edits go to*, *Close group*), a dialog asks *Apply to the group*, *Keep for E01
+   only* or *Discard*; each scope change is one undo step
+   ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 2. **Apply from file.** Edit any single file normally, then choose **Apply to group…**. A
    dialog asks which sections to apply: Dimensions, Filters, Video, Audio, Subtitles, Chapter
    options, Tags, Output naming. Reframe turns the file's settings into a template (see
@@ -159,6 +172,15 @@ E11         │ ✓ 1080p    │ ✓ #1                   │ ✗ none          
   (`TrackSelector.stream`). `reframe batch` names tracks by their absolute stream index, as
   `reframe probe` does ("✓ #3" for the first subtitle of E01).
 - Columns can be sorted and filtered ("show only problems").
+- A ✓ or ≈ cell whose tracks differ from the same cell of the shown file is a warning: a warning
+  icon and the difference in words ("+ English Commentary", "− English Dub"). Each
+  track shows its language mark, and the headers say "Audio" and "Subtitles" with the rule
+  beneath ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)).
+- An issue that every file has shows once, above the rows, with its fixes for the whole group;
+  a row's mark and "show only problems" count only its own issues and its differences. Each fix
+  says what it changes ("For E05 only:", "For all 12 files:"). The parsed-name fields show on
+  the row in use and where one stands out
+  ([0120](../decisions/0120-the-matrix-shows-what-differs.md)).
 
 ## Per-file overrides
 
@@ -195,11 +217,37 @@ Batch mode uses the templates, variables and name-source rules from
 
 ## Queueing a group
 
-**Add group to queue** resolves every file:
+**Add group to queue** resolves every file. While the shown file belongs to a group (the edited
+group, or a member open as one job), it is the status bar's primary action, named by the count:
+**Add 12 episodes to queue** (`Ctrl+Enter`). **Add only E01 to queue** in its menu queues the
+shown file alone. A member open as one job with changes that no **Apply to group…** took asks
+first, in a popover over the button: **Apply to group…**, **Queue without them** or **Cancel**
+([0111](../decisions/0111-the-season-is-the-primary-queue-action.md),
+[0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
 
 - No errors → one job per file is queued, in episode order.
+- Files whose jobs are in the queue already are left out first; when that is every file, a
+  toast says so at once and nothing is asked
+  ([0121](../decisions/0121-the-queue-review-states-outcomes.md)).
 - Some files have errors → a dialog lists them. Options: **Queue the valid files, skip the
-  others** · **Open matrix** · **Cancel**.
+  others** · **Check group** · **Cancel**.
+- Some files differ from the shown file (an extra or a missing track in a cell) → the dialog
+  says what each one's output gets ("The output has Japanese audio only, without …"), names the
+  warnings that the matrix shows above its rows ("Not in E11." where a file lacks one,
+  [0125](../decisions/0125-the-queue-review-lists-the-matrix-s-shared-warnings.md)), and how
+  many files are in the queue already. Options: **Queue
+  all** (primary) · **Queue N like E01** (only the files whose tracks match the shown file's) ·
+  **Check group** · **Cancel**
+  ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md),
+  [0121](../decisions/0121-the-queue-review-states-outcomes.md),
+  [0127](../decisions/0127-queue-only-the-files-like-the-shown-one.md)).
+- The matrix's footer queues the group as the status bar does, without the question about files
+  that differ. When some valid files differ from the shown file and some match, it leads with
+  **Queue N like E01** (primary) beside **Queue all N**
+  ([0128](../decisions/0128-check-group-leads-with-the-files-like-the-shown-one.md)). The toast
+  of an add has **Undo**, which removes its jobs that still wait. While the group is in the queue with these settings, the add reads **12 queued ·
+  Open queue**, and the queued files' rows have a queue mark
+  ([0121](../decisions/0121-the-queue-review-states-outcomes.md)).
 
 ## Save as preset
 

@@ -7,7 +7,10 @@ import { useI18n } from 'vue-i18n'
 
 import { apiQuiet, unwrap } from '@/api/client'
 import type { FrameLink, Geometry, JobSettings, PreviewClip } from '@/api/types'
+import ScrollStage from '@/components/media/ScrollStage.vue'
 import SplitCompare from '@/components/media/SplitCompare.vue'
+import { boxWidth } from '@/components/media/zoom'
+import ZoomSelect from '@/components/media/ZoomSelect.vue'
 import { type DecodedClip, useClipsStore } from '@/stores/clips'
 
 import { absolute, compareTimes, millis, reason } from './clip'
@@ -163,12 +166,24 @@ function time(seconds: number): string {
       {{ t('clip.compare.none') }}
     </p>
     <template v-else>
-      <SplitCompare
-        :before="pair.before"
-        :after="pair.after"
-        :geometry="geometry"
-        @failed="failed"
-      />
+      <ZoomSelect v-model="clips.zoom" data-field="compare-zoom" />
+      <ScrollStage
+        class="clip-compare__stage"
+        role="group"
+        :label="t('clip.compare.stage')"
+        :tabindex="clips.zoom === 'fit' ? -1 : 0"
+        data-field="compare-stage"
+      >
+        <SplitCompare
+          :style="{ width: boxWidth(pair.after, clips.zoom) }"
+          :before="pair.before"
+          :after="pair.after"
+          :geometry="geometry"
+          :before-label="t('clip.compare.before')"
+          :after-label="t('clip.compare.after')"
+          @failed="failed"
+        />
+      </ScrollStage>
       <div class="clip-compare__nav">
         <Button
           severity="secondary"
@@ -220,6 +235,10 @@ function time(seconds: number): string {
   gap: var(--rf-space-2);
   margin: 0;
   color: var(--rf-color-text-muted);
+}
+
+.clip-compare__stage > .split-compare {
+  margin-inline: auto;
 }
 
 .clip-compare__nav {

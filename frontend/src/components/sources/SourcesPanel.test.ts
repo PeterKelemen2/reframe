@@ -4,13 +4,14 @@ import { computed } from 'vue'
 
 import { configureClient } from '@/api/client'
 import { FakeServer } from '@/api/testing/fakes'
-import type { JobSettings, MediaSource, Schemas, SourceEntry } from '@/api/types'
+import type { JobSettings, MediaSource, QueueJob, Schemas, SourceEntry } from '@/api/types'
 import { clipboard } from '@/components/batch/clipboard'
 import { mountShell } from '@/components/shell/testing'
 import { sampleJob, samplePreset } from '@/editor/testing/samples'
 import { platform } from '@/platform'
 import { type EditorTarget, useEditorStore } from '@/stores/editor'
 import { templateOfPreset } from '@/stores/presets'
+import { useQueueStore } from '@/stores/queue'
 import { useSourcesStore } from '@/stores/sources'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
@@ -59,8 +60,9 @@ const grouping: Schemas['BatchGrouping'] = {
         path: episode.path,
         season: 1,
         episode: [1, 2, 5][index],
+        sub_title: index === 0 ? 'Pilot' : null,
         match: index === 2 ? 'near' : 'exact',
-        differences: index === 2 ? ['1 extra track (eng AC-3 2.0 "Commentary")'] : [],
+        differences: index === 2 ? ['1 extra track (English AC-3 2.0 "Commentary")'] : [],
       })),
     },
   ],
@@ -114,7 +116,7 @@ async function mountPanel(
     select: vi.spyOn(sources, 'select').mockResolvedValue(),
     removeMany: vi.spyOn(sources, 'removeMany').mockResolvedValue(),
     showFile: vi.spyOn(editor, 'showFile').mockResolvedValue(),
-    editGroup: vi.spyOn(editor, 'editGroup').mockResolvedValue(),
+    editGroup: vi.spyOn(editor, 'editGroup').mockResolvedValue(true),
     mergeIntoGroup: vi.spyOn(editor, 'mergeIntoGroup').mockResolvedValue(),
   }
 }
@@ -173,6 +175,11 @@ async function key(name: string): Promise<void> {
   await flushPromises()
 }
 
+/** A job of the queue that reads `path`. */
+function queueJob(path: string, state: QueueJob['state']): QueueJob {
+  return { id: path, state, settings: { source: { path } } } as QueueJob
+}
+
 function withShow(sources: ReturnType<typeof useSourcesStore>): void {
   sources.entries = [movie, ...episodes]
   sources.grouping = grouping
@@ -198,34 +205,63 @@ describe('the sources panel', () => {
       'movie.mkv MKV · 1:05 · H.264 1920×1080 The container reports no duration. (probe warning)',
     )
     expect(referenced(item('Show.S01E05.mkv'), 'aria-labelledby')).toBe(
-      'Near match: added with differences E05 Show.S01E05.mkv 1 extra track (eng AC-3 2.0 "Commentary")',
+      'Near match: in the group, with small differences E05 1 extra track (English AC-3 2.0 "Commentary")',
+    )
+    expect(referenced(item('Show.S01E01.mkv'), 'aria-labelledby')).toBe(
+      'Matches the group E01 Pilot',
     )
     // Speech input finds a row by what it shows (WCAG 2.5.3): its visible words, unbroken.
-    for (const row of [item('movie.mkv'), item('Show.S01E05.mkv')]) {
+    for (const row of [item('movie.mkv'), item('Show.S01E05.mkv'), item('Show.S01E01.mkv')]) {
       const name = referenced(row, 'aria-labelledby')?.replace(/ \(probe warning\)$/, '')
       expect(name).toContain(shown(row))
     }
   })
 
+  it('marks the files that a waiting, running or paused job of the queue reads', async () => {
+    await mountPanel(withShow)
+    useQueueStore().jobs = [
+      queueJob('/m/show/Show.S01E01.mkv', 'waiting'),
+      queueJob('/m/show/Show.S01E02.mkv', 'done'),
+      queueJob('/m/movie.mkv', 'running'),
+    ]
+    await flushPromises()
+    const marked = $$('[data-state="queued"]').map((mark) => mark.closest('[data-key]'))
+    expect(marked).toEqual([item('Show.S01E01.mkv'), item('movie.mkv')])
+    expect(referenced(item('Show.S01E01.mkv'), 'aria-labelledby')).toBe(
+      'Matches the group E01 Pilot In the queue',
+    )
+    expect($('[data-state="queued"] svg')?.getAttribute('aria-hidden')).toBe('true')
+  })
+
   it('shows a group with its size, level and near matches, its members by episode', async () => {
     await mountPanel(withShow)
     expect(text($('.sources-panel__group-name'))).toBe('Show S01')
+    expect(text($('.sources-panel__group-count'))).toBe('3 files')
     expect($$('.sources-panel__group-meta').map((meta) => [...meta.children].map(text))).toEqual([
-      ['3 files', 'standard match'],
+      ['Same tracks', '', 'Edit group'],
       ['1 near match'],
     ])
+    expect(
+      groupItem().querySelector('[data-action="group-help"]')?.getAttribute('aria-label'),
+    ).toBe('About group “Show S01”')
     expect($$('.sources-panel__member .source-item__label').map(text)).toEqual([
       'E01',
       'E02',
       'E05',
     ])
+    // The episode leads; its file name is the row's tooltip.
+    const shownEpisodes = $$('.sources-panel__member .source-item__episode')
+    expect(shownEpisodes.map(text)).toEqual(['E01 Pilot', 'E02', 'E05'])
+    expect(shownEpisodes.map((found) => found.title)).toEqual(
+      episodes.map((episode) => episode.path),
+    )
     expect($$('.sources-panel__member').map((row) => row.dataset.match)).toEqual([
       'exact',
       'exact',
       'near',
     ])
     expect($$('[data-field="difference"]').map(text)).toEqual([
-      '1 extra track (eng AC-3 2.0 "Commentary")',
+      '1 extra track (English AC-3 2.0 "Commentary")',
     ])
   })
 
@@ -234,19 +270,20 @@ describe('the sources panel', () => {
     // Inside it, a group's name and visible text would hold every member's.
     expect(groupItem().querySelector('[role="treeitem"]')).toBeNull()
     const rows = $$('[role="tree"] > [role="treeitem"]')
+    // The groups come first, the files in no group after them.
     expect(rows.map((row) => row.dataset.key)).toEqual([
-      'source:movie.mkv',
       'group:g1',
       'source:Show.S01E01.mkv',
       'source:Show.S01E02.mkv',
       'source:Show.S01E05.mkv',
+      'source:movie.mkv',
     ])
     expect(rows.map(place)).toEqual([
       ['1', '1', '2'],
-      ['1', '2', '2'],
       ['2', '1', '3'],
       ['2', '2', '3'],
       ['2', '3', '3'],
+      ['1', '2', '2'],
     ])
     expect($('.sources-panel__group-name')?.title).toBe('Show S01')
   })
@@ -281,9 +318,7 @@ describe('the sources panel', () => {
     const { select } = await mountPanel(withShow)
     expect(item('movie.mkv').tabIndex).toBe(0)
     expect(groupItem().tabIndex).toBe(-1)
-    item('movie.mkv').focus()
-    await key('ArrowDown')
-    expect(document.activeElement).toBe(groupItem())
+    groupItem().focus()
     await key('ArrowDown')
     await key('ArrowDown')
     expect(document.activeElement).toBe(item('Show.S01E02.mkv'))
@@ -291,11 +326,21 @@ describe('the sources panel', () => {
     await key('Enter')
     expect(select).toHaveBeenCalledExactlyOnceWith('Show.S01E02.mkv')
     await key('End')
-    expect(document.activeElement).toBe(item('Show.S01E05.mkv'))
-    await key('Home')
     expect(document.activeElement).toBe(item('movie.mkv'))
     await key('ArrowUp')
-    expect(document.activeElement).toBe(item('movie.mkv'))
+    expect(document.activeElement).toBe(item('Show.S01E05.mkv'))
+    await key('Home')
+    expect(document.activeElement).toBe(groupItem())
+    await key('ArrowUp')
+    expect(document.activeElement).toBe(groupItem())
+  })
+
+  it('heads the files in no group under the groups, for the eye only', async () => {
+    await mountPanel(withShow)
+    const heading = $('[data-field="other-files"]')
+    expect(text(heading)).toBe('Other files 1')
+    expect(heading?.getAttribute('aria-hidden')).toBe('true')
+    expect(heading?.nextElementSibling?.getAttribute('data-key')).toBe('source:movie.mkv')
   })
 
   it('asks before Delete removes a source, then moves the focus to the next one', async () => {
@@ -365,9 +410,11 @@ describe('the sources panel', () => {
     expect($('[data-state="no-sources"]')).toBeNull()
   })
 
-  it('says how to start when nothing is open', async () => {
+  it('says what a season folder does when nothing is open', async () => {
     await mountPanel()
-    expect(text($('[data-state="no-sources"]'))).toContain('No sources open')
+    expect(text($('[data-state="no-sources"]'))).toBe(
+      'A season folder opens as one group: its episodes share one set of settings.',
+    )
   })
 
   it('opens files, a folder, or a folder with its subfolders', async () => {
@@ -376,7 +423,15 @@ describe('the sources panel', () => {
     const pickFolder = vi.spyOn(sources, 'pickFolder').mockResolvedValue()
     $('[data-action="open-files"]')?.click()
     $('[data-action="open-folder"]')?.click()
-    $('[data-action="open-folder-recursive"]')?.click()
+    const more = $('[data-action="open-folder-more"]') as HTMLElement
+    expect(more.getAttribute('aria-label')).toBe('More ways to open a folder')
+    expect(more.getAttribute('aria-haspopup')).toBe('menu')
+    more.click()
+    await flushPromises()
+    expect(more.getAttribute('aria-expanded')).toBe('true')
+    const recursive = $('[data-action="open-folder-recursive"]') as HTMLElement
+    expect(text(recursive)).toBe('Open a folder and its subfolders…')
+    recursive.querySelector<HTMLElement>('.p-menu-item-content')?.click()
     await flushPromises()
     expect(pick).toHaveBeenCalledOnce()
     expect(pickFolder.mock.calls).toEqual([[{ recursive: false }], [{ recursive: true }]])
@@ -540,19 +595,13 @@ describe('a batch group in the sources panel', () => {
     expect(showFile).not.toHaveBeenCalled()
   })
 
-  it('edits, checks and queues a group from its row', async () => {
+  it('edits a group from its row, its one action: the status bar queues, the banner checks', async () => {
     const { editGroup } = await mountPanel(withShow)
-    const openMatrix = vi.spyOn(useUiStore(), 'openMatrix')
+    const actions = groupItem().querySelectorAll('.sources-panel__group-actions button')
+    expect([...actions].map(text)).toEqual(['Edit group'])
     groupItem().querySelector<HTMLElement>('[data-action="edit-group"]')?.click()
     await flushPromises()
     expect(editGroup).toHaveBeenCalledExactlyOnceWith('g1')
-    groupItem().querySelector<HTMLElement>('[data-action="check-group"]')?.click()
-    await flushPromises()
-    expect(editGroup).toHaveBeenCalledTimes(2)
-    expect(openMatrix).toHaveBeenCalledOnce()
-    groupItem().querySelector<HTMLElement>('[data-action="queue-group"]')?.click()
-    await flushPromises()
-    expect(queue.queueGroup).toHaveBeenCalledExactlyOnceWith('g1')
     expect(groupItem().getAttribute('aria-expanded')).toBe('true')
   })
 
@@ -570,14 +619,58 @@ describe('a batch group in the sources panel', () => {
     expect(groupItem().getAttribute('aria-expanded')).toBe('true')
   })
 
-  it('checks the edited group without editing it again', async () => {
+  it('shows no actions on the edited group’s row; its menu checks it without editing it again', async () => {
     const { editGroup } = await mountPanel(editing)
     const openMatrix = vi.spyOn(useUiStore(), 'openMatrix')
-    expect(groupItem().querySelector('[data-action="edit-group"]')).toBeNull()
-    groupItem().querySelector<HTMLElement>('[data-action="check-group"]')?.click()
-    await flushPromises()
+    expect(groupItem().querySelector('.sources-panel__group-actions')).toBeNull()
+    await rightClick(groupItem())
+    expect(
+      menuItems()
+        .slice(0, 2)
+        .map((found) => found.getAttribute('aria-label')),
+    ).toEqual(['Check group', 'Add group to queue'])
+    await choose('Check group')
     expect(editGroup).not.toHaveBeenCalled()
     expect(openMatrix).toHaveBeenCalledOnce()
+  })
+
+  it('explains the group row in its help: its level, the Editing mark, a near match', async () => {
+    await mountPanel(editing)
+    const button = groupItem().querySelector<HTMLElement>('[data-action="group-help"]')
+    // Out of the Tab order as the row's other buttons; the context menu opens it.
+    expect(button?.getAttribute('tabindex')).toBe('-1')
+    button?.click()
+    await flushPromises()
+    const popup = document.getElementById(button?.getAttribute('aria-controls') ?? '')
+    expect($$('.rf-help__entry dt').map(text)).toEqual(['Same tracks', 'Editing', 'Near match'])
+    expect(text(popup)).toContain(
+      "Grouped because each file's tracks have the same codec, channels and language.",
+    )
+    expect(text(popup)).toContain('unless Apply edits to is This file only')
+    // A click on the help does not fold the group.
+    expect(groupItem().getAttribute('aria-expanded')).toBe('true')
+  })
+
+  it('opens the group help from the context menu with the focus in it', async () => {
+    await mountPanel(withShow)
+    groupItem().focus()
+    await key('ContextMenu')
+    await choose('About this group')
+    await vi.waitFor(() =>
+      expect(document.activeElement?.classList.contains('rf-help__content')).toBe(true),
+    )
+    expect($$('.rf-help__entry dt').map(text)).toContain('Same tracks')
+  })
+
+  it('offers no Check group for a group that is not edited: it would quietly edit it', async () => {
+    const { editGroup } = await mountPanel(withShow)
+    await rightClick(groupItem())
+    expect(menuItems().some((found) => found.getAttribute('aria-label') === 'Check group')).toBe(
+      false,
+    )
+    await choose('Add group to queue')
+    expect(queue.queueGroup).toHaveBeenCalledExactlyOnceWith('g1')
+    expect(editGroup).not.toHaveBeenCalled()
   })
 
   it('opens the context menu with Shift+F10 and the context menu key, and its actions work', async () => {
@@ -589,9 +682,9 @@ describe('a batch group in the sources panel', () => {
     await flushPromises()
     expect(
       menuItems()
-        .slice(0, 3)
+        .slice(0, 2)
         .map((found) => found.getAttribute('aria-label')),
-    ).toEqual(['Edit group', 'Check group', 'Add group to queue'])
+    ).toEqual(['Edit group', 'Add group to queue'])
     // The menu has the focus, on its first item.
     const list = $('.p-contextmenu [role="menubar"]') as HTMLElement
     await vi.waitFor(() => expect(document.activeElement).toBe(list))

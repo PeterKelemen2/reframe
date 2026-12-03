@@ -12,6 +12,22 @@ const REQUEST_TTL_MS = 3000
 const FOCUSABLE = 'input, select, textarea, button, [tabindex]:not([tabindex="-1"])'
 const PRESSED = '[aria-pressed="true"], [aria-checked="true"]'
 
+/** Whether `node` is taller than the part of its scroller that is in sight. */
+function tallerThanView(node: HTMLElement): boolean {
+  let scroller = node.parentElement
+  while (scroller !== null) {
+    const overflow = getComputedStyle(scroller).overflowY
+    if (
+      (overflow === 'auto' || overflow === 'scroll') &&
+      scroller.scrollHeight > scroller.clientHeight
+    )
+      break
+    scroller = scroller.parentElement
+  }
+  const view = scroller?.clientHeight ?? window.innerHeight
+  return node.getBoundingClientRect().height > view
+}
+
 /** The end of each element's running highlight. */
 const running = new WeakMap<HTMLElement, () => void>()
 
@@ -54,7 +70,12 @@ export function useReveal(
       ui.revealDone(request)
       await nextTick()
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-      node.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' })
+      // Centred, a target taller than its scroller would start above it, under what stays at
+      // the top (the docked strip): a tall one comes in from its start.
+      node.scrollIntoView({
+        block: tallerThanView(node) ? 'start' : 'center',
+        behavior: reduced ? 'auto' : 'smooth',
+      })
       // A field's label row comes first and may hold its help button: the control is what was
       // asked for. In a group of buttons (a SelectButton), the pressed one is its value.
       const focusable = node.matches(FOCUSABLE)

@@ -3,8 +3,8 @@ import { ExternalLink, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
-import SelectButton from 'primevue/selectbutton'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import Select from 'primevue/select'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { apiQuiet, unwrap } from '@/api/client'
@@ -27,6 +27,7 @@ const editor = useEditorStore()
 const preview = usePreviewStore()
 const clips = useClipsStore()
 const root = useTemplateRef<HTMLElement>('root')
+const lengthId = useId()
 
 /** The clip of the shown frame, length and job. */
 const made = computed(() => clips.shown)
@@ -165,16 +166,18 @@ watch(
   >
     <h3 class="preview-clip__title">{{ t('clip.title') }}</h3>
     <div class="preview-clip__controls">
-      <SelectButton
-        v-model="clips.length"
-        :options="lengths"
-        option-label="label"
-        option-value="value"
-        :allow-empty="false"
-        size="small"
-        :pt="{ root: { 'aria-label': t('clip.length') } }"
-        data-field="clip-length"
-      />
+      <span class="preview-clip__length">
+        <span :id="lengthId">{{ t('clip.length') }}</span>
+        <Select
+          v-model="clips.length"
+          :options="lengths"
+          option-label="label"
+          option-value="value"
+          size="small"
+          :ariaLabelledby="lengthId"
+          data-field="clip-length"
+        />
+      </span>
       <template v-if="clips.running">
         <ProgressBar
           class="preview-clip__bar"
@@ -336,5 +339,13 @@ watch(
   width: 100%;
   max-height: 60vh;
   background: #000;
+}
+
+.preview-clip__length {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rf-space-2);
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
 }
 </style>

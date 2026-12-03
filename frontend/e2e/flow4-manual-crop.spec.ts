@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { openApp, openFile } from './support/app'
+import { openApp, openCommand, openFile } from './support/app'
 import { expect, test } from './support/test'
 
 // letterbox.mkv: 320×180, 2 s of 2.39:1 letterbox (bars of 22 and 24 rows), then 2 s of 4:3.
@@ -217,7 +217,7 @@ test('a manual crop: the magnifier shows its lines, the command has its crop fil
 
   await page.getByRole('tab', { name: 'Dimensions' }).click()
   await expect(page.locator('[data-line="detection"]')).toHaveText(
-    'Detected 22 / 24 / 0 / 0 on 5 of 10 frames',
+    'Detected T 22 · B 24 · L 0 · R 0 on 5 of 10 frames',
   )
   await page
     .locator('[data-control="crop-mode"]')
@@ -259,8 +259,7 @@ test('a manual crop: the magnifier shows its lines, the command has its crop fil
   await expectStrips(page, 8, shown)
 
   await page.getByRole('tab', { name: 'Video' }).click()
-  await page.getByRole('button', { name: 'FFmpeg command' }).click()
-  const command = page.getByLabel('The FFmpeg command of this job')
+  const command = await openCommand(page)
   const crops = async () => (await command.textContent())?.match(/crop=[\d:]+/g) ?? []
   const width = SOURCE.width - shown.left - shown.right
   const height = SOURCE.height - shown.top - shown.bottom

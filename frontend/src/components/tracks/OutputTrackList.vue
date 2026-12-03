@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { FilePlus2, ListPlus, PencilLine, Plus, RotateCcw, SlidersHorizontal, X } from '@lucide/vue'
+import { Ellipsis, FilePlus2, PencilLine, Plus, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
 import Menu from 'primevue/menu'
+import type { MenuItem } from 'primevue/menuitem'
 import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -52,6 +53,8 @@ const id = useId()
 
 const root = useTemplateRef<HTMLElement>('root')
 const addMenu = useTemplateRef<InstanceType<typeof Menu>>('addMenu')
+const moreMenu = useTemplateRef<InstanceType<typeof Menu>>('moreMenu')
+const moreOpen = ref(false)
 const reloading = ref(false)
 const defaults = useDefaultsStore()
 const title = computed(() => t('tracks.output.title'))
@@ -132,7 +135,7 @@ function selectAll(on: boolean): void {
 const addingExternal = ref(false)
 
 async function addExternal(): Promise<void> {
-  if (addingExternal.value) return
+  if (addingExternal.value || inGroup.value) return
   const session = editor.session
   addingExternal.value = true
   try {
@@ -174,16 +177,20 @@ function adds(chosen: readonly SourceStream[]): JsonPatchOp[] {
   )
 }
 
-const addItems = computed(() =>
-  streams.value.map((stream) => ({
+/** One item per source track, then one that adds every source track without an output track. */
+const addItems = computed(() => [
+  ...streams.value.map((stream) => ({
     label: streamLabel(stream),
     command: () => editor.patch(adds([stream])),
   })),
-)
-
-function addAll(): void {
-  if (unused.value.length > 0) editor.patch(adds(unused.value))
-}
+  { separator: true },
+  {
+    label: t('tracks.output.addUnused', { count: unused.value.length }),
+    class: 'output-tracks__add-unused',
+    disabled: unused.value.length === 0,
+    command: () => editor.patch(adds(unused.value)),
+  },
+])
 
 async function focusIn(index: number, selectors: string[]): Promise<void> {
   await nextTick()
@@ -244,16 +251,90 @@ async function reload(): Promise<void> {
     reloading.value = false
   }
 }
+
+/** The list's rarer actions. */
+const moreItems = computed<MenuItem[]>(() => [
+  {
+    label: t('tracks.output.reload'),
+    action: 'reload',
+    disabled: inGroup.value || reloading.value,
+    reason: inGroup.value ? t('tracks.output.reloadGroup') : undefined,
+    command: () => void reload(),
+  },
+  {
+    label: t('tracks.output.defaults'),
+    action: 'defaults',
+    command: () => defaults.open(props.list, defaultsTarget.value),
+  },
+])
+const MORE_PT = {
+  root: { id: `${id}-more` },
+  // An item with a reason is named by its text, label and reason: PrimeVue's label alone would
+  // leave out text that is on screen.
+  item: (options: { context: { item: MenuItem } }) => ({
+    'data-action': options.context.item.action as string,
+    ...(options.context.item.reason ? { 'aria-label': undefined } : {}),
+  }),
+}
 </script>
 
 <template>
   <div ref="root" class="output-tracks" :data-list="list">
     <Section :title="title">
       <template #actions>
+        <div
+          v-if="selectable"
+          class="output-tracks__selection"
+          :class="{ 'output-tracks__selection--active': selected.length > 0 }"
+          data-role="selection"
+        >
+          <div class="output-tracks__select-all">
+            <Checkbox
+              binary
+              :input-id="`${id}-all`"
+              :model-value="allSelected"
+              :indeterminate="selected.length > 0 && !allSelected"
+              data-select="all"
+              @update:model-value="selectAll"
+            />
+            <label :for="`${id}-all`">{{ t('tracks.bulk.selectAll') }}</label>
+          </div>
+          <span class="output-tracks__selection-count" aria-live="polite">
+            <template v-if="selected.length > 0">
+              {{ t('tracks.bulk.selected', { count: selected.length }, selected.length) }}
+            </template>
+          </span>
+          <template v-if="selected.length > 0">
+            <Button
+              size="small"
+              outlined
+              data-action="bulk-edit"
+              aria-haspopup="dialog"
+              :label="t('tracks.bulk.edit')"
+              @click="bulkVisible = true"
+            >
+              <template #icon><PencilLine :size="16" aria-hidden="true" /></template>
+            </Button>
+            <Button
+              v-tooltip.top="t('tracks.bulk.clear')"
+              size="small"
+              severity="secondary"
+              text
+              rounded
+              data-action="bulk-clear"
+              :aria-label="t('tracks.bulk.clear')"
+              @click="clearSelection"
+            >
+              <template #icon><X :size="16" aria-hidden="true" /></template>
+            </Button>
+          </template>
+        </div>
         <!-- Not every browser sends pointer events to a disabled button: the wrapper has the tooltip. -->
         <span v-tooltip.top="fixedList ? t('tracks.output.fileScopeHelp') : undefined">
           <Button
             size="small"
+            severity="secondary"
+            outlined
             data-action="add"
             :label="t('tracks.output.add')"
             :disabled="streams.length === 0 || fixedList"
@@ -267,123 +348,56 @@ async function reload(): Promise<void> {
         </span>
         <Menu ref="addMenu" :pt="{ root: { id: `${id}-add` } }" :model="addItems" popup />
         <span
-          v-tooltip.top="
-            fixedList ? t('tracks.output.fileScopeHelp') : t('tracks.output.addAllHelp')
-          "
-        >
-          <Button
-            size="small"
-            severity="secondary"
-            data-action="add-all"
-            :label="t('tracks.output.addAll')"
-            :disabled="unused.length === 0 || fixedList"
-            :aria-describedby="fixedList ? `${id}-file-scope` : undefined"
-            @click="addAll"
-          >
-            <template #icon><ListPlus :size="16" aria-hidden="true" /></template>
-          </Button>
-        </span>
-        <span
-          v-tooltip.top="inGroup ? t('tracks.output.reloadGroup') : t('tracks.output.reloadHelp')"
-        >
-          <Button
-            size="small"
-            severity="secondary"
-            data-action="reload"
-            :label="t('tracks.output.reload')"
-            :loading="reloading"
-            :disabled="inGroup"
-            :aria-describedby="inGroup ? `${id}-reload` : undefined"
-            @click="reload"
-          >
-            <template #icon><RotateCcw :size="16" aria-hidden="true" /></template>
-          </Button>
-        </span>
-        <span
           v-if="list === 'subtitles'"
           v-tooltip.top="inGroup ? t('tracks.external.addGroup') : t('tracks.external.addHelp')"
         >
           <Button
             size="small"
             severity="secondary"
+            outlined
             data-action="add-external"
             aria-haspopup="dialog"
             :label="t('tracks.external.add')"
+            class="output-tracks__external"
             :loading="addingExternal"
-            :disabled="inGroup"
+            :aria-disabled="inGroup || undefined"
             :aria-describedby="inGroup ? `${id}-external` : undefined"
             @click="addExternal"
           >
             <template #icon><FilePlus2 :size="16" aria-hidden="true" /></template>
           </Button>
+          <span v-if="inGroup" :id="`${id}-external`" hidden>{{
+            t('tracks.external.addGroup')
+          }}</span>
         </span>
         <Button
           size="small"
           severity="secondary"
-          data-action="defaults"
-          aria-haspopup="dialog"
-          :label="t('tracks.output.defaults')"
-          @click="defaults.open(list, defaultsTarget)"
+          text
+          data-action="more"
+          :label="t('tracks.output.more')"
+          aria-haspopup="menu"
+          :aria-expanded="moreOpen"
+          :aria-controls="moreOpen ? `${id}-more` : undefined"
+          @click="moreMenu?.toggle($event)"
         >
-          <template #icon><SlidersHorizontal :size="16" aria-hidden="true" /></template>
+          <template #icon><Ellipsis :size="16" aria-hidden="true" /></template>
         </Button>
-      </template>
-      <div
-        v-if="selectable"
-        class="output-tracks__selection"
-        :class="{ 'output-tracks__selection--active': selected.length > 0 }"
-        data-role="selection"
-      >
-        <div class="output-tracks__select-all">
-          <Checkbox
-            binary
-            :input-id="`${id}-all`"
-            :model-value="allSelected"
-            :indeterminate="selected.length > 0 && !allSelected"
-            data-select="all"
-            @update:model-value="selectAll"
-          />
-          <label :for="`${id}-all`">{{ t('tracks.bulk.selectAll') }}</label>
-        </div>
-        <span class="output-tracks__selection-count" aria-live="polite">
-          <template v-if="selected.length > 0">
-            {{ t('tracks.bulk.selected', { count: selected.length }, selected.length) }}
-          </template>
-        </span>
-        <template v-if="selected.length > 0">
-          <Button
-            size="small"
-            data-action="bulk-edit"
-            aria-haspopup="dialog"
-            :label="t('tracks.bulk.edit')"
-            @click="bulkVisible = true"
-          >
-            <template #icon><PencilLine :size="16" aria-hidden="true" /></template>
-          </Button>
-          <Button
-            size="small"
-            severity="secondary"
-            text
-            data-action="bulk-clear"
-            :label="t('tracks.bulk.clear')"
-            @click="clearSelection"
-          >
-            <template #icon><X :size="16" aria-hidden="true" /></template>
-          </Button>
-        </template>
-      </div>
-      <template v-if="inGroup">
-        <p :id="`${id}-reload`" class="output-tracks__note" data-role="group">
-          {{ t('tracks.output.reloadGroup') }}
-        </p>
-        <p
-          v-if="list === 'subtitles'"
-          :id="`${id}-external`"
-          class="output-tracks__note"
-          data-role="group"
+        <Menu
+          ref="moreMenu"
+          :model="moreItems"
+          :pt="MORE_PT"
+          popup
+          @show="moreOpen = true"
+          @hide="moreOpen = false"
         >
-          {{ t('tracks.external.addGroup') }}
-        </p>
+          <template #item="{ item, props: itemProps }">
+            <a v-bind="itemProps.action" class="output-tracks__more-item">
+              <span>{{ item.label }}</span>
+              <small v-if="item.reason" class="output-tracks__more-reason">{{ item.reason }}</small>
+            </a>
+          </template>
+        </Menu>
       </template>
       <p
         v-if="fixedList"
@@ -472,6 +486,21 @@ async function reload(): Promise<void> {
 </template>
 
 <style scoped>
+/* Off in a group, yet focusable: a keyboard user reaches it and hears why it is off. */
+.output-tracks__external[aria-disabled='true'] {
+  cursor: default;
+  border-color: color-mix(
+    in srgb,
+    var(--p-button-outlined-secondary-border-color) calc(var(--p-disabled-opacity) * 100%),
+    transparent
+  );
+  background: transparent;
+}
+
+.output-tracks__external[aria-disabled='true'] > * {
+  opacity: var(--p-disabled-opacity);
+}
+
 /* The actions do not fit beside the title in a narrow panel: they go below it and wrap. */
 .output-tracks :deep(.rf-section__header) {
   flex-wrap: wrap;
@@ -543,31 +572,38 @@ async function reload(): Promise<void> {
   margin-top: calc(var(--output-tracks-control-top) + (var(--rf-control-height) - 1rem) / 2);
 }
 
+/* In the header row, before the list's actions: the bulk buttons join it while tracks are
+   selected. */
 .output-tracks__selection {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--rf-space-2);
-  min-height: 2.75rem;
-  margin-bottom: var(--rf-space-2);
-  padding: var(--rf-space-1) var(--rf-space-3);
-  border: 1px solid var(--rf-color-border);
-  border-radius: var(--rf-radius-md);
-}
-
-.output-tracks__selection--active {
-  border-color: var(--rf-color-primary);
+  margin-inline-end: var(--rf-space-3);
 }
 
 .output-tracks__select-all {
   display: flex;
   align-items: center;
   gap: var(--rf-space-2);
+  font-size: var(--rf-font-size-sm);
+  white-space: nowrap;
 }
 
 .output-tracks__selection-count {
-  margin-inline-end: auto;
+  font-size: var(--rf-font-size-sm);
   font-weight: var(--rf-font-weight-medium);
+  white-space: nowrap;
+}
+
+.output-tracks__more-item {
+  display: grid;
+}
+
+.output-tracks__more-reason {
+  max-width: 18rem;
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
 }
 
 .output-tracks__table :deep(.output-tracks__handle) {

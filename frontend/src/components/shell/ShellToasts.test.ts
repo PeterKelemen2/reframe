@@ -1,6 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { QueueJob } from '@/api/types'
+import { useQueueStore } from '@/stores/queue'
 import { useToastStore } from '@/stores/toasts'
 
 import ShellToasts from './ShellToasts.vue'
@@ -113,5 +115,93 @@ describe('the toasts', () => {
     await flushPromises()
     expect(toasts.items.map((toast) => toast.summary)).toEqual(['Other'])
     expect(shown()).toEqual(['Other'])
+  })
+})
+
+const action = (name: string) =>
+  document.querySelector<HTMLButtonElement>(`.p-toast-message [data-action="${name}"]`)
+
+async function pushQueued(setup?: () => void) {
+  const result = await mountToasts(setup)
+  useToastStore().push({
+    severity: 'success',
+    summary: '12 episodes queued',
+    detail: 'H.265 MKV 1080p',
+    path: '/output/Anime Show',
+    actions: ['start', 'openQueue', 'undo'],
+    jobs: ['a', 'b'],
+  })
+  await flushPromises()
+  return result
+}
+
+describe('the toast of an add', () => {
+  it('shows the preset and the folder, and Start now while jobs wait', async () => {
+    await pushQueued(() => {
+      useQueueStore().jobs = [{ id: 'a', state: 'waiting' } as QueueJob]
+    })
+    expect(shown()).toEqual(['12 episodes queued / H.265 MKV 1080p'])
+    expect(document.querySelector('.shell-toasts__path')?.textContent?.trim()).toBe(
+      '/output/Anime Show',
+    )
+    expect(action('start')?.textContent?.trim()).toBe('Start now')
+    expect(action('openQueue')?.textContent?.trim()).toBe('Open queue')
+  })
+
+  it('has no Start now when nothing waits or the queue runs', async () => {
+    await pushQueued()
+    expect(action('start')).toBeNull()
+    expect(action('openQueue')).not.toBeNull()
+  })
+
+  it('starts the queue with Start now and closes', async () => {
+    await pushQueued(() => {
+      useQueueStore().jobs = [{ id: 'a', state: 'waiting' } as QueueJob]
+    })
+    const start = vi.spyOn(useQueueStore(), 'start').mockResolvedValue()
+    action('start')?.click()
+    await flushPromises()
+    expect(start).toHaveBeenCalledExactlyOnceWith()
+    expect(useToastStore().items).toEqual([])
+    expect(shown()).toEqual([])
+  })
+
+  it('takes out the jobs that still wait with Undo, and closes', async () => {
+    await pushQueued(() => {
+      useQueueStore().jobs = [
+        { id: 'a', state: 'running' } as QueueJob,
+        { id: 'b', state: 'waiting' } as QueueJob,
+        { id: 'c', state: 'waiting' } as QueueJob,
+      ]
+    })
+    const remove = vi.spyOn(useQueueStore(), 'remove').mockResolvedValue()
+    expect(action('undo')?.textContent?.trim()).toBe('Undo')
+    action('undo')?.click()
+    await flushPromises()
+    expect(remove).toHaveBeenCalledExactlyOnceWith('b')
+    expect(shown()).toEqual([])
+  })
+
+  it('has no Undo once none of its jobs waits', async () => {
+    await pushQueued(() => {
+      useQueueStore().jobs = [{ id: 'a', state: 'running' } as QueueJob]
+    })
+    expect(action('undo')).toBeNull()
+  })
+
+  it('has no Open queue on the Queue view, and no actions when none is left', async () => {
+    const { router } = await pushQueued()
+    await router.push({ name: 'queue' })
+    await flushPromises()
+    expect(action('openQueue')).toBeNull()
+    expect(document.querySelector('.shell-toasts__actions')).toBeNull()
+  })
+
+  it('opens the Queue view with Open queue and closes', async () => {
+    const { router } = await pushQueued()
+    action('openQueue')?.click()
+    // The view's chunk loads before the route changes.
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('queue'))
+    expect(useToastStore().items).toEqual([])
   })
 })

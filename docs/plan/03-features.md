@@ -27,18 +27,42 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
 │ sets │   E02 ✓        │   tab content                                  │  crop overlay)                  │
 │ Log  │ ▸ Movie.mkv    │                                                │                                 │
 │ Set. ├────────────────┴────────────────────────────────────────────────┴─────────────────────────────────┤
-│      │ Output: /media/out/Show - S01E01.mkv   ⚠ 1 warning   [Add to queue] [Add all] [Start]             │
+│      │ Output: …/S01E01.mkv  ⚠ 1                           [+ Add 12 episodes to queue | ▾] [▷ Start]     │
 └──────┴───────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Sources panel**: open files or folders. Shows probe status, warnings, and batch groups
-  ([04](04-batch-mode.md)).
+  ([04](04-batch-mode.md)). A folder whose files make one group (a season folder) opens in
+  group editing, with edits going to the whole group; *This file only* is the exception. A
+  change of where edits go never drops an edit: with edits not yet placed, it asks *Apply to
+  the group*, *Keep for E01 only* or *Discard*, and it is one undo step
+  ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 - **Preview panel**: can be collapsed or detached (desktop: separate window; web: a large modal). It follows the
-  active tab. On Dimensions it shows crop overlays. On Filters it shows before/after.
-- **Status bar**: output path, validation summary (click to see the list), queue actions.
-- Light, dark and system themes. Compact and comfortable density.
-- Keyboard: `Ctrl+O` open, `Ctrl+Enter` add to queue, `Ctrl+1…8` switch tabs, `←/→` move
-  through preview frames.
+  active tab. On Dimensions it shows crop overlays. On Filters it shows before/after. It starts open on the
+  tabs that work on the picture (Summary, Dimensions, Filters, Video) and collapsed to a strip on Audio,
+  Subtitles, Chapters and Tags. The user's choice is kept for each of the two kinds of tab
+  ([decision 0112](../decisions/0112-editor-room-at-1440-px.md)).
+- **Programme strip**: under the preview frame, the whole programme: time ruler, chapters, the
+  range, the sampled frames (the preview's one frame picker), and one lane per output track in
+  its language colour. Where the preview is collapsed, it sits at the top of the editor column
+  ([decision 0113](../decisions/0113-the-spotting-list-visual-world.md)), compact (thin bars in
+  24 px lanes, at most four in sight, the frames on the ruler, the legend in its header row)
+  and foldable to its header row
+  ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md), [decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)).
+  It starts folded on Tags, and on Chapters when the source has no chapters; the user's fold
+  choice wins once made
+  ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
+- **Status bar**: output path, validation summary (click to see the list), queue actions. While
+  the shown file belongs to a batch group, the primary action queues the group (*Add 12 episodes
+  to queue*) ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)). It is a split
+  button: its menu has *Add only E01 to queue* (the shown file alone) and, while other sources are
+  open, *Add all open files* ([0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
+- Light, dark and system themes. Compact and comfortable density. Each language has one colour
+  everywhere (preferred languages first, [0113](../decisions/0113-the-spotting-list-visual-world.md)).
+- **Undo and redo**: two icon buttons in the workspace header, before the preset picker; their
+  tooltips name `Ctrl+Z` and `Ctrl+Y` ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
+- Keyboard: `Ctrl+O` open, `Ctrl+Enter` the status bar's primary add (in a group, the group),
+  `Ctrl+1…8` switch tabs, `←/→` move through preview frames.
 
 ---
 
@@ -46,11 +70,17 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
 
 **HandBrake:** a list of text lines and a few container check boxes. It looks dated.
 
-**Reframe:** a grid of cards.
+**Reframe:** a grid of cards, in the order of what the job writes: Tracks, Picture pipeline,
+Video, Job type, Output, Estimate, then Source. Issues is the first card when an issue is an
+error or a warning, and the last when there are only notes
+([decisions 0112](../decisions/0112-editor-room-at-1440-px.md),
+[0113](../decisions/0113-the-spotting-list-visual-world.md),
+[0126](../decisions/0126-the-summary-reads-as-a-receipt.md)). The Output card's naming editor
+and the Job type card's reasons are folded until opened.
 
 | Card | Content |
 |------|---------|
-| Source | Thumbnail, file name, container, duration, size, overall bitrate. Video line, e.g. `HEVC Main 10 · 3840×2160 · 23.976 fps · HDR10 · BT.2020 PQ`. Track counts. Chapter count |
+| Source | File name, container, duration, size, overall bitrate. Video line, e.g. `HEVC Main 10 · 3840×2160 · 23.976 fps · HDR10 · BT.2020 PQ`. Track counts. Chapter count |
 | Output | Container (MKV / MP4 / WebM). Options: **Web optimized** (MP4 faststart), **Align A/V start**, **Passthru common metadata**. Output folder and file name ([template-based](#output-naming)), with the chosen name source |
 | Picture pipeline | `3840×2160 → crop 3840×1600 → scale 1920×800 · 2.40:1 · square pixels`, plus filter chips (`Deinterlace: off`, `Colorspace: BT.709`, `Tone map: on`) |
 | Video | Encoder, quality mode and value, speed preset, bit depth, number of changed advanced options |
@@ -115,12 +145,17 @@ Mode (segmented control): **Automatic** · **Conservative** · **None** · **Man
 
 - **Automatic**: runs FFmpeg `cropdetect` on N sample frames (default 10, same frames as the
   preview strip) and picks the most common result. Shows
-  `Detected 0 / 0 / 140 / 140 on 9 of 10 frames`.
+  `Detected T 0 · B 0 · L 140 · R 140 on 9 of 10 frames`. When it removes more than is black
+  on every sample (the frames disagree), that is a warning issue with *Use Conservative* and
+  *Check crop on all frames* ([decision 0110](../decisions/0110-crop-review-in-every-crop-mode.md)).
 - **Conservative**: crops only the area that is black on *all* samples. This is safe for
   films with changing aspect ratios (IMAX scenes).
 - **Manual**: Top / Bottom / Left / Right inputs, plus drag handles on the preview.
 
-**Crop magnifier (manual mode):**
+Crop values always name their edges, top, bottom, left, right: `T 22 · B 24 · L 0 · R 0`.
+The preview draws the crop in every mode; only Manual has handles.
+
+**Crop magnifier (every crop mode but None; read-only outside Manual):**
 
 ```
 ┌───────────────────────── frame (fit) ─────────────────────────┐   ┌─ Top edge ×4 ───────────────┐
@@ -171,8 +206,8 @@ display size: a 720×480 16:9 DVD made square becomes 854×480, which is not an 
 | Modulus | 2 · 4 · 8 · 16 | 2 | "Rounds the output size to a multiple of this number. Most encoders need 2." |
 | Scaler | Lanczos · Bicubic · Spline · Bilinear | Lanczos | Speed and sharpness trade-off, in one sentence |
 
-Done when: the dimension maths has property tests (see `C-5`). Manual crop shows the
-magnifier. The pipeline header always matches the command that the builder makes.
+Done when: the dimension maths has property tests (see `C-5`). Automatic, Conservative and
+Manual crop show the magnifier and the check; only Manual changes the crop. The pipeline header always matches the command that the builder makes.
 
 ---
 
@@ -246,7 +281,9 @@ Same as HandBrake, plus:
   Profile, Level, Fast decode, Bit depth (8 / 10).
 - **Advanced…** opens the [advanced options](#advanced-encoder-options).
 - **Command preview** drawer: the full FFmpeg command for this job. It updates live, has
-  syntax highlighting, and has a copy button.
+  syntax highlighting, and has a copy button. It is open at first; the browser keeps it open or
+  closed as the user left it. Open, it shows a few lines and scrolls the rest, so the options
+  keep the tab ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 
 ### Missing encoder behaviour (fixes the HandBrake freeze)
 
@@ -329,13 +366,16 @@ Option coverage for v1:
 **HandBrake problems:** too little information. Commentary tracks cannot be recognised. Lossless
 tracks (DTS-HD MA) often show no bitrate.
 
-### Source track table (read-only, always visible at the top)
+### Source track table (read-only, at the top)
 
-| # | Lang | Name | Codec | Channels | Rate / depth | Bitrate | Role & flags |
-|---|------|------|-------|----------|--------------|---------|--------------|
-| 1 | jpn | — | **TrueHD Atmos** | 7.1 | 48 kHz / 24-bit | 3 912 kb/s | `Default` |
-| 2 | eng | English Dub | **DTS-HD MA** | 5.1 | 48 kHz / 24-bit | 2 104 kb/s | |
-| 3 | eng | Director's Commentary | AC-3 | 2.0 | 48 kHz | 192 kb/s | `Commentary` |
+Once the job has output audio tracks the table is folded to its title and count; the user's
+open or closed choice is kept ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
+
+| # | Lang | Name | Codec | Channels | Role & flags | Rate / depth | Bitrate |
+|---|------|------|-------|----------|--------------|--------------|---------|
+| 1 | jpn | — | **TrueHD Atmos** | 7.1 | `Default` | 48 kHz / 24-bit | 3 912 kb/s |
+| 2 | eng | English Dub | **DTS-HD MA** | 5.1 | | 48 kHz / 24-bit | 2 104 kb/s |
+| 3 | eng | Director's Commentary | AC-3 | 2.0 | `Commentary` | 48 kHz | 192 kb/s |
 
 - **Codec** uses the commercial name (DTS-HD MA, DTS:X, TrueHD Atmos, E-AC-3 Atmos, AAC-LC, HE-AAC,
   FLAC, PCM), from the FFprobe profile.
@@ -348,6 +388,8 @@ tracks (DTS-HD MA) often show no bitrate.
   keywords in several languages, or a 2.0 low-bitrate track in the same language as a main
   track). The tooltip names the source of the badge.
 - Expand a row to see all details: delay, duration, frame count, all tags and dispositions.
+- A narrow table leaves out Rate / depth and Bitrate. The row's details show them, with
+  **Measure** ([decision 0112](../decisions/0112-editor-room-at-1440-px.md)).
 
 ### Output tracks (below the source table)
 
@@ -363,8 +405,15 @@ Each output track row has:
   `loudnorm` in two passes. The measurement pass runs as part of the job.
 - **Metadata** (new, see [Track metadata](#track-metadata--languages)): language, name, flags.
 
-Rows can be reordered by dragging. Buttons: **Add track**, **Add all**, **Reload from preset
-rules**.
+A lossless source track that is written by a lossy encoder with fewer channels gets a note
+(`audio.lossless_downmix`), with fixes to pass it through or keep the source layout
+([0109](../decisions/0109-stale-track-names-and-lossless-downmix.md)). A 5.1 or 7.1 track made
+stereo or mono gets a warning instead
+([0118](../decisions/0118-a-lossless-surround-track-made-stereo-is-a-warning.md)).
+
+Rows can be reordered by dragging. Buttons: **Add track** (its menu ends with every source
+track not added yet) and a **More** menu with **Reload from preset rules** and **Defaults…**
+([0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
 
 ### Audio defaults (stored in the preset)
 
@@ -373,7 +422,7 @@ track gets the same encoder list. You cannot say "Hungarian 5.1 → 320 kb/s, En
 384 kb/s".
 
 **Reframe** splits the defaults into three parts: **which tracks**, **how to encode them**,
-and **passthru**. Open them with **Defaults…** on the Audio tab, or in the preset editor. The
+and **passthru**. Open them with **More → Defaults…** on the Audio tab, or in the preset editor. The
 same dialog shows a live preview of the result.
 
 #### 1. Track selection: which source tracks to take
@@ -480,15 +529,18 @@ rule does.
 
 ### Source track table
 
-| # | Lang | Name | Format | Type | Events | Role & flags |
-|---|------|------|--------|------|--------|--------------|
-| 1 | eng | Signs & Songs | ASS | text | 212 | `Forced`, `Signs` |
-| 2 | eng | Full | ASS | text | 3 410 | `Default` |
-| 3 | eng | SDH | PGS | bitmap | 3 655 | `SDH` |
-| 4 | hun | — | SRT | text | 3 102 | |
+Folded once the job has output subtitle tracks, as on the Audio tab.
+
+| # | Lang | Name | Format | Type | Role & flags | Events |
+|---|------|------|--------|------|--------------|--------|
+| 1 | eng | Signs & Songs | ASS | text | `Forced`, `Signs` | 212 |
+| 2 | eng | Full | ASS | text | `Default` | 3 410 |
+| 3 | eng | SDH | PGS | bitmap | `SDH` | 3 655 |
+| 4 | hun | — | SRT | text | | 3 102 |
 
 - **Events** come from Matroska `NUMBER_OF_FRAMES` tags, or from a packet count scan on request.
   A low count relative to other tracks in the same language suggests a forced track.
+  A narrow table leaves out Events; the row's details show the count, with **Count**.
 - Roles: `Forced`, `SDH`, `Signs & Songs`, `Commentary`. Badges are solid or outlined, as in Audio.
 
 ### Output tracks
@@ -526,7 +578,7 @@ block:
 | Field | Control | Written as |
 |-------|---------|------------|
 | Language | Language picker (below) | MKV: `language` (ISO 639-2/B) + `LanguageIETF` (BCP 47). MP4: ISO 639-2/T |
-| Name | Text, or a name template such as `{lang_name} {channels} {codec}` → `Japanese 5.1 Opus`. A name with a brace that parses and uses only the track variables (`lang`, `lang_name`, `lang_native`, `channels`, `codec`, `bitrate`, `title`, `source_codec`) is a template, expanded when the job is planned; `{{` and `}}` write a brace, `<…>` is an optional group; any other name is written as typed ([0103](../decisions/0103-owner-decisions-before-v1.md) item 6) | `title` |
+| Name | Text, or a name template such as `{lang_name} {channels} {codec}` → `Japanese 5.1 Opus`. A name with a brace that parses and uses only the track variables (`lang`, `lang_name`, `lang_native`, `channels`, `codec`, `bitrate`, `title`, `source_codec`) is a template, expanded when the job is planned; `{{` and `}}` write a brace, `<…>` is an optional group; any other name is written as typed ([0103](../decisions/0103-owner-decisions-before-v1.md) item 6). A re-encoded track whose name names a codec or layout it is not written with (`DTS-HD MA 5.1` on AAC stereo) gets a warning with a one-click rename (`AAC 2.0`); the source title is never changed on its own ([0109](../decisions/0109-stale-track-names-and-lossless-downmix.md)) | `title` |
 | Default | Toggle. Usually one track per type is default; more than one is allowed, with a warning that offers to keep only the first ([0044](../decisions/0044-code-review-follow-ups.md)) | disposition / FlagDefault |
 | Forced | Toggle | FlagForced |
 | Commentary | Toggle | FlagCommentary |
@@ -721,7 +773,8 @@ Output to MKV at 1080p:
 
 ### Naming editor
 
-It is in Settings → Output, in the preset editor, and on the Summary tab's Output card:
+It is in Settings → Output, in the preset editor, and on the Summary tab's Output card (folded
+there under *Template and name source* until opened; [0126](../decisions/0126-the-summary-reads-as-a-receipt.md)):
 
 - A template field with autocomplete after `{`, and variable chips that show the value for the
   current source (click to insert).
@@ -735,15 +788,20 @@ It is in Settings → Output, in the preset editor, and on the Summary tab's Out
 
 ## Preview
 
-- **Frame strip**: N evenly spaced frames (default 10, configurable), or seek to any timestamp.
+- **Frame strip**: N evenly spaced frames (default 10, configurable), picked on the programme
+  strip's time axis, or seek to any timestamp ([decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)).
 - **View modes**: Source · Output (crop + scale + filters, rendered by FFmpeg) · Split slider ·
-  Side by side. Zoom: fit / 100% / 200%.
+  Side by side. Zoom: fit / 100% / 200%. A zoomed picture scrolls; holding **Space** and
+  dragging scrolls it the same way. Each section has a title that says what it shows: the frame
+  viewer *Source frame*, *Output frame* or *Source and output frames*, and the clip *Encoded
+  preview*.
 - **Live preview clip** (HandBrake parity): encode 10 / 15 / 30 / 60 s from the current
   position with the full job settings. The clip plays in the built-in player if the webview
   can decode it. If not, **Open in external player**.
 - **Encoded frame compare**: FFmpeg decodes frames from the preview clip to PNG, and the split
-  view shows them next to the matching source frame. This works for every codec, even when
-  the webview cannot play the clip.
+  view shows them next to the matching source frame, labelled *Source* and *Encoded preview*,
+  with the same zoom and Space-drag scroll as the frame viewer. This works for every codec,
+  even when the webview cannot play the clip.
 - Frames are cached on disk by source fingerprint + timestamp + settings hash.
 
 ---
@@ -772,7 +830,9 @@ Same behaviour as HandBrake:
 ## Queue
 
 - States: `Waiting` · `Running` · `Paused` · `Done` · `Failed` · `Cancelled` · `Interrupted`.
-- Columns: source, output, preset, progress, fps, speed, ETA, current size.
+- Columns: source, output, preset, progress, fps, speed, ETA, current size (a done job: the
+  size of the finished file, kept after a restart;
+  [decision 0107](../decisions/0107-queue-store-migrations-with-alembic.md)).
 - Actions: start / pause / resume / cancel (per job and all), reorder by dragging, retry,
   duplicate, **edit** (loads the job back into the editor), remove, open the output folder.
 - **Pause** suspends the FFmpeg process (psutil suspend/resume, works on both OSes).

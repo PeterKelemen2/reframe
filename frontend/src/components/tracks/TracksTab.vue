@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { StorageSerializers, useLocalStorage } from '@vueuse/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -20,6 +21,24 @@ const { source } = useJobSource()
 const streams = computed(() =>
   props.list === 'audio' ? (source.value?.audio ?? []) : (source.value?.subtitles ?? []),
 )
+const outputCount = computed(() => editor.job?.[props.list]?.length ?? 0)
+
+// Once the job has output tracks, the source table is a reference: folded unless the user
+// opened it, so that the output list starts near the top.
+const sourceOpen = useLocalStorage<boolean | null>(
+  `reframe.tracks.sourceOpen.${props.list}`,
+  null,
+  {
+    serializer: StorageSerializers.boolean,
+    writeDefaults: false,
+  },
+)
+const sourceFolded = computed({
+  get: () => (sourceOpen.value === null ? outputCount.value > 0 : !sourceOpen.value),
+  set: (folded: boolean) => {
+    sourceOpen.value = !folded
+  },
+})
 </script>
 
 <template>
@@ -28,7 +47,13 @@ const streams = computed(() =>
       {{ editor.loading ? t('tracks.loading') : t('tracks.noJob') }}
     </p>
     <template v-else>
-      <Section :title="t('tracks.source.title')">
+      <Section
+        v-model:collapsed="sourceFolded"
+        :title="t('tracks.source.title')"
+        :count="source === null ? undefined : streams.length"
+        collapsible
+        data-section="source-tracks"
+      >
         <p v-if="source === null" class="tracks-tab__empty" data-state="no-source">
           {{ t('tracks.source.unknown') }}
         </p>

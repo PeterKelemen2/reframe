@@ -11,10 +11,13 @@ import type {
   MediaSource,
   OutputChapters,
 } from '@/api/types'
+import SelectButton from 'primevue/selectbutton'
+
 import { mountBase } from '@/components/base/testing'
 import ChaptersTab from '@/components/editor/tabs/ChaptersTab.vue'
 import { download } from '@/components/presets/format'
 import { issue, sampleDraft, sampleJob, samplePreset } from '@/editor/testing/samples'
+import { templateOfPreset } from '@/stores/presets'
 import { platform } from '@/platform'
 import { useEditorStore } from '@/stores/editor'
 import { useSourcesStore } from '@/stores/sources'
@@ -142,6 +145,10 @@ describe('the chapter table', () => {
     })
     expect(wrapper.find('[data-field="reason"]').text()).toBe('Create chapter markers is off.')
     expect(wrapper.find('tbody').exists()).toBe(false)
+    // Import, Export and Reset names work on chapters: without any they are not offered.
+    for (const action of ['import', 'export', 'reset']) {
+      expect(wrapper.find(`[data-action="${action}"]`).exists()).toBe(false)
+    }
   })
 
   it('ends a name edit on Enter and keeps the focus in the field', async () => {
@@ -449,5 +456,47 @@ describe('Generate chapters', () => {
     await flushPromises()
     expect(editor.job?.chapters?.generate_every).toBe(0.02)
     expect(document.activeElement).toBe(wrapper.find('[data-field="generate-every"] input').element)
+  })
+})
+
+describe("the group's chapter names", () => {
+  it('shows only while a group is edited', async () => {
+    const { wrapper } = await mountTab()
+    expect(wrapper.find('[data-field="chapter-names"]').exists()).toBe(false)
+  })
+
+  it("sets the group's chapter names: each file's own, or numbered", async () => {
+    const { wrapper, editor } = await mountTab()
+    editor.target = {
+      kind: 'group',
+      groupId: 'g1',
+      sourceId: 'src',
+      job: sampleJob(),
+      template: templateOfPreset(samplePreset()),
+      presetId: null,
+      overrides: {},
+      scope: 'group',
+    }
+    await flushPromises()
+    const patchTemplate = vi.spyOn(editor, 'patchTemplate').mockResolvedValue()
+    const policy = wrapper
+      .findAllComponents(SelectButton)
+      .find((found) => found.attributes('data-field') === 'chapter-names')
+    if (policy === undefined) throw new Error('no chapter names control')
+    expect(policy.props('modelValue')).toBe('source')
+    expect((policy.props('options') as { label: string }[]).map((option) => option.label)).toEqual([
+      'From each file',
+      'Chapter 1, Chapter 2, …',
+    ])
+    const label = document.getElementById(policy.attributes('aria-labelledby') ?? '')
+    expect(label?.textContent?.trim()).toBe('Chapter names')
+    policy.vm.$emit('update:modelValue', 'generated')
+    await flushPromises()
+    expect(patchTemplate).toHaveBeenCalledExactlyOnceWith([
+      { op: 'add', path: '/chapter_name_policy', value: 'generated' },
+    ])
+    policy.vm.$emit('update:modelValue', 'source')
+    await flushPromises()
+    expect(patchTemplate).toHaveBeenCalledOnce()
   })
 })

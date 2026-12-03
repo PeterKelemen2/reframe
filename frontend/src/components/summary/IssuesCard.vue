@@ -52,7 +52,11 @@ function heading(severity: Severity, issues: ValidationIssue[]): string {
         class="summary-issues__group"
         :data-severity="group.severity"
       >
-        <h4 class="summary-card__subtitle summary-issues__heading" :class="`is-${group.severity}`">
+        <!-- With one severity the rows' own marks say it: the heading is for screen readers. -->
+        <h4
+          class="summary-card__subtitle summary-issues__heading"
+          :class="[`is-${group.severity}`, { 'rf-sr-only': groups.length === 1 }]"
+        >
           <component :is="SEVERITY_ICON[group.severity]" :size="16" aria-hidden="true" />
           {{ heading(group.severity, group.issues) }}
         </h4>

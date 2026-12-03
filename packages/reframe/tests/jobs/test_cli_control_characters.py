@@ -117,10 +117,10 @@ def test_titles_and_file_names_in_the_batch_output_are_printable(
     assert result.exit_code == EXIT_OK, result.output
     out = result.stdout
     assert ESC not in out, out
-    assert 'extra track (eng AC-3 2.0 "Comm\ufffd[32mGreen")' in out
+    assert 'extra track (English AC-3 2.0 "Comm\ufffd[32mGreen")' in out
     if NAMES_HOLD_ESC:
-        # The member list and the matrix row label.
-        assert out.count("Anime.Show.S01E01.\ufffd[31mRed.WEB.x264-GRP.mkv") == 2
+        # The member list, the matrix row label and its problems (its 5.1 tracks are mixed down).
+        assert out.count("Anime.Show.S01E01.\ufffd[31mRed.WEB.x264-GRP.mkv") == 3
         assert "Anime.Show.S01E01.[31mRed.mkv" in out
 
 

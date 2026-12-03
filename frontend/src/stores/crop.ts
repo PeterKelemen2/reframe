@@ -3,10 +3,17 @@ import { computed, ref, shallowRef, watch } from 'vue'
 
 import { ApiError, apiQuiet, unwrap } from '@/api/client'
 import { text } from '@/api/text'
-import type { CropDetection, CropRect, CropSettings } from '@/api/types'
+import type {
+  CropDetection,
+  CropRect,
+  CropSettings,
+  JobSettings,
+  ValidationIssue,
+} from '@/api/types'
 import {
   appliedCrop,
   type CropGrid,
+  EDGES,
   gridOf,
   NO_CROP,
   snapCrop,
@@ -18,6 +25,7 @@ import { useJobSource } from '@/components/summary/useJobSource'
 import { type PatchOptions, useEditorStore } from './editor'
 import { useSettingsStore } from './settings'
 import { useTasksStore } from './tasks'
+import { useValidationStore } from './validation'
 
 export type CropMode = CropSettings['mode']
 
@@ -46,6 +54,11 @@ function detected(mode: CropMode | null): mode is 'auto' | 'conservative' {
 function unchanged(before: CropSettings | undefined, now: CropSettings | undefined): boolean {
   if (before?.mode !== now?.mode) return false
   return before?.rect == null || JSON.stringify(before.rect) === JSON.stringify(now?.rect)
+}
+
+/** A crop with its edges named, in the order top, bottom, left, right: `T 22 · B 24 · L 0 · R 0`. */
+function cropText(rect: CropRect): string {
+  return text('dimensions.crop.rect', { ...rect })
 }
 
 function noteOf(change: SnapChange, grid: CropGrid): string {
@@ -80,25 +93,8 @@ export const useCropStore = defineStore('crop', () => {
   const editor = useEditorStore()
   const tasks = useTasksStore()
   const settings = useSettingsStore()
-  const answer = useGeometry()
+  const validation = useValidationStore()
   const { source } = useJobSource()
-
-  /** `jobs/geometry` of the editor's job, the newest answer: the pipeline header, the grid. */
-  const geometry = answer.answer
-  /** Why the server could not compute it (the problem's title). */
-  const geometryError = answer.error
-  /** A `jobs/geometry` request is waiting for its debounce or its answer. */
-  const geometryPending = answer.pending
-
-  /** The picture the crop is measured on and its chroma grid; `null` like `sourceSize`. */
-  const grid = computed<CropGrid | null>(() =>
-    geometry.value?.source ? gridOf(geometry.value.source) : null,
-  )
-
-  /** The job's crop mode; `null` when no job is open. */
-  const mode = computed<CropMode | null>(() => editor.job?.dimensions?.crop?.mode ?? null)
-  /** Why the last change was moved onto the chroma grid; `null` when nothing moved. */
-  const snapNote = ref<string | null>(null)
 
   const files = shallowRef<Record<string, FileDetection>>({})
   const shownId = computed(() => editor.target?.sourceId ?? null)
@@ -115,6 +111,39 @@ export const useCropStore = defineStore('crop', () => {
   const detection = computed<CropDetection | null>(() => shown.value?.result ?? null)
   const detecting = computed(() => (shown.value?.running ?? null) !== null)
   const detectionError = computed<string | null>(() => shown.value?.error ?? null)
+
+  /**
+   * The editor's job as the shown file is encoded: a group's job in a detected mode takes the
+   * shown file's detection, which never goes into the template (each file has its own).
+   */
+  const shownJob = computed<JobSettings | null>(() => {
+    const target = editor.target
+    if (target?.kind !== 'group') return editor.job
+    const crop = target.job.dimensions?.crop
+    const found = detection.value
+    if (!crop || !detected(crop.mode) || crop.rect || found === null) return target.job
+    const dimensions = { ...target.job.dimensions!, crop: { ...crop, rect: found[crop.mode] } }
+    return { ...target.job, dimensions }
+  })
+
+  const answer = useGeometry(() => shownJob.value)
+
+  /** `jobs/geometry` of the shown job, the newest answer: the pipeline header, the grid. */
+  const geometry = answer.answer
+  /** Why the server could not compute it (the problem's title). */
+  const geometryError = answer.error
+  /** A `jobs/geometry` request is waiting for its debounce or its answer. */
+  const geometryPending = answer.pending
+
+  /** The picture the crop is measured on and its chroma grid; `null` like `sourceSize`. */
+  const grid = computed<CropGrid | null>(() =>
+    geometry.value?.source ? gridOf(geometry.value.source) : null,
+  )
+
+  /** The job's crop mode; `null` when no job is open. */
+  const mode = computed<CropMode | null>(() => editor.job?.dimensions?.crop?.mode ?? null)
+  /** Why the last change was moved onto the chroma grid; `null` when nothing moved. */
+  const snapNote = ref<string | null>(null)
 
   /**
    * The crop the job applies, on the chroma grid: the manual rectangle, or the detected one in
@@ -143,6 +172,64 @@ export const useCropStore = defineStore('crop', () => {
   )
   /** Manual mode: the inputs, the drag handles and the arrow keys change the crop. */
   const editable = computed(() => mode.value === 'manual' && pictureEditable.value)
+
+  /**
+   * The sample frames disagree on the black bars: what the most common bars are, on how many
+   * frames; `null` when every frame has the same.
+   */
+  const disagreement = computed<{ rect: CropRect; frames: number; total: number } | null>(() => {
+    const found = detection.value
+    if (found === null || EDGES.every((edge) => found.auto[edge] === found.conservative[edge])) {
+      return null
+    }
+    return { rect: found.auto, frames: found.auto_frames, total: found.samples.length }
+  })
+
+  /**
+   * The crop removes more than is black on every sample frame: on the other frames it can remove
+   * picture. Only automatic mode applies such a crop by itself.
+   */
+  const issues = computed<ValidationIssue[]>(() => {
+    const found = detection.value
+    const applied = rect.value
+    const crop = editor.job?.dimensions?.crop
+    if (
+      editor.target?.kind !== 'job' ||
+      crop?.mode !== 'auto' ||
+      !pictureEditable.value ||
+      found === null ||
+      applied === null ||
+      EDGES.every((edge) => applied[edge] <= found.conservative[edge])
+    ) {
+      return []
+    }
+    const safe = found.conservative
+    return [
+      {
+        severity: 'warning',
+        code: 'dimensions.crop_frames_disagree',
+        path: 'dimensions.crop',
+        message: text('dimensions.disagree.issue', {
+          rect: cropText(applied),
+          safe: cropText(safe),
+        }),
+        fixes: [
+          {
+            label: text('dimensions.disagree.conservative'),
+            target: 'job',
+            patch: [
+              {
+                op: 'replace',
+                path: '/dimensions/crop',
+                value: { ...crop, mode: 'conservative', rect: { ...safe } },
+              },
+            ],
+          },
+        ],
+      },
+    ]
+  })
+  validation.addLocal('crop', () => issues.value)
 
   function put(key: string, change: Partial<FileDetection>): void {
     const known = files.value[key] ?? { result: null, error: null, running: null }
@@ -197,6 +284,57 @@ export const useCropStore = defineStore('crop', () => {
     },
     { immediate: true },
   )
+
+  /**
+   * The edited group's files that a detected crop measures and the page has not: the shown
+   * file first. Each is measured when the group is queued too; the server keeps the answers.
+   */
+  const unmeasured = computed<string[]>(() => {
+    const target = editor.target
+    if (target?.kind !== 'group' || !detected(target.job.dimensions?.crop?.mode ?? null)) return []
+    const others = editor.members.filter((id) => id !== target.sourceId)
+    const ids = noVideo.value ? others : [target.sourceId, ...others]
+    return ids.filter((id) => files.value[keyOf(id)] === undefined)
+  })
+  let measuring = false
+
+  // One file at a time, after any detection that runs: the server runs one at a time anyway,
+  // and a file shown meanwhile must not wait behind the whole group.
+  async function measureNext(): Promise<void> {
+    const running = Object.values(files.value).find((file) => file.running !== null)?.running
+    const next = unmeasured.value[0]
+    const work = running ?? (next === undefined ? null : detectFile(next))
+    if (!work) return
+    await work.catch(() => {})
+    return measureNext()
+  }
+
+  async function measureGroup(): Promise<void> {
+    if (measuring) return
+    measuring = true
+    try {
+      await measureNext()
+    } finally {
+      measuring = false
+    }
+  }
+  watch(
+    () => unmeasured.value.length > 0,
+    (some) => {
+      if (some) void measureGroup()
+    },
+    { immediate: true },
+  )
+
+  validation.hideReported('crop', (issue) => {
+    const crop = shownJob.value?.dimensions?.crop
+    return (
+      issue.code === 'dimensions.crop_not_detected' &&
+      editor.target?.kind === 'group' &&
+      crop?.rect != null &&
+      editor.job?.dimensions?.crop?.rect == null
+    )
+  })
 
   // A single job in a detected mode without a rectangle takes its file's detection, as the
   // server would have worked it out: no undo step, and not a change against the preset.
@@ -281,6 +419,9 @@ export const useCropStore = defineStore('crop', () => {
     editable,
     pictureEditable,
     detection,
+    shownJob,
+    disagreement,
+    issues,
     detecting,
     detectionError,
     snapNote,

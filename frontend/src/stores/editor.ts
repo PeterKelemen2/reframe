@@ -22,6 +22,7 @@ import type {
   TemplateSection,
 } from '@/api/types'
 import { FULL, type Range } from '@/components/range/range'
+import { fileName } from '@/components/shell/format'
 import { panelItems } from '@/components/sources/panel'
 import {
   changesTrackList,
@@ -65,6 +66,24 @@ export { PatchError } from '@/editor/patch'
  */
 export type GroupScope = 'group' | 'file'
 
+/** Where the shown file's edits go when the scope changes: the template, its override, nowhere. */
+export type ScopeChoice = 'group' | 'file' | 'discard'
+
+/**
+ * A scope change that waits for `answerScope`: the shown file has edits, made since the scope
+ * was entered, that the new scope would not show as they are.
+ */
+export interface ScopeQuestion {
+  /** The shown file's episode label (`E01`), else its file name. */
+  label: string
+  /** Where the edits are now: a job of the file, the template, the file's override. */
+  from: 'job' | GroupScope
+  /** Where the editor goes: the group's scopes, or the file as one job (*Close group*). */
+  to: GroupScope | 'job'
+  /** An override cannot add or remove a track: *Keep for E01 only* cannot hold the edits. */
+  canKeep: boolean
+}
+
 /** A source track rule's kind, as the matrix's columns and `TrackMatch.kind` name it. */
 export type RuleKind = 'audio' | 'subtitle'
 
@@ -106,6 +125,7 @@ export type EditorTarget =
     }
 
 type GroupTarget = Extract<EditorTarget, { kind: 'group' }>
+type JobTarget = Extract<EditorTarget, { kind: 'job' }>
 type SourcesStore = ReturnType<typeof useSourcesStore>
 
 /** What a group's undo history steps through. */
@@ -124,9 +144,50 @@ interface GroupState {
   document: GroupDocument
   sourceId: string
   scope: GroupScope
+  /** The document when the scope was entered: what the edits since then are compared with. */
+  base: GroupDocument
   history: History
   /** +1 for each change of `document`: a shown job asked for before the change is asked again. */
   version: number
+}
+
+/** What the editor showed, so that an undone scope change can show it again. */
+type View =
+  | { kind: 'job'; target: JobTarget; draft: JobDraft | null; base: JobSettings; history: History }
+  | {
+      kind: 'group'
+      state: GroupState
+      target: GroupTarget
+      draft: JobDraft | null
+      row: Resolution | null
+      base: GroupDocument
+      history: History
+    }
+
+/**
+ * A scope change as one undo step: the view before it, the view after it (known once it is
+ * undone), and the change of a group's document that the answer to `ScopeQuestion` made.
+ */
+interface ScopeSwitch {
+  before: View
+  after: View | null
+  document: { state: GroupState; before: GroupDocument; after: GroupDocument } | null
+}
+
+/** The shown file's edits since its scope was entered, for a scope change. */
+interface ScopeEdits {
+  state: GroupState
+  sourceId: string
+  /** Where they are: in the open job, the template, or the file's override. */
+  from: 'job' | GroupScope
+  /** The group's document without them. */
+  without: GroupDocument
+  /** The file's job without them, as the group gives it (with its override). */
+  fileJob: JobSettings
+  /** The edits, as a patch of `fileJob`. */
+  ops: JsonPatchOp[]
+  /** The file's job with them. */
+  job: JobSettings
 }
 
 /** A derive of `sections` of `job` into the state's template, one undo step. */
@@ -179,6 +240,8 @@ export interface MatrixOptions {
   detectCrop?: boolean
   /** Gets the id of the detection's task once it has started. */
   onTask?: (taskId: string) => void
+  /** Resolves this file of the group alone; the matrix stays as it is. */
+  only?: string
 }
 
 const TOAST_LIFE = 10_000
@@ -228,6 +291,7 @@ async function resolved(
   const override = scope === 'file' ? ops : scope === 'group' ? rangeOps(ops) : []
   const body = {
     template: document.template,
+    preset_id: document.presetId,
     source_ids: [sourceId],
     overrides: override.length > 0 ? { [sourceId]: override } : {},
   }
@@ -309,6 +373,45 @@ function memberIdsOf(found: BatchGroup, sources: SourcesStore): string[] {
   })
 }
 
+/** A file's edits as a patch: its output path follows a naming change, its preset is no edit. */
+function editsOf(before: JobSettings, after: JobSettings): JsonPatchOp[] {
+  const ops = diffJson(before, after).filter(
+    (op) => !within(op.path, '/preset_id') && !within(op.path, '/preset_name'),
+  )
+  return ops.some((op) => within(op.path, '/output/naming'))
+    ? ops.filter((op) => !within(op.path, '/output/path'))
+    : ops
+}
+
+/** The group's document once the edits went where `choice` says. */
+async function placedEdits(edits: ScopeEdits, choice: ScopeChoice): Promise<GroupDocument> {
+  const { state, sourceId, from, without, ops, fileJob, job: edited } = edits
+  if (choice === 'discard') return without
+  if (choice === 'file') {
+    if (from === 'file') return state.document
+    const override = mergeOverride(without.overrides[sourceId] ?? [], ops.map(inJob), fileJob)
+    return deepFreeze(overriddenWith(without, sourceId, override))
+  }
+  if (from === 'group') return state.document
+  const shared = ops.filter((op) => !perFilePointer(op.path, edited))
+  const own = ops.filter((op) => perFilePointer(op.path, edited))
+  let document = without
+  const { sections, output } = sectionsOf(shared)
+  if (sections.length > 0 || output) {
+    let template = await derived(edited, sourceId, sections, without.template)
+    if (output && edited.output !== undefined) {
+      template = { ...template, output: outputOptionsOf(edited.output) }
+    }
+    document = { ...document, template }
+  }
+  // The group's value shows through where the file had its own; what only a file holds stays.
+  const kept = withoutOps(document.overrides[sourceId] ?? [], (op) =>
+    shared.some((edit) => related(op.path, `/job${edit.path}`)),
+  )
+  const override = own.length > 0 ? mergeOverride(kept, own.map(inJob), fileJob) : kept
+  return deepFreeze(overriddenWith(document, sourceId, override))
+}
+
 /**
  * The job being edited. It is frozen: every change goes through `patch` or `set`, so that it is
  * an undo step and is validated.
@@ -336,6 +439,8 @@ export const useEditorStore = defineStore('editor', () => {
   /** The job's preset as fetched by its id, while the presets store lacks it. */
   const fetchedPreset = shallowRef<Preset | null>(null)
   const pendingEdits = shallowRef<readonly PendingEdit[]>([])
+  /** The open job as it was opened: its own edits are what it has changed since. */
+  const jobBase = shallowRef<JobSettings | null>(null)
 
   /** What the tabs show: the job, or the group's shown job. */
   const job = computed<JobSettings | null>(() => target.value?.job ?? null)
@@ -368,6 +473,13 @@ export const useEditorStore = defineStore('editor', () => {
   const modified = computed(() => presetChanges.value.length > 0)
   const canUndo = computed(() => history.value.done.length > 0)
   const canRedo = computed(() => history.value.undone.length > 0)
+  /** The open job differs from the job that was opened (a scope change is no edit). */
+  const jobChanged = computed(() => {
+    const current = target.value
+    return (
+      current?.kind === 'job' && jobBase.value !== null && !sameJson(jobBase.value, current.job)
+    )
+  })
   /** Edits on the screen are on their way into the job. */
   const editing = computed(() => pendingEdits.value.some((edit) => edit.failure === null))
   /** Why an edit on the screen could not reach the job; `null` when none failed. */
@@ -422,6 +534,7 @@ export const useEditorStore = defineStore('editor', () => {
       (answer) => {
         leaveGroup()
         history.value = EMPTY_HISTORY
+        jobBase.value = answer.job
         place({ kind: 'job', sourceId, job: answer.job }, answer, true)
       },
     )
@@ -523,6 +636,7 @@ export const useEditorStore = defineStore('editor', () => {
       ({ sources, entry }) => {
         leaveGroup()
         history.value = EMPTY_HISTORY
+        jobBase.value = loaded
         place({ kind: 'job', sourceId: entry.id, job: loaded }, null, true)
         sources.activeId = entry.id
       },
@@ -578,6 +692,12 @@ export const useEditorStore = defineStore('editor', () => {
     if (current === null || current.kind !== 'job') return
     history.value = endRun(history.value)
     target.value = { ...current, job: applyOps(current.job, ops) }
+    // No edit of the job's own: what it is compared with gets the value too.
+    try {
+      if (jobBase.value !== null) jobBase.value = applyOps(jobBase.value, ops)
+    } catch (error) {
+      if (!(error instanceof PatchError)) throw error
+    }
   }
 
   /** Ends the coalescing run: the next patch starts a step of its own (a slider let go). */
@@ -700,13 +820,19 @@ export const useEditorStore = defineStore('editor', () => {
   }
 
   function undo(): void {
-    if (target.value?.kind === 'group') moveGroup(undoStep, (step) => step.undo)
+    const state = editedState()
+    if (state !== null && dropEdits(state)) return
+    const last = history.value.done.at(-1)
+    if (last !== undefined && switches.has(last)) undoSwitch(last)
+    else if (target.value?.kind === 'group') moveGroup(undoStep, (step) => step.undo)
     else move(undoStep(history.value), (step) => step.undo, 'before')
   }
 
   function redo(): void {
+    const next = history.value.undone.at(-1)
+    if (next !== undefined && switches.has(next)) redoSwitch(next)
     // An edit waiting for its derive has cleared the steps to redo: it is not dropped.
-    if (target.value?.kind === 'group') {
+    else if (target.value?.kind === 'group') {
       if (canRedo.value) moveGroup(redoStep, (step) => step.redo)
     } else move(redoStep(history.value), (step) => step.redo, 'after')
   }
@@ -719,6 +845,7 @@ export const useEditorStore = defineStore('editor', () => {
     }
     leaveGroup()
     history.value = EMPTY_HISTORY
+    jobBase.value = null
     place(null, null, true)
   }
 
@@ -829,6 +956,7 @@ export const useEditorStore = defineStore('editor', () => {
       sourcesStore.value?.grouping?.groups?.find((found) => found.id === current.groupId) ?? null
     )
   })
+  /** The source ids of the edited group's open files, in its order; empty for a job. */
   const members = computed<string[]>(() => {
     const sources = sourcesStore.value
     return group.value === null || sources === null ? [] : memberIdsOf(group.value, sources)
@@ -933,22 +1061,18 @@ export const useEditorStore = defineStore('editor', () => {
 
   /** Rejects with the `ApiError` of a failed request, without a toast. */
   async function askMatrix(options: MatrixOptions = {}): Promise<BatchResolution> {
+    const state = requireGroup('resolve')
+    const only = options.only
+    if (only !== undefined) {
+      const body = runRequest(state, [only])
+      const run = options.detectCrop
+        ? await detectedRun(body, options.onTask)
+        : unwrap(await apiQuiet.POST('/api/batch/resolve-run', { body }))
+      return deepFreeze(mergedResolutions(run))
+    }
     clearTimeout(matrixTimer)
     matrixTimer = undefined
-    const state = requireGroup('resolve')
-    const ids = members.value
-    const overrides = Object.fromEntries(
-      ids.flatMap((id) => {
-        const ops = state.document.overrides[id] ?? []
-        return ops.length > 0 ? [[id, ops]] : []
-      }),
-    )
-    const body = {
-      template: state.document.template,
-      source_ids: ids,
-      level: (group.value as BatchGroup).level,
-      overrides,
-    }
+    const body = runRequest(state, members.value)
     const mine = ++matrixAsks
     resolving.value = true
     try {
@@ -973,6 +1097,26 @@ export const useEditorStore = defineStore('editor', () => {
       throw error
     } finally {
       if (mine === matrixAsks) resolving.value = false
+    }
+  }
+
+  function runRequest(
+    state: GroupState,
+    ids: string[],
+    level = (group.value as BatchGroup).level,
+  ): BatchRunRequest {
+    const overrides = Object.fromEntries(
+      ids.flatMap((id) => {
+        const ops = state.document.overrides[id] ?? []
+        return ops.length > 0 ? [[id, ops]] : []
+      }),
+    )
+    return {
+      template: state.document.template,
+      preset_id: state.document.presetId,
+      source_ids: ids,
+      level,
+      overrides,
     }
   }
 
@@ -1236,52 +1380,311 @@ export const useEditorStore = defineStore('editor', () => {
   ): Promise<GroupState> {
     if (preset === null) await presets.ensureLoaded()
     const id = preset ?? (presets.defaultId as string)
+    const document = deepFreeze({
+      template: await presetTemplate(id),
+      overrides: {},
+      presetId: id,
+    })
     return {
       groupId: found.id,
       representative: found.representative,
       members: memberPaths(found),
-      document: { template: await presetTemplate(id), overrides: {}, presetId: id },
+      document,
       sourceId: representativeOf(found, sources),
       scope: 'group',
+      base: document,
       history: EMPTY_HISTORY,
       version: 0,
     }
   }
 
+  /** The group's kept state, made from `preset` (else the default preset) when there is none. */
+  async function stateOf(
+    found: BatchGroup,
+    sources: SourcesStore,
+    preset: string | null,
+  ): Promise<GroupState> {
+    const known = groups.get(found.id)
+    if (known !== undefined) return known
+    const created = await newState(found, sources, preset)
+    const state = groups.get(found.id) ?? created
+    groups.set(found.id, state)
+    return state
+  }
+
+  /** Scope changes, by their undo step. */
+  const switches = new WeakMap<Step, ScopeSwitch>()
+  const scopeQuestion = shallowRef<ScopeQuestion | null>(null)
+  let scopeReply: ((choice: ScopeChoice | null) => void) | null = null
+
+  function askScope(question: ScopeQuestion): Promise<ScopeChoice | null> {
+    scopeReply?.(null)
+    scopeQuestion.value = question
+    return new Promise((resolve) => (scopeReply = resolve))
+  }
+
+  /** Answers `scopeQuestion`; `null` cancels the scope change. */
+  function answerScope(choice: ScopeChoice | null): void {
+    const reply = scopeReply
+    scopeReply = null
+    scopeQuestion.value = null
+    reply?.(choice)
+  }
+
+  function setDocument(state: GroupState, document: GroupDocument): void {
+    state.document = document
+    state.version += 1
+  }
+
+  function captureView(kept: History): View {
+    const current = target.value
+    if (current?.kind === 'group') {
+      const state = requireGroup('switch')
+      return {
+        kind: 'group',
+        state,
+        target: current,
+        draft: draft.value,
+        row: shownRow,
+        base: state.base,
+        history: kept,
+      }
+    }
+    if (current?.kind !== 'job') throw new Error('editor: no view to change from')
+    const base = jobBase.value ?? current.job
+    return { kind: 'job', target: current, draft: draft.value, base, history: kept }
+  }
+
+  function alive(view: View): boolean {
+    const sources = sourcesStore.value
+    const listed = sources?.entries.some((entry) => entry.id === view.target.sourceId) ?? false
+    return listed && (view.kind === 'job' || groups.get(view.state.groupId) === view.state)
+  }
+
+  function showView(view: View, kept: History): void {
+    loads += 1
+    loading.value = false
+    leaveGroup()
+    if (view.kind === 'job') {
+      jobBase.value = view.base
+      place(view.target, view.draft, true)
+    } else {
+      const { state } = view
+      state.sourceId = view.target.sourceId
+      state.scope = view.target.scope
+      state.base = view.base
+      shownRow = view.row
+      place(groupTarget(state, withFileRange(view.target.job, state)), view.draft, true)
+      shown.schedule(0)
+      requestMatrix()
+    }
+    history.value = kept
+    if (sourcesStore.value !== null) sourcesStore.value.activeId = view.target.sourceId
+  }
+
+  /** The scope change as the only step: the steps before it belong to the view it left. */
+  function recordSwitch(before: View, state: GroupState, previous: GroupDocument): void {
+    const step: Step = { redo: [], undo: [] }
+    const document =
+      state.document === previous ? null : { state, before: previous, after: state.document }
+    switches.set(step, { before, after: null, document })
+    history.value = { done: [step], undone: [], run: null }
+  }
+
+  function undoSwitch(step: Step): void {
+    const recorded = switches.get(step) as ScopeSwitch
+    if (!alive(recorded.before)) {
+      history.value = EMPTY_HISTORY
+      return
+    }
+    const { done, undone } = history.value
+    recorded.after = captureView({ done: done.slice(0, -1), undone, run: null })
+    if (recorded.document !== null) {
+      setDocument(recorded.document.state, recorded.document.before)
+    }
+    showView(recorded.before, { done: recorded.before.history.done, undone: [step], run: null })
+  }
+
+  function redoSwitch(step: Step): void {
+    const recorded = switches.get(step) as ScopeSwitch
+    const after = recorded.after
+    if (after === null || !alive(after)) {
+      history.value = EMPTY_HISTORY
+      return
+    }
+    const { done, undone } = history.value
+    recorded.before = captureView({ done, undone: undone.slice(0, -1), run: null })
+    if (recorded.document !== null) setDocument(recorded.document.state, recorded.document.after)
+    showView(after, {
+      done: [...after.history.done, step],
+      undone: after.history.undone,
+      run: null,
+    })
+  }
+
+  /** A kept history from its last scope change on: an undo past that would show a view long gone. */
+  function sinceSwitch(kept: History): History {
+    const done = kept.done.findLastIndex((step) => switches.has(step))
+    const undone = kept.undone.findLastIndex((step) => switches.has(step))
+    if (done === -1 && undone === -1) return kept
+    return { done: kept.done.slice(done + 1), undone: kept.undone.slice(undone + 1), run: null }
+  }
+
+  /** The open job's own edits: `null` when it has none, or when *Apply to group* took them. */
+  async function jobEdits(state: GroupState, current: JobTarget): Promise<ScopeEdits | null> {
+    const base = jobBase.value
+    if (base === null || lastMerged.value === current.job) return null
+    const ops = editsOf(base, current.job)
+    if (ops.length === 0) return null
+    const row = await resolved(api, state.document, current.sourceId, 'file')
+    return {
+      state,
+      sourceId: current.sourceId,
+      from: 'job',
+      without: state.document,
+      fileJob: row.job as JobSettings,
+      ops,
+      job: current.job,
+    }
+  }
+
+  /** The edits since the group's scope was entered; `null` when the shown file shows none. */
+  async function groupEdits(state: GroupState): Promise<ScopeEdits | null> {
+    const { sourceId, document, base } = state
+    let without: GroupDocument
+    if (state.scope === 'group') {
+      const same = sameJson(base.template, document.template) && base.presetId === document.presetId
+      if (same) return null
+      without = { ...document, template: base.template, presetId: base.presetId }
+    } else {
+      // A range is the file's in either scope: it is no edit to place.
+      const own = (ops: JsonPatchOp[] | undefined) =>
+        withoutOps(ops ?? [], (op) => within(op.path, FILE_RANGE))
+      const now = document.overrides[sourceId]
+      if (sameJson(own(base.overrides[sourceId]), own(now))) return null
+      const kept = ordered([...own(base.overrides[sourceId]), ...rangeOps(now ?? [])])
+      without = overriddenWith(document, sourceId, kept)
+    }
+    const [before, after] = await Promise.all([
+      resolved(api, without, sourceId, 'file'),
+      resolved(api, document, sourceId, 'file'),
+    ])
+    const ops = editsOf(before.job as JobSettings, after.job as JobSettings)
+    if (ops.length === 0) return null
+    return {
+      state,
+      sourceId,
+      from: state.scope,
+      without,
+      fileJob: before.job as JobSettings,
+      ops,
+      job: after.job as JobSettings,
+    }
+  }
+
+  /** The shown file's label in its group, else its file name. */
+  function shownLabel(groupId: string, sourceId: string): string {
+    const sources = sourcesStore.value
+    if (sources === null) return ''
+    const path = sources.entries.find((entry) => entry.id === sourceId)?.path ?? ''
+    return labelOf(sources, groupId, sourceId) || fileName(path)
+  }
+
+  /**
+   * Asks where `edits` go; resolves with the group's document after the answer, `null` when the
+   * scope change was cancelled.
+   */
+  async function placement(
+    edits: ScopeEdits,
+    to: GroupScope | 'job',
+  ): Promise<GroupDocument | null> {
+    const choice = await askScope({
+      label: shownLabel(edits.state.groupId, edits.sourceId),
+      from: edits.from,
+      to,
+      canKeep: edits.from === 'file' || !edits.ops.some(changesTrackList),
+    })
+    if (choice === null) return null
+    return placedEdits(edits, choice)
+  }
+
+  /** Until the edits on the screen, and the derives they start, have landed (or failed). */
+  async function editsLanded(): Promise<void> {
+    flushEdits()
+    if (editing.value) {
+      await new Promise<void>((resolve) => {
+        // A field's edit that lands starts its derive: that one goes at once too.
+        const stop = watch([pendingEdits, editing], () => {
+          if (editing.value) {
+            flushEdits()
+            return
+          }
+          stop()
+          resolve()
+        })
+      })
+    }
+    await settled()
+  }
+
   /**
    * Edits the group: its last state when it was edited before in this page, else a template
-   * from the editor's preset (else the default preset). The job that was open is closed.
-   * Rejects with the `ApiError` of a failed request (already a toast).
+   * from the editor's preset (else the default preset). From an open member with edits of its
+   * own it asks first where they go (`scopeQuestion`), and shows that file. Resolves `true` once
+   * the group is edited, `false` when the question was cancelled. A change from another job or
+   * group is one undo step. Rejects with the `ApiError` of a failed request (already a toast).
    */
-  async function editGroup(groupId: string): Promise<void> {
+  async function editGroup(groupId: string): Promise<boolean> {
     const sources = await useSources()
     const found = sources.grouping?.groups?.find((candidate) => candidate.id === groupId)
     if (found === undefined) throw new Error(`editor.editGroup: no group ${groupId}`)
-    if (editedState()?.groupId === groupId) return
-    const preset = presetId.value
+    const edited = editedState()
+    if (edited?.groupId === groupId) {
+      // The shown file was just removed: the members' watch moves to the representative later,
+      // and a resolve before that would ask for the removed file.
+      if (!memberIdsOf(found, sources).includes(edited.sourceId)) {
+        await showFile(representativeOf(found, sources))
+      }
+      return true
+    }
+    const state = await stateOf(found, sources, presetId.value)
+    const ids = memberIdsOf(found, sources)
+    let sourceId = ids.includes(state.sourceId) ? state.sourceId : representativeOf(found, sources)
+    let document: GroupDocument | null = null
+    const opened = target.value
+    if (opened?.kind === 'job' && ids.includes(opened.sourceId)) {
+      await editsLanded()
+      const current = target.value
+      if (current?.kind !== 'job' || current.sourceId !== opened.sourceId) return false
+      sourceId = current.sourceId
+      const edits = await jobEdits(state, current)
+      if (edits !== null) {
+        document = await placement(edits, 'group')
+        if (document === null) return false
+      }
+    }
     await load(
       async () => {
-        const state = groups.get(groupId) ?? (await newState(found, sources, preset))
-        const version = state.version
-        const sourceId = memberIdsOf(found, sources).includes(state.sourceId)
-          ? state.sourceId
-          : representativeOf(found, sources)
-        const row = await resolved(api, state.document, sourceId, state.scope)
-        return { state, version, sourceId, row }
+        const asked = document ?? state.document
+        return { asked, row: await resolved(api, asked, sourceId, state.scope) }
       },
-      ({ state, version, sourceId, row }) => {
+      ({ asked, row }) => {
+        const before = target.value === null ? null : captureView(endRun(history.value))
         leaveGroup()
-        const kept = groups.get(groupId) ?? state
-        groups.set(groupId, kept)
-        kept.sourceId = sourceId
-        history.value = kept.history
+        const previous = state.document
+        if (document !== null) setDocument(state, document)
+        state.sourceId = sourceId
+        state.base = state.document
         shownRow = row
-        place(groupTarget(kept, row.job as JobSettings), draftOf(row), true)
+        place(groupTarget(state, row.job as JobSettings), draftOf(row), true)
+        if (before === null) history.value = sinceSwitch(state.history)
+        else recordSwitch(before, state, previous)
         sources.activeId = sourceId
-        if (kept !== state || kept.version !== version) shown.schedule(0)
+        if (state.document !== asked) shown.schedule(0)
         requestMatrix()
       },
     )
+    return editedState()?.groupId === groupId
   }
 
   async function reshow(state: GroupState, sourceId: string, scope: GroupScope): Promise<void> {
@@ -1311,10 +1714,91 @@ export const useEditorStore = defineStore('editor', () => {
     await reshow(state, sourceId, state.scope)
   }
 
-  /** Where the next edits go. */
+  /**
+   * Where the next edits go. With edits made since the scope was entered it asks first where
+   * they go (`scopeQuestion`); a cancel changes nothing. One undo step.
+   */
   async function setScope(scope: GroupScope): Promise<void> {
     const state = requireGroup('setScope')
-    await reshow(state, state.sourceId, scope)
+    if (state.scope === scope) return
+    await editsLanded()
+    if (editedState() !== state || state.scope === scope) return
+    const edits = await groupEdits(state)
+    const document = edits === null ? state.document : await placement(edits, scope)
+    if (document === null || editedState() !== state) return
+    await load(
+      async () => resolved(api, document, state.sourceId, scope),
+      (row) => {
+        if (editedState() !== state) return
+        const before = captureView(endRun(history.value))
+        const previous = state.document
+        shown.cancel()
+        setDocument(state, document)
+        state.scope = scope
+        state.base = document
+        shownRow = row
+        place(groupTarget(state, row.job as JobSettings), draftOf(row), true)
+        recordSwitch(before, state, previous)
+        if (document !== previous) requestMatrix()
+      },
+    )
+  }
+
+  /**
+   * *Close group*: the shown file as one job, as the group gives it (with its override), once
+   * the edits since the scope was entered have a place (`scopeQuestion`). One undo step.
+   */
+  async function closeGroup(): Promise<void> {
+    const state = requireGroup('closeGroup')
+    await editsLanded()
+    if (editedState() !== state) return
+    const edits = await groupEdits(state)
+    const document = edits === null ? state.document : await placement(edits, 'job')
+    if (document === null || editedState() !== state) return
+    const { sourceId } = state
+    await load(
+      async () => resolved(api, document, sourceId, 'file'),
+      (row) => {
+        if (editedState() !== state) return
+        const before = captureView(endRun(history.value))
+        const previous = state.document
+        leaveGroup()
+        setDocument(state, document)
+        state.base = document
+        // A resolved job names no preset: the group's preset is the job's.
+        const preset = document.presetId === null ? undefined : presets.byId(document.presetId)
+        const opened = deepFreeze({
+          ...(row.job as JobSettings),
+          preset_id: document.presetId,
+          preset_name: preset?.name ?? null,
+        })
+        jobBase.value = opened
+        place({ kind: 'job', sourceId, job: opened }, draftOf(row), true)
+        recordSwitch(before, state, previous)
+        if (sourcesStore.value !== null) sourcesStore.value.activeId = sourceId
+      },
+    )
+  }
+
+  /**
+   * The group `groupId` resolved now, as *Add group to queue* queues it, without editing it
+   * (the edited group: `resolveNow`). Rejects as `resolveNow`.
+   */
+  async function resolveGroup(
+    groupId: string,
+    options: MatrixOptions = {},
+  ): Promise<BatchResolution> {
+    if (editedState()?.groupId === groupId) return resolveNow(options)
+    const sources = await useSources()
+    const found = sources.grouping?.groups?.find((candidate) => candidate.id === groupId)
+    if (found === undefined) throw new Error(`editor.resolveGroup: no group ${groupId}`)
+    const state = await stateOf(found, sources, presetId.value)
+    await settled()
+    const body = runRequest(state, memberIdsOf(found, sources), found.level)
+    const run = options.detectCrop
+      ? await detectedRun(body, options.onTask)
+      : unwrap(await apiQuiet.POST('/api/batch/resolve-run', { body }))
+    return deepFreeze(mergedResolutions(run))
   }
 
   /**
@@ -1354,6 +1838,9 @@ export const useEditorStore = defineStore('editor', () => {
     if (derive.endRun) endRunOf(state)
   }
 
+  /** The job whose sections went into a group last (*Apply to group*, *Paste*). */
+  const lastMerged = shallowRef<JobSettings | null>(null)
+
   /**
    * *Apply to group* and *Paste*: `batch/derive` of the `sections` of `from` (a job of
    * `sourceId`) into the template of the group `groupId` (edited now or before; else one from
@@ -1386,6 +1873,7 @@ export const useEditorStore = defineStore('editor', () => {
     }
     sendDerive()
     await enqueue(() => deriveInto(derive))
+    lastMerged.value = from
   }
 
   function changeOverride(sourceId: string, change: (ops: JsonPatchOp[]) => JsonPatchOp[]): void {
@@ -1503,6 +1991,55 @@ export const useEditorStore = defineStore('editor', () => {
     )
   }
 
+  /**
+   * A fix of an issue that every file of the group has: a `job` fix goes into the template, as
+   * an edit of scope `group` would put it, whatever the scope. One undo step.
+   */
+  async function applyGroupFix(fix: Fix): Promise<void> {
+    if (fix.target !== 'job') {
+      await applyFix(fix)
+      return
+    }
+    const state = requireGroup('applyGroupFix')
+    // Derived from an exact member: a near member's tracks would become the group's rules.
+    const found = group.value
+    const sources = sourcesStore.value
+    const sourceId =
+      found !== null && sources !== null ? representativeOf(found, sources) : state.sourceId
+    await settled()
+    const groupJob = (await resolved(api, state.document, sourceId, null)).job as JobSettings
+    let from: JobSettings
+    try {
+      from = applyOps(groupJob, fix.patch)
+    } catch (error) {
+      if (!(error instanceof PatchError)) throw error
+      toast(text('editor.fixFailed'), text('editor.fixStale'))
+      return
+    }
+    const field = perFileChange(groupJob, from)
+    if (field !== null) {
+      refuse(
+        text('editor.group.perFile', { field: text(`editor.group.fields.${field}`) }),
+        text('editor.group.perFileDetail'),
+      )
+      return
+    }
+    const { sections, output } = sectionsOf(diffJson(groupJob, from))
+    if (sections.length === 0 && !output) return
+    await enqueue(() =>
+      deriveInto({
+        state,
+        job: from,
+        sourceId,
+        sections: new Set(sections),
+        output,
+        key: null,
+        endRun: false,
+        dropped: false,
+      }),
+    )
+  }
+
   /** `path` (a validation path) is set per file: the template cannot hold it. */
   function perFile(path: string): boolean {
     return perFilePointer(pointerOf(path), job.value)
@@ -1590,21 +2127,7 @@ export const useEditorStore = defineStore('editor', () => {
    */
   async function resolveNow(options: MatrixOptions = {}): Promise<BatchResolution> {
     requireGroup('resolveNow')
-    flushEdits()
-    if (editing.value) {
-      await new Promise<void>((resolve) => {
-        // A field's edit that lands starts its derive: that one goes at once too.
-        const stop = watch([pendingEdits, editing], () => {
-          if (editing.value) {
-            flushEdits()
-            return
-          }
-          stop()
-          resolve()
-        })
-      })
-    }
-    await settled()
+    await editsLanded()
     const failure = editFailure.value
     if (failure !== null)
       throw clientProblem('edit.failed', text('editor.group.editFailed'), failure)
@@ -1695,6 +2218,7 @@ export const useEditorStore = defineStore('editor', () => {
     modified,
     canUndo,
     canRedo,
+    jobChanged,
     editing,
     editFailure,
     open,
@@ -1716,6 +2240,7 @@ export const useEditorStore = defineStore('editor', () => {
     flushEdits,
     refreshPresetChanges,
     group,
+    members,
     resolution,
     resolving,
     matrixError,
@@ -1723,8 +2248,13 @@ export const useEditorStore = defineStore('editor', () => {
     editGroup,
     showFile,
     setScope,
+    closeGroup,
+    resolveGroup,
+    scopeQuestion,
+    answerScope,
     patchTemplate,
     mergeIntoGroup,
+    lastMerged,
     pickTrack,
     resetTrack,
     setNameField,
@@ -1733,6 +2263,7 @@ export const useEditorStore = defineStore('editor', () => {
     setRange,
     resetRangeToGroup,
     applyRowFix,
+    applyGroupFix,
     overriddenAt,
     resetToGroup,
     applyToWholeGroup,

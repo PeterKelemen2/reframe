@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { configureClient } from '@/api/client'
 import { FakeServer } from '@/api/testing/fakes'
@@ -13,7 +13,6 @@ import { useSystemStore } from '@/stores/system'
 import { useUiStore } from '@/stores/ui'
 import { useValidationStore } from '@/stores/validation'
 
-import { forgetThumbnails } from './useThumbnail'
 import { multitrackSource, sampleDefinitions } from './testing'
 
 // The naming editor is tested on its own; here it would need a complete naming preview.
@@ -59,10 +58,6 @@ const mounted: VueWrapper[] = []
 beforeAll(() => {
   // jsdom lays nothing out; a revealed field scrolls itself into view.
   Element.prototype.scrollIntoView = () => {}
-})
-
-beforeEach(() => {
-  forgetThumbnails()
 })
 
 afterEach(() => {
@@ -131,21 +126,21 @@ function text(wrapper: VueWrapper, selector: string): string {
 }
 
 describe('the Summary tab', () => {
-  it('shows every card for the multitrack fixture', async () => {
+  it('shows every card for the multitrack fixture, in the order the output is written', async () => {
     const { wrapper } = await mountSummary()
     expect(wrapper.findAll('[data-card]').map((card) => card.attributes('data-card'))).toEqual([
-      'source',
-      'job-type',
+      'tracks',
       'picture',
       'video',
+      'job-type',
       'output',
-      'tracks',
-      'issues',
       'estimate',
+      'source',
+      'issues',
     ])
-    expect(wrapper.find('[data-card="source"] img').attributes('src')).toBe(
-      'http://server/api/preview/frames/k.png?exp=1&sig=s',
-    )
+    // The preview panel beside the tab shows the source's frames.
+    expect(wrapper.find('[data-card="source"] img').exists()).toBe(false)
+    expect(server.count('POST /api/preview/frames')).toBe(0)
     expect(text(wrapper, '[data-card="source"]')).toContain('Size370 KiB')
     expect(text(wrapper, '[data-field="video-line"]')).toBe(
       'H.264 Constrained Baseline · 320×180 · 25 fps',
@@ -163,6 +158,47 @@ describe('the Summary tab', () => {
     expect(wrapper.findAll('[data-group="audio"] [data-path]')).toHaveLength(3)
     expect(wrapper.findAll('[data-group="subtitles"] [data-path]')).toHaveLength(1)
     expect(text(wrapper, '[data-card="estimate"] [data-field="size"]')).toBe('Depends on content')
+  })
+
+  it('lists the output tracks as a receipt: the video line, the kept count and the crop edges', async () => {
+    const { wrapper, editor } = await mountSummary()
+    const video = wrapper.find('[data-group="video"] [data-path="video.encoder"]')
+    expect(video.findAll(':scope > span').map((cell) => cell.text())).toEqual([
+      '1',
+      'Video',
+      'x265',
+      'RF 22',
+      '10-bit',
+    ])
+    expect(text(wrapper, '[data-group="audio"] h4')).toBe('Audio · 3')
+    expect(text(wrapper, '[data-field="kept"]')).toBe('5 of 7 source tracks kept')
+    expect(text(wrapper, '[data-field="crop"]')).toBe('not detected yet (Automatic)')
+
+    editor.set('/dimensions/crop', {
+      mode: 'manual',
+      rect: { top: 22, bottom: 24, left: 0, right: 0 },
+    })
+    await flushPromises()
+    expect(text(wrapper, '[data-field="crop"]')).toBe('T 22 · B 24 · L 0 · R 0 (Manual)')
+  })
+
+  it('names the roles other than main, and says how the badges tell where a role came from', async () => {
+    const { wrapper, editor } = await mountSummary()
+    const evidence = () =>
+      wrapper
+        .findAll('[data-card="tracks"] .rf-role-badge')
+        .map((b) => b.attributes('data-evidence'))
+    expect(wrapper.get('[data-card="tracks"]').text()).not.toMatch(/\bMain\b/)
+    expect(evidence()).not.toContain('title')
+    expect(wrapper.find('[data-field="role-evidence"]').exists()).toBe(false)
+
+    // The Signs & Songs track (stream 6) has a role found in its title.
+    editor.set('/subtitles/-', { ...editor.job!.subtitles![0]!, source: 6 })
+    await flushPromises()
+    expect(evidence()).toContain('title')
+    expect(text(wrapper, '[data-field="role-evidence"]')).toBe(
+      'Grey roles come from a track’s title.',
+    )
   })
 
   it('nests its headings under the tab, one level at a time', async () => {
@@ -258,13 +294,56 @@ describe('the Summary tab', () => {
     expect(ui.revealed?.path).toBe('video.rate_control')
   })
 
+  it('marks a re-encoded track with its source, and renames a stale track name in one click', async () => {
+    const rename = {
+      label: "Rename it to 'Japanese 2.0'",
+      patch: [{ op: 'add' as const, path: '/audio/0/metadata/name', value: 'Japanese 2.0' }],
+      target: 'job' as const,
+    }
+    const { wrapper, editor } = await mountSummary({
+      issues: [issue('metadata.name_stale', 'audio[0].metadata.name', 'warning', [rename])],
+    })
+    const chip = () => wrapper.find('[data-card="tracks"] [data-path="audio[0]"]')
+    expect(chip().find('[data-role="from"]').text()).toBe('AC-3 5.1 written as')
+    expect(chip().find('[data-role="name"]').text()).toBe('Japanese 5.1')
+    expect(chip().classes()).toContain('summary-track--warning')
+    expect(wrapper.find('[data-path="audio[1]"] [data-role="from"]').exists()).toBe(false)
+
+    await wrapper.find('[data-card="issues"] .rf-issue__fix').trigger('click')
+    await flushPromises()
+    expect(editor.job?.audio?.[0]?.metadata?.name).toBe('Japanese 2.0')
+    expect(chip().find('[data-role="renamed-from"]').text()).toBe('Japanese 5.1 renamed to')
+    expect(chip().find('[data-role="name"]').text()).toBe('Japanese 2.0')
+  })
+
   it('links the Picture card to the Dimensions and the Filters tab', async () => {
     const { wrapper } = await mountSummary()
     await wrapper.find('[data-field="filters"] button').trigger('click')
     expect(useUiStore().activeTab).toBe('filters')
   })
 
-  it('groups the issues by severity with their fix buttons, and a fix changes the job', async () => {
+  it('puts notes alone after the job, so the tracks lead', async () => {
+    const { wrapper } = await mountSummary({
+      issues: [issue('crop.note', 'dimensions.crop', 'info')],
+    })
+    const cards = wrapper.findAll('[data-card]').map((card) => card.attributes('data-card'))
+    expect(cards[0]).toBe('tracks')
+    expect(cards.at(-1)).toBe('issues')
+  })
+
+  it('leads with the issues when one is a warning', async () => {
+    const { wrapper } = await mountSummary({
+      issues: [
+        issue('crop.note', 'dimensions.crop', 'info'),
+        issue('audio.bitrate', 'audio[1].bitrate', 'warning'),
+      ],
+    })
+    const cards = wrapper.findAll('[data-card]').map((card) => card.attributes('data-card'))
+    expect(cards[0]).toBe('issues')
+    expect(cards.filter((card) => card === 'issues')).toHaveLength(1)
+  })
+
+  it('leads with the issues when one is an error, grouped by severity with their fix buttons; a fix changes the job', async () => {
     const fix = {
       label: 'Use libx264 (closest match)',
       patch: [{ op: 'replace' as const, path: '/video/encoder', value: 'libx264' }],
@@ -278,6 +357,7 @@ describe('the Summary tab', () => {
         issue('audio.bitrate', 'audio[1].bitrate', 'warning'),
       ],
     })
+    expect(wrapper.findAll('[data-card]')[0]!.attributes('data-card')).toBe('issues')
     const groups = wrapper.findAll('[data-card="issues"] section[data-severity]')
     expect(groups.map((group) => group.attributes('data-severity'))).toEqual([
       'error',

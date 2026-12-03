@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 
-import { openApp, openFile } from '../../support/app'
+import { addJobs, openApp, openFile, readQueue } from '../../support/app'
 import { openFirstRun, withBuildMismatch, withoutFfmpeg } from '../../support/ffmpeg'
 import { expect } from '../../support/test'
-import { choosePreset, goTo, openTab } from '../steps'
+import { choosePreset, goTo, openSeason, openTab, showTab } from '../steps'
 import type { Screen } from '../types'
 
 // Its encoder is unavailable under the fake FFmpeg, so the job has errors with fixes.
@@ -21,7 +21,7 @@ const SETTINGS_SECTIONS = [
   'diagnostics',
 ] as const
 
-async function addToQueue(page: Page, toast = 'Added to the queue'): Promise<void> {
+async function addToQueue(page: Page, toast: string | RegExp = /^Queued · /): Promise<void> {
   const add = page.locator('.status-bar__add')
   await expect(add).toBeEnabled()
   await add.click()
@@ -30,14 +30,17 @@ async function addToQueue(page: Page, toast = 'Added to the queue'): Promise<voi
 
 /**
  * The queue with a done, a failed and a waiting job of multitrack.mkv. The failed one is
- * refused when it is added: a waiting job writes the same output.
+ * refused when it is added: a waiting job writes the same output. The app's add would not send
+ * it, so it goes through the API.
  */
 async function queueOfThree(page: Page): Promise<void> {
   await openApp(page)
   await openFile(page, 'multitrack.mkv')
   await choosePreset(page, QUICK_PRESET)
   await addToQueue(page)
-  await addToQueue(page, 'The job was added as failed')
+  const waiting = (await readQueue(page.request)).jobs.find((job) => job.state === 'waiting')
+  expect(waiting).toBeDefined()
+  await addJobs(page.request, [waiting!.settings])
   await goTo(page, 'Queue')
   const view = page.locator('main[data-view="queue"]')
   const jobs = view.locator('[data-job]')
@@ -61,6 +64,19 @@ export const screens: Screen[] = [
     id: 'workspace-empty',
     area: 'shell',
     setup: openApp,
+  },
+  {
+    // Open folder's menu of its other ways, opened from the keyboard: the focus is on its list.
+    id: 'open-folder-menu',
+    area: 'shell',
+    region: '.sources-panel__folder-menu',
+    async setup(page) {
+      await openApp(page)
+      const more = page.getByRole('button', { name: 'More ways to open a folder' })
+      await more.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.sources-panel__folder-menu [role="menu"]')).toBeFocused()
+    },
   },
   {
     id: 'file-browser',
@@ -111,6 +127,39 @@ export const screens: Screen[] = [
     id: 'queue',
     area: 'shell',
     setup: queueOfThree,
+  },
+  {
+    // E01's own edit, then the add asks about it.
+    id: 'queue-guard',
+    area: 'shell',
+    region: '[data-state="changes"]',
+    async setup(page) {
+      await openSeason(page)
+      // The question is about E01's own edits: a season opens as its group, Close group leaves E01.
+      await page.locator('.group-banner [data-action="group-more"]').click()
+      await page.getByRole('menuitem', { name: 'Close group' }).click()
+      await expect(page.locator('.group-banner[data-state="member"]')).toBeVisible()
+      await showTab(page, 'Video')
+      await page.getByRole('switch', { name: 'Fast decode' }).click()
+      await page.locator('.status-bar__add').click()
+      await expect(page.getByRole('alertdialog')).toBeVisible()
+    },
+  },
+  {
+    // The add's menu, opened from the keyboard: the focus is on its list.
+    id: 'add-menu',
+    area: 'shell',
+    region: '.status-bar__menu',
+    async setup(page) {
+      await openSeason(page)
+      // The pointer, left on a language by the folder dialog, would keep its tooltip showing.
+      await page.mouse.move(0, 0)
+      const more = page.getByRole('button', { name: 'More ways to add to the queue' })
+      await expect(more).toBeEnabled()
+      await more.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.locator('.status-bar__menu [role="menu"]')).toBeFocused()
+    },
   },
   {
     id: 'job-log',

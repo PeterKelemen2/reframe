@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 
+import { openCommand } from '../../support/app'
 import { expect } from '../../support/test'
 import { openAdvanced, openTab } from '../steps'
 import type { Screen } from '../types'
@@ -10,7 +11,7 @@ const PREVIEW = '.preview-panel'
 /** multitrack.mkv open, its frames in the preview panel. */
 async function framesShown(page: Page): Promise<void> {
   await openTab(page, 'multitrack.mkv', 'Summary')
-  await expect(page.locator(`${PREVIEW} [data-field="thumb"]`).first()).toBeVisible()
+  await expect(page.locator(`${PREVIEW} [data-field="frame-dot"]`).first()).toBeVisible()
   await expect(page.locator(`${PREVIEW} img[data-field="frame"]`)).toBeVisible()
 }
 
@@ -84,8 +85,7 @@ export const screens: Screen[] = [
     region: '.command-preview',
     async setup(page) {
       await openTab(page, 'multitrack.mkv', 'Video')
-      await page.getByRole('button', { name: 'FFmpeg command' }).click()
-      await expect(page.getByLabel('The FFmpeg command of this job')).toContainText('ffmpeg')
+      await expect(await openCommand(page)).toContainText('ffmpeg')
     },
   },
   {

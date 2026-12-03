@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { Info } from '@lucide/vue'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
-import Popover from 'primevue/popover'
 import vTooltip from 'primevue/tooltip'
-import { computed, nextTick, ref, useId, useTemplateRef, watchPostEffect } from 'vue'
+import { computed, nextTick, useId, useTemplateRef, watchPostEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ValidationIssue } from '@/api/types'
@@ -12,6 +10,7 @@ import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'
 import { useValidationStore } from '@/stores/validation'
 
+import HelpButton from './HelpButton.vue'
 import { bySeverity, SEVERITY_ICON, useSeverityLabel } from './severity'
 import type { FieldSlotProps } from './types'
 
@@ -48,16 +47,8 @@ const editor = useEditorStore()
 const id = useId()
 const labelId = `${id}-label`
 const issuesId = `${id}-issues`
-const helpId = `${id}-help`
 const root = useTemplateRef<HTMLElement>('root')
-const helpPopover = useTemplateRef<InstanceType<typeof Popover>>('helpPopover')
-const helpOpen = ref(false)
 const overrideMenu = useTemplateRef<InstanceType<typeof Menu>>('overrideMenu')
-
-function toggleHelp(event: Event): void {
-  helpOpen.value = !helpOpen.value
-  helpPopover.value?.toggle(event)
-}
 
 const shown = computed<ValidationIssue[]>(() => {
   if (props.issues) return bySeverity(props.issues)
@@ -136,6 +127,13 @@ const overrideItems = computed(() => {
     :data-path="path"
   >
     <div class="rf-field__label">
+      <component
+        :is="SEVERITY_ICON[severity]"
+        v-if="severity === 'error' || severity === 'warning'"
+        class="rf-field__tone"
+        :size="16"
+        aria-hidden="true"
+      />
       <label :id="labelId" :for="id">{{ label }}</label>
       <span
         v-if="overridden"
@@ -173,34 +171,7 @@ const overrideItems = computed(() => {
           </template>
         </Menu>
       </template>
-      <template v-if="help">
-        <Button
-          :id="`${helpId}-button`"
-          class="rf-field__help"
-          text
-          rounded
-          size="small"
-          :aria-label="t('base.field.help', { label })"
-          :aria-expanded="helpOpen"
-          :aria-controls="helpId"
-          @click="toggleHelp"
-        >
-          <template #icon>
-            <Info :size="16" aria-hidden="true" />
-          </template>
-        </Button>
-        <!-- Not modal: the help is a note beside its field, and the page stays usable. -->
-        <Popover
-          ref="helpPopover"
-          :pt="{
-            root: { id: helpId, 'aria-modal': false, 'aria-labelledby': `${helpId}-button` },
-          }"
-          @show="helpOpen = true"
-          @hide="helpOpen = false"
-        >
-          <p class="rf-field__help-text">{{ help }}</p>
-        </Popover>
-      </template>
+      <HelpButton v-if="help" :label="label" :text="help" />
     </div>
     <div class="rf-field__control">
       <slot v-bind="slotProps" />
@@ -241,6 +212,18 @@ const overrideItems = computed(() => {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* In a narrow editor (the 1024 px window) a label column leaves a segmented control no room:
+   the label goes above its control instead. */
+@container editor-panels (width < 30rem) {
+  .rf-field--inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rf-field--inline .rf-field__issues {
+    grid-column: 1;
+  }
+}
+
 .rf-field__label {
   display: flex;
   align-items: center;
@@ -249,18 +232,6 @@ const overrideItems = computed(() => {
   min-height: var(--rf-field-label-height);
   color: var(--rf-color-text);
   font-weight: var(--rf-font-weight-medium);
-}
-
-.rf-field__help {
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  color: var(--rf-color-text-muted);
-}
-
-.rf-field__help-text {
-  max-width: 22rem;
-  margin: 0;
 }
 
 .rf-field__override {
@@ -323,8 +294,8 @@ const overrideItems = computed(() => {
   color: var(--p-status-info-color);
 }
 
-/* A bar in the gutter marks the field whatever its control is; known controls get the outline,
-   except while focused, so that the focus stays visible. */
+/* An icon before the label marks the field whatever its control is; known controls get the
+   outline, except while focused, so that the focus stays visible. */
 .rf-field--error {
   --rf-field-tone: var(--p-status-error-border-color);
 }
@@ -333,15 +304,16 @@ const overrideItems = computed(() => {
   --rf-field-tone: var(--p-status-warn-border-color);
 }
 
-.rf-field--error::before,
-.rf-field--warning::before {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: calc(-1 * var(--rf-space-2));
-  width: 3px;
-  border-radius: 2px;
-  background: var(--rf-field-tone);
-  content: '';
+.rf-field__tone {
+  flex: none;
+}
+
+.rf-field--error .rf-field__tone {
+  color: var(--p-status-error-color);
+}
+
+.rf-field--warning .rf-field__tone {
+  color: var(--p-status-warn-color);
 }
 
 .rf-field--error .rf-field__control,

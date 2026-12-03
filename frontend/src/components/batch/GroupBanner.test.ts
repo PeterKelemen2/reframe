@@ -123,7 +123,7 @@ async function mountBanner(target: Target) {
     sources,
     showFile: vi.spyOn(editor, 'showFile').mockResolvedValue(),
     setScope: vi.spyOn(editor, 'setScope').mockResolvedValue(),
-    editGroup: vi.spyOn(editor, 'editGroup').mockResolvedValue(),
+    editGroup: vi.spyOn(editor, 'editGroup').mockResolvedValue(true),
     applyPreset: vi.spyOn(editor, 'applyPreset').mockResolvedValue(),
     select: vi.spyOn(sources, 'select').mockResolvedValue(),
   }
@@ -139,13 +139,41 @@ async function click(selector: string): Promise<void> {
   await flushPromises()
 }
 
+/** Opens the banner's More menu and picks its item of `action`. */
+async function more(action: string): Promise<void> {
+  await click('[data-action="group-more"]')
+  await click(`[role="menuitem"][data-action="${action}"] .p-menu-item-content`)
+}
+
 describe('the group banner', () => {
-  it('names the edited group, its size and the shown file', async () => {
+  it('names the edited group, its size and the shown file: short on screen, whole to a screen reader', async () => {
     await mountBanner('group')
-    expect(text($('[data-state="group"] [data-field="title"]'))).toBe(
-      'Editing group “Show S01” (3 files) — showing E01',
-    )
+    const title = $('[data-state="group"] [data-field="title"]')
+    expect(text(title)).toBe('Editing group “Show S01” (3 files) — showing E01')
+    expect(title?.classList.contains('rf-sr-only')).toBe(true)
+    expect(text($('.group-banner__name'))).toBe('Show S01')
+    expect($('.group-banner__name')?.getAttribute('aria-hidden')).toBe('true')
+    expect(text($('.group-banner__count'))).toBe('3 files')
+    const shown = $('[data-field="shown"] [aria-labelledby]')
+    const label = document.getElementById(shown?.getAttribute('aria-labelledby') ?? '')
+    expect(text(label)).toBe('showing')
     expect($('[data-state="member"]')).toBeNull()
+  })
+
+  it('keeps Check group in the row, and Save as preset and Close group in More', async () => {
+    await mountBanner('group')
+    expect($('.group-banner__actions [data-action="check-group"]')).not.toBeNull()
+    expect($('[data-action="save-as-preset"]')).toBeNull()
+    expect($('[data-action="close-group"]')).toBeNull()
+    const button = $('[data-action="group-more"]')
+    expect(button?.getAttribute('aria-label')).toBe('More group actions')
+    expect(button?.getAttribute('aria-expanded')).toBe('false')
+    await click('[data-action="group-more"]')
+    expect(button?.getAttribute('aria-expanded')).toBe('true')
+    const items = [...document.querySelectorAll('[role="menuitem"]')].map((item) =>
+      item.getAttribute('data-action'),
+    )
+    expect(items).toEqual(['save-as-preset', 'close-group'])
   })
 
   it('shows another file of the group from the switcher, labelled as in the panel', async () => {
@@ -165,69 +193,73 @@ describe('the group banner', () => {
     const { wrapper, setScope } = await mountBanner('group')
     const scope = wrapper.findComponent(SelectButton)
     expect(scope.props('modelValue')).toBe('group')
-    expect((scope.props('options') as { label: string }[]).map((option) => option.label)).toEqual([
+    expect(scope.findAll('[role="radio"], button').map((option) => option.text())).toEqual([
       'Group',
       'This file only (E01)',
     ])
+    // A narrow banner hides the shown file, which the switcher beside it names.
+    expect(scope.get('.group-banner__scope-shown').text()).toBe('(E01)')
     scope.vm.$emit('update:modelValue', 'file')
     await flushPromises()
     expect(setScope).toHaveBeenCalledExactlyOnceWith('file')
   })
 
-  it("sets the group's chapter names: each file's own, or numbered", async () => {
-    const { wrapper, editor } = await mountBanner('group')
-    const patchTemplate = vi.spyOn(editor, 'patchTemplate').mockResolvedValue()
-    const names = wrapper
-      .findAllComponents(SelectButton)
-      .find((found) => found.attributes('data-field') === 'chapter-names')
-    if (names === undefined) throw new Error('no chapter names control')
-    expect(names.props('modelValue')).toBe('source')
-    expect((names.props('options') as { label: string }[]).map((option) => option.label)).toEqual([
-      'From each file',
-      'Chapter 1, Chapter 2, …',
-    ])
-    expect(text($(`#${names.attributes('aria-labelledby')}`))).toBe('Chapter names')
-    names.vm.$emit('update:modelValue', 'generated')
+  it('shows the scope asked for while the editor asks, and the old one after a cancel', async () => {
+    const { wrapper, setScope } = await mountBanner('group')
+    const answered = deferred<void>()
+    setScope.mockImplementation(() => answered.promise)
+    const scope = wrapper.findComponent(SelectButton)
+    scope.vm.$emit('update:modelValue', 'file')
     await flushPromises()
-    expect(patchTemplate).toHaveBeenCalledExactlyOnceWith([
-      { op: 'add', path: '/chapter_name_policy', value: 'generated' },
-    ])
-    names.vm.$emit('update:modelValue', 'source')
+    expect(scope.props('modelValue')).toBe('file')
+    answered.resolve()
     await flushPromises()
-    expect(patchTemplate).toHaveBeenCalledOnce()
+    expect(scope.props('modelValue')).toBe('group')
   })
 
-  it('checks the group in the matrix and queues it', async () => {
+  it('marks the banner while the edits go to the shown file only', async () => {
+    const { editor } = await mountBanner('group')
+    const banner = $('[data-state="group"]')
+    expect(banner?.dataset.scope).toBe('group')
+    if (editor.target?.kind === 'group') editor.target = { ...editor.target, scope: 'file' }
+    await flushPromises()
+    expect(banner?.dataset.scope).toBe('file')
+  })
+
+  it('explains the shown file, Apply edits to and Check group in its help', async () => {
+    await mountBanner('group')
+    const button = $('[data-action="group-help"]')
+    expect(button?.getAttribute('aria-label')).toBe('About group editing')
+    await click('[data-action="group-help"]')
+    const popup = document.getElementById(button?.getAttribute('aria-controls') ?? '')
+    expect([...(popup?.querySelectorAll('dt') ?? [])].map(text)).toEqual([
+      'Shown file',
+      'Apply edits to: Group',
+      'Apply edits to: This file only',
+      'Check group',
+    ])
+    expect(text(popup)).toContain('An edit changes only the shown file.')
+  })
+
+  it("leaves the group's chapter names to the Chapters tab", async () => {
+    const { wrapper } = await mountBanner('group')
+    expect(wrapper.find('[data-field="chapter-names"]').exists()).toBe(false)
+  })
+
+  it('checks the group in the matrix, and leaves queueing to the status bar', async () => {
     await mountBanner('group')
     const openMatrix = vi.spyOn(useUiStore(), 'openMatrix')
     await click('[data-action="check-group"]')
     expect(openMatrix).toHaveBeenCalledOnce()
-    await click('[data-action="queue-group"]')
-    expect(queue.queueGroup).toHaveBeenCalledExactlyOnceWith('g1')
-  })
-
-  it('keeps Add group to queue focusable while it runs, and the focus on it after', async () => {
-    await mountBanner('group')
-    const done = deferred()
-    queue.queueGroup.mockImplementation(async () => {
-      queue.busy.value = true
-      await done.promise
-      queue.busy.value = false
-    })
-    const button = $('[data-action="queue-group"]') as HTMLButtonElement
-    button.focus()
-    await click('[data-action="queue-group"]')
-    expect(button.disabled).toBe(false)
-    expect(button.getAttribute('aria-busy')).toBe('true')
-    expect(document.activeElement).toBe(button)
-    done.resolve()
-    await flushPromises()
-    expect(button.getAttribute('aria-busy')).toBeNull()
-    expect(document.activeElement).toBe(button)
+    expect($('[data-action="queue-group"]')).toBeNull()
   })
 
   it('shows the crop detection while the group is queued, and Cancel stops it', async () => {
     await mountBanner('group')
+    // The status bar's add, which started the queueing.
+    const add = document.createElement('button')
+    add.className = 'status-bar__add'
+    document.body.append(add)
     expect($('[data-state="detecting-crop"]')).toBeNull()
     queue.busy.value = true
     queue.detection.value = { message: 'Detecting the crop: file 2 of 8' }
@@ -235,6 +267,8 @@ describe('the group banner', () => {
     expect(text($('[data-state="detecting-crop"] [role="status"]'))).toBe(
       'Detecting the crop: file 2 of 8',
     )
+    // It takes the banner's place: the banner's controls are out of reach until it ends.
+    expect($('[data-state="group"]')?.hasAttribute('inert')).toBe(true)
     const cancel = $('[data-action="cancel-detection"]') as HTMLButtonElement
     expect(cancel.getAttribute('aria-label')).toBe('Cancel the crop detection: nothing is queued')
     cancel.focus()
@@ -244,7 +278,8 @@ describe('the group banner', () => {
     queue.detection.value = null
     await flushPromises()
     expect($('[data-state="detecting-crop"]')).toBeNull()
-    expect(document.activeElement).toBe($('[data-action="queue-group"]'))
+    expect($('[data-state="group"]')?.hasAttribute('inert')).toBe(false)
+    expect(document.activeElement).toBe(add)
   })
 
   it('says that the group could not be checked, and asks again with Try again', async () => {
@@ -266,20 +301,32 @@ describe('the group banner', () => {
     expect(document.activeElement).toBe($('[data-action="check-group"]'))
   })
 
-  it('closes the group by opening the shown file as one job', async () => {
-    const { select } = await mountBanner('group')
-    await click('[data-action="close-group"]')
-    expect(select).toHaveBeenCalledExactlyOnceWith('e01')
+  it('closes the group through the editor, which asks where unplaced edits go', async () => {
+    const { editor } = await mountBanner('group')
+    const close = vi.spyOn(editor, 'closeGroup').mockResolvedValue()
+    await more('close-group')
+    expect(close).toHaveBeenCalledOnce()
   })
 
-  it('offers Apply to group and Edit group while a file of a group is open as one job', async () => {
-    const { editGroup } = await mountBanner('member')
+  it('shows the crop detection of a group queued while a file of it is open alone', async () => {
+    await mountBanner('member')
+    queue.detection.value = { message: 'Detecting the crop: file 2 of 8' }
+    await flushPromises()
+    expect(text($('[data-state="detecting-crop"] [role="status"]'))).toBe(
+      'Detecting the crop: file 2 of 8',
+    )
+  })
+
+  it('offers Apply to group while a file of a group is open as one job', async () => {
+    await mountBanner('member')
     expect($('[data-state="group"]')).toBeNull()
-    expect(text($('[data-state="member"] [data-field="title"]'))).toBe('In group “Show S01”')
+    expect(text($('[data-state="member"] [data-field="title"]'))).toBe(
+      'Editing this file alone, not group “Show S01”',
+    )
+    // Edit group is the group row's, in the sources panel.
+    expect($('[data-action="edit-group"]')).toBeNull()
     await click('[data-action="apply-to-group"]')
     expect($('[data-dialog="apply-to-group"]')).not.toBeNull()
-    await click('[data-action="edit-group"]')
-    expect(editGroup).toHaveBeenCalledExactlyOnceWith('g1')
   })
 
   it('shows nothing for a file in no group', async () => {
@@ -302,7 +349,7 @@ describe('the group banner', () => {
 })
 
 async function save(name: string): Promise<void> {
-  await click('[data-action="save-as-preset"]')
+  await more('save-as-preset')
   const input = $('.preset-name-dialog__name') as HTMLInputElement
   input.value = name
   input.dispatchEvent(new Event('input'))

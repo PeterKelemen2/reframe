@@ -120,6 +120,10 @@ describe('the Job type card', () => {
   it('shows why the job cannot edit its source in place before the switch is on', async () => {
     const { wrapper } = await mountCard(() => ENCODE)
     expect((toggle(wrapper).element as HTMLInputElement).checked).toBe(false)
+    const why = wrapper.get('[data-state="blocked"] .naming-disclosure__toggle')
+    expect(why.text()).toBe('Why Edit in place is not possible (2)')
+    expect(why.attributes('aria-expanded')).toBe('false')
+    await why.trigger('click')
     expect(wrapper.findAll('[data-field="blocker"]').map((item) => item.text())).toEqual(
       ENCODE.in_place_blockers,
     )

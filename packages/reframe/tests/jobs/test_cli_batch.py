@@ -109,19 +109,21 @@ def test_dry_run_with_the_default_preset(s01: Path) -> None:
     assert out[2] == "Group 1 of 1: Anime Show S01 · 12 files · standard match"
     assert out[3] == f"  E01  {media.anime_file_name(1, 1)} (representative)"
     assert out[7] == (
-        f'  E05  {media.anime_file_name(1, 5)}  ⚠ 1 extra track (eng AC-3 2.0 "Commentary")'
+        f'  E05  {media.anime_file_name(1, 5)}  ⚠ 1 extra track (English AC-3 2.0 "Commentary")'
     )
     assert "  A1  every track (defaults)" in out
     assert "  S1  every track (defaults)" in out
     header = out.index("File    V           A1           S1        Output name")
     assert out[header + 1].startswith("─────")
+    # Every episode mixes its TrueHD and DTS-HD MA 5.1 tracks down to AAC stereo.
     assert (
-        out[header + 2] == "E01 ✓   ✓ 320x180   ✓ #1 #2      ✓ #3 #4   Anime.Show.S01E01.Pilot.mkv"
+        out[header + 2] == "E01 ⚠   ✓ 320x180   ✓ #1 #2      ✓ #3 #4   Anime.Show.S01E01.Pilot.mkv"
     )
+    assert "  E01: 2 warnings" in out
     assert (
         out[header + 6] == "E05 ⚠   ✓ 320x180   ✓ #1 #2 #3   ✓ #4 #5   Anime.Show.S01E05.Echoes.mkv"
     )
-    assert "  E11: 1 warning" in out
+    assert "  E11: 2 warnings" in out
     assert out[-1] == "Dry run: 12 of 12 files can be queued."
     assert not list(s01.glob("*.part.*"))
 
@@ -209,7 +211,7 @@ def test_levels(s01: Path) -> None:
     result = invoke("batch", str(s01), "--dry-run", "--level", "strict")
     assert result.exit_code == EXIT_OK, result.output
     assert "Anime Show S01 · 12 files · strict match" in result.stdout
-    assert '1 track differs (eng ASS "Signs & Songs" → eng ASS "Signs")' in result.stdout
+    assert '1 track differs (English ASS "Signs & Songs" → English ASS "Signs")' in result.stdout
 
 
 def test_usage_errors(s01: Path, tmp_path: Path) -> None:

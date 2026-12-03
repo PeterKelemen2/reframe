@@ -5,6 +5,7 @@ import { boot, shutdown } from '@/api/boot'
 import { type DevServer, startServer } from '@/api/testing/devServer.mjs'
 import { http } from '@/api/testing/serverHelpers'
 import type { BatchResolution, JobTemplate, JsonPatchOp, Preset, Resolution } from '@/api/types'
+import { answered } from '@/editor/testing/scope'
 import { pinnedTools } from '@/editor/testing/tools.mjs'
 
 import { useEditorStore } from './editor'
@@ -99,21 +100,17 @@ describe('a group in the editor against a real server', () => {
     expect(documentOf()).toEqual({ template: templateOfPreset(preset), overrides: {} })
     expect(editor.target?.sourceId).toBe(episode(1))
     let resolution = await editor.resolveNow()
-    expect(marks(resolution)).toEqual([
-      'E01 ok',
-      'E02 ok',
-      'E03 ok',
-      'E04 ok',
-      'E05 warning',
-      'E06 ok',
-      'E07 ok',
-      'E08 ok',
-      'E09 ok',
-      'E10 ok',
-      // The fixture's E11 has no dub: a near member too.
-      'E11 warning',
-      'E12 ok',
+    // The preset mixes the lossless 5.1 tracks down to AAC stereo: a warning in every file.
+    expect(marks(resolution)).toEqual(
+      Array.from({ length: 12 }, (_, n) => `E${String(n + 1).padStart(2, '0')} warning`),
+    )
+    const warnings = rowOf(resolution, 1).issues?.filter((found) => found.severity === 'warning')
+    expect(warnings?.map((found) => found.code)).toEqual([
+      'audio.lossless_downmix',
+      'audio.lossless_downmix',
     ])
+    // The fixture's E11 has no dub: a near member too.
+    expect(rowOf(resolution, 11).issues?.map((found) => found.code)).toContain('batch.near_match')
     expect(rowOf(resolution, 5).issues?.map((found) => found.code)).toContain('batch.near_match')
     const steps = [documentOf()]
 
@@ -231,7 +228,8 @@ describe('a group in the editor against a real server', () => {
 
     // A scope-file edit changes only E02's job, shows overriddenAt and survives a template change.
     await editor.showFile(episode(2))
-    await editor.setScope('file')
+    // The template's edits so far stay the group's.
+    await answered(editor.setScope('file'), 'group')
     rest = others(resolution, 2)
     editor.set('/audio/0/bitrate', 320)
     expect(editor.overriddenAt('audio[0].bitrate')).toBe(true)
@@ -290,7 +288,8 @@ describe('a group in the editor against a real server', () => {
     const job = editor.job
     editor.patch([{ op: 'remove', path: '/audio/1' }])
     expect(editor.job).toBe(job)
-    await editor.setScope('group')
+    // E02's override stays its own.
+    await answered(editor.setScope('group'), 'file')
     const shown = editor.job
     editor.set('/output/path', `${server.output}/mine.mkv`)
     expect(editor.job).toBe(shown)
@@ -306,12 +305,12 @@ describe('a group in the editor against a real server', () => {
     expect(documentOf()).toEqual(kept)
     expect(editor.presetId).toBe(preset.id)
 
-    // The group's state comes back after another file was open.
+    // The group's state comes back after a member was open alone, showing that member.
     await sources.select(episode(7))
     expect(editor.target?.kind).toBe('job')
     await editor.editGroup(season.id)
     expect(documentOf()).toEqual(kept)
-    expect(editor.target).toMatchObject({ sourceId: episode(2), scope: 'group' })
+    expect(editor.target).toMatchObject({ sourceId: episode(7), scope: 'group' })
     expect(editor.canUndo).toBe(true)
 
     // Only the newest resolution is kept.

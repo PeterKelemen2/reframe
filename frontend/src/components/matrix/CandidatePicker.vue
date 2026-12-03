@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { CircleOff, RotateCcw } from '@lucide/vue'
+import { CircleOff, RotateCcw, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AudioStream, MatrixColumn, SubtitleStream, TrackMatch } from '@/api/types'
+import { useLanguageName } from '@/composables/useLanguageName'
 import { useEditorStore } from '@/stores/editor'
 
 import { trackText } from './matrix'
@@ -15,6 +16,10 @@ const props = defineProps<{
   /** The id of the title, which names the popover. */
   titleId: string
   column: MatrixColumn
+  /** The column as a sentence names it: `Audio 2 (eng DTS-HD MA→AAC 2.0)`. */
+  heading: string
+  /** How the cell differs from the shown file's, in words; `null` when it does not. */
+  difference: string | null
   match: TrackMatch
   tracks: (AudioStream | SubtitleStream)[]
   /** The file's override picks this rule's track already. */
@@ -25,6 +30,7 @@ const emit = defineEmits<{ done: [] }>()
 
 const { t } = useI18n()
 const editor = useEditorStore()
+const languageName = useLanguageName()
 
 const kind = computed(() => props.match.kind)
 const rule = computed(() => props.match.rule)
@@ -43,7 +49,11 @@ function reset(): void {
 <template>
   <div class="candidate-picker" :data-column="column.label">
     <p :id="titleId" class="candidate-picker__title">
-      {{ t('matrix.picker.title', { column: column.label, label }) }}
+      {{ t('matrix.picker.title', { column: heading, label }) }}
+    </p>
+    <p v-if="difference" class="candidate-picker__difference" data-role="difference">
+      <TriangleAlert :size="16" aria-hidden="true" />
+      <span>{{ difference }}</span>
     </p>
     <p v-if="match.message" class="candidate-picker__message" data-role="message">
       {{ match.message }}
@@ -68,7 +78,7 @@ function reset(): void {
             :autofocus="index === 0 || undefined"
             @click="pick(track.index)"
           >
-            <span dir="ltr">{{ trackText(track) }}</span>
+            <span dir="ltr">{{ trackText(track, languageName) }}</span>
             <span v-if="(match.streams ?? []).includes(track.index)" class="candidate-picker__tag">
               {{ t('matrix.picker.taken') }}
             </span>
@@ -116,6 +126,19 @@ function reset(): void {
 
 .candidate-picker__title {
   font-weight: var(--rf-font-weight-medium);
+}
+
+.candidate-picker__difference {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rf-space-2);
+  font-size: var(--rf-font-size-sm);
+}
+
+.candidate-picker__difference svg {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--p-status-warn-color);
 }
 
 .candidate-picker__message,

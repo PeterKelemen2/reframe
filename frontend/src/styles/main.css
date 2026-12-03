@@ -12,6 +12,58 @@ body {
   font-family: var(--rf-font-family);
   font-size: var(--rf-font-size-md);
   line-height: var(--rf-line-height);
+  caret-color: var(--rf-color-primary);
+}
+
+/* No word alone on the last line of a note, and no heading with a short last line. The longhand
+   keeps a `white-space: nowrap` from an ancestor or a class. */
+p,
+li {
+  text-wrap-style: pretty;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  text-wrap-style: balance;
+}
+
+/* The parts the browser draws carry the palette too. */
+::selection {
+  background: color-mix(in srgb, var(--rf-color-primary) 22%, transparent);
+}
+
+html {
+  scrollbar-color: var(--p-surface-400) transparent;
+}
+
+html.reframe-dark {
+  scrollbar-color: var(--p-surface-600) transparent;
+}
+
+/* Links are ink, as in the rest of the chrome, and keep the browser's underline. */
+a {
+  color: var(--rf-color-text);
+  text-underline-offset: 0.2em;
+}
+
+/* Figures line up in columns wherever values are compared. */
+table,
+code,
+kbd,
+samp,
+.rf-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+code,
+kbd,
+samp,
+.rf-mono {
+  font-family: var(--rf-font-mono);
 }
 
 #app {
@@ -45,6 +97,39 @@ button {
   [contenteditable]
 ) {
   outline-offset: calc(-1 * var(--p-focus-ring-width));
+}
+
+/* A disclosure opens with the same chevron as the preset tree and the source groups, not the
+   browser's triangle. */
+summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rf-space-1);
+  list-style: none;
+  cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+summary::before {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  background: currentcolor;
+  content: '';
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: transform var(--rf-duration);
+}
+
+details:not([open]) > summary:dir(rtl)::before {
+  transform: scaleX(-1);
+}
+
+details[open] > summary::before {
+  transform: rotate(90deg);
 }
 
 /* Read by screen readers, not shown. Pinned to a corner of its containing block: left at its
@@ -84,12 +169,44 @@ button {
   opacity: 1;
 }
 
+/* Joined options share an edge: each one overlaps the one before, and the checked one lies on
+   top, so its ink border shows on all four sides rather than its neighbour's grey on one. */
+.p-selectbutton {
+  isolation: isolate;
+}
+
+.p-selectbutton .p-togglebutton:not(:first-child) {
+  margin-inline-start: -1px;
+  border-inline-start-width: 1px;
+}
+
+.p-selectbutton .p-togglebutton-checked {
+  z-index: 1;
+}
+
+/* Forced colours remove the checked option's tint and inset border: the system's selection
+   colours mark it instead. */
+@media (forced-colors: active) {
+  .p-togglebutton.p-togglebutton-checked .p-togglebutton-content {
+    background: SelectedItem;
+    color: SelectedItemText;
+    forced-color-adjust: none;
+  }
+}
+
 /* The option or menu item under the keyboard or the pointer: its tint alone is 1.1:1 on the list. */
 .p-select-option.p-focus,
-.p-listbox-option.p-focus,
-.p-menu-item.p-focus > .p-menu-item-content,
-.p-contextmenu-item.p-focus > .p-contextmenu-item-content {
+.p-listbox-option.p-focus {
   box-shadow: inset 0 0 0 2px var(--p-primary-color);
+}
+
+/* A menu's list keeps the focus and points at the item: the ring goes on the item itself, over
+   its content's tint, so it is the item that changes. */
+.p-menu-item.p-focus,
+.p-contextmenu-item.p-focus {
+  border-radius: var(--p-menu-item-border-radius);
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: -2px;
 }
 
 /* PrimeVue's scroller takes the focus from Tab and removes its outline. */
@@ -104,6 +221,7 @@ button {
  * them, so the class goes at the end with no jump.
  */
 .is-revealed {
+  scroll-margin-block: var(--rf-space-4);
   border-radius: var(--rf-radius-md);
   animation: rf-reveal var(--rf-reveal-duration) ease-in-out both;
   outline: 2px solid transparent;
@@ -143,6 +261,29 @@ button {
     outline-color: var(--rf-color-primary);
     background: var(--p-highlight-background);
   }
+}
+
+/*
+ * A lane picked in the preview column opens a track tab, where the preview may fold and the
+ * strip docks above the editor: the strip moves there, so the eye follows it. Each image keeps
+ * its own size, pinned to the top left, while the box changes shape around it.
+ */
+::view-transition-group(programme-strip) {
+  overflow: clip;
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-old(programme-strip),
+::view-transition-new(programme-strip) {
+  block-size: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.16s;
 }
 
 /* A `<dl>` of `KeyValue` rows with the labels in one column. */

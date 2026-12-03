@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { TriangleAlert, X } from '@lucide/vue'
+import { ListVideo, TriangleAlert, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Schemas, SourceEntry } from '@/api/types'
-import StatusDot from '@/components/base/StatusDot.vue'
 import { fileName } from '@/components/shell/format'
+import { queuedSources, sourceQueued } from '@/composables/inQueue'
+import { useQueueStore } from '@/stores/queue'
 
 import { sourceSummary } from './panel'
 
@@ -16,18 +17,28 @@ const props = defineProps<{
   member?: Schemas['GroupMember']
   /** The member's episode label (`E05`). */
   label?: string
-  /** `${idBase}-title` and `${idBase}-details` name the tree item, without its remove button. */
+  /** The member's episode title, shown after its label. */
+  subTitle?: string | null
+  /**
+   * `${idBase}-title`, `${idBase}-details` and `${idBase}-queued` name the tree item, without its
+   * remove button.
+   */
   idBase: string
 }>()
 
 const emit = defineEmits<{ remove: []; reprobe: [] }>()
 
 const { t } = useI18n()
+const queue = useQueueStore()
 
 const name = computed(() => fileName(props.entry.path))
 const summary = computed(() => sourceSummary(props.entry).join(' · '))
 const warnings = computed(() => props.entry.source?.warnings ?? [])
 const near = computed(() => props.member?.match === 'near')
+/** The label is an episode code (`E05`), not the file name standing in for one. */
+const episodic = computed(() => props.label !== undefined && props.label !== name.value)
+/** A waiting, running or paused job reads this file: the queue's jobs say so after a reload too. */
+const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entry.path))
 </script>
 
 <template>
@@ -35,20 +46,31 @@ const near = computed(() => props.member?.match === 'near')
     <div class="source-item__head">
       <span :id="`${idBase}-title`" class="source-item__title">
         <template v-if="member">
-          <StatusDot
-            :tone="near ? 'warn' : 'ok'"
-            :label="near ? t('sources.group.near') : t('sources.group.exact')"
-            :data-match="member.match"
-          />
+          <!-- A near match shows its differences below; the name says how it matched. -->
+          <span class="rf-sr-only">{{
+            near ? t('sources.group.near') : t('sources.group.exact')
+          }}</span>
           <!-- Words apart in the row's name, which is built from these spans. -->
           {{ ' ' }}
-          <span class="source-item__label">{{ label }}</span>
-          {{ ' ' }}
-          <span v-if="label !== name" class="source-item__file" :title="entry.path">{{
-            name
-          }}</span>
+          <span class="source-item__episode" :title="entry.path">
+            <span
+              class="source-item__label"
+              :class="{
+                'source-item__label--code': episodic,
+                'source-item__label--alone': episodic && !subTitle,
+              }"
+              >{{ label }}</span
+            >
+            <template v-if="subTitle">
+              {{ ' ' }}
+              <span class="source-item__sub-title" data-field="sub-title">{{ subTitle }}</span>
+            </template>
+          </span>
         </template>
         <span v-else class="source-item__name" :title="entry.path">{{ name }}</span>
+        <span v-if="queued" class="source-item__queued" data-state="queued" aria-hidden="true">
+          <ListVideo :size="14" />
+        </span>
       </span>
       <Button
         class="source-item__remove"
@@ -72,7 +94,10 @@ const near = computed(() => props.member?.match === 'near')
         {{ summary }}
       </p>
       <ul v-if="near && member?.differences?.length" class="source-item__differences">
-        <li v-for="line in member.differences" :key="line" data-field="difference">{{ line }}</li>
+        <li v-for="line in member.differences" :key="line" data-field="difference">
+          <TriangleAlert :size="14" aria-hidden="true" />
+          <span class="source-item__difference" :title="line">{{ line }}</span>
+        </li>
       </ul>
       <div v-if="entry.source === null" class="source-item__stale" data-state="stale">
         <span>{{ t('sources.panel.stale') }}</span>
@@ -95,11 +120,17 @@ const near = computed(() => props.member?.match === 'near')
         </li>
       </ul>
     </div>
+    <!-- Last in the row's name: the visible text before it stays one run (WCAG 2.5.3). -->
+    <span v-if="queued" :id="`${idBase}-queued`" class="rf-sr-only">{{
+      t('sources.panel.queued')
+    }}</span>
   </div>
 </template>
 
 <style scoped>
 .source-item {
+  --source-item-code: 2.25rem;
+
   display: grid;
   gap: 0.125rem;
   min-width: 0;
@@ -117,6 +148,12 @@ const near = computed(() => props.member?.match === 'near')
   flex: 1;
 }
 
+.source-item__queued {
+  display: inline-flex;
+  flex: none;
+  color: var(--rf-color-text-muted);
+}
+
 .source-item__details {
   display: grid;
   gap: 0.125rem;
@@ -128,7 +165,7 @@ const near = computed(() => props.member?.match === 'near')
 }
 
 .source-item__name,
-.source-item__file {
+.source-item__episode {
   overflow: hidden;
   flex: 1;
   min-width: 0;
@@ -136,24 +173,49 @@ const near = computed(() => props.member?.match === 'near')
   white-space: nowrap;
 }
 
-.source-item__name {
-  font-weight: var(--rf-font-weight-medium);
+/* An episode row: its code in a column of its own, then its title. */
+.source-item__episode {
+  display: flex;
+  align-items: baseline;
+  gap: var(--rf-space-2);
 }
 
 .source-item__label {
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--rf-font-weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.source-item__file {
+.source-item__label--code {
+  flex: none;
+  min-width: var(--source-item-code);
   color: var(--rf-color-text-muted);
+  font-family: var(--rf-font-mono);
   font-size: var(--rf-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.source-item__sub-title {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+/* The open row: the code in ink too, the name a step heavier. */
+[aria-selected='true'] > .source-item .source-item__label--code,
+.source-item__label--alone {
+  color: var(--rf-color-text);
+}
+
+[aria-selected='true'] > .source-item .source-item__name,
+[aria-selected='true'] > .source-item .source-item__sub-title {
+  font-weight: var(--rf-font-weight-medium);
 }
 
 .source-item__remove {
   flex: none;
   width: 1.75rem;
   height: 1.75rem;
+  margin-block: -0.25rem;
   margin-inline-start: auto;
   opacity: 0;
 }
@@ -168,7 +230,7 @@ const near = computed(() => props.member?.match === 'near')
   overflow: hidden;
   margin: 0;
   color: var(--rf-color-text-muted);
-  font-size: var(--rf-font-size-sm);
+  font-size: var(--rf-font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -179,15 +241,16 @@ const near = computed(() => props.member?.match === 'near')
   gap: 0.125rem;
   margin: 0;
   padding: 0;
-  font-size: var(--rf-font-size-sm);
+  font-size: var(--rf-font-size-xs);
   list-style: none;
 }
 
+/* Under the title, past the code column. */
 .source-item__differences {
-  padding-inline-start: calc(0.625rem + var(--rf-space-2));
-  color: var(--rf-color-text-muted);
+  padding-inline-start: calc(var(--source-item-code) + var(--rf-space-2));
 }
 
+.source-item__differences li,
 .source-item__warnings li {
   display: flex;
   align-items: flex-start;
@@ -195,9 +258,32 @@ const near = computed(() => props.member?.match === 'near')
   color: var(--p-status-warn-color);
 }
 
+/* How a near member differs is a note, in muted text beside its warning icon: the file's own
+   warnings keep the warning colour. */
+.source-item__differences li {
+  color: var(--rf-color-text-muted);
+}
+
+.source-item__differences li > svg {
+  color: var(--p-status-warn-color);
+}
+
+/* In the 13rem column a difference with its track's full name took four lines under every near
+   member: two are kept, the rest is in its title and in the matrix. */
+@media (60rem <= width < 75rem) {
+  .source-item__difference {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+.source-item__differences li > svg,
 .source-item__warnings li > svg {
   flex: none;
-  margin-top: 0.2em;
+  margin-top: 0.15em;
 }
 
 .source-item__stale {

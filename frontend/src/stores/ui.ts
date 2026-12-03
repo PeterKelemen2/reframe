@@ -38,11 +38,13 @@ function inAdvancedPanel(path: string): boolean {
 
 /**
  * UI state that several areas share: the editor's tab, "show me this field", the matrix, the
- * advanced panel.
+ * advanced panel, the crop check.
  */
 export const useUiStore = defineStore('ui', () => {
   const activeTab = ref<EditorTabId>('summary')
   const revealed = ref<RevealRequest | null>(null)
+  /** The last path shown with `reveal`; it stays after the target has shown itself. */
+  const lastRevealed = ref<string | null>(null)
   /** The Video tab's advanced options panel is open (for the page, across tabs and jobs). */
   const advancedOpen = ref(false)
 
@@ -51,6 +53,7 @@ export const useUiStore = defineStore('ui', () => {
     activeTab.value = tabForPath(path)
     if (inAdvancedPanel(path)) advancedOpen.value = true
     revealed.value = { path, at: performance.now() }
+    lastRevealed.value = path
   }
 
   /** The target of the request calls this once it has shown itself. */
@@ -68,11 +71,23 @@ export const useUiStore = defineStore('ui', () => {
     matrixOpen.value = true
   }
 
+  /** *Check crop on all frames* is open. */
+  const cropCheckOpen = ref(false)
+
+  /** Shows the crop on the Dimensions tab and opens the check of every sample frame. */
+  function checkCrop(): void {
+    reveal('dimensions.crop')
+    cropCheckOpen.value = true
+  }
+
   return {
     activeTab,
     revealed,
+    lastRevealed,
     reveal,
     revealDone,
+    cropCheckOpen,
+    checkCrop,
     advancedOpen,
     matrixOpen,
     matrixFocus,

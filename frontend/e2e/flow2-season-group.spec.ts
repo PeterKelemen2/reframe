@@ -1,6 +1,13 @@
 import type { Locator, Page } from '@playwright/test'
 
-import { CROP_DETECTION, changeSettings, openApp, readQueue, readSettings } from './support/app'
+import {
+  CROP_DETECTION,
+  changeSettings,
+  openApp,
+  openNaming,
+  readQueue,
+  readSettings,
+} from './support/app'
 import { expect, test } from './support/test'
 
 const FOLDER = 'Anime.Show.S01.BluRay.x264-GRP'
@@ -96,14 +103,29 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   // The tree is flat: the members follow their group's row, and this is the only group.
   const members = tree.locator('[aria-level="2"]')
   await expect(members.locator('.source-item__label')).toHaveText(EPISODES)
+  // A row leads with its episode and title; the file name is its tooltip.
+  await expect(members.locator('.source-item__episode')).toHaveText(
+    EPISODES.map((episode, index) => `${episode} ${TITLES[index]}`),
+  )
+  // The open episode belongs to the group: the status bar's primary add is the season's.
+  const statusBar = page.locator('.status-bar')
+  await expect(statusBar.locator('.status-bar__add')).toHaveText('Add 12 episodes to queue')
+  // Its menu has the shown episode alone; Add all open files would add the same twelve jobs.
+  await statusBar.getByRole('button', { name: 'More ways to add to the queue' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'Add 12 episodes to queue Ctrl+Enter',
+    'Add only E01 to queue',
+  ])
+  await page.keyboard.press('Escape')
   await expect(members.and(page.locator('[data-match="near"]'))).toHaveCount(2)
   const e05 = members.filter({ hasText: 'E05' })
   await expect(e05).toHaveAttribute('data-match', 'near')
   await expect(e05.locator('[data-field="difference"]')).toHaveText(
-    '1 extra track (eng AC-3 2.0 "Commentary")',
+    '1 extra track (English AC-3 2.0 "Commentary")',
   )
 
-  await group.getByRole('button', { name: 'Edit group' }).click()
+  // A season folder opens as its group.
+  await expect(group.getByRole('button', { name: 'Edit group' })).toHaveCount(0)
   const banner = page.locator('.group-banner')
   await expect(banner.locator('[data-field="title"]')).toHaveText(
     `Editing group “${GROUP}” (12 files) — showing E01`,
@@ -127,26 +149,48 @@ test('a season folder: edit the group, check the matrix, queue the group', async
   const marks = rows.locator('.matrix__file .matrix__mark')
   const ok = (problems: Record<string, string>) => EPISODES.map((e) => problems[e] ?? '✓')
   await expect(rows.locator('.matrix__label')).toHaveText(EPISODES)
-  await expect(marks).toHaveText(ok({ E05: '⚠', E11: '✗' }))
-  await expect(row('E11').locator('[data-cell="audio:1"] .matrix__mark')).toHaveText('✗')
-  await expect(row('E11').locator('[data-cell="subtitle:0"] .matrix__mark')).toHaveText('≈')
+  // A mark is a drawn icon; `data-mark` holds the glyph `reframe batch` prints.
+  const markOf = (cell: string) => row('E11').locator(`[data-cell="${cell}"] .matrix__mark`)
+  const shownMarks = () => marks.evaluateAll((els) => els.map((el) => el.getAttribute('data-mark')))
+  await expect.poll(shownMarks).toEqual(ok({ E05: '⚠', E11: '✗' }))
+  await expect(markOf('audio:1')).toHaveAttribute('data-mark', '✗')
+  await expect(markOf('subtitle:0')).toHaveAttribute('data-mark', '≈')
 
-  await row('E11').locator('.matrix__file').click()
+  // E11 is below the table's fold. The popover closes when the table scrolls, so the scroll that
+  // brings E11 into view ends before the click.
+  const e11 = row('E11').locator('.matrix__file')
+  await e11.scrollIntoViewIfNeeded()
+  await page.evaluate(() => {
+    // This file is type-checked without the DOM library.
+    const frame = Reflect.get(globalThis, 'requestAnimationFrame') as (next: () => void) => void
+    return new Promise<void>((resolve) => frame(() => frame(resolve)))
+  })
+  await e11.click()
   await page.getByRole('button', { name: 'Make the rule optional' }).click()
-  await expect(row('E11').locator('[data-cell="audio:1"] .matrix__mark')).toHaveText('–')
-  await expect(marks).toHaveText(ok({ E05: '⚠', E11: '⚠' }))
+  await expect(markOf('audio:1')).toHaveAttribute('data-mark', '–')
+  await expect.poll(shownMarks).toEqual(ok({ E05: '⚠', E11: '⚠' }))
   await matrix.getByRole('button', { name: 'Close' }).click()
   await expect(matrix).toBeHidden()
 
   await page.getByRole('tab', { name: 'Summary' }).click()
   const output = page.locator('[data-card="output"]')
+  await openNaming(output)
   const template = output.getByRole('combobox', { name: 'Template', exact: true })
   await template.fill(TEMPLATE)
   await template.blur()
   await expect(output.getByTestId('naming-result')).toHaveText('Anime Show - S01E01 - Pilot.mkv')
 
-  await banner.getByRole('button', { name: 'Add group to queue' }).click()
-  await expect(page.getByText('Queued 12 jobs')).toBeVisible({ timeout: CROP_DETECTION })
+  await statusBar.getByRole('button', { name: 'Add 12 episodes to queue' }).click()
+  const toast = page.locator('.p-toast-message').filter({ hasText: '12 episodes queued' })
+  await expect(toast).toBeVisible({ timeout: CROP_DETECTION })
+  // Its preset, and the two ways on: Start now and Open queue.
+  await expect(toast).toContainText('H.265 MKV 1080p')
+  await expect(toast.getByRole('button', { name: 'Start now' })).toBeVisible()
+  const openQueue = toast.getByRole('button', { name: 'Open queue' })
+  await expect(openQueue).toBeVisible()
+  // The add says that the season is queued, and each episode's row does too.
+  await expect(statusBar.locator('.status-bar__add')).toHaveText('12 queued · Open queue')
+  await expect(members.locator('[data-state="queued"]')).toHaveCount(12)
   const jobs = (await readQueue(request)).jobs
     .filter((job) => !known.has(job.id))
     .toSorted((a, b) => a.position - b.position)
@@ -166,4 +210,102 @@ test('a season folder: edit the group, check the matrix, queue the group', async
     ['ac3', '5.1', 640, 'English 5.1'],
   ]
   expect(audio).toEqual(EPISODES.map((episode) => (episode === 'E11' ? both.slice(0, 1) : both)))
+  expect(new Set(jobs.map((job) => job.settings.preset_name))).toEqual(new Set(['H.265 MKV 1080p']))
+
+  await openQueue.click()
+  await expect(page).toHaveURL(/\/queue$/)
+  await expect(toast).toHaveCount(0)
+  const presets = page.locator('.queue-table [data-field="preset"]')
+  await expect(presets.last()).toHaveText('H.265 MKV 1080p')
+})
+
+test('a season with the preset as it is: the matrix and the queue name what differs from E01', async ({
+  page,
+  request,
+}) => {
+  const known = new Set((await readQueue(request)).jobs.map((job) => job.id))
+  await openApp(page)
+  await page.getByRole('button', { name: 'Open folder…' }).click()
+  const browser = page.locator('.file-browser-dialog')
+  await browser.locator(`.file-browser__entry[data-name="${FOLDER}"]`).click()
+  await browser.getByRole('button', { name: 'Choose this folder' }).click()
+  await expect(browser).toBeHidden()
+  await expect(page.locator('.group-banner[data-state="group"]')).toBeVisible()
+  await page.locator('.group-banner').getByRole('button', { name: 'Check group' }).click()
+
+  const matrix = page.getByRole('dialog', { name: `Check group “${GROUP}”` })
+  const audio = (episode: string) =>
+    matrix
+      .locator('tbody tr')
+      .filter({ has: page.locator('.matrix__label', { hasText: episode }) })
+      .locator('[data-cell^="audio:"]')
+      .first()
+  // The first row takes the focus, not the dialog's Maximize.
+  await expect(matrix.locator('[data-row-mark]:focus')).toContainText('E01')
+  await expect(matrix.locator('thead th').nth(2)).toContainText('Audio')
+  await expect(audio('E05')).toHaveAttribute('data-differs', 'true')
+  await expect(audio('E05').locator('[data-sign="extra"]')).toHaveText('English Commentary')
+  await expect(audio('E05')).toHaveAccessibleName(/^Audio.*, E05: Differs from E01: extra track/)
+  await expect(audio('E11').locator('[data-sign="absent"]')).toHaveText('English Dub')
+  await expect(audio('E02')).not.toHaveAttribute('data-differs')
+  // The downmix warnings of (nearly) every episode show once, above the rows, and mark no row.
+  const shared = matrix.locator('[data-role="shared-issues"]')
+  await expect(shared.locator('[data-code="audio.lossless_downmix"]')).toHaveCount(2)
+  await expect(shared.locator('[data-role="without"]')).toHaveText(['Not in E11.'])
+  await expect(shared.locator('[data-scope="group"]').first()).toContainText('For all 12 files:')
+  const marks = () =>
+    matrix
+      .locator('tbody tr .matrix__file')
+      .evaluateAll((els) => els.map((el) => `${el.textContent?.trim()} ${el.dataset.status}`))
+  await expect
+    .poll(marks)
+    .toEqual(EPISODES.map((e) => `${e} ${e === 'E05' || e === 'E11' ? 'warning' : 'ok'}`))
+  await matrix.getByText('Problems only').click()
+  await expect(matrix.locator('tbody tr .matrix__label')).toHaveText(['E05', 'E11'])
+  await matrix.getByRole('button', { name: 'Close' }).click()
+
+  await page
+    .locator('.status-bar')
+    .getByRole('button', { name: 'Add 12 episodes to queue' })
+    .click()
+  const question = page.getByRole('dialog', { name: 'Episodes differ from E01' })
+  await expect(question).toBeVisible({ timeout: CROP_DETECTION })
+  await expect(question).toContainText('2 episodes differ from E01')
+  // What each output gets, from the file's own job, and what (nearly) every file shares.
+  await expect(question.locator('[data-role="differing"] li')).toHaveText([
+    /^\s*E05\s+The output also gets English AC-3 2\.0 “Commentary” as AAC Stereo\.$/,
+    /^\s*E11\s+The output has Japanese audio only, without English DTS-HD MA 5\.1 “English Dub”\.$/,
+  ])
+  // The warnings the matrix shows above its rows, with the file that lacks one.
+  await expect(question.locator('[data-role="shared-title"]')).toHaveText(
+    'On most of the 12 episodes:',
+  )
+  await expect(question.locator('[data-role="shared"] li')).toHaveText([
+    /lossless 5\.1 \(TrueHD\) is downmixed to AAC Stereo at 160 kb\/s\.$/,
+    /lossless 5\.1 \(DTS-HD MA\) is downmixed to AAC Stereo at 160 kb\/s\. Not in E11\.$/,
+  ])
+  // Queueing is the answer it leads to; Check group and Cancel are quieter.
+  await expect(question.getByRole('button', { name: 'Queue all' })).toBeFocused()
+  await question.getByRole('button', { name: 'Cancel' }).click()
+  await expect(question).toBeHidden()
+  const added = (await readQueue(request)).jobs.filter((job) => !known.has(job.id))
+  expect(added).toEqual([])
+
+  // Check group from the question: the matrix opens on E05, and its footer queues the season
+  // without asking again.
+  await page.locator('.status-bar__add').click()
+  await question.getByRole('button', { name: 'Check group' }).click({ timeout: CROP_DETECTION })
+  await expect(matrix).toBeVisible()
+  await expect(matrix.locator('[data-row-mark]:focus')).toContainText('E05')
+  const queueAll = matrix.getByRole('button', { name: 'Add 12 episodes to queue' })
+  await queueAll.click()
+  await expect(matrix).toBeHidden({ timeout: CROP_DETECTION })
+  await expect(question).toBeHidden()
+  await expect(
+    page.locator('.p-toast-message').filter({ hasText: '12 episodes queued' }),
+  ).toBeVisible()
+  await expect(page.locator('.status-bar__add')).toHaveText('12 queued · Open queue')
+  await expect(page.locator('.status-bar__add')).toBeFocused()
+  const queued = (await readQueue(request)).jobs.filter((job) => !known.has(job.id))
+  expect(queued).toHaveLength(12)
 })

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The workspace's sources column: open, probe progress, warnings, groups. Takes no props.
-import { ChevronDown, ChevronRight, FilePlus, FolderOpen, FolderTree } from '@lucide/vue'
+import { ChevronDown, ChevronRight, TriangleAlert } from '@lucide/vue'
 import Button from 'primevue/button'
 import ContextMenu from 'primevue/contextmenu'
+import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import ProgressBar from 'primevue/progressbar'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useTemplateRef } from 'vue'
@@ -10,7 +11,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { SourceEntry } from '@/api/types'
-import StatusDot from '@/components/base/StatusDot.vue'
+import HelpButton from '@/components/base/HelpButton.vue'
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
 import {
   clipboard,
@@ -62,7 +63,22 @@ interface PendingRemoval {
 /** A removal waiting for its confirmation. */
 const pending = ref<PendingRemoval | null>(null)
 
-const items = computed(() => panelItems(sources.entries, sources.grouping))
+/** The groups first, then the files in no group, each in the order they were opened. */
+const items = computed(() => {
+  const all = panelItems(sources.entries, sources.grouping)
+  return [
+    ...all.filter((item) => item.kind === 'group'),
+    ...all.filter((item) => item.kind === 'source'),
+  ]
+})
+
+const empty = computed(() => sources.entries.length === 0 && sources.probing.length === 0)
+
+/** The files in no group get a heading of their own when a group is above them. */
+const others = computed(() => {
+  const first = items.value.findIndex((item) => item.kind === 'source')
+  return first > 0 ? { first, count: items.value.length - first } : null
+})
 
 interface Node {
   key: string
@@ -143,6 +159,39 @@ function nearCount(item: Extract<PanelItem, { kind: 'group' }>): number {
   return item.rows.filter((row) => row.member.match === 'near').length
 }
 
+type GroupItem = Extract<PanelItem, { kind: 'group' }>
+
+const helpButtons = new Map<string, InstanceType<typeof HelpButton>>()
+
+function setHelpButton(groupId: string, button: unknown): void {
+  if (button === null) helpButtons.delete(groupId)
+  else helpButtons.set(groupId, button as InstanceType<typeof HelpButton>)
+}
+
+function groupHelp(item: GroupItem): { term: string; text: string }[] {
+  const { level } = item.group
+  return [
+    { term: t(`sources.group.level.${level}`), text: t(`sources.group.levelHelp.${level}`) },
+    { term: t('sources.group.editing'), text: t('sources.group.help.editingText') },
+    ...(nearCount(item) > 0
+      ? [{ term: t('sources.group.help.nearTerm'), text: t('sources.group.help.nearText') }]
+      : []),
+  ]
+}
+
+/** Escape leaves the focus on the help's button, which is out of the Tab order: back to its row. */
+function helpHidden(groupId: string): void {
+  void nextTick(() => {
+    const row = element(groupKey(groupId))
+    if (
+      document.activeElement?.closest('[data-action="group-help"]') &&
+      row?.contains(document.activeElement)
+    ) {
+      focusNode(groupKey(groupId))
+    }
+  })
+}
+
 function runLabel(run: ProbeRun): string {
   const [only] = run.paths
   return run.paths.length === 1 && only !== undefined
@@ -165,6 +214,31 @@ function openFiles(): Promise<void> {
 
 function openFolder(recursive: boolean): Promise<void> {
   return quietly(() => sources.pickFolder({ recursive }))
+}
+
+const folderMenu = useTemplateRef<InstanceType<typeof Menu>>('folderMenu')
+const folderMenuOpen = ref(false)
+const folderItems = computed<MenuItem[]>(() => [
+  {
+    label: t('sources.panel.openFolderRecursive'),
+    action: 'open-folder-recursive',
+    command: () => openFolder(true),
+  },
+])
+const FOLDER_MENU_PT = {
+  root: { id: `${id}-folder-menu` },
+  item: (options: { context: { item: MenuItem } }) => ({
+    'data-action': options.context.item.action as string,
+  }),
+}
+
+/** A pointer's pick leaves the focus on the closed menu: it goes back to the menu's button. */
+function folderMenuHidden(): void {
+  folderMenuOpen.value = false
+  void nextTick(() => {
+    if (focusLost())
+      root.value?.querySelector<HTMLElement>('[data-action="open-folder-more"]')?.focus()
+  })
 }
 
 function element(key: string): HTMLElement | null {
@@ -191,13 +265,6 @@ function choose(entryId: string, groupId: string | null): Promise<void> {
 
 function editGroup(groupId: string): Promise<void> {
   return quietly(() => editor.editGroup(groupId))
-}
-
-function checkGroup(groupId: string): Promise<void> {
-  return quietly(async () => {
-    if (!editedGroup(groupId)) await editor.editGroup(groupId)
-    ui.openMatrix()
-  })
 }
 
 function toggle(groupId: string): void {
@@ -362,13 +429,11 @@ function groupMenu(groupId: string): MenuItem[] {
   const target = editor.target
   const edited = target?.kind === 'group' && target.groupId === groupId ? target : null
   const copied = clipboard.value
+  // The matrix is the edited group's: checking another group would quietly edit it.
   return [
-    {
-      label: t('group.actions.edit'),
-      disabled: edited !== null,
-      command: () => editGroup(groupId),
-    },
-    { label: t('group.actions.check'), command: () => checkGroup(groupId) },
+    edited === null
+      ? { label: t('group.actions.edit'), command: () => editGroup(groupId) }
+      : { label: t('group.actions.check'), command: () => ui.openMatrix() },
     { label: t('group.actions.queue'), command: () => queueGroup(groupId) },
     { separator: true },
     ...copyItems(
@@ -384,6 +449,8 @@ function groupMenu(groupId: string): MenuItem[] {
             command: () => paste(copied, () => pasteIntoGroup(groupId, copied), groupName(groupId)),
           },
         ]),
+    { separator: true },
+    { label: t('sources.group.help.menu'), command: () => helpButtons.get(groupId)?.show() },
   ]
 }
 
@@ -492,37 +559,52 @@ onBeforeUnmount(() => stopDrops?.())
 <template>
   <aside ref="root" class="sources-panel" :aria-label="t('sources.panel.label')">
     <div class="sources-panel__actions">
+      <!-- With nothing open it is the one primary action of the screen. -->
       <Button
         class="sources-panel__open-files"
         size="small"
+        :severity="empty ? undefined : 'secondary'"
+        :outlined="!empty"
         :label="t('sources.panel.openFiles')"
         aria-keyshortcuts="Control+O"
         data-action="open-files"
         @click="openFiles"
-      >
-        <template #icon><FilePlus :size="16" aria-hidden="true" /></template>
-      </Button>
-      <Button
-        class="sources-panel__open-folder"
-        size="small"
-        severity="secondary"
-        :label="t('sources.panel.openFolder')"
-        data-action="open-folder"
-        @click="openFolder(false)"
-      >
-        <template #icon><FolderOpen :size="16" aria-hidden="true" /></template>
-      </Button>
-      <Button
-        size="small"
-        severity="secondary"
-        outlined
-        :aria-label="t('sources.panel.openFolderRecursive')"
-        v-tooltip.bottom="t('sources.panel.openFolderRecursive')"
-        data-action="open-folder-recursive"
-        @click="openFolder(true)"
-      >
-        <template #icon><FolderTree :size="16" aria-hidden="true" /></template>
-      </Button>
+      />
+      <!-- Open folder and the menu of its other ways read as one button. -->
+      <div class="sources-panel__split">
+        <Button
+          class="sources-panel__open-folder"
+          size="small"
+          severity="secondary"
+          outlined
+          :label="t('sources.panel.openFolder')"
+          data-action="open-folder"
+          @click="openFolder(false)"
+        />
+        <Button
+          class="sources-panel__open-more"
+          size="small"
+          severity="secondary"
+          outlined
+          :aria-label="t('sources.panel.openFolderMore')"
+          aria-haspopup="menu"
+          :aria-expanded="folderMenuOpen"
+          :aria-controls="folderMenuOpen ? `${id}-folder-menu` : undefined"
+          data-action="open-folder-more"
+          @click="folderMenu?.toggle($event)"
+        >
+          <template #icon><ChevronDown :size="16" aria-hidden="true" /></template>
+        </Button>
+      </div>
+      <Menu
+        ref="folderMenu"
+        class="sources-panel__folder-menu"
+        :model="folderItems"
+        :pt="FOLDER_MENU_PT"
+        popup
+        @show="folderMenuOpen = true"
+        @hide="folderMenuHidden"
+      />
     </div>
 
     <ul v-if="sources.probing.length > 0" class="sources-panel__runs" aria-live="polite">
@@ -588,6 +670,18 @@ onBeforeUnmount(() => stopDrops?.())
         v-for="(item, index) in items"
         :key="item.kind === 'group' ? item.group.id : item.entry.id"
       >
+        <!-- A heading for the eye: the files stay items of the tree's first level. -->
+        <li
+          v-if="others !== null && index === others.first"
+          role="none"
+          aria-hidden="true"
+          class="sources-panel__others"
+          data-field="other-files"
+        >
+          <span class="sources-panel__group-name">{{ t('sources.panel.otherFiles') }}</span>
+          {{ ' ' }}
+          <span class="sources-panel__group-count rf-mono">{{ others.count }}</span>
+        </li>
         <li
           v-if="item.kind === 'source'"
           role="treeitem"
@@ -599,7 +693,7 @@ onBeforeUnmount(() => stopDrops?.())
           :aria-posinset="index + 1"
           :tabindex="tabKey === sourceKey(item.entry.id) ? 0 : -1"
           :data-key="sourceKey(item.entry.id)"
-          :aria-labelledby="`${itemId(item.entry.id)}-title ${itemId(item.entry.id)}-details`"
+          :aria-labelledby="`${itemId(item.entry.id)}-title ${itemId(item.entry.id)}-details ${itemId(item.entry.id)}-queued`"
           @click="choose(item.entry.id, null)"
         >
           <SourceItem
@@ -630,16 +724,12 @@ onBeforeUnmount(() => stopDrops?.())
             <span class="sources-panel__group-name" :title="item.group.name">{{
               item.group.name
             }}</span>
-            <span
-              v-if="editedGroup(item.group.id)"
-              class="sources-panel__group-editing"
-              data-field="editing"
-              >{{ t('sources.group.editing') }}</span
-            >
+            <span class="sources-panel__group-count" data-field="count">{{
+              t('sources.group.files', item.rows.length)
+            }}</span>
           </div>
           <div class="sources-panel__group-meta" @click="toggle(item.group.id)">
-            <span data-field="count">{{ t('sources.group.files', item.rows.length) }}</span>
-            <span>
+            <span class="sources-panel__group-level">
               <template v-if="item.group.level === 'strict'">{{
                 t('sources.group.level.strict')
               }}</template>
@@ -648,46 +738,46 @@ onBeforeUnmount(() => stopDrops?.())
               }}</template>
               <template v-else>{{ t('sources.group.level.standard') }}</template>
             </span>
+            <!-- Out of the Tab order: the keyboard opens it from the context menu. -->
+            <span class="sources-panel__group-help" @click.stop>
+              <HelpButton
+                :ref="(button) => setHelpButton(item.group.id, button)"
+                :label="t('sources.group.help.label', { name: item.group.name })"
+                :text="t('sources.group.help.text')"
+                :terms="groupHelp(item)"
+                :tabindex="-1"
+                data-action="group-help"
+                @hide="helpHidden(item.group.id)"
+              />
+            </span>
+            <span
+              v-if="editedGroup(item.group.id)"
+              class="sources-panel__group-editing"
+              data-field="editing"
+              >{{ t('sources.group.editing') }}</span
+            >
+            <!-- Out of the Tab order as the rows' other buttons: the keyboard has the context menu.
+                 The edited group's actions are the banner's, and the status bar queues. -->
+            <span v-else class="sources-panel__group-actions" @click.stop>
+              <Button
+                size="small"
+                text
+                tabindex="-1"
+                :label="t('group.actions.edit')"
+                data-action="edit-group"
+                @click="editGroup(item.group.id)"
+              />
+            </span>
           </div>
           <div
             v-if="nearCount(item) > 0"
-            class="sources-panel__group-meta"
+            class="sources-panel__group-meta sources-panel__group-near"
             @click="toggle(item.group.id)"
           >
-            <StatusDot
-              tone="warn"
-              show-label
-              :label="t('sources.group.nearCount', nearCount(item))"
-              data-field="near-count"
-            />
-          </div>
-          <!-- Out of the Tab order as the rows' other buttons: the keyboard has the context menu. -->
-          <div class="sources-panel__group-actions" @click.stop>
-            <Button
-              v-if="!editedGroup(item.group.id)"
-              size="small"
-              text
-              tabindex="-1"
-              :label="t('group.actions.edit')"
-              data-action="edit-group"
-              @click="editGroup(item.group.id)"
-            />
-            <Button
-              size="small"
-              text
-              tabindex="-1"
-              :label="t('group.actions.check')"
-              data-action="check-group"
-              @click="checkGroup(item.group.id)"
-            />
-            <Button
-              size="small"
-              text
-              tabindex="-1"
-              :label="t('group.actions.queue')"
-              data-action="queue-group"
-              @click="queueGroup(item.group.id)"
-            />
+            <span data-field="near-count">
+              <TriangleAlert :size="14" aria-hidden="true" />
+              {{ t('sources.group.nearCount', nearCount(item)) }}
+            </span>
           </div>
         </li>
         <template v-if="item.kind === 'group' && !isCollapsed(item)">
@@ -707,7 +797,7 @@ onBeforeUnmount(() => stopDrops?.())
             :tabindex="tabKey === sourceKey(row.entry.id) ? 0 : -1"
             :data-key="sourceKey(row.entry.id)"
             :data-match="row.member.match"
-            :aria-labelledby="`${itemId(row.entry.id)}-title ${itemId(row.entry.id)}-details`"
+            :aria-labelledby="`${itemId(row.entry.id)}-title ${itemId(row.entry.id)}-details ${itemId(row.entry.id)}-queued`"
             @click="choose(row.entry.id, item.group.id)"
           >
             <SourceItem
@@ -715,6 +805,7 @@ onBeforeUnmount(() => stopDrops?.())
               :id-base="itemId(row.entry.id)"
               :member="row.member"
               :label="row.label"
+              :sub-title="row.subTitle"
               @remove="askRemove(sourceKey(row.entry.id))"
               @reprobe="reprobe(row.entry)"
             />
@@ -728,7 +819,6 @@ onBeforeUnmount(() => stopDrops?.())
       class="sources-panel__empty"
       data-state="no-sources"
     >
-      <p class="sources-panel__empty-title">{{ t('sources.panel.emptyTitle') }}</p>
       <p class="sources-panel__empty-text">{{ t('sources.panel.emptyText') }}</p>
     </div>
 
@@ -754,9 +844,13 @@ onBeforeUnmount(() => stopDrops?.())
 .sources-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--rf-space-3);
-  padding: var(--rf-space-3);
+  gap: var(--rf-space-2);
+  padding-bottom: var(--rf-space-3);
   background: var(--rf-color-surface);
+}
+
+.sources-panel > :not(.sources-panel__actions) {
+  margin-inline: var(--rf-space-2);
 }
 
 .sources-panel ul {
@@ -766,13 +860,44 @@ onBeforeUnmount(() => stopDrops?.())
 }
 
 .sources-panel__actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--rf-space-2);
+  padding: var(--rf-space-2) var(--rf-space-3);
+  border-bottom: 1px solid var(--rf-color-border);
 }
 
-.sources-panel__open-files {
-  grid-column: 1 / -1;
+/* A label keeps to one line: a narrow column wraps the buttons, not their words. */
+.sources-panel__open-files,
+.sources-panel__open-folder {
+  flex: 1 1 5rem;
+  padding-inline: var(--rf-space-2);
+  white-space: nowrap;
+}
+
+.sources-panel__split {
+  display: flex;
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.sources-panel__split .sources-panel__open-folder {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+/* One border between the two halves. */
+.sources-panel__open-more {
+  flex: none;
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.sources-panel__open-more.p-button-icon-only {
+  width: auto;
+  padding-inline: var(--rf-space-2);
 }
 
 .sources-panel__runs {
@@ -799,6 +924,8 @@ onBeforeUnmount(() => stopDrops?.())
 
 .sources-panel__run-message {
   color: var(--rf-color-text-muted);
+  font-family: var(--rf-font-mono);
+  font-size: var(--rf-font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -820,88 +947,127 @@ onBeforeUnmount(() => stopDrops?.())
 }
 
 .sources-panel__source {
-  padding: var(--rf-space-2);
-  border-left: 3px solid transparent;
+  padding: 0.375rem var(--rf-space-2);
   cursor: pointer;
+  transition: background-color var(--rf-duration);
 }
 
 .sources-panel__source:hover {
   background: var(--rf-color-surface-hover);
 }
 
-.sources-panel__source--active {
-  border-left-color: var(--rf-color-primary);
-  background: color-mix(in srgb, var(--rf-color-primary) 14%, transparent);
-}
-
+/* The open file: the whole row tinted. */
+.sources-panel__source--active,
 .sources-panel__source--active:hover {
-  background: color-mix(in srgb, var(--rf-color-primary) 20%, transparent);
+  background: var(--p-highlight-background);
 }
 
-.sources-panel__group {
-  padding: var(--rf-space-1) 0;
+.sources-panel__group,
+.sources-panel__others {
+  padding: var(--rf-space-3) 0 var(--rf-space-1);
 }
 
 .sources-panel__group-head,
-.sources-panel__group-meta {
+.sources-panel__others {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--rf-space-1) var(--rf-space-2);
-  padding: 0 var(--rf-space-2);
+  gap: var(--rf-space-2);
+  min-width: 0;
+  padding-inline: var(--rf-space-2);
+}
+
+.sources-panel__group-head {
   cursor: pointer;
+}
+
+.sources-panel__group-head > svg {
+  flex: none;
+  color: var(--rf-color-text-muted);
 }
 
 .sources-panel__group-name {
   overflow: hidden;
+  min-width: 0;
+  font-size: var(--rf-text-subheading);
   font-weight: var(--rf-font-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sources-panel__group-meta {
-  padding-inline-start: calc(var(--rf-space-2) + 16px + var(--rf-space-2));
+.sources-panel__group-count {
+  flex: none;
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
+  white-space: nowrap;
 }
 
-.sources-panel__group--edited {
-  box-shadow: inset 3px 0 0 var(--rf-color-primary);
-}
-
-.sources-panel__group-editing {
-  flex: none;
-  color: var(--rf-color-primary);
-  font-size: var(--rf-font-size-sm);
-  font-weight: var(--rf-font-weight-medium);
-}
-
-.sources-panel__group-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--rf-space-1);
-  padding-inline-start: calc(var(--rf-space-2) + 16px);
-}
-
-.sources-panel__group-meta > span + span::before {
+.sources-panel__group-count::before {
   content: '·';
   margin-inline-end: var(--rf-space-2);
 }
 
-.sources-panel__member {
-  position: relative;
-  margin-inline-start: var(--rf-space-4);
-  padding-block: 0.125rem;
+.sources-panel__group-editing {
+  flex: none;
+  margin-inline: auto var(--rf-space-2);
+  padding: 0 0.375rem;
+  border: 1px solid currentColor;
+  border-radius: var(--rf-radius-sm);
+  color: var(--rf-color-text);
+  font-size: var(--rf-font-size-xs);
+  font-weight: var(--rf-font-weight-medium);
+  line-height: 1.4;
 }
 
-/* The edited group's bar runs on down its members, which sit beside it in the tree. */
-.sources-panel__member--edited::before {
-  position: absolute;
-  inset-block: -1px 0;
-  inset-inline-start: calc(-1 * var(--rf-space-4) - 3px);
-  width: 3px;
-  background: var(--rf-color-primary);
-  content: '';
+.sources-panel__group-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--rf-space-3);
+  min-height: 1.75rem;
+  padding-inline: calc(var(--rf-space-2) + 16px + var(--rf-space-2)) var(--rf-space-1);
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
+  cursor: pointer;
+}
+
+/* The count is muted text with a warning icon: a whole line in the warning colour, on every
+   group with a near match, outshouted the files' real warnings. */
+.sources-panel__group-near {
+  min-height: 0;
+  font-size: var(--rf-font-size-xs);
+}
+
+.sources-panel__group-near svg {
+  color: var(--p-status-warn-color);
+}
+
+.sources-panel__group-near > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--rf-space-1);
+}
+
+.sources-panel__group-actions {
+  margin-inline-start: auto;
+}
+
+/* In the 13rem column the badge cannot share the level's line: it starts the next one, under
+   the level, instead of hanging at the far end of it. */
+@media (60rem <= width < 75rem) {
+  .sources-panel__group-editing {
+    margin-inline-start: 0;
+  }
+}
+
+/* Close to the label it explains; the row keeps its height. */
+.sources-panel__group-help {
+  display: inline-flex;
+  margin-block: -0.25rem;
+  margin-inline-start: calc(-1 * var(--rf-space-2));
+}
+
+.sources-panel__group-actions :deep(.p-button) {
+  padding-block: 0.125rem;
 }
 
 .sources-panel__confirm {
@@ -938,8 +1104,11 @@ onBeforeUnmount(() => stopDrops?.())
   margin: 0;
 }
 
-.sources-panel__empty-title {
-  color: var(--rf-color-text);
-  font-weight: var(--rf-font-weight-medium);
+/* Forced colours drop the row's tint: a ring in the system's selection colour marks it. */
+@media (forced-colors: active) {
+  .sources-panel__source--active {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 </style>

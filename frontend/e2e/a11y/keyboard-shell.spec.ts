@@ -42,7 +42,10 @@ test('opens a file with Ctrl+O and the keys alone, and the focus lands in the wo
   await expect(dialog).toBeHidden()
   await expect
     .poll(() =>
-      focusedMatches(page, '.editor-tabs [role="tab"][aria-selected="true"], .workspace__open'),
+      focusedMatches(
+        page,
+        '.editor-tabs [role="tab"][aria-selected="true"], .sources-panel__open-files',
+      ),
     )
     .toBe(true)
   await expect(page.locator('.preset-picker__trigger')).toBeEnabled()
@@ -50,6 +53,10 @@ test('opens a file with Ctrl+O and the keys alone, and the focus lands in the wo
 
 test('edits a group from the sources panel with the keyboard', async ({ page }) => {
   await openSeason(page)
+  // The season opens as its group: closed, its row offers Edit group again.
+  await page.locator('.group-banner [data-action="group-more"]').click()
+  await page.getByRole('menuitem', { name: 'Close group' }).click()
+  await expect(page.locator('.group-banner[data-state="member"]')).toBeVisible()
   const group = page.getByRole('tree').locator('[aria-level="1"]')
   await group.focus()
   await page.keyboard.press('Shift+F10')

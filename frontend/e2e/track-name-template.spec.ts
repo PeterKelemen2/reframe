@@ -1,4 +1,4 @@
-import { openApp, openFile, probeFile, readQueue, waitForStore } from './support/app'
+import { openApp, openCommand, openFile, probeFile, readQueue, waitForStore } from './support/app'
 import { expect, test } from './support/test'
 
 const PRESET = 'h264-mkv-1080p'
@@ -36,13 +36,12 @@ test('a name template typed into a track is filled in: Summary, command and file
   const written = (await shown.textContent())!.trim()
 
   await page.getByRole('tab', { name: 'Video' }).click()
-  await page.getByRole('button', { name: 'FFmpeg command' }).click()
-  const command = page.getByLabel('The FFmpeg command of this job')
+  const command = await openCommand(page)
   await expect(command).toContainText(`title=${written}`)
   await expect(command).not.toContainText('{lang_name}')
 
   await page.getByRole('button', { name: 'Add to queue', exact: true }).click()
-  await expect(page.getByText('Added to the queue')).toBeVisible()
+  await expect(page.getByText(/^Queued · /)).toBeVisible()
   await expect.poll(async () => (await ownJob())?.state).toBe('waiting')
   expect((await ownJob())?.settings.audio?.[TRACK]?.metadata?.name).toBe(TEMPLATE)
   await page.getByRole('button', { name: 'Start', exact: true }).click()

@@ -31,26 +31,39 @@ from . import anime as A
 
 
 @pytest.mark.parametrize(
-    ("path", "name", "season", "episode", "label"),
+    ("path", "name", "season", "episode", "sub_title", "label"),
     [
         (
             "/tv/Anime.Show.S01.BluRay/Anime.Show.S01E05.Echoes.BluRay.mkv",
             "Anime Show",
             1,
             5,
+            "Echoes",
             "E05",
         ),
-        ("/tv/Show.S02.1080p/S02E03.mkv", "Show", 2, 3, "E03"),
-        ("/tv/Breaking Bad (2008)/breaking.bad.s01e01.mkv", "breaking bad", 1, 1, "E01"),
-        ("/tv/[Grp] Anime Show - 07 [1080p].mkv", "Anime Show", None, 7, "E07"),
-        ("/movies/Hacksaw.Ridge.2016/movie.mkv", "movie", None, None, "movie.mkv"),
+        ("/tv/Show.S02.1080p/S02E03.mkv", "Show", 2, 3, None, "E03"),
+        ("/tv/Breaking Bad (2008)/breaking.bad.s01e01.mkv", "breaking bad", 1, 1, None, "E01"),
+        ("/tv/[Grp] Anime Show - 07 [1080p].mkv", "Anime Show", None, 7, None, "E07"),
+        ("/tv/Show/Show.S01E02.The.Long.Night.1080p.mkv", "Show", 1, 2, "The Long Night", "E02"),
+        ("/tv/Show/Show - S01E03 - Storm.mkv", "Show", 1, 3, "Storm", "E03"),
+        ("/movies/Hacksaw.Ridge.2016/movie.mkv", "movie", None, None, None, "movie.mkv"),
     ],
 )
 def test_episode_info(
-    path: str, name: str, season: int | None, episode: int | None, label: str
+    path: str,
+    name: str,
+    season: int | None,
+    episode: int | None,
+    sub_title: str | None,
+    label: str,
 ) -> None:
     info = episode_info(Path(path))
-    assert (info.name, info.season, info.episode) == (name, season, episode)
+    assert (info.name, info.season, info.episode, info.sub_title) == (
+        name,
+        season,
+        episode,
+        sub_title,
+    )
     assert episode_labels([Path(path)]) == [label]
 
 
@@ -110,17 +123,20 @@ def test_the_example_differences() -> None:
     e01, e05, e11 = (fingerprint(A.recorded(1, n), "standard") for n in (1, 5, 11))
     assert compare(e01, e01).count == 0
     found = compare(e01, e05)
-    assert (found.count, found.lines) == (1, ['1 extra track (eng AC-3 2.0 "Commentary")'])
+    assert (found.count, found.lines) == (1, ['1 extra track (English AC-3 2.0 "Commentary")'])
     found = compare(e01, e11)
-    assert (found.count, found.lines) == (1, ['1 track missing (eng DTS-HD MA 5.1 "English Dub")'])
+    assert (found.count, found.lines) == (
+        1,
+        ['1 track missing (English DTS-HD MA 5.1 "English Dub")'],
+    )
     # Strict also compares titles: E11's signs track has another title.
     strict = compare(
         fingerprint(A.recorded(1, 1), "strict"), fingerprint(A.recorded(1, 11), "strict")
     )
     assert strict.count == 2
     assert strict.lines == [
-        '1 track missing (eng DTS-HD MA 5.1 "English Dub")',
-        '1 track differs (eng ASS "Signs & Songs" → eng ASS "Signs")',
+        '1 track missing (English DTS-HD MA 5.1 "English Dub")',
+        '1 track differs (English ASS "Signs & Songs" → English ASS "Signs")',
     ]
 
 
@@ -136,14 +152,14 @@ def test_several_differences_and_the_video() -> None:
     )
     found = compare(group, fingerprint(other, "standard"))
     assert found.lines == [
-        "2 extra tracks (ger AC-3 5.1; fre AC-3 5.1)",
-        "1 track differs (eng AC-3 5.1 → hun AC-3 5.1)",
+        "2 extra tracks (German AC-3 5.1; French AC-3 5.1)",
+        "1 track differs (English AC-3 5.1 → Hungarian AC-3 5.1)",
         "video 1280x720 (the group: 320x180)",
         "HLG (the group: SDR)",
     ]
     assert found.count == 5
     fewer = compare(fingerprint(other, "standard"), group)
-    assert fewer.lines[0] == "2 tracks missing (ger AC-3 5.1; fre AC-3 5.1)"
+    assert fewer.lines[0] == "2 tracks missing (German AC-3 5.1; French AC-3 5.1)"
 
 
 def test_the_loose_level_ignores_the_order() -> None:
@@ -156,7 +172,7 @@ def test_the_loose_level_ignores_the_order() -> None:
     found = compare(fingerprint(a, "loose"), fingerprint(c, "loose"))
     # A track in the place of a missing one of its kind differs: one difference, as at the
     # standard level.
-    assert found.lines == ["1 track differs (eng AC-3 2.0 → hun AC-3 5.1)"]
+    assert found.lines == ["1 track differs (English AC-3 2.0 → Hungarian AC-3 5.1)"]
     assert found.count == 1
     assert (
         "video"
@@ -185,10 +201,11 @@ def test_the_example_season_is_one_group() -> None:
     assert group.fingerprint == fingerprint(A.recorded(1, 1), "standard")
     assert [m.path for m in group.members] == [A.path(1, n) for n in range(1, 13)]
     assert [(m.season, m.episode) for m in group.members] == [(1, n) for n in range(1, 13)]
+    assert [m.sub_title for m in group.members][:3] == ["Pilot", "Departure", "Storm"]
     near = {m.episode: m.differences for m in group.members if m.match == "near"}
     assert near == {
-        5: ['1 extra track (eng AC-3 2.0 "Commentary")'],
-        11: ['1 track missing (eng DTS-HD MA 5.1 "English Dub")'],
+        5: ['1 extra track (English AC-3 2.0 "Commentary")'],
+        11: ['1 track missing (English DTS-HD MA 5.1 "English Dub")'],
     }
     assert all(not m.differences for m in group.members if m.match == "exact")
 
@@ -235,8 +252,8 @@ def test_a_near_file_joins_the_closest_larger_group() -> None:
     (group,) = group_sources([*b, *c, *a], "standard")
     assert group.representative == Path("/tv/Show.S01E01.mkv")
     assert [m.match for m in group.members] == ["exact"] * 3 + ["near"] * 3
-    assert group.members[3].differences == ["1 track missing (eng AC-3 5.1)"]
-    assert group.members[5].differences == ["1 extra track (eng AC-3 2.0)"]
+    assert group.members[3].differences == ["1 track missing (English AC-3 5.1)"]
+    assert group.members[5].differences == ["1 extra track (English AC-3 2.0)"]
 
 
 def test_equal_groups_the_first_in_episode_order_is_the_anchor() -> None:
@@ -266,8 +283,8 @@ def test_a_changed_track_counts_once_at_every_level() -> None:
         found = compare(fingerprint(e01, level), fingerprint(changed, level))
         counts[level] = found.count
         assert found.lines == [
-            '2 tracks differ (eng DTS-HD MA 5.1 "English Dub" → ger DTS-HD MA 5.1 "English Dub"; '
-            'eng ASS "Full" → ger ASS "Full")'
+            '2 tracks differ (English DTS-HD MA 5.1 "English Dub" → '
+            'German DTS-HD MA 5.1 "English Dub"; English ASS "Full" → German ASS "Full")'
         ], level
     assert counts == {"strict": 2, "standard": 2, "loose": 2}
     for level in MATCH_LEVELS[1:]:
@@ -287,8 +304,8 @@ def test_loose_pairs_changed_tracks_by_kind() -> None:
     found = compare(fingerprint(e01, "loose"), fingerprint(other, "loose"))
     assert found.count == 2
     assert found.lines == [
-        '1 extra track (ger DTS-HD MA 5.1 "English Dub")',
-        '1 track missing (eng ASS "Full")',
+        '1 extra track (German DTS-HD MA 5.1 "English Dub")',
+        '1 track missing (English ASS "Full")',
     ]
 
 

@@ -9,6 +9,7 @@ import TagsTab from '@/components/editor/tabs/TagsTab.vue'
 import { issue, sampleDraft, sampleJob, samplePreset } from '@/editor/testing/samples'
 import { useEditorStore } from '@/stores/editor'
 import { type NamingVariable, useSystemStore } from '@/stores/system'
+import { useUiStore } from '@/stores/ui'
 import { useValidationStore } from '@/stores/validation'
 
 import { renderedFor } from './testing'
@@ -106,15 +107,30 @@ it("shows the value as it will be written and the source's value", async () => {
   expect(tag(wrapper, 'genre').find('[data-field="source"]').text()).toBe('None')
 })
 
-it('says that the source values are copied first while passthru is on', async () => {
+it('says that an empty field keeps the source value while passthru is on, else writes none', async () => {
   const { wrapper, editor } = await mountTab()
-  expect(wrapper.find('[data-note="passthru"]').exists()).toBe(true)
+  const note = () => wrapper.find('[data-note="passthru"]')
+  const intro = () => wrapper.find('[data-field="intro"]').text()
+  expect(note().text()).toContain("An empty field keeps the source's value")
+  expect(intro()).not.toContain('An empty field writes no tag.')
   expect(tag(wrapper, 'title').find('[data-field="written"]').text()).toBe(
     'Source title (copied from the source)',
   )
   editor.set('/output/passthru_metadata', false)
   await flushPromises()
-  expect(wrapper.find('[data-note="passthru"]').exists()).toBe(false)
+  expect(note().exists()).toBe(false)
+  expect(intro()).toContain('An empty field writes no tag.')
+  await vi.waitFor(() =>
+    expect(tag(wrapper, 'title').find('[data-field="written"]').text()).toBe('Not written'),
+  )
+})
+
+it('goes to the passthru setting on the Summary tab from its note', async () => {
+  const { wrapper } = await mountTab()
+  await wrapper.find('[data-action="passthru-setting"]').trigger('click')
+  const ui = useUiStore()
+  expect(ui.activeTab).toBe('summary')
+  expect(ui.revealed?.path).toBe('output.passthru_metadata')
 })
 
 it('shows a template error at its field, once, with its fix', async () => {

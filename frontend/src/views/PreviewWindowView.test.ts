@@ -82,10 +82,19 @@ describe('the preview window', () => {
     expect(wrapper.find('[data-field="stage"]').attributes('data-view')).toBe('split')
   })
 
+  it('picks the frames on its programme strip, whose lanes only mark the tracks', async () => {
+    const { main, wrapper, preview } = await windows()
+    await wrapper.findAll('[data-field="frame-dot"]')[3]!.trigger('click')
+    await settle()
+    expect(preview.index).toBe(3)
+    expect(main.preview.index).toBe(3)
+    expect(wrapper.get('[data-field="lane"]').element.tagName).toBe('SPAN')
+  })
+
   it('steps through the frames with the arrow keys, and the main window follows', async () => {
     const { main, wrapper, preview } = await windows()
     wrapper
-      .find('[data-field="thumb"]')
+      .find('[data-field="frame"]')
       .element.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     await settle()
     expect(preview.index).toBe(1)

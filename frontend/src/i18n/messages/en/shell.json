@@ -79,15 +79,20 @@
     "problems": "Problems at the server's start"
   },
   "keys": {
-    "open": "Ctrl+O"
+    "open": "Ctrl+O",
+    "addToQueue": "Ctrl+Enter",
+    "undo": "Ctrl+Z",
+    "redo": "Ctrl+Y"
   },
   "workspace": {
     "noSource": "No source open",
     "emptyTitle": "Open a video to start",
-    "emptyText": "Choose one or more video files. Reframe reads their tracks, and you choose what to keep.",
-    "emptyShortcut": "Shortcut: {key}",
-    "open": "Open files…",
-    "tabs": "Settings of the job"
+    "emptyText": "Choose video files, or a season folder. Reframe reads their tracks, and you choose what to keep.",
+    "emptyShortcut": "Use Open files… or Open folder… in Sources, or press {key}.",
+    "tabs": "Settings of the job",
+    "undo": "Undo",
+    "redo": "Redo",
+    "shortcut": "{action} ({key})"
   },
   "preview": {
     "title": "Preview",
@@ -109,19 +114,56 @@
   },
   "queue": {
     "add": "Add to queue",
-    "addAll": "Add all",
+    "addEpisodes": "Add {n} episode to queue | Add {n} episodes to queue",
+    "addFiles": "Add {n} file to queue | Add {n} files to queue",
+    "queuedState": "{n} queued · Open queue",
+    "onlyLabel": "Add only {label} to queue",
+    "onlyThisLabel": "Add only this file to queue",
+    "addAll": "Add all open files",
+    "more": "More ways to add to the queue",
+    "shortcut": "Shortcut: {key}",
+    "withShortcut": "{action} {key}",
+    "changes": {
+      "text": "Your changes to {label} are not in the group's settings. The group is queued without them.",
+      "apply": "Apply to group…",
+      "queue": "Queue without them",
+      "cancel": "Cancel"
+    },
     "start": "Start",
     "idle": "Queue: nothing waiting",
     "running": "{n} running",
     "paused": "{n} paused",
     "waiting": "{n} waiting",
     "summary": "Queue: {parts}",
-    "added": "Added to the queue",
-    "addedAll": "{n} job added to the queue | {n} jobs added to the queue",
     "addFailed": "The job was added as failed",
     "notAdded": "{n} source was not added | {n} sources were not added",
     "notAddedLine": "{name}: {reason}",
     "stillChecking": "its settings are still being checked",
     "noOutputPath": "it has no output path"
+  },
+  "queued": {
+    "one": "Queued · {name}",
+    "episodes": "{n} episode queued | {n} episodes queued",
+    "files": "{n} file queued | {n} files queued",
+    "some": {
+      "episodes": "{queued} of {n} episode queued | {queued} of {n} episodes queued",
+      "files": "{queued} of {n} file queued | {queued} of {n} files queued"
+    },
+    "none": {
+      "episodes": "The episode was not queued | None of the {n} episodes were queued",
+      "files": "The file was not queued | None of the {n} files were queued"
+    },
+    "notQueued": {
+      "episodes": "{n} episode not queued: {reason} | {n} episodes not queued: {reason}",
+      "files": "{n} file not queued: {reason} | {n} files not queued: {reason}"
+    },
+    "failedLine": "{name}: {reason}",
+    "claimed": "already in the queue",
+    "claimedOther": "a job in the queue writes the same output with other settings",
+    "noReason": "no reason given",
+    "moreFailed": "… and {n} more: the queue lists it as failed. | … and {n} more: the queue lists them as failed.",
+    "startNow": "Start now",
+    "openQueue": "Open queue",
+    "undo": "Undo"
   }
 }

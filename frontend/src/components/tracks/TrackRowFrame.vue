@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import type { ValidationIssue } from '@/api/types'
 import IssueList from '@/components/base/IssueList.vue'
 import { SEVERITY_ICON, useSeverityLabel } from '@/components/base/severity'
+import { useTrackGaps } from '@/components/strip/useTrackGaps'
 import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'
 import { useValidationStore } from '@/stores/validation'
@@ -41,6 +42,9 @@ const describedBy = computed(() => (fixedList.value ? `${id}-fixed` : undefined)
 
 useReveal(() => props.path, root)
 
+const { gapText } = useTrackGaps()
+const gap = computed(() => gapText(props.path))
+
 const issues = computed(() => validation.issuesFor(props.path, { nested: true }))
 const severity = computed(() => issues.value[0]?.severity ?? null)
 const unplaced = computed<ValidationIssue[]>(() =>
@@ -72,6 +76,7 @@ const unplaced = computed<ValidationIssue[]>(() =>
       <div class="track-row__lead">
         <slot name="header" />
       </div>
+      <span v-if="gap" class="track-row__gaps rf-mono" data-field="track-gaps">{{ gap }}</span>
       <!-- Not every browser sends pointer events to a disabled button: the wrapper has the tooltip. -->
       <div
         v-tooltip.top="fixedList ? t('tracks.output.rowFileScope') : undefined"
@@ -110,7 +115,8 @@ const unplaced = computed<ValidationIssue[]>(() =>
           text
           rounded
           size="small"
-          severity="danger"
+          severity="secondary"
+          class="track-row__remove"
           data-action="remove"
           :disabled="fixedList"
           :aria-describedby="describedBy"
@@ -127,6 +133,12 @@ const unplaced = computed<ValidationIssue[]>(() =>
 </template>
 
 <style scoped>
+/* Ink at rest, like the move buttons beside it: red on every row would read as trouble. It turns
+   red only when the pointer or the focus is on it. A removal can be undone. */
+.track-row__remove:not(:disabled):is(:hover, :focus-visible) {
+  color: var(--p-status-error-color);
+}
+
 /* Size containment: the row wraps its fields to the tab's width instead of widening the table. */
 .track-row {
   contain: inline-size;
@@ -146,6 +158,7 @@ const unplaced = computed<ValidationIssue[]>(() =>
 /* The header's field is a label over a control: the number and the buttons stand beside the
    control, centred on it. */
 .track-row__badge,
+.track-row__gaps,
 .track-row__buttons {
   display: flex;
   align-items: center;
@@ -165,20 +178,13 @@ const unplaced = computed<ValidationIssue[]>(() =>
   height: 1.75rem;
   border-radius: 50%;
   background: var(--p-status-off-background);
+  font-family: var(--rf-font-mono);
   font-size: var(--rf-font-size-sm);
-  font-weight: var(--rf-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--rf-font-weight-medium);
 }
 
-.track-row--error .track-row__number {
-  background: var(--p-status-error-background);
-  color: var(--p-status-error-color);
-}
-
-.track-row--warning .track-row__number {
-  background: var(--p-status-warn-background);
-  color: var(--p-status-warn-color);
-}
-
+/* The icon beside the number marks the issue; the number keeps its neutral disc. */
 .track-row--error .track-row__mark {
   color: var(--p-status-error-color);
 }
@@ -194,6 +200,13 @@ const unplaced = computed<ValidationIssue[]>(() =>
 .track-row__lead {
   flex: 1 1 16rem;
   min-width: 0;
+}
+
+.track-row__gaps {
+  flex: none;
+  color: var(--p-status-warn-color);
+  font-size: var(--rf-font-size-xs);
+  white-space: nowrap;
 }
 
 .track-row__buttons {

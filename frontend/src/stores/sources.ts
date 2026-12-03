@@ -174,9 +174,41 @@ export const useSourcesStore = defineStore('sources', () => {
   }
 
   /**
-   * Probes the paths (files or folders; a task), adds the new sources, and selects the first
-   * one when none is active (`select: false` leaves the selection). Resolves with the sources
-   * of these paths; the paths that gave none are a toast.
+   * The group that two or more files of an opened folder make (a season), the one with the
+   * most; a path that gave no source of its own path is a folder.
+   */
+  function seasonOf(paths: string[], found: SourceEntry[]): string | null {
+    const folders = paths
+      .filter((path) => !found.some((entry) => entry.path === path))
+      .map((path) => path.replace(/[/\\]+$/, ''))
+    const inFolder = (path: string) =>
+      folders.some((folder) => path.startsWith(`${folder}/`) || path.startsWith(`${folder}\\`))
+    const opened = new Set(found.map((entry) => entry.path).filter(inFolder))
+    let best: { id: string; n: number } | null = null
+    for (const group of grouping.value?.groups ?? []) {
+      const n = (group.members ?? []).filter((member) => opened.has(member.path)).length
+      if (n >= 2 && n > (best?.n ?? 0)) best = { id: group.id, n }
+    }
+    return best?.id ?? null
+  }
+
+  /** A file opened into the group being edited: shown there, so the group keeps its edits. */
+  function joinsEditedGroup(entry: SourceEntry): boolean {
+    const target = editor.target
+    if (target?.kind !== 'group') return false
+    const shown = entries.value.find((found) => found.id === target.sourceId)?.path
+    if (shown === undefined) return false
+    return (grouping.value?.groups ?? []).some((group) => {
+      const paths = new Set((group.members ?? []).map((member) => member.path))
+      return paths.has(entry.path) && paths.has(shown)
+    })
+  }
+
+  /**
+   * Probes the paths (files or folders; a task), adds the new sources, and shows what was opened
+   * (`select: false` leaves the selection): the group a folder of them makes, else the first
+   * one, inside the edited group when it joined it. Resolves with the sources of these paths;
+   * the paths that gave none are a toast.
    */
   async function open(
     paths: string[],
@@ -194,9 +226,12 @@ export const useSourcesStore = defineStore('sources', () => {
     merge(found)
     await regroup()
     const [first] = found
-    if (first !== undefined && activeId.value === null && options?.select !== false) {
+    if (first !== undefined && options?.select !== false) {
+      const season = seasonOf(paths, found)
       try {
-        await select(first.id)
+        if (season !== null) await editor.editGroup(season)
+        else if (joinsEditedGroup(first)) await editor.showFile(first.id)
+        else await select(first.id)
       } catch (error) {
         if (!(error instanceof ApiError)) throw error
       }

@@ -1,4 +1,4 @@
-import { openApp, openFile, readQueue } from './support/app'
+import { openApp, openCommand, openFile, openNaming, readQueue } from './support/app'
 import { expect, test } from './support/test'
 
 // chapters.mkv (5.021 s): 1 Opening 0–1 s, 2 Part One 1–2.5 s, 3 Part Two 2.5–4 s, 4 Credits.
@@ -27,6 +27,7 @@ test('a chapter range: the header, the output name and the command follow it int
   // A template with {chapters} first, so the name has to change when the range does.
   await page.getByRole('tab', { name: 'Summary' }).click()
   const output = page.locator('[data-card="output"]')
+  await openNaming(output)
   const template = output.getByRole('combobox', { name: 'Template', exact: true })
   await template.fill(TEMPLATE)
   await template.blur()
@@ -62,17 +63,19 @@ test('a chapter range: the header, the output name and the command follow it int
     `${PICKED.label} (${PICKED.length})`,
   )
   await expect(page.locator('[data-card="estimate"] [data-field="range"]')).toHaveText(
-    `Range: ${PICKED.label} (${PICKED.length})`,
+    `${PICKED.label} (${PICKED.length})`,
   )
 
   await expect(name).toHaveText('chapters 2-3.mkv')
   // A change from outside the naming editor leaves the job's path; the editor offers the new one.
   await output.getByRole('button', { name: 'Use this path' }).click()
-  await expect(output.locator('[data-testid="job-path"]')).toHaveText(/\/chapters 2-3\.mkv$/)
+  await expect(page.locator('.status-bar [data-field="output-path"]')).toHaveText(
+    /\/chapters 2-3\.mkv$/,
+  )
+  await expect(output.locator('[data-testid="stale-path"]')).toHaveCount(0)
 
   await page.getByRole('tab', { name: 'Video' }).click()
-  await page.getByRole('button', { name: 'FFmpeg command' }).click()
-  const command = page.getByLabel('The FFmpeg command of this job')
+  const command = await openCommand(page)
   const cut = async () => {
     const text = (await command.textContent()) ?? ''
     return {
@@ -84,7 +87,7 @@ test('a chapter range: the header, the output name and the command follow it int
   await expect.poll(cut).toEqual({ seek: '1', durations: ['3'] })
 
   await page.getByRole('button', { name: 'Add to queue', exact: true }).click()
-  await expect(page.getByText('Added to the queue')).toBeVisible()
+  await expect(page.getByText(/^Queued · /)).toBeVisible()
   await expect.poll(async () => (await ownJob())?.state).toBe('waiting')
   const queued = (await ownJob())?.settings
   expect(queued?.range).toEqual(RANGE)

@@ -919,7 +919,7 @@
         {
           "path": "/media/Anime.Show.S01.BluRay.x264-GRP/Anime.Show.S01E05.Echoes.BluRay.x264-GRP.mkv",
           "match": "near",
-          "differences": ["1 extra track (eng AC-3 2.0 \"Commentary\")"],
+          "differences": ["1 extra track (English AC-3 2.0 \"Commentary\")"],
           "season": 1,
           "episode": 5
         },
@@ -961,7 +961,7 @@
         {
           "path": "/media/Anime.Show.S01.BluRay.x264-GRP/Anime.Show.S01E11.Static.BluRay.x264-GRP.mkv",
           "match": "near",
-          "differences": ["1 track missing (eng DTS-HD MA 5.1 \"English Dub\")"],
+          "differences": ["1 track missing (English DTS-HD MA 5.1 \"English Dub\")"],
           "season": 1,
           "episode": 11
         },
@@ -1563,7 +1563,7 @@
             "severity": "warning",
             "code": "batch.near_match",
             "path": "source",
-            "message": "Near match of the group: 1 extra track (eng AC-3 2.0 \"Commentary\").",
+            "message": "Near match of the group: 1 extra track (English AC-3 2.0 \"Commentary\").",
             "fixes": []
           },
           {
@@ -2314,7 +2314,7 @@
             "severity": "warning",
             "code": "batch.near_match",
             "path": "source",
-            "message": "Near match of the group: 1 track missing (eng DTS-HD MA 5.1 \"English Dub\").",
+            "message": "Near match of the group: 1 track missing (English DTS-HD MA 5.1 \"English Dub\").",
             "fixes": []
           },
           {
@@ -2599,7 +2599,7 @@
           "severity": "warning",
           "code": "batch.near_match",
           "path": "source",
-          "message": "Near match of the group: 1 track missing (eng DTS-HD MA 5.1 \"English Dub\").",
+          "message": "Near match of the group: 1 track missing (English DTS-HD MA 5.1 \"English Dub\").",
           "fixes": []
         },
         {
@@ -2746,7 +2746,7 @@
           "severity": "warning",
           "code": "batch.near_match",
           "path": "source",
-          "message": "Near match of the group: 1 extra track (eng AC-3 2.0 \"Commentary\").",
+          "message": "Near match of the group: 1 extra track (English AC-3 2.0 \"Commentary\").",
           "fixes": []
         },
         {

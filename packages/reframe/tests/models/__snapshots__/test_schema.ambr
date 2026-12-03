@@ -4054,7 +4054,7 @@
     'description': 'One file of a group. ``near``: it differs from the group.',
     'properties': dict({
       'differences': dict({
-        'description': 'One line per difference: ``1 extra track (eng AC-3 2.0 "Commentary")``.',
+        'description': 'One line per difference: ``1 extra track (English AC-3 2.0 "Commentary")``.',
         'items': dict({
           'type': 'string',
         }),
@@ -4102,6 +4102,19 @@
         'default': None,
         'description': 'The season number from the file name, when there is one.',
         'title': 'Season',
+      }),
+      'sub_title': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': 'The episode title from the file name (``{sub_title}``), when there is one.',
+        'title': 'Sub Title',
       }),
     }),
     'required': list([
@@ -7676,6 +7689,20 @@
         'default': None,
         'title': 'Output Path',
       }),
+      'output_size': dict({
+        'anyOf': list([
+          dict({
+            'minimum': 0,
+            'type': 'integer',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': 'Bytes of the finished output; ``None`` until the job is done.',
+        'title': 'Output Size',
+      }),
       'plan': dict({
         'anyOf': list([
           dict({
@@ -10561,7 +10588,7 @@
       }),
       'label': dict({
         'default': '',
-        'description': 'For messages: ``eng AC-3 2.0 "Commentary"``.',
+        'description': 'For messages: ``English AC-3 2.0 "Commentary"``.',
         'title': 'Label',
         'type': 'string',
       }),

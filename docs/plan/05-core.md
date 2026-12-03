@@ -443,6 +443,12 @@ functions in a registry, grouped by area.
 - [ ] Silent losses: gain / DRC / loudness on a copied
       passthru track, an x265 level too small for the output
       ([0014](../decisions/0014-validation-rules-and-severities.md) "Follow-up (M2 review)").
+- [x] Output truth ([0109](../decisions/0109-stale-track-names-and-lossless-downmix.md)): a
+      re-encoded track whose name names a codec or layout that the written track does not
+      have (`metadata.name_stale`, warning, with a rename fix), and a lossless source track
+      written by a lossy encoder with fewer channels (`audio.lossless_downmix`: a warning for
+      a 5.1 or 7.1 track made stereo or mono, else info,
+      [0118](../decisions/0118-a-lossless-surround-track-made-stereo-is-a-warning.md)).
 - [ ] NVENC levels ([0102](../decisions/0102-nvenc-on-linux.md)): an H.264 or H.265 NVENC
       level too small for the output (`encoder.level_too_low`), and in bitrate mode a bitrate
       above what NVENC takes at the level (`encoder.level_bitrate_too_high`, measured table).
@@ -479,7 +485,9 @@ concurrency limit per kind.
       filter graph applied. Cache key: source fingerprint + timestamp + settings hash. LRU with
       a size limit.
 - [ ] **Crop detection**: `cropdetect` on each sample (round=2, a limit that suits HDR/PQ
-      black levels). Results per frame → `detect_crop_consensus` (`C-5`).
+      black levels). Results per frame → `detect_crop_consensus` (`C-5`). One cache of
+      detections (path, fingerprint, sample count) for the preview and the batch
+      ([0119](../decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md)).
 - [ ] **Preview clip**: encode N seconds from timestamp T with the full plan (as an mkv/mp4 in
       the cache).
 - [ ] **Bitrate scan**: packet sizes for one stream (`-show_entries packet=size`) → average
@@ -496,9 +504,13 @@ cancelling a scan stops its FFmpeg process within 1 s.
 ## C-11 Queue and job runner
 
 - [ ] SQLite store: `jobs(id, position, state, settings_json, plan_json, issues_json,
-      created_at, started_at, finished_at, output_path, log_path, error)`. One writer thread,
-      whole-row writes; damaged, newer and unwritable files as in
-      [decision 0016](../decisions/0016-queue-and-job-runner.md).
+      created_at, started_at, finished_at, output_path, log_path, error, output_size)`. One
+      writer thread, whole-row writes; damaged, newer and unwritable files as in
+      [decision 0016](../decisions/0016-queue-and-job-runner.md). The steps of
+      `reframe/queue/migrations.py` change the tables; `PRAGMA user_version` rises only for a
+      change that an older Reframe cannot ignore
+      ([decisions 0107](../decisions/0107-queue-store-migrations-with-alembic.md),
+      [0108](../decisions/0108-own-migration-runner-for-the-queue-store.md)).
 - [ ] Runner loop: when a slot is free (parallel limit), take the next `Waiting` job →
       **validate again** (capabilities can change; wait for encoder detection when an encoder
       is still being checked) → build the plan → run the steps. Two jobs with the same output

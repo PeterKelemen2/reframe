@@ -1,6 +1,13 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
 
-import type { AppSettings, JsonPatchOp, MediaSource, QueueJob, TaskInfo } from '../../src/api/types'
+import type {
+  AppSettings,
+  JobSettings,
+  JsonPatchOp,
+  MediaSource,
+  QueueJob,
+  TaskInfo,
+} from '../../src/api/types'
 import { TOKEN } from './servers'
 
 const AUTH = { Authorization: `Bearer ${TOKEN}` }
@@ -36,10 +43,25 @@ export async function openFile(page: Page, name: string, root?: string): Promise
   await expect(page.locator('.preset-picker__trigger')).toBeEnabled()
 }
 
+/** Opens the Video tab's command drawer unless it is open, and gives its command. */
+export async function openCommand(page: Page): Promise<Locator> {
+  const toggle = page.getByRole('button', { name: 'FFmpeg command' })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  return page.getByLabel('The FFmpeg command of this job')
+}
+
 /**
  * Waits until a value of one of the app's Pinia stores equals `expected` (`path`: `presetId`,
  * `job.video.encoder`). For waiting on state only; the flows act through the UI.
  */
+/** Opens the Output card's *Template and name source*, which is folded until the user opens it. */
+export async function openNaming(output: Locator): Promise<void> {
+  const toggle = output.getByRole('button', { name: 'Template and name source' })
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
+
 export async function waitForStore(
   page: Page,
   store: string,
@@ -76,6 +98,15 @@ export async function readQueue(request: APIRequestContext): Promise<QueueSnapsh
   const answer = await request.get('/api/queue', { headers: AUTH })
   expect(answer.ok()).toBe(true)
   return (await answer.json()) as QueueSnapshot
+}
+
+/**
+ * Adds `jobs` through the API, past the app's own check: a job whose output a waiting job
+ * writes goes in as failed.
+ */
+export async function addJobs(request: APIRequestContext, jobs: JobSettings[]): Promise<void> {
+  const answer = await request.post('/api/queue', { headers: AUTH, data: { jobs } })
+  expect(answer.ok()).toBe(true)
 }
 
 /** The server's first media root: the folder the fixtures were copied into. */

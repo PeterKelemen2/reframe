@@ -36,21 +36,25 @@
     "queue": "Add group to queue",
     "close": "Close group",
     "saveAsPreset": "Save as preset",
-    "applyToGroup": "Apply to group…"
+    "applyToGroup": "Apply to group…",
+    "more": "More",
+    "moreLabel": "More group actions"
   },
   "banner": {
     "label": "Batch group",
     "editing": "Editing group “{name}” ({count} file) — showing {label} | Editing group “{name}” ({count} files) — showing {label}",
-    "shown": "Shown file",
-    "scope": "Edits go to",
+    "files": "{count} file | {count} files",
+    "shown": "showing",
+    "scope": "Apply edits to",
     "scopeGroup": "Group",
-    "scopeFile": "This file only ({label})",
-    "inGroup": "In group “{name}”",
+    "scopeFile": "This file only",
+    "inGroup": "Editing this file alone, not group “{name}”",
     "matrixError": "The group could not be checked: {reason}",
     "retry": "Try again",
     "detecting": "Detecting the crop…",
     "cancelDetection": "Cancel",
-    "cancelDetectionLabel": "Cancel the crop detection: nothing is queued"
+    "cancelDetectionLabel": "Cancel the crop detection: nothing is queued",
+    "scopeFileShown": "({label})"
   },
   "apply": {
     "title": "Apply to group “{name}”",
@@ -63,11 +67,41 @@
   "chapterNames": {
     "label": "Chapter names",
     "source": "From each file",
-    "generated": "Chapter 1, Chapter 2, …"
+    "generated": "Chapter 1, Chapter 2, …",
+    "help": "For every file of the group: each keeps the chapter names of its source, or gets numbered names."
   },
   "preset": {
     "title": "Save the group as a preset",
     "save": "Save preset",
     "saved": "Preset “{name}” saved"
+  },
+  "scopeChange": {
+    "title": "Your changes to {label}",
+    "fromJob": "You changed {label} while it was open on its own. The group does not have these changes. Where do they go?",
+    "fromGroup": "Your changes went to every file of the group. Where do they go?",
+    "fromFile": "Your changes went to {label} only. Where do they go?",
+    "apply": "Apply to the group",
+    "keep": "Keep for {label} only",
+    "discard": "Discard",
+    "cancel": "Cancel",
+    "keepNot": "{label} cannot keep them alone: a track was added or removed.",
+    "undo": "{key} undoes this choice."
+  },
+  "help": {
+    "label": "group editing",
+    "shownTerm": "Shown file",
+    "shownText": "The tabs show this file of the group. Choose another file to see how the group's settings fit it.",
+    "groupTerm": "Apply edits to: Group",
+    "groupText": "An edit changes every file of the group.",
+    "fileTerm": "Apply edits to: This file only",
+    "fileText": "An edit changes only the shown file. The other files keep the group's settings. A dot marks each setting that is different from the group.",
+    "checkTerm": "Check group",
+    "checkText": "Opens a table of every file of the group. It shows which source track each output track uses, and the problems of each file. You can correct them there before you add the group to the queue."
+  },
+  "fileOnly": {
+    "note": "Editing {label} only.",
+    "others": "The other file keeps the group's settings. | The other {count} files keep the group's settings.",
+    "announceFile": "Edits now change {label} only.",
+    "announceGroup": "Edits now change every file of the group."
   }
 }

@@ -13,7 +13,7 @@ export function focusLost(): boolean {
 export function focusWorkspace(): boolean {
   const target =
     document.querySelector<HTMLElement>('.editor-tabs [role="tab"][aria-selected="true"]') ??
-    document.querySelector<HTMLElement>('.workspace__open')
+    document.querySelector<HTMLElement>('.sources-panel__open-files')
   target?.focus()
   return target !== null
 }

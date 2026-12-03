@@ -91,6 +91,7 @@ async function flush(): Promise<void> {
 
 type ResolveBody = {
   template: JobTemplate
+  preset_id?: string | null
   source_ids: string[]
   overrides: Record<string, JsonPatchOp[]>
   level?: string
@@ -224,10 +225,12 @@ describe('the editor store, group target', () => {
       expect(editor.currentTemplate).toEqual(templateOfPreset(preset))
       expect(body<ResolveBody>(requests('POST /api/batch/resolve')[0])).toEqual({
         template: templateOfPreset(preset),
+        preset_id: PRESET,
         source_ids: ['e1'],
         overrides: {},
       })
       expect(body<ResolveBody>(requests('POST /api/batch/resolve-run')[0])).toMatchObject({
+        preset_id: PRESET,
         source_ids: IDS,
         level: 'standard',
         overrides: {},
@@ -248,7 +251,11 @@ describe('the editor store, group target', () => {
       const editor = await edited()
       await derivedEdit(editor, [{ op: 'replace', path: '/video/encoder', value: 'libx264' }])
       editor.setNameField('e2', 'episode', '2')
-      await editor.setScope('file')
+      const scoped = editor.setScope('file')
+      await flush()
+      // The template's edit stays the group's.
+      editor.answerScope('group')
+      await scoped
       await editor.showFile('e3')
       const before = documentOf(editor)
 
@@ -261,9 +268,11 @@ describe('the editor store, group target', () => {
       expect(documentOf(editor)).toEqual(before)
       expect(editor.target).toMatchObject({ sourceId: 'e3', scope: 'file' })
       expect(useSourcesStore().activeId).toBe('e3')
+      // Coming back is a scope change: its undo shows the other file again.
       editor.undo()
-      editor.undo()
-      expect(documentOf(editor).template.video?.encoder).toBe('libx265')
+      expect(editor.target).toMatchObject({ kind: 'job', sourceId: 'other' })
+      editor.redo()
+      expect(documentOf(editor)).toEqual(before)
     })
 
     it('shows the representative when the kept shown file left the group', async () => {
@@ -628,7 +637,10 @@ describe('the editor store, group target', () => {
       expect(body<ResolveBody>(requests('POST /api/batch/resolve').at(-1)).overrides).toEqual({
         e1: [{ op: 'replace', path: '/job/video/encoder', value: 'libx264' }],
       })
-      await editor.setScope('group')
+      const scoped = editor.setScope('group')
+      await flush()
+      editor.answerScope('file')
+      await scoped
       expect(editor.job?.video?.encoder).toBe('libx265')
       expect(editor.overriddenAt('video.encoder')).toBe(false)
     })
@@ -641,7 +653,9 @@ describe('the editor store, group target', () => {
       editor.patch([{ op: 'move', from: '/audio/2', path: '/audio/0' }])
       expect(editor.job).toBe(job)
       expect(documentOf(editor)).toEqual(before)
-      expect(editor.canUndo).toBe(false)
+      // The only step is the scope change.
+      editor.undo()
+      expect(editor.target).toMatchObject({ scope: 'group' })
       expect(useToastStore().items).toHaveLength(2)
     })
 
@@ -775,6 +789,40 @@ describe('the editor store, group target', () => {
       expect(documentOf(editor).template.audio_rules?.[0]?.required).toBe(false)
     })
 
+    it('a group fix of target job goes into the template from the representative, in either scope, one undo step', async () => {
+      const editor = await inFile()
+      await editor.showFile('e2')
+      const before = documentOf(editor)
+      await editor.applyGroupFix({
+        label: 'Use libx264',
+        target: 'job',
+        patch: [{ op: 'replace', path: '/video/encoder', value: 'libx264' }],
+      })
+      await flush()
+      const sent = body<{ job: JobSettings; sections: string[]; source_id: string }>(
+        requests('POST /api/batch/derive')[0],
+      )
+      expect(sent).toMatchObject({ source_id: 'e1', sections: ['video'] })
+      expect(sent.job.video?.encoder).toBe('libx264')
+      expect(documentOf(editor).template.video?.encoder).toBe('libx264')
+      expect(documentOf(editor).overrides).toEqual(before.overrides)
+      editor.undo()
+      expect(documentOf(editor)).toEqual(before)
+    })
+
+    it('a group fix refuses a per-file field', async () => {
+      const editor = await withRules()
+      const before = documentOf(editor)
+      await editor.applyGroupFix({
+        label: 'Save as',
+        target: 'job',
+        patch: [{ op: 'replace', path: '/output/path', value: '/out/other.mkv' }],
+      })
+      expect(documentOf(editor)).toEqual(before)
+      expect(requests('POST /api/batch/derive')).toHaveLength(0)
+      expect(useToastStore().items.map((toast) => toast.summary)).toHaveLength(1)
+    })
+
     it('applyFix of target template patches the template', async () => {
       const editor = await withRules()
       await editor.applyFix({
@@ -828,8 +876,9 @@ describe('the editor store, group target', () => {
       await editor.editGroup('g1')
       expect(editor.presetId).toBe('h264')
       expect(documentOf(editor).template.video?.preset).toBe('veryslow')
+      // The merge is a step of the group's kept history; the undo here is the scope change.
       editor.undo()
-      expect(documentOf(editor).template).toEqual(templateOfPreset(h264()))
+      expect(editor.target).toMatchObject({ kind: 'job', sourceId: 'other' })
     })
   })
 
@@ -877,6 +926,28 @@ describe('the editor store, group target', () => {
       expect(answer.rows?.[0]?.job?.video?.encoder).toBe('libx264')
       expect(editor.resolution).toEqual(answer)
       expect(requests('POST /api/batch/detect-crops')).toHaveLength(0)
+    })
+
+    it('resolveNow of one file resolves it alone and leaves the matrix as it is', async () => {
+      const editor = await edited()
+      const matrix = editor.resolution
+      editor.setNameField('e2', 'episode', '7')
+      await flush()
+      const answer = await editor.resolveNow({ only: 'e2' })
+      const sent = body<ResolveBody>(requests('POST /api/batch/resolve-run').at(-1))
+      expect(sent.source_ids).toEqual(['e2'])
+      expect(Object.keys(sent.overrides)).toEqual(['e2'])
+      expect(answer.rows?.map((found) => found.path)).toEqual([pathOf('e2')])
+      expect(editor.resolution?.rows).toHaveLength(matrix?.rows?.length ?? 0)
+    })
+
+    it('remembers the job whose sections went into a group last', async () => {
+      const editor = useEditorStore()
+      await editor.open('other', 'h264')
+      expect(editor.lastMerged).toBeNull()
+      const from = editor.job as JobSettings
+      await editor.mergeIntoGroup('g1', from, 'other', ['video'])
+      expect(editor.lastMerged).toBe(from)
     })
 
     describe('resolveNow with the crop of each file', () => {

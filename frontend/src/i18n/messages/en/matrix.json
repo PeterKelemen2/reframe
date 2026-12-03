@@ -11,12 +11,32 @@
   "maximize": "Maximize",
   "restore": "Restore size",
   "problemsOnly": "Problems only",
-  "noProblems": "No file has a problem.",
+  "noProblems": "No file has a problem or differs from {label}.",
+  "noOwnProblems": "No file has a problem of its own or differs from {label}.",
+  "shared": {
+    "title": "In all {n} files",
+    "most": "In most of the {n} files",
+    "without": "Not in {files}."
+  },
   "batchIssues": "Problems of the whole group",
   "table": "Resolution matrix",
   "keyboard": "Tab moves through the cells; Enter opens a cell.",
   "column": {
-    "file": "File"
+    "file": "File",
+    "video": "Video",
+    "audio": "Audio",
+    "audioN": "Audio {n}",
+    "subtitles": "Subtitles",
+    "subtitlesN": "Subtitles {n}",
+    "named": "{name} ({rule})",
+    "audioDefaults": "From the preset's audio defaults: its languages and track choices",
+    "subtitleDefaults": "From the preset's subtitle defaults: its languages and track choices",
+    "allTracks": "all tracks kept"
+  },
+  "differs": {
+    "cell": "Differs from {label}: {changes}",
+    "extra": "extra track {track}",
+    "absent": "no {track}"
   },
   "row": {
     "ok": "No problems",
@@ -51,7 +71,9 @@
   "issues": {
     "title": "{label}",
     "none": "No errors or warnings.",
-    "notes": "{n} note | {n} notes"
+    "notes": "{n} note | {n} notes",
+    "noneOwn": "No errors or warnings of its own.",
+    "shared": "It also has the issue the group shares, shown above the table. | It also has the {n} issues the group shares, shown above the table."
   },
   "name": {
     "file": "File name",
@@ -59,27 +81,54 @@
     "edit": "Edit the name fields of {label}",
     "title": "Name fields of {label}",
     "hint": "An edit applies to this file only. Clear a field to use the parsed value again.",
-    "corrected": "corrected"
+    "corrected": "corrected",
+    "empty": "none"
   },
+  "queueAll": "Queue all {n}",
   "queue": {
-    "add": "Add group to queue",
-    "queued": "Queued {n} job | Queued {n} jobs",
-    "addedFailed": "{n} job added to the queue; it failed | {n} jobs added to the queue; {failed} of them failed",
     "failedLine": "{name}: {reason}",
-    "failed": "no reason given",
-    "moreFailed": "… and {n} more failed job: the queue lists it. | … and {n} more failed jobs: the queue lists them.",
     "queuedUncropped": "Queued {n} job; its crop could not be detected | Queued {n} jobs; the crop of {uncropped} could not be detected",
     "moreUncropped": "… and {n} more file is not cropped. | … and {n} more files are not cropped.",
     "stale": "{n} file is queued without part of its per-file changes: they were made for an earlier version of the group (its warning in the matrix says which). | {n} files are queued without part of their per-file changes: they were made for an earlier version of the group (their warnings in the matrix say which).",
     "changed": "{n} file of the group changed since it was opened | {n} files of the group changed since they were opened",
     "changedHelp": "Remove it from the sources and open it again: | Remove them from the sources and open them again:",
+    "differs": {
+      "extraAudio": "Has an extra audio track: {track}.",
+      "extraSubtitle": "Has an extra subtitle track: {track}."
+    },
+    "outcome": {
+      "alsoAudio": "The output also gets {track} as {format}.",
+      "alsoAudioCopied": "The output also gets {track}, copied as it is.",
+      "alsoSubtitle": "The output also gets the subtitle track {track}.",
+      "onlyAudio": "The output has {kept} audio only, without {absent}.",
+      "noAudio": "The output has no audio track; {shown} has {absent}.",
+      "onlySubtitles": "The output has {kept} subtitles only, without {absent}.",
+      "noSubtitles": "The output has no subtitle track; {shown} has {absent}."
+    },
     "dialog": {
       "title": "Some files have errors",
+      "titleDiffers": "Episodes differ from {label}",
+      "titleDiffersFiles": "Files differ from {label}",
       "text": "{n} file of the group has errors and cannot be queued as it is: | {n} files of the group have errors and cannot be queued as they are:",
+      "differs": "{n} episode differs from {label}, the file the editor shows: | {n} episodes differ from {label}, the file the editor shows:",
+      "differsFiles": "{n} file differs from {label}, the file the editor shows: | {n} files differ from {label}, the file the editor shows:",
       "valid": "Queue the valid files, skip the others",
-      "matrix": "Open matrix",
+      "matching": "Queue {n} like {label}",
+      "all": "Queue all",
+      "matrix": "Check group",
       "cancel": "Cancel",
-      "stale": "{n} of the valid files loses part of its per-file changes: they were made for an earlier version of the group. | {n} of the valid files lose part of their per-file changes: they were made for an earlier version of the group."
+      "stale": "{n} of the valid files loses part of its per-file changes: they were made for an earlier version of the group. | {n} of the valid files lose part of their per-file changes: they were made for an earlier version of the group.",
+      "shared": "On all {n} episodes:",
+      "sharedFiles": "On all {n} files:",
+      "sharedMost": "On most of the {n} episodes:",
+      "sharedMostFiles": "On most of the {n} files:",
+      "duplicates": "{n} episode is in the queue already and is not queued again. | {n} episodes are in the queue already and are not queued again.",
+      "duplicatesFiles": "{n} file is in the queue already and is not queued again. | {n} files are in the queue already and are not queued again."
     }
+  },
+  "fix": {
+    "file": "For {label} only:",
+    "group": "For the group: | For all {n} files:",
+    "settings": "In Settings, for every job:"
   }
 }

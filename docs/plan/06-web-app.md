@@ -168,9 +168,9 @@ a `\udcXX` escape, which `model_dump_json()` cannot write and `model_validate_js
 | | `POST /api/jobs/tags` `{job}` | Each tag as it will be written, the source's values, the template errors at `tags.<name>` |
 | Batch | `POST /api/batch/group` `{source_ids, level}` | Groups |
 | | `POST /api/batch/derive` `{job, source_id, sections, base?}` | `JobTemplate` from a single-file job, merged into `base` (the group's template) |
-| | `POST /api/batch/resolve` `{template, source_ids, overrides}` | Resolution matrix + per-file jobs + issues. `overrides` by `source_id`; the job each override makes passes the path jail inside the batch service, before it is named or validated. A row whose output is outside the output roots gets `output.folder_required` |
-| | `POST /api/batch/resolve-run` `{template, source_ids, level, overrides}` | A whole run (`resolve_batch`): `{grouping, resolutions}`, the name checks over every group, earlier outputs left out; overrides and rows as `resolve` Never detects the crop |
-| | `POST /api/batch/detect-crops` `{template, source_ids, level, overrides}` → 202 | *Add group to queue*: the run of `resolve-run` with the crop detected in each file whose job crops automatically or conservatively without a rectangle, as a `batch_cropdetect` task whose result is the `{grouping, resolutions}`; progress per file ("file n of N"), cancel stops it. A path out of the roots is refused (403) before the task starts, and the task jails again ([0103](../decisions/0103-owner-decisions-before-v1.md)) |
+| | `POST /api/batch/resolve` `{template, preset_id?, source_ids, overrides}` | Resolution matrix + per-file jobs + issues. `preset_id`: the preset a template object came from; each job carries its id and name (`preset_name`), as a drafted job does. `overrides` by `source_id`; the job each override makes passes the path jail inside the batch service, before it is named or validated. A row whose output is outside the output roots gets `output.folder_required` |
+| | `POST /api/batch/resolve-run` `{template, preset_id?, source_ids, level, overrides}` | A whole run (`resolve_batch`): `{grouping, resolutions}`, the name checks over every group, earlier outputs left out; overrides and rows as `resolve` Never detects the crop |
+| | `POST /api/batch/detect-crops` `{template, preset_id?, source_ids, level, overrides}` → 202 | *Add group to queue*: the run of `resolve-run` with the crop detected in each file whose job crops automatically or conservatively without a rectangle, as a `batch_cropdetect` task whose result is the `{grouping, resolutions}`; progress per file ("file n of N"), cancel stops it. A path out of the roots is refused (403) before the task starts, and the task jails again ([0103](../decisions/0103-owner-decisions-before-v1.md)) |
 | | `POST /api/batch/save-preset` `{template, name, category?, description?}` | Save a group template as a preset |
 | Presets | `GET/POST /api/presets` · `GET/PUT/DELETE /api/presets/{id}` | CRUD. `GET` → `{presets, default_id}`; `POST` → `201`; `PUT` takes the whole preset (create or replace, a rename too); a refused change is a problem with the issue (web mode: the store's failures name no server folder) |
 | | `POST /api/presets/{id}/default` · `POST /api/presets/import?on_conflict=` · `GET /api/presets/export?ids=` | Import: the export file as the body (at most 4 MiB), a report with the issues. Export: `{document, issues}` |
@@ -410,8 +410,9 @@ reach the server fails with `tools.fetch_offline`.
 
 ## Stack
 
-Vue 3.5+ · TypeScript 6 (strict) · Vite · Pinia · Vue Router · oxlint · oxfmt · PrimeVue 4 (styled mode, custom
-Aura preset) · Lucide icons · VueUse · vue-i18n · `openapi-fetch` · Vitest · Playwright.
+Vue 3.5+ · TypeScript 6 (strict) · Vite · Pinia · Vue Router · oxlint · oxfmt · PrimeVue 4 (styled mode, Aura's
+components in Reframe's own preset, [0113](../decisions/0113-the-spotting-list-visual-world.md)) · Red Hat
+Text and Red Hat Mono (bundled, Fontsource) · Lucide icons · VueUse · vue-i18n · `openapi-fetch` · Vitest · Playwright.
 
 PrimeVue stays on 4 (MIT) with `@primeuix/themes` 2.x, and TypeScript stays on 6 (vue-tsc
 needs it). See [decision 0003](../decisions/0003-frontend-held-back-majors.md).
@@ -507,6 +508,9 @@ oxfmt's output on a few `.vue` files with templates once before you commit to it
       uses `Field`.
 - [x] `RoleBadge` (solid = flag, outlined = heuristic, tooltip = evidence), `CodecLabel`
       (commercial name + raw codec in the tooltip), `LanguageChip`.
+- [x] The "Spotting List" visual world: ink and paper palettes for light and dark, eight
+      language colours, Red Hat Text and Mono, the programme strip under the preview
+      ([decision 0113](../decisions/0113-the-spotting-list-visual-world.md)).
 - [x] **i18n from the first view**: every string the user sees goes through vue-i18n. A CI
       check fails on literal text in a `<template>` (oxlint does not read templates; pick a
       small script or a Vitest check here)
@@ -521,7 +525,14 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 
 ### F-3 App shell
 - [x] Navigation rail, workspace layout (sources | tabs | preview), status bar, keyboard
-      shortcuts, theme switch, toasts, a first-run screen when FFmpeg is missing.
+      shortcuts, theme switch, toasts, a first-run screen when FFmpeg is missing. The preview
+      starts collapsed on the tabs that do not work on the picture
+      ([decision 0112](../decisions/0112-editor-room-at-1440-px.md)); the programme strip
+      docked above those tabs is compact and folds
+      ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)); its lanes are 24 px
+      targets ([decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)); it
+      starts folded on Tags, and on Chapters without source chapters
+      ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - [x] A tab of a later milestone is not shown until it is built, and its `Ctrl+N` does nothing
       ([decision 0063](../decisions/0063-m4-frontend-mvp.md)).
 
@@ -544,10 +555,15 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] Desktop: native dialogs and drag-and-drop through `Platform`
       ([decision 0069](../decisions/0069-m5-desktop-shell.md), "Task C").
 - [x] Probe progress, warnings, batch groups (collapsible), near-match markers.
+- [x] The first newly opened file is shown; the workspace title is its parsed episode (`Anime
+      Show · S01E01 · Pilot`, the file name as the tooltip), else its file name
+      ([0119](../decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md)).
 
 ### F-6 Summary tab
 - [x] The cards from [03 §Summary](03-features.md#summary). Chips and issues link to fields
-      ([decision 0063](../decisions/0063-m4-frontend-mvp.md), "Task G").
+      ([decision 0063](../decisions/0063-m4-frontend-mvp.md), "Task G"). In the order of what
+      the job writes ([decision 0112](../decisions/0112-editor-room-at-1440-px.md)). A wide
+      Tracks card packs its columns ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
 - [x] A **Job type** card (not a line): the job type (encode, remux, metadata edit) and why from
       `jobs/type`, updated after each edit; *Edit in place*, why the job could not edit its source
       in place, the `inplace.*` issues with their fixes; *Remux only* (`jobs/draft-remux`, one undo
@@ -555,11 +571,17 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       ([decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task D").
 
 ### F-7 Dimensions tab, preview panel, crop magnifier
-- [x] Pipeline header from `jobs/geometry`.
-- [x] `FrameViewer`: fit/100 %/200 %, frame strip, timestamp seek, crop overlay with drag handles.
+- [x] Pipeline header from `jobs/geometry`. In a group in a detected crop mode, the shown file's
+      detection, and the group's other files measured in the background one at a time
+      ([0119](../decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md)).
+- [x] `FrameViewer`: fit/100 %/200 % (one select), timestamp seek, crop overlay in every crop
+      mode, with drag handles in Manual. The frame is picked on the programme strip's frame dots,
+      the one frame picker; there is no thumbnail row, and the clip length is a select
+      ([decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)).
 - [x] `CropMagnifier`: canvas-based. It loads the full-resolution PNG and draws 4 edge strips at
       2×/4×/8× with `imageSmoothingEnabled = false`, a removed-area tint, the crop lines, and a
-      cursor loupe.
+      cursor loupe. Shown read-only in Automatic and Conservative too
+      ([0110](../decisions/0110-crop-review-in-every-crop-mode.md)).
 - [x] `CropCheckGrid`: every sample with the overlay. A Web Worker computes the luma variance
       of the removed band and puts a warning badge on frames that lose content.
 
@@ -575,11 +597,14 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 - [x] `AdvancedOptions` is generated from the option schema: categories, search, "show only
       changed", reset, placeholders for defaults, help popovers, "copy HDR metadata"
       (M9, [decision 0068](../decisions/0068-m9-advanced-options.md)).
-- [x] `CommandPreview` drawer (`jobs/plan`), a light syntax highlighter, copy button.
+- [x] `CommandPreview` drawer (`jobs/plan`), a light syntax highlighter, copy button. Open, it
+      shows a few lines and scrolls the rest ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 
 ### F-10 Audio and subtitles tabs
 - [x] `TrackTable` (source, read-only) with expandable details, role badges, and a "Measure"
-      button for unknown bitrates. (M4 built the table, [decision 0063](../decisions/0063-m4-frontend-mvp.md),
+      button for unknown bitrates. A narrow table leaves its lower-priority columns to the
+      details ([decision 0112](../decisions/0112-editor-room-at-1440-px.md)), and folds once
+      output tracks exist ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)). (M4 built the table, [decision 0063](../decisions/0063-m4-frontend-mvp.md),
       "Task I"; M6 the "Measure" button, the subtitle event count and the loudness measurement,
       [decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task B".)
 - [x] Output track editors with drag reorder, action, encoder settings, `TrackMetadataEditor`.
@@ -589,7 +614,9 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       (`hun · hu`). With `LanguageListEditor` for ordered language lists (M6,
       [decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task A").
 - [x] Bulk edit for selected tracks. External subtitle import (file picker through `Platform`)
-      (M6, [decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task C").
+      (M6, [decision 0065](../decisions/0065-m6-tracks-and-metadata.md), "Task C"). *Select all*
+      is in the Output tracks header row, and a subtitle track's action is on its source's line
+      ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
 - [x] **Defaults dialog** (audio and subtitles), opened from the tab and from the preset editor:
       selection settings, a codec-rule table (drag to reorder, the catch-all row is locked,
       expandable rows for optional settings), passthru check boxes, fallback encoder, and the
@@ -604,6 +631,8 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 
 ### F-11 Chapters and tags tabs
 - [x] Chapter table with inline name edits, import/export, generate. Tag form with templates.
+      While a group is edited, the group's chapter-name policy is on the Chapters tab
+      ([decision 0116](../decisions/0116-the-editor-keeps-its-height.md)).
 
 ### F-12 Presets UI
 - [x] Preset drawer: tree by category, built-in lock, CRUD, default star, import/export,
@@ -612,13 +641,39 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 
 ### F-13 Batch UI
 - [x] Group rows in the sources panel. **Edit group** mode with banner and representative-file
-      switcher.
+      switcher. The banner is one row across the editor and the preview; *Save as preset* and
+      *Close group* are in its **More** menu ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
+      While the crop is detected before a queue, its line takes the banner's place
+      ([0124](../decisions/0124-the-crop-detection-takes-the-banner-s-place.md)).
 - [x] `ApplyToGroupDialog` (section checkboxes). Copy/paste sections from the context menu.
 - [x] `ResolutionMatrix`: virtualised table with ✓/≈/✗ cells, a candidate picker per cell, a
-      "problems only" filter, and an editable naming column.
+      "problems only" filter, and an editable naming column. A cell that differs from the shown
+      file's is a warning that names the difference
+      ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)). Issues every
+      file has show once above the rows with fixes for the group; a row's mark is its own; each
+      fix says what it changes; tracks are named by language name
+      ([0120](../decisions/0120-the-matrix-shows-what-differs.md)).
 - [x] Override dots on `Field` with **Reset to group** and **Apply to whole group**
       ([decision 0066](../decisions/0066-m7-batch-season.md), "Task D").
-- [x] Queue-group flow with the error dialog.
+- [x] Queue-group flow with the error dialog; it also names the files that differ from the shown
+      file ([0115](../decisions/0115-matrix-cells-that-differ-from-the-shown-file.md)), says
+      what their outputs get and the warnings the matrix shows above its rows
+      ([0125](../decisions/0125-the-queue-review-lists-the-matrix-s-shared-warnings.md)), and
+      leaves out the files the queue has already. The matrix's footer queues (*Queue N like
+      E01* first when files differ, [0128](../decisions/0128-check-group-leads-with-the-files-like-the-shown-one.md));
+      the add shows the queued state, the source rows a queued mark
+      ([0121](../decisions/0121-the-queue-review-states-outcomes.md)), and the toast has Undo.
+- [x] The status bar owns queueing: in a group its primary add is the group's (*Add 12 episodes
+      to queue*, `Ctrl+Enter`); each group action has one place
+      ([0111](../decisions/0111-the-season-is-the-primary-queue-action.md)). The add is a split
+      button whose menu has *Add only E01 to queue* and, while other sources are open, *Add all
+      open files*; the question about a member's own edits is a popover over it
+      ([0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
+- [x] A season opens in group editing (*Apply edits to: Group*). *Edit group*, *Close group* and a
+      change of *Apply edits to* ask where the shown file's unplaced edits go (*Apply to the
+      group*, *Keep for E01 only*, *Discard*) and are each one undo step; queueing a group that
+      is not edited leaves the editor as it is. Undo and redo buttons in the workspace header
+      ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 
 ### F-14 Queue and activity
 - [x] Queue table: drag reorder, live progress, per-job and global controls, edit-back,

@@ -13,6 +13,7 @@ import { type GroupScope, useEditorStore } from '@/stores/editor'
 import { templateOfPreset } from '@/stores/presets'
 import { useSettingsStore } from '@/stores/settings'
 import { useSystemStore } from '@/stores/system'
+import { useUiStore } from '@/stores/ui'
 import { useToastStore } from '@/stores/toasts'
 
 import JobNamingEditor from './JobNamingEditor.vue'
@@ -148,7 +149,9 @@ describe('JobNamingEditor', () => {
     await settle()
     expect(previews()).toHaveLength(0)
     expect(wrapper.get('[data-testid="naming-result"]').text()).toBe('Hacksaw.Ridge.mkv')
-    expect(wrapper.get('[data-testid="job-path"]').text()).toBe('/output/Hacksaw.Ridge.mkv')
+    // The path is the name in the folder: it is not said a second time.
+    expect(wrapper.get('[data-testid="job-folder"]').text()).toBe('/output')
+    expect(wrapper.find('[data-testid="job-path"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="name-reason"]').text()).toBe(hacksawResult().reason)
     expect((wrapper.get('input[role="combobox"]').element as HTMLInputElement).value).toBe(
       '{main_title}',
@@ -245,6 +248,31 @@ describe('JobNamingEditor', () => {
     expect(toggles.map((toggle) => toggle.attributes('aria-expanded'))).toEqual(['false', 'false'])
   })
 
+  it('folds the template, the name source and the parsed name when asked, and opens them for a revealed field', async () => {
+    localStorage.removeItem('reframe.summary.namingOpen')
+    Element.prototype.scrollIntoView = vi.fn<() => void>()
+    const editor = useEditorStore()
+    await editor.open('src')
+    await flushPromises()
+    const wrapper = mountBase(JobNamingEditor, { pinia, props: { fold: true } })
+    useSystemStore().namingVariables = VARIABLES
+    await settle()
+    const fold = wrapper.get('[data-part="naming-fields"]')
+    const toggle = fold.get('.naming-disclosure__toggle')
+    expect(toggle.text()).toBe('Template and name source')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('[data-testid="naming-result"]').isVisible()).toBe(true)
+    expect(fold.get('[data-option="mode"]').isVisible()).toBe(false)
+    useUiStore().reveal('output.naming.field_overrides.season')
+    await settle()
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(fold.get('[data-option="mode"]').isVisible()).toBe(true)
+    expect(fold.findAll('.naming-disclosure__toggle').at(-1)!.attributes('aria-expanded')).toBe(
+      'true',
+    )
+    localStorage.removeItem('reframe.summary.namingOpen')
+  })
+
   it('keeps the folder chosen for the job when the name changes', async () => {
     const { editor, wrapper } = await mountOpened()
     editor.set('/output/path', '/picked/Hacksaw.Ridge.mkv')
@@ -257,6 +285,13 @@ describe('JobNamingEditor', () => {
     expect(wrapper.get('[data-testid="job-folder"]').element.parentElement?.textContent).toBe(
       '/picked chosen for this file',
     )
+  })
+
+  it('shows the output path where it is not the name in the folder', async () => {
+    const { editor, wrapper } = await mountOpened()
+    editor.set('/output/path', '/picked/Older.Name.mkv')
+    await settle()
+    expect(wrapper.get('[data-testid="job-path"]').text()).toBe('/picked/Older.Name.mkv')
   })
 
   it('previews a per-file field override and keeps it in the job', async () => {
@@ -467,6 +502,7 @@ describe('JobNamingEditor', () => {
     )
     expect(wrapper.find('[data-action="default-folder"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="stale-path"]').text()).toContain('/encoded/Hacksaw.Ridge.mkv')
+    expect(wrapper.find('[data-testid="job-path"]').exists()).toBe(false)
     await wrapper.get('[data-action="update-path"]').trigger('click')
     expect(editor.job?.output?.path).toBe('/encoded/Hacksaw.Ridge.mkv')
     await settle()

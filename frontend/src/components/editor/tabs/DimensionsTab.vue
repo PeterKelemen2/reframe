@@ -263,11 +263,12 @@ function setPar(part: 'num' | 'den', value: number | null | undefined): void {
   color: var(--rf-color-text-muted);
 }
 
-/* The pipeline stays in sight while the tab scrolls. */
+/* The pipeline stays in sight while the tab scrolls. It sticks to the scroller's edge, over the
+   panels' top padding, or the content would show above it. */
 .dimensions-tab__header {
   position: sticky;
   z-index: 1;
-  top: 0;
+  top: -0.875rem;
   padding: var(--rf-space-3) var(--rf-space-4);
   border-bottom: 1px solid var(--rf-color-border);
   background: var(--rf-color-surface);
@@ -302,8 +303,8 @@ function setPar(part: 'num' | 'den', value: number | null | undefined): void {
   max-width: 100%;
 }
 
-/* The theme greys the text of a disabled choice but keeps the checked one's primary fill, which
-   leaves the chosen value unreadable; an outline marks it instead. */
+/* The theme greys the text of a disabled choice but keeps the checked one's ink border, which
+   looks enabled; a grey outline marks it instead. */
 .dimensions-tab :deep(.p-togglebutton-checked:disabled .p-togglebutton-content) {
   background: var(--rf-color-surface);
   box-shadow: inset 0 0 0 1px currentcolor;

@@ -61,7 +61,7 @@ function controlNames(index: number): string[] {
       ),
     ]
       // A help button shows the same help in every rule.
-      .filter((control) => !control.classList.contains('rf-field__help'))
+      .filter((control) => !control.classList.contains('rf-help'))
       .map((control) => control.getAttribute('aria-label'))
       .filter((name) => name !== null)
   )

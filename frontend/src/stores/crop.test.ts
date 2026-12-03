@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { problem, settle } from '@/api/testing/fakes'
-import type { AppSettings, JobSettings, JobTemplate, MediaSource } from '@/api/types'
+import type {
+  AppSettings,
+  JobSettings,
+  JobTemplate,
+  MediaSource,
+  ValidationIssue,
+} from '@/api/types'
 import {
+  edgesText,
   geometryOf,
   LETTERBOX,
   letterboxDetection,
@@ -14,6 +21,7 @@ import { useCropStore } from './crop'
 import { useEditorStore } from './editor'
 import { useSettingsStore } from './settings'
 import { useSourcesStore } from './sources'
+import { useValidationStore } from './validation'
 
 function jobIn(crop: NonNullable<NonNullable<JobSettings['dimensions']>['crop']>): JobSettings {
   const job = sampleJob()
@@ -196,6 +204,109 @@ describe('crop detection of the shown file', () => {
     expect(setup.crop.rect).toEqual({ top: 22, bottom: 24, left: 0, right: 0 })
     expect(amend).not.toHaveBeenCalled()
     expect(setup.editor.get('/dimensions/crop/rect')).toBeNull()
+  })
+})
+
+const LETTERBOX_RECT = { top: 22, bottom: 24, left: 0, right: 0 }
+
+/** Edits a group of `members` in automatic crop, the first one shown. */
+function editGroup(setup: Awaited<ReturnType<typeof opened>>, members: string[]): void {
+  Object.defineProperty(setup.editor, 'members', { get: () => members, configurable: true })
+  setup.editor.target = {
+    kind: 'group',
+    groupId: 'g1',
+    sourceId: members[0]!,
+    job: jobIn({ mode: 'auto', rect: null }),
+    template: {} as JobTemplate,
+    presetId: null,
+    overrides: {},
+    scope: 'group',
+  }
+}
+
+function geometryJobs(setup: { server: { requests: { path: string; body: unknown }[] } }) {
+  return setup.server.requests
+    .filter((request) => request.path === '/api/jobs/geometry')
+    .map((request) => (request.body as { job: JobSettings }).job)
+}
+
+describe("a group's files", () => {
+  it("shows the shown file's crop in the picture, and keeps it out of the template", async () => {
+    const setup = await opened({ job: jobIn({ mode: 'none', rect: null }) })
+    setup.detections[0]!.resolve()
+    await settle()
+    editGroup(setup, ['episode'])
+    await settle()
+    expect(setup.crop.shownJob?.dimensions?.crop?.rect).toBeNull()
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    await vi.waitFor(() =>
+      expect(geometryJobs(setup).at(-1)?.dimensions?.crop?.rect).toEqual(LETTERBOX_RECT),
+    )
+    expect(setup.crop.shownJob?.dimensions?.crop).toEqual({ mode: 'auto', rect: LETTERBOX_RECT })
+    expect(setup.editor.get('/dimensions/crop/rect')).toBeNull()
+  })
+
+  it("leaves out the server's note that the shown file was not measured once it is", async () => {
+    const setup = await opened({ job: jobIn({ mode: 'none', rect: null }) })
+    setup.detections[0]!.resolve()
+    await settle()
+    const validation = useValidationStore()
+    const note: ValidationIssue = {
+      severity: 'info',
+      code: 'dimensions.crop_not_detected',
+      path: 'dimensions.crop',
+      message: 'Crop detection did not run for this job.',
+      fixes: [],
+    }
+    editGroup(setup, ['episode'])
+    await settle()
+    validation.issues = [note]
+    expect(validation.issues).toEqual([note])
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    expect(validation.issues).toEqual([])
+  })
+
+  it('measures the other files one at a time after the shown one', async () => {
+    const setup = await opened({ job: jobIn({ mode: 'none', rect: null }) })
+    setup.detections[0]!.resolve()
+    await settle()
+    editGroup(setup, ['e1', 'e2', 'e3'])
+    await settle()
+    const bodies = () =>
+      detectRequests(setup)
+        .slice(1)
+        .map((request) => request.body)
+    expect(bodies()).toEqual([{ source_id: 'e1' }])
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    expect(bodies()).toEqual([{ source_id: 'e1' }, { source_id: 'e2' }])
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    expect(bodies()).toEqual([{ source_id: 'e1' }, { source_id: 'e2' }, { source_id: 'e3' }])
+    setup.detections.at(-1)!.resolve()
+    await settle()
+    expect(detectRequests(setup)).toHaveLength(4)
+
+    // A file shown later has its crop at once.
+    setup.editor.target = { ...setup.editor.target!, sourceId: 'e3' } as never
+    await settle()
+    expect(detectRequests(setup)).toHaveLength(4)
+    expect(setup.crop.shownJob?.dimensions?.crop?.rect).toEqual(LETTERBOX_RECT)
+  })
+
+  it('measures nothing more in a group that does not detect its crop', async () => {
+    const setup = await opened({ job: jobIn({ mode: 'none', rect: null }) })
+    setup.detections[0]!.resolve()
+    await settle()
+    editGroup(setup, ['letterbox', 'e2'])
+    setup.editor.target = {
+      ...setup.editor.target!,
+      job: jobIn({ mode: 'none', rect: null }),
+    } as never
+    await settle()
+    expect(detectRequests(setup)).toHaveLength(1)
   })
 })
 
@@ -460,5 +571,79 @@ describe('no picture to edit', () => {
   it('turns the picture off when jobs/geometry finds no video', async () => {
     const setup = await opened({ geometry: { source: null, geometry: null } })
     expect(setup.crop.pictureEditable).toBe(false)
+  })
+})
+
+const issuesOf = () =>
+  useValidationStore().issues.filter((issue) => issue.code === 'dimensions.crop_frames_disagree')
+
+describe('frames that disagree on the black bars', () => {
+  it('are a warning while automatic removes more than every frame has black', async () => {
+    const setup = await opened()
+    expect(issuesOf()).toEqual([])
+    setup.detections[0]!.resolve()
+    await settle()
+    expect(setup.crop.disagreement).toEqual({
+      rect: { top: 22, bottom: 24, left: 0, right: 0 },
+      frames: 5,
+      total: 10,
+    })
+    const [issue] = issuesOf()
+    expect(issue).toMatchObject({
+      severity: 'warning',
+      path: 'dimensions.crop',
+      message: edgesText(
+        'Automatic removes T 22 · B 24 · L 0 · R 0, but only T 0 · B 0 · L 0 · R 0 is black on every sample frame. On the other frames the crop can remove picture.',
+      ),
+    })
+    expect(useValidationStore().counts.warning).toBe(1)
+    // The server's answer for the job does not take it away.
+    useValidationStore().issues = []
+    expect(issuesOf()).toHaveLength(1)
+
+    await setup.editor.applyFix(issue!.fixes![0]!)
+    expect(setup.editor.get('/dimensions/crop')).toEqual({
+      mode: 'conservative',
+      rect: { top: 0, bottom: 0, left: 0, right: 0 },
+    })
+    expect(issuesOf()).toEqual([])
+    setup.editor.undo()
+    expect(issuesOf()).toHaveLength(1)
+  })
+
+  it('are no issue in manual mode, in a group or while the video is copied', async () => {
+    const setup = await opened()
+    setup.detections[0]!.resolve()
+    await settle()
+    await setup.crop.setMode('manual')
+    expect(issuesOf()).toEqual([])
+    setup.editor.undo()
+    expect(issuesOf()).toHaveLength(1)
+    setup.editor.set('/video/passthrough', true)
+    expect(issuesOf()).toEqual([])
+    setup.editor.undo()
+    expect(issuesOf()).toHaveLength(1)
+    setup.editor.target = {
+      kind: 'group',
+      groupId: 'g1',
+      sourceId: 'letterbox',
+      job: setup.editor.job!,
+      template: {} as JobTemplate,
+      presetId: null,
+      overrides: {},
+      scope: 'group',
+    }
+    expect(issuesOf()).toEqual([])
+  })
+
+  it('are none when every frame has the same bars', async () => {
+    const setup = await opened()
+    const same = letterboxDetection()
+    same.conservative = { ...same.auto }
+    setup.outcome.task.result = same as never
+    setup.detections[0]!.resolve()
+    await settle()
+    expect(setup.crop.disagreement).toBeNull()
+    expect(issuesOf()).toEqual([])
   })
 })

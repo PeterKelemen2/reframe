@@ -116,7 +116,12 @@ test('the workspace with a file open is one window high, its icons at full size'
   await page.getByRole('tab', { name: 'Audio' }).click()
   const rows = page.locator('[data-tab="audio"] .track-row')
   await expect(rows.first()).toBeVisible()
-  await expect(page.locator('[data-tab="audio"] .track-table').first()).toBeVisible()
+  // The docked strip and the folded source table leave the first output track in sight.
+  await expect(rows.first()).toBeInViewport()
+  const table = page.locator('[data-tab="audio"] .track-table').first()
+  await expect(table).toBeHidden()
+  await page.getByRole('button', { name: /^Source tracks/ }).click()
+  await expect(table).toBeVisible()
   await expectOneWindowHigh(page, 'Audio')
   await expectIconsAtFullSize(page.locator('.workspace__header .p-button'), 'the header')
   await expectIconsAtFullSize(rows.first().locator('.track-row__buttons'), 'a track row')
@@ -258,7 +263,7 @@ test('the queue view with a job is one window high', async ({ page }) => {
   await openFile(page, 'multitrack.mkv')
   await expect(page.locator('.status-bar__add')).toBeEnabled()
   await page.locator('.status-bar__add').click()
-  await expect(page.getByText('Added to the queue')).toBeVisible()
+  await expect(page.getByText(/^Queued · /)).toBeVisible()
 
   await page.locator('.nav-rail').getByRole('link', { name: 'Queue' }).click()
   await expect(page.locator('[data-view="queue"] tbody tr').first()).toBeVisible()
@@ -289,13 +294,27 @@ test('a disabled Add to queue does not look like an enabled button, in light and
   await page.locator('.preset-picker__trigger').click()
   await page.locator(`.preset-picker__list [data-preset="${UNAVAILABLE_PRESET}"]`).click()
   await expect(page.locator('.status-bar__add')).toBeDisabled()
-  await expect(page.locator('[data-action="open-files"]')).toBeEnabled()
 
+  // An enabled primary button's fill: the add is the status bar's only one.
+  await page.evaluate(() => {
+    interface Box {
+      id: string
+      style: { background: string; width: string; height: string }
+      append(child: Box): void
+    }
+    const doc = Reflect.get(globalThis, 'document') as {
+      createElement(tag: string): Box
+      querySelector(s: string): Box
+    }
+    const probe = doc.createElement('span')
+    probe.id = 'primary-fill'
+    probe.style.background = 'var(--p-button-primary-background)'
+    probe.style.width = '1px'
+    probe.style.height = '1px'
+    doc.querySelector('.status-bar__actions').append(probe)
+  })
   const fills = async (): Promise<number> =>
-    contrast(
-      await paintedFill(page, '.status-bar__add'),
-      await paintedFill(page, '[data-action="open-files"]'),
-    )
+    contrast(await paintedFill(page, '.status-bar__add'), await paintedFill(page, '#primary-fill'))
   // Colours change with a short transition: measure once they have settled.
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
   await expect(page.locator('html')).not.toHaveClass(/reframe-dark/)
@@ -307,4 +326,94 @@ test('a disabled Add to queue does not look like an enabled button, in light and
   await expect
     .poll(fills, { message: 'dark: the disabled fill against the enabled one' })
     .toBeGreaterThanOrEqual(3)
+})
+
+interface InkReport {
+  /** The visible blocks filled with the primary colour, by their data-action or class. */
+  blocks: string[]
+  /** Each checked segment: whether it is filled with the primary colour, and bordered with it. */
+  segments: { filled: boolean; bordered: boolean }[]
+}
+
+function inkReport(page: Page, segments: string): Promise<InkReport> {
+  return page.evaluate((wanted) => {
+    // This file is type-checked without the DOM library.
+    interface Box {
+      className: string
+      style: { color: string }
+      remove(): void
+      getBoundingClientRect(): { width: number; height: number; top: number; bottom: number }
+      getAttribute(name: string): string | null
+    }
+    const doc = Reflect.get(globalThis, 'document') as {
+      body: { append(child: Box): void }
+      createElement(tag: string): Box
+      querySelectorAll(s: string): Iterable<Box>
+    }
+    const style = Reflect.get(globalThis, 'getComputedStyle') as (box: Box) => {
+      color: string
+      backgroundColor: string
+      boxShadow: string
+      borderTopColor: string
+      visibility: string
+    }
+    const height = Reflect.get(globalThis, 'innerHeight') as number
+    const probe = doc.createElement('span')
+    probe.style.color = 'var(--p-primary-color)'
+    doc.body.append(probe)
+    const ink = style(probe).color
+    probe.remove()
+    const blocks: string[] = []
+    for (const box of doc.querySelectorAll('#app *')) {
+      if (style(box).backgroundColor !== ink || style(box).visibility === 'hidden') continue
+      const rect = box.getBoundingClientRect()
+      // Marks, dots and the playhead's time flag are not blocks.
+      if (rect.width < 24 || rect.height < 24 || rect.bottom < 0 || rect.top > height) continue
+      blocks.push(box.getAttribute('data-action') ?? box.className)
+    }
+    const checked = [...doc.querySelectorAll(wanted)].map((box) => {
+      const own = style(box)
+      return {
+        filled: own.backgroundColor === ink,
+        bordered: own.boxShadow.includes(ink) || own.borderTopColor === ink,
+      }
+    })
+    return { blocks, segments: checked }
+  }, segments)
+}
+
+function expectOneBlock(scheme: string, report: InkReport): void {
+  expect(report.blocks, `${scheme}: the ink-filled blocks`).toEqual([
+    expect.stringContaining('status-bar__add'),
+    expect.stringContaining('status-bar__more'),
+  ])
+  expect(report.segments, `${scheme}: the checked segments`).toEqual(
+    Array.from({ length: 2 }, () => ({ filled: false, bordered: true })),
+  )
+}
+
+test("the season's Summary has one solid ink block, the status bar's add, in light and dark", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openApp(page)
+  await page.getByRole('button', { name: 'Open folder…' }).click()
+  const browser = page.locator('.file-browser-dialog')
+  await browser.locator('.file-browser__entry[data-name="Anime.Show.S01.BluRay.x264-GRP"]').click()
+  await browser.getByRole('button', { name: 'Choose this folder' }).click()
+  await expect(browser).toBeHidden()
+  await expect(page.locator('.group-banner [data-action="check-group"]')).toBeVisible()
+  await expect(page.locator('.frame-viewer__controls .p-togglebutton-checked')).toHaveCount(1)
+  // In the banner's tray the chip inside the option is drawn; in the preview the option itself.
+  const segments = [
+    '.group-banner .p-togglebutton-checked .p-togglebutton-content',
+    '.frame-viewer__controls .p-togglebutton-checked',
+  ].join(', ')
+
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  await expect(page.locator('html')).not.toHaveClass(/reframe-dark/)
+  expectOneBlock('light', await inkReport(page, segments))
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await expect(page.locator('html')).toHaveClass(/reframe-dark/)
+  expectOneBlock('dark', await inkReport(page, segments))
 })

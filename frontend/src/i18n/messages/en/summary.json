@@ -15,8 +15,6 @@
   },
   "source": {
     "title": "Source",
-    "thumbnail": "A frame of {name}",
-    "noThumbnail": "No picture of the source",
     "file": "File",
     "container": "Container",
     "duration": "Duration",
@@ -65,7 +63,7 @@
     "editInPlaceHelp": "Reframe writes the new track languages, names and flags, and the title, into the MKV source itself, in seconds, and no new file is written. This works only when nothing but metadata changes.",
     "inPlace": "The source file itself is changed: {path}. No new file is written, so the output name and folder are not used.",
     "canEditInPlace": "Only metadata changes: with Edit in place, {name} itself is changed in seconds instead of a new file being written.",
-    "blocked": "Edit in place is not possible because:",
+    "blocked": "Why Edit in place is not possible ({n})",
     "remuxOnly": "Remux only",
     "remuxOnlyHelp": "Drafts the job again so that the video and every audio and subtitle track are copied as they are into a new file: only languages, names and flags change.",
     "remuxOnlyInPlaceHelp": "Drafts the job again so that the video and every audio and subtitle track are copied as they are. Edit in place is on: the source file itself is edited, and no new file is written."
@@ -74,6 +72,12 @@
     "title": "Picture pipeline",
     "computing": "Computing…",
     "failed": "The picture size cannot be computed: {reason}",
+    "cropLabel": "Crop",
+    "cropMode": "({mode})",
+    "cropModeFile": "({mode}, measured in this file)",
+    "cropPending": "not detected yet",
+    "cropDetecting": "detecting…",
+    "size": "Size",
     "noVideo": "The source has no video.",
     "copied": "{size}, copied unchanged",
     "crop": "crop {size}",
@@ -104,13 +108,17 @@
   },
   "tracks": {
     "title": "Tracks",
-    "audio": "Audio | Audio (1) | Audio ({n})",
-    "subtitles": "Subtitles | Subtitles (1) | Subtitles ({n})",
+    "kept": "{kept} of {total} source tracks kept",
+    "video": "Video",
+    "audio": "Audio | Audio · 1 | Audio · {n}",
+    "subtitles": "Subtitles | Subtitles · 1 | Subtitles · {n}",
     "noAudio": "No audio track is written.",
     "noSubtitles": "No subtitle track is written.",
     "passthru": "passthru",
     "burn": "burned in",
-    "convert": "to {format}",
+    "events": "no events | one event | {n} events",
+    "writtenAs": "written as",
+    "renamedTo": "renamed to",
     "flag": {
       "default": "Default",
       "forced": "Forced",
@@ -118,6 +126,10 @@
       "hearingImpaired": "Hearing impaired",
       "visualImpaired": "Visually impaired",
       "original": "Original language"
+    },
+    "evidence": {
+      "title": "Grey roles come from a track’s title.",
+      "heuristic": "Dashed roles are guessed from the track layout."
     }
   },
   "issues": {
@@ -129,6 +141,8 @@
   },
   "estimate": {
     "title": "Estimate",
+    "size": "Size",
+    "rangeLabel": "Range",
     "about": "About {size}",
     "basis": "Video {video} kb/s and audio {audio} kb/s for {duration}",
     "unknownTracks": "no audio track left out | Without 1 audio track whose bitrate is known only after the encode | Without {n} audio tracks whose bitrates are known only after the encode",
@@ -136,7 +150,6 @@
     "qualityHint": "In constant quality mode the size follows the picture; choose an average bitrate for a size you can plan.",
     "noVideoBitrate": "Cannot be estimated: the bitrate of the copied video is not known",
     "noDuration": "Cannot be estimated: the duration of the source is not known",
-    "range": "Range: {range} ({length})",
-    "rangeNoLength": "Range: {range}"
+    "range": "{range} ({length})"
   }
 }

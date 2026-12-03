@@ -2535,6 +2535,12 @@ export interface components {
             source_ids: string[];
             /** @description Per-file JSON patches on the job, by ``source_id``. */
             overrides?: components["schemas"]["Overrides"];
+            /**
+             * Preset Id
+             * @description The preset a ``template`` object came from: each job carries its id and name, as a job
+             *     drafted from that preset does. ``null`` or an unknown preset: none.
+             */
+            preset_id?: string | null;
         };
         /**
          * BatchRun
@@ -2556,6 +2562,12 @@ export interface components {
             source_ids: string[];
             /** @description Per-file JSON patches on the job, by ``source_id``. */
             overrides?: components["schemas"]["Overrides"];
+            /**
+             * Preset Id
+             * @description The preset a ``template`` object came from: each job carries its id and name, as a job
+             *     drafted from that preset does. ``null`` or an unknown preset: none.
+             */
+            preset_id?: string | null;
             /**
              * Level
              * @default standard
@@ -4486,7 +4498,7 @@ export interface components {
             match: "exact" | "near";
             /**
              * Differences
-             * @description One line per difference: ``1 extra track (eng AC-3 2.0 "Commentary")``.
+             * @description One line per difference: ``1 extra track (English AC-3 2.0 "Commentary")``.
              */
             differences?: string[];
             /**
@@ -4499,6 +4511,11 @@ export interface components {
              * @description The episode number from the file name, when there is one.
              */
             episode?: number | null;
+            /**
+             * Sub Title
+             * @description The episode title from the file name (``{sub_title}``), when there is one.
+             */
+            sub_title?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -6247,6 +6264,11 @@ export interface components {
             finished_at?: string | null;
             /** Output Path */
             output_path?: string | null;
+            /**
+             * Output Size
+             * @description Bytes of the finished output; ``None`` until the job is done.
+             */
+            output_size?: number | null;
             /** Log Path */
             log_path?: string | null;
             /** Error */
@@ -7448,7 +7470,7 @@ export interface components {
             bitrate?: number | null;
             /**
              * Label
-             * @description For messages: ``eng AC-3 2.0 "Commentary"``.
+             * @description For messages: ``English AC-3 2.0 "Commentary"``.
              * @default
              */
             label: string;

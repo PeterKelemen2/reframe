@@ -9,6 +9,7 @@ import type { JobType } from '@/api/types'
 import Card from '@/components/base/Card.vue'
 import Field from '@/components/base/Field.vue'
 import IssueList from '@/components/base/IssueList.vue'
+import Disclosure from '@/components/naming/Disclosure.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { focusLost } from '@/components/shell/focus'
 import { fileName } from '@/components/shell/format'
@@ -54,6 +55,7 @@ function setEditInPlace(value: boolean): void {
   editor.set('/output/edit_in_place', value)
 }
 
+const blockersOpen = ref(false)
 const drafting = ref(false)
 const remuxHelpId = `${useId()}-remux-help`
 /** *Remux only* keeps the switch's choice; only a Matroska source can be edited in place. */
@@ -154,12 +156,18 @@ watch(
         {{ t('summary.jobType.canEditInPlace', { name: fileName(sourcePath) }) }}
       </p>
 
-      <div v-if="blockers.length > 0" class="summary-job-type__blockers" data-state="blocked">
-        <p class="summary-card__note">{{ t('summary.jobType.blocked') }}</p>
+      <!-- Why not is for the moment the owner wants it: folded, the card says what the job is. -->
+      <Disclosure
+        v-if="blockers.length > 0"
+        v-model:open="blockersOpen"
+        class="summary-job-type__blockers"
+        :title="t('summary.jobType.blocked', { n: blockers.length })"
+        data-state="blocked"
+      >
         <ul class="summary-card__notes">
           <li v-for="blocker in blockers" :key="blocker" data-field="blocker">{{ blocker }}</li>
         </ul>
-      </div>
+      </Disclosure>
 
       <div v-if="issues.length > 0" @focusin="onIssueFocus">
         <IssueList :issues="issues" />
@@ -206,28 +214,12 @@ watch(
 }
 
 .summary-job-type__badge {
+  /* A value, not a control: plain ink beside its icon, so it never reads as a button. */
   display: inline-flex;
   align-items: center;
   gap: var(--rf-space-1);
-  padding: 0 var(--rf-space-2);
-  border: 1px solid var(--p-status-off-border-color);
-  border-radius: var(--rf-radius-pill);
-  background: var(--p-status-off-background);
-  color: var(--p-status-off-color);
+  color: var(--rf-color-text);
   font-weight: var(--rf-font-weight-bold);
-  line-height: 1.75rem;
-}
-
-.summary-job-type__badge.is-remux {
-  border-color: var(--p-status-info-border-color);
-  background: var(--p-status-info-background);
-  color: var(--p-status-info-color);
-}
-
-.summary-job-type__badge.is-metadata_edit {
-  border-color: var(--p-status-ok-border-color);
-  background: var(--p-status-ok-background);
-  color: var(--p-status-ok-color);
 }
 
 .summary-job-type__reason,

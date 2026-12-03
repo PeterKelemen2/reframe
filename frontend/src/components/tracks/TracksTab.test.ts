@@ -39,6 +39,7 @@ beforeAll(() => {
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   document.body.replaceChildren()
+  localStorage.removeItem('reframe.tracks.sourceOpen.audio')
 })
 
 let server: FakeServer
@@ -123,10 +124,59 @@ function comboboxNames(wrapper: VueWrapper, path: string): (string | null)[] {
     })
 }
 
+function unusedItem(): HTMLElement {
+  return document.querySelector<HTMLElement>('.output-tracks__add-unused')!
+}
+
+/** Chooses the Add track menu's last item, which reads `label`. */
+async function addUnused(list: Pick<VueWrapper, 'find'>, label: string): Promise<void> {
+  await list.find('[data-action="add"]').trigger('click')
+  expect(unusedItem().textContent?.trim()).toBe(label)
+  unusedItem().querySelector<HTMLElement>('.p-menu-item-content')!.click()
+  await flushPromises()
+}
+
+/** Chooses the More menu's item of `action`. */
+async function more(wrapper: Pick<VueWrapper, 'find'>, action: string): Promise<void> {
+  await wrapper.find('[data-action="more"]').trigger('click')
+  document
+    .querySelector<HTMLElement>(`[role="menuitem"][data-action="${action}"] .p-menu-item-content`)!
+    .click()
+  await flushPromises()
+}
+
 function subtitle(source: number) {
   const track = sampleJob().subtitles![0]!
   return { ...track, source, metadata: { ...track.metadata!, default: false } }
 }
+
+function sourceToggle(wrapper: VueWrapper) {
+  return wrapper.get('[data-section="source-tracks"] .rf-section__toggle')
+}
+
+describe('the source tracks', () => {
+  it('fold once the job has output tracks, and say how many there are', async () => {
+    const { wrapper } = await mountTab()
+    expect(sourceToggle(wrapper).attributes('aria-expanded')).toBe('false')
+    expect(sourceToggle(wrapper).text()).toMatch(/^Source tracks\s*3$/)
+    const body = wrapper.get('[data-section="source-tracks"] .rf-section__body')
+    expect((body.element as HTMLElement).style.display).toBe('none')
+  })
+
+  it('stay open while the job has no output track', async () => {
+    const { wrapper } = await mountTab({ job: (job) => (job.audio = []) })
+    expect(sourceToggle(wrapper).attributes('aria-expanded')).toBe('true')
+  })
+
+  it("remember the user's choice", async () => {
+    const { wrapper } = await mountTab()
+    await sourceToggle(wrapper).trigger('click')
+    expect(sourceToggle(wrapper).attributes('aria-expanded')).toBe('true')
+    expect(localStorage.getItem('reframe.tracks.sourceOpen.audio')).toBe('true')
+    const again = await mountTab()
+    expect(sourceToggle(again.wrapper).attributes('aria-expanded')).toBe('true')
+  })
+})
 
 describe('the output audio tracks', () => {
   it('adds the source track chosen from Add track, as one undo step', async () => {
@@ -142,12 +192,12 @@ describe('the output audio tracks', () => {
     expect(streamsOf(editor)).toEqual([1, 2, 3])
   })
 
-  it('adds every source track without an output track with Add all, as one undo step', async () => {
+  it('adds every source track without an output track from Add track, as one undo step', async () => {
     const { wrapper, editor } = await mountTab({ job: (job) => job.audio!.splice(1) })
-    const addAll = wrapper.find('[data-action="add-all"]')
-    await addAll.trigger('click')
+    await addUnused(wrapper, 'Every source track not added yet (2)')
     expect(streamsOf(editor)).toEqual([1, 2, 3])
-    expect(addAll.attributes('disabled')).toBeDefined()
+    await wrapper.find('[data-action="add"]').trigger('click')
+    expect(unusedItem().getAttribute('aria-disabled')).toBe('true')
     editor.undo()
     expect(streamsOf(editor)).toEqual([1])
   })
@@ -205,7 +255,7 @@ describe('the output audio tracks', () => {
   it("takes the preset's tracks again with Reload from preset rules, as one undo step", async () => {
     const { wrapper, editor } = await mountTab()
     editor.patch([{ op: 'remove', path: '/audio/0' }])
-    await wrapper.find('[data-action="reload"]').trigger('click')
+    await more(wrapper, 'reload')
     await flushPromises()
     const request = server.requests.findLast((sent) => sent.path === '/api/jobs/draft')
     expect(request?.body).toEqual({ source_id: 'src', preset_id: 'h265-mkv-1080p' })
@@ -218,7 +268,7 @@ describe('the output audio tracks', () => {
     const { wrapper, editor } = await mountTab()
     const answer = deferred<JobDraft>()
     server.on('POST /api/jobs/draft', () => answer.promise)
-    await wrapper.find('[data-action="reload"]').trigger('click')
+    await more(wrapper, 'reload')
     // The reload has asked when the server holds a second draft request.
     await vi.waitFor(() => expect(server.count('POST /api/jobs/draft')).toBe(2))
     server.on('POST /api/jobs/draft', () => sampleDraft())
@@ -472,9 +522,9 @@ describe('an output subtitle track', () => {
     )
   })
 
-  it('adds the source subtitle tracks without an output track with Add all', async () => {
+  it('adds the source subtitle tracks without an output track from Add track', async () => {
     const { wrapper, editor } = await mountTab({ tab: 'subtitles' })
-    await wrapper.find('[data-list="subtitles"] [data-action="add-all"]').trigger('click')
+    await addUnused(wrapper.find('[data-list="subtitles"]'), 'Every source track not added yet (2)')
     expect(editor.job?.subtitles?.map((track) => track.source)).toEqual([4, 5, 6])
     expect(editor.job?.subtitles?.[1]?.metadata).toMatchObject({ hearing_impaired: true })
   })
