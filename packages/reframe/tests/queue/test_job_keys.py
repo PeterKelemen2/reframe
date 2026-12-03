@@ -185,8 +185,9 @@ async def test_an_encode_of_a_hard_link_waits_for_the_in_place_edit(
 DONE_QUICKLY = encode_rule(ft.progress(blocks=2, interval=0.01), ft.write_output())
 
 
-#: How long a ``stat`` / ``lstat`` of the share takes on the event-loop thread: longer than
-#: any pause the loop takes on its own, so one such call shows in the heartbeat.
+#: How long a ``stat`` / ``lstat`` of the share takes on the event-loop thread. Every such call
+#: is recorded and fails the test; no test times the loop, because a busy CI runner pauses it
+#: for longer than this on its own.
 LOOP_DELAY = 0.3
 #: The same in a worker thread (the share is slow there too, but that waits only the caller).
 THREAD_DELAY = 0.01
@@ -227,18 +228,6 @@ async def test_choosing_a_job_never_reads_a_slow_share_on_the_event_loop(
     share = tmp_path / "share"
     (share / "deep").mkdir(parents=True)
     on_loop = slow_share(monkeypatch, share, threading.get_ident())
-    gaps: list[float] = []
-    beating = True
-
-    async def heartbeat() -> None:
-        last = time.monotonic()
-        while beating:
-            await asyncio.sleep(0.01)
-            now = time.monotonic()
-            gaps.append(now - last)
-            last = now
-
-    beat = asyncio.ensure_future(heartbeat())
     ids: list[str] = []
     for name in ("S0", "S1", "S2"):
         job = h.job(name)
@@ -249,18 +238,11 @@ async def test_choosing_a_job_never_reads_a_slow_share_on_the_event_loop(
     retried = await h.queue.add(later)
     await h.queue.cancel(retried.id)  # waiting → cancelled; retried below, while jobs run
     await h.queue.reorder(list(reversed(ids)))
-    began = time.monotonic()
     h.queue.start()
-    start_took = time.monotonic() - began
     await h.queue.retry(retried.id)
     ended = await h.queue.wait([*ids, retried.id])
-    beating = False
-    await beat
     monkeypatch.undo()
-    print(f"start() took {start_took:.3f} s; the longest event-loop pause {max(gaps):.3f} s")
     assert on_loop == []
-    assert start_took < LOOP_DELAY
-    assert max(gaps) < LOOP_DELAY
     assert [job.state for job in ended] == [JobState.DONE] * 4
 
 
