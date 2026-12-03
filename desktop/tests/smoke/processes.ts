@@ -80,19 +80,32 @@ export function listProcesses(): Promise<Proc[]> {
   return WINDOWS ? windowsProcesses() : linuxProcesses()
 }
 
-/** Every process below `root` (not `root` itself), found through the parent pids. */
+/** A process's start as a number that orders starts, or `null` when the system does not say. */
+function startTime(proc: Proc): bigint | null {
+  return /^\d+$/.test(proc.start) ? BigInt(proc.start) : null
+}
+
+/**
+ * Every process below `root` (not `root` itself), found through the parent pids. A parent pid
+ * can name a process that ended, whose pid the system then gave to a new one: on Windows the
+ * session's smss.exe exits at boot, and csrss.exe, wininit.exe and through them nearly every
+ * process name its pid. So a process counts only if it started after the parent it names.
+ */
 export function descendants(all: Proc[], root: number): Proc[] {
   const found: Proc[] = []
-  const parents = new Set([root])
+  const rootProc = all.find((proc) => proc.pid === root)
+  const parents = new Map([[root, rootProc ? startTime(rootProc) : null]])
   let grew = true
   while (grew) {
     grew = false
     for (const proc of all) {
-      if (!parents.has(proc.pid) && parents.has(proc.ppid)) {
-        parents.add(proc.pid)
-        found.push(proc)
-        grew = true
-      }
+      if (parents.has(proc.pid) || !parents.has(proc.ppid)) continue
+      const parentStart = parents.get(proc.ppid) ?? null
+      const start = startTime(proc)
+      if (parentStart !== null && (start === null || start < parentStart)) continue
+      parents.set(proc.pid, start)
+      found.push(proc)
+      grew = true
     }
   }
   return found
