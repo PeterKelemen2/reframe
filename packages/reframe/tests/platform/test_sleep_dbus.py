@@ -9,6 +9,7 @@ import socket
 import struct
 import sys
 import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -477,6 +478,11 @@ def test_connection_stays_open_for_several_calls_and_closes() -> None:
             )
             for i in range(3)
         ]
+        # The bus thread closes its copies of a reply's pipe after it sends the reply, which can
+        # be after the reply is read here; a leaked fd keeps the count above 2 + 1 + 3 for good.
+        deadline = time.monotonic() + 5
+        while len(open_fds() - before) > 2 + 1 + 3 and time.monotonic() < deadline:
+            time.sleep(0.01)
         open_now = open_fds()
         connection.close()
         connection.close()  # idempotent
