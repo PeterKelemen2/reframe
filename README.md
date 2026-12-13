@@ -11,6 +11,15 @@ NAS, in Docker or without it. All three use the same core and the same queue.
 
 Version 0.10.0. Linux is the primary platform. Windows is tested, but less.
 
+<p align="center">
+  <img src="assets/ui_screenshot.png"
+       alt="Reframe in the dark theme with a six-episode season open: the episode list on the left, the tracks and crop of episode 1 in the middle, and the preview on the right.">
+</p>
+
+<p align="center">
+  <em>A season open in the workspace. Each change applies to all six episodes.</em>
+</p>
+
 ## What it does
 
 - **Season mode.** Configure one episode, then apply the setup to every file of the season
