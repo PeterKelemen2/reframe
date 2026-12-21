@@ -21,6 +21,7 @@ from reframe.models import (
 )
 from reframe.probe import ProbeError, ProbeErrorKind
 from reframe_testing import fake_tools as ft
+from reframe_testing.waiting import wait_until
 
 from .conftest import Harness, encode_rule, tool_set
 
@@ -441,15 +442,21 @@ async def test_collision_ask_when_the_name_is_taken_during_the_encode(harness: H
     h.settings.output.collision = "ask"
     job = h.job()
     part = h.plan(job).output_tmp
+    taken = h.tmp / "taken"
     h.scenario(
-        encode_rule(ft.progress(blocks=1, end=False), ft.progress(blocks=3), ft.write_output())
+        encode_rule(
+            ft.progress(blocks=1, end=False),
+            ft.wait_for(taken),
+            ft.progress(blocks=3),
+            ft.write_output(),
+        )
     )
     added = await h.queue.add(job)
     h.queue.start()
-    await h.first_event(added.id, "job.progress")
-    await h.queue.pause(added.id)
+    # Not the first progress event: an earlier step reports progress before the name is checked.
+    await wait_until(lambda: any("matroska" in call for call in h.fake.calls("ffmpeg")))
     (h.tmp / "out" / "Movie.mkv").write_text("appeared")
-    await h.queue.resume(added.id)
+    taken.touch()
     [ended] = await h.queue.wait([added.id])
     assert ended.state is JobState.FAILED
     assert ended.error == (
