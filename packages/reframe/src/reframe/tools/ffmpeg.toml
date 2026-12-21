@@ -12,15 +12,16 @@
 #
 # Retention (BtbN README, "Release Retention Policy", checked 2026-10-11): the last build of
 # each month is kept for two years, only the last 14 daily builds are kept, and "latest" floats.
-# So pin only a month-end autobuild. autobuild-2026-09-30-13-08 is the last build of
-# September 2026: it should stay downloadable until about 2028-09. Re-pin (or mirror the
-# archives) before then.
+# So pin only a month-end autobuild. The default build is from autobuild-2026-11-30-12-45, the
+# last build of November 2026, and should stay downloadable until about 2028-11; compat and
+# override-test are from autobuild-2026-09-30-13-08, until about 2028-09. Re-pin (or mirror
+# the archives) before then.
 
 schema_version = 1
 
 # The recommended build, the one that the main CI jobs test against.
 [builds.default]
-description = "Recommended build: BtbN FFmpeg-Builds, release/9.0, GPL, shared libraries"
+description = "Recommended build: BtbN FFmpeg-Builds, release/9.1, GPL, shared libraries"
 # The user may choose it: the first-run screen and Settings → Tools show `label` and `summary`.
 offered = true
 label = "Recommended"
@@ -28,12 +29,12 @@ summary = "The build Reframe is tested with. NVIDIA NVENC needs driver 610 or ne
 # `version` is the exact string that `ffmpeg -version` and `ffprobe -version` print after
 # "ffmpeg version " / "ffprobe version ": the describe string of the source commit plus the
 # build date that BtbN adds with --extra-version. fetch-tools.py checks it after every fetch.
-version = "n9.0.2-17-g2a571b6068-20260930"
+version = "n9.1-7-gb19b76de55-20261130"
 # The upstream release the build is based on (for the minimum-version check, >= 7.0).
-release_version = "9.0.2"
-release_tag = "autobuild-2026-09-30-13-08"
-release_url = "https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-09-30-13-08"
-checksums_url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/checksums.sha256"
+release_version = "9.1"
+release_tag = "autobuild-2026-11-30-12-45"
+release_url = "https://github.com/BtbN/FFmpeg-Builds/releases/tag/autobuild-2026-11-30-12-45"
+checksums_url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/checksums.sha256"
 variant = "gpl-shared"
 # Built with --enable-gpl --enable-version3, so the binaries are GPL-3.0-or-later.
 license = "GPL-3.0-or-later"
@@ -41,19 +42,19 @@ license_file = "LICENSE.txt"
 # Corresponding source (GPL obligations): the FFmpeg commit, plus the BtbN
 # build scripts at the commit of the release tag, which pin the source of every dependency.
 source_repository = "https://github.com/FFmpeg/FFmpeg"
-source_branch = "release/9.0"
-source_commit = "2a571b606854520cf89804d8030c8b328e621689"
+source_branch = "release/9.1"
+source_commit = "b19b76de5528db185d0887a931957afbb16d3194"
 build_scripts_repository = "https://github.com/BtbN/FFmpeg-Builds"
-build_scripts_commit = "6c9aec5fc9a72ec3abedd1fa84db141fa18cf52b"
+build_scripts_commit = "c749f2e6531ef8ff4b83c5babe7af739d5243aa6"
 
 [builds.default.platforms.linux-x64]
-url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n9.0.2-17-g2a571b6068-linux64-gpl-shared-9.0.tar.xz"
-sha256 = "01a9764d0b5364b66cfeb4617557c64321b0e232e172ec73f0a701c5f7694326"
-size = 68653636
+url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz"
+sha256 = "85073619134aceab23f39b27e60fc7fed27a59e15b40ad12555b172bf4b595a5"
+size = 54834744
 format = "tar.xz"
 # Every member of the archive is under this folder. The binaries find the shared libraries in
 # ../lib through their RPATH ($ORIGIN/../lib), so the layout must stay as it is in the archive.
-root = "ffmpeg-n9.0.2-17-g2a571b6068-linux64-gpl-shared-9.0"
+root = "ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1"
 bin_dir = "bin"
 ffmpeg = "bin/ffmpeg"
 ffprobe = "bin/ffprobe"
@@ -61,22 +62,22 @@ ffprobe = "bin/ffprobe"
 # For arm64 Linux (a server or the arm64 Docker image downloads it); the desktop packages
 # are x64 only.
 [builds.default.platforms.linux-arm64]
-url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n9.0.2-17-g2a571b6068-linuxarm64-gpl-shared-9.0.tar.xz"
-sha256 = "706ccdbc8b0537646345532713a9b6750c0a6258cc001ec1c0379754f0ae730a"
-size = 57679524
+url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-shared-9.1.tar.xz"
+sha256 = "f7eafbd3f87f37ebf07e4185c1e69132476eb9f9640d36873f999307ad0be32a"
+size = 46654896
 format = "tar.xz"
-root = "ffmpeg-n9.0.2-17-g2a571b6068-linuxarm64-gpl-shared-9.0"
+root = "ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-shared-9.1"
 bin_dir = "bin"
 ffmpeg = "bin/ffmpeg"
 ffprobe = "bin/ffprobe"
 
 [builds.default.platforms.windows-x64]
-url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n9.0.2-17-g2a571b6068-win64-gpl-shared-9.0.zip"
-sha256 = "3da6c7b60bb9ccd73ec5b5e815ba804a0879eb362ba0e3beebce50174c022696"
-size = 86321582
+url = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-win64-gpl-shared-9.1.zip"
+sha256 = "65b78c3dd8e2885e1ac98f8ff39ae04fde4d88e9373fe30f24b87a4644ff3df4"
+size = 92165160
 format = "zip"
 # The DLLs are in bin/, next to the executables.
-root = "ffmpeg-n9.0.2-17-g2a571b6068-win64-gpl-shared-9.0"
+root = "ffmpeg-n9.1-7-gb19b76de55-win64-gpl-shared-9.1"
 bin_dir = "bin"
 ffmpeg = "bin/ffmpeg.exe"
 ffprobe = "bin/ffprobe.exe"
