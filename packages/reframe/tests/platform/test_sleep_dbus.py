@@ -297,7 +297,7 @@ def _serve(scenario: Scenario, conn: socket.socket, stop: threading.Event) -> No
             else:  # silent
                 stop.wait(5)
                 return
-    except (ConnectionError, OSError):
+    except ConnectionError, OSError:
         return
 
 

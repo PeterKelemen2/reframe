@@ -139,7 +139,7 @@ class ProbeCache:
     def _read(self, key: CacheKey) -> _Entry | None:
         try:
             raw = json.loads(self.entry_path(key).read_text(encoding="utf-8"))
-        except (OSError, ValueError):  # missing, unreadable, or not JSON (corrupt)
+        except OSError, ValueError:  # missing, unreadable, or not JSON (corrupt)
             return None
         except RecursionError:  # CPython's C-stack check: nested far beyond MAX_DEPTH
             return None
@@ -176,7 +176,7 @@ class ProbeCache:
         opts = dict(options or {})
         try:
             dumped = source.model_dump(mode="json")
-        except (ValueError, TypeError, RecursionError):  # Pydantic gives up on very deep nesting
+        except ValueError, TypeError, RecursionError:  # Pydantic gives up on very deep nesting
             return False
         doc = {
             "format": CACHE_FORMAT,
@@ -191,7 +191,7 @@ class ProbeCache:
         try:
             # ASCII escapes: a path with a lone surrogate cannot be written as UTF-8.
             text = json.dumps(doc, ensure_ascii=True, separators=(",", ":"))
-        except (TypeError, ValueError, RecursionError):
+        except TypeError, ValueError, RecursionError:
             return False
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
@@ -205,7 +205,7 @@ class ProbeCache:
             with os.fdopen(fd, "w", encoding="ascii") as f:
                 f.write(text)
             os.replace(tmp, self.entry_path(key))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             # Disk full, read-only, or (Windows) the target is open elsewhere.
             with contextlib.suppress(OSError):
                 tmp.unlink()

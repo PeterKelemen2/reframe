@@ -250,7 +250,7 @@ def _machine() -> str:
         vga = [line for line in out.splitlines() if " VGA " in line or "Display" in line]
         if vga:
             gpu = "; ".join(line.split(": ", 1)[-1] for line in vga)
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         pass
     return f"{platform.system()} {platform.release()} ({gpu})"
 

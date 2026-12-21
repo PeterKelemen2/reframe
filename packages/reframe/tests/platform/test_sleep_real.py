@@ -80,7 +80,7 @@ def _session_call(target: tuple[str, str, str], member: str, *args: int) -> int 
             address=address,
             timeout=2.0,
         )
-    except (OSError, dbus.DBusError, dbus.DBusProtocolError):
+    except OSError, dbus.DBusError, dbus.DBusProtocolError:
         return None
     value = reply.body[0] if reply.body else None
     return value if isinstance(value, int) else None

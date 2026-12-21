@@ -2280,7 +2280,7 @@ class _StopRequest:
             loop = asyncio.get_running_loop()
             try:
                 loop.add_signal_handler(signal.SIGTSTP, self._request)
-            except (NotImplementedError, RuntimeError, ValueError):  # not the main thread
+            except NotImplementedError, RuntimeError, ValueError:  # not the main thread
                 return self
             self._loop = loop
         return self

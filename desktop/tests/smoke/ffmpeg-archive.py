@@ -32,7 +32,7 @@ def cached_archive(cache: Path, build: str, platform: str, manifest: Path = MANI
     try:
         fetch.verify_file(archive, pbuild.sha256, pbuild.size)
         return archive
-    except (fetch.FetchError, OSError):
+    except fetch.FetchError, OSError:
         pass
     partial = archive.with_name(archive.name + ".part")
     print(f"ffmpeg-archive: downloading {pbuild.url}", file=sys.stderr)

@@ -772,7 +772,7 @@ class JobRunner:
             )
             if active.token.cancelled:
                 raise _Stopped
-        except (_Stopped, ReframeClosedError):
+        except _Stopped, ReframeClosedError:
             if not written:
                 raise
             if active.stop_reason is None:  # Reframe closed under the check

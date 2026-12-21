@@ -386,7 +386,7 @@ class Prober:
         for packet in raw if isinstance(raw, list) else []:
             try:
                 pts.append(float(packet["pts_time"]))
-            except (KeyError, TypeError, ValueError):
+            except KeyError, TypeError, ValueError:
                 continue
         return bool(vfr_from_timestamps(pts))
 

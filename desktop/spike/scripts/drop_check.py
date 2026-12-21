@@ -83,7 +83,7 @@ def dolphin_items(pid: int, paths: list[bytes]) -> list[dict[str, Any]]:
             timeout=30,
             check=True,
         )
-    except (OSError, subprocess.SubprocessError):
+    except OSError, subprocess.SubprocessError:
         return []
     found: list[dict[str, Any]] = json.loads(answer.stdout)
     return found

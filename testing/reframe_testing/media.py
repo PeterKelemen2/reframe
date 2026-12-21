@@ -1102,7 +1102,7 @@ def _read_manifest(out_dir: Path) -> dict[str, Any]:
         try:
             text = _retry_on_permission_error(lambda: path.read_text(encoding="utf-8"))
             data: dict[str, Any] = json.loads(text)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return {"version": 1, "fixtures": {}}
     if not isinstance(data.get("fixtures"), dict):
         return {"version": 1, "fixtures": {}}

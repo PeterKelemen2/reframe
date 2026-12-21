@@ -561,7 +561,7 @@ def _read_state(handle: BinaryIO, size: int, steps: Sequence[_Step]) -> Matroska
     overlay = _Overlay(handle, size, steps)
     try:
         return _read(_Reader(cast(BinaryIO, overlay), overlay.size))
-    except (MatroskaError, ValueError, OverflowError):
+    except MatroskaError, ValueError, OverflowError:
         return None
 
 

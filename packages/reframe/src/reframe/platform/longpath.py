@@ -37,7 +37,7 @@ if sys.platform == "win32":
     def _query() -> bool:
         try:
             function = ctypes.WinDLL("ntdll").RtlAreLongPathsEnabled
-        except (OSError, AttributeError):  # Windows 10 before 1607
+        except OSError, AttributeError:  # Windows 10 before 1607
             return False
         function.restype = ctypes.c_ubyte
         function.argtypes = []

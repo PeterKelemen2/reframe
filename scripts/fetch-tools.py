@@ -387,7 +387,7 @@ def tree_digest(directory: Path) -> dict[str, str]:
 def _is_installed(install_dir: Path, pbuild: PlatformBuild) -> bool:
     try:
         marker = json.loads((install_dir / MARKER_NAME).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return False
     if not isinstance(marker, dict) or marker.get("sha256") != pbuild.sha256:
         return False

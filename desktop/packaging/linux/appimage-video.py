@@ -165,7 +165,7 @@ def main() -> int:
             try:
                 driver.call("GET", "/status", timeout=2)
                 break
-            except (OSError, RuntimeError):
+            except OSError, RuntimeError:
                 time.sleep(0.1)
         options = {"binary": str(args.appimage.resolve()), "args": []}
         capabilities = {"alwaysMatch": {"webkitgtk:browserOptions": options}}

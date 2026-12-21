@@ -167,7 +167,7 @@ def read_endpoint(path: Path) -> ServerEndpoint | None:
         return ServerEndpoint.model_validate(json.loads(raw))
     except ValidationError as exc:
         log.debug("%s is not valid: %s", path, exc.errors(include_input=False))
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         log.debug("%s is not JSON", path)
     return None
 
@@ -367,7 +367,7 @@ class OwnerSearch:
         try:
             response = await client.get(f"http://127.0.0.1:{endpoint.port}/api/health")
             health = response.json() if response.status_code == 200 else None
-        except (httpx.HTTPError, ValueError):
+        except httpx.HTTPError, ValueError:
             return None
         if not isinstance(health, dict) or health.get("instance") != endpoint.instance:
             return None  # another program on that port, or another run: the file is stale

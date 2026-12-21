@@ -61,7 +61,7 @@ def _number(value: Any) -> float | None:
     if isinstance(value, str):
         try:
             frac = Fraction(value.strip())
-        except (ValueError, ZeroDivisionError):
+        except ValueError, ZeroDivisionError:
             return None
         return float(frac)
     return None

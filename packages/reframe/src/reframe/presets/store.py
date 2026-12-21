@@ -260,7 +260,7 @@ class PresetStore:
                 mode="json",
                 exclude={"id", "name", "category", "description", "built_in", "schema_version"},
             )
-        except (ValueError, TypeError, RecursionError):  # nested far too deeply
+        except ValueError, TypeError, RecursionError:  # nested far too deeply
             return _issue("preset.invalid", f"The preset is not valid: {TOO_DEEP}")
         data.update(
             id=str(uuid.uuid4()),
@@ -287,7 +287,7 @@ class PresetStore:
                 return self._built_in_issue(preset.id, "changed")
             try:
                 parsed = self._parse_entry(preset.model_dump(mode="json"))
-            except (ValueError, TypeError, RecursionError):  # nested far too deeply
+            except ValueError, TypeError, RecursionError:  # nested far too deeply
                 parsed = TOO_DEEP
             if isinstance(parsed, UnsupportedSchemaVersion):
                 return _newer_issue(
@@ -514,7 +514,7 @@ class PresetStore:
                 raw_file = file.model_dump(mode="json")
             else:
                 raw_file = dict(file)
-        except (ValueError, TypeError, RecursionError):  # nested far too deeply
+        except ValueError, TypeError, RecursionError:  # nested far too deeply
             return invalid(TOO_DEEP)
         parsed_file = self._parse_file(raw_file, list_required=True)
         if isinstance(parsed_file, UnsupportedSchemaVersion):
