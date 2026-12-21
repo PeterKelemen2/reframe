@@ -492,3 +492,48 @@ async def test_a_frame_made_meanwhile_by_another_task(
     monkeypatch.undo()
     assert await _place(temp, final)
     assert not temp.exists()
+
+
+async def test_a_frame_that_another_task_is_still_renaming(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows also refuses to open the PNG while the other task's rename replaces it."""
+    from reframe.preview.common import png_size
+    from reframe.preview.frames import _place
+
+    from .test_common import png
+
+    temp = tmp_path / ".tmp-1-a.png"
+    final = tmp_path / "a.png"
+    temp.write_bytes(png(4, 4))
+    final.write_bytes(png(4, 4))
+    reads: list[Path] = []
+
+    def busy_at_first(path: Path) -> tuple[int, int] | None:
+        reads.append(path)
+        return None if len(reads) < 3 else png_size(path)
+
+    def refuse(src: object, dst: object) -> None:
+        raise PermissionError(dst)
+
+    monkeypatch.setattr("reframe.preview.frames.os.replace", refuse)
+    monkeypatch.setattr("reframe.preview.frames.png_size", busy_at_first)
+    assert await _place(temp, final)
+    assert reads == [final] * 3
+
+
+async def test_a_frame_is_not_read_again_after_it_is_renamed(
+    tmp_path: Path, fixture_media: Media, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another task's rename can make the PNG unreadable on Windows just after ours: the size
+    comes from our own temporary file."""
+    from reframe.preview.cache import TEMP_PREFIX
+    from reframe.preview.common import png_size
+
+    def only_temporary(path: Path) -> tuple[int, int] | None:
+        return png_size(path) if path.name.startswith(TEMP_PREFIX) else None
+
+    monkeypatch.setattr("reframe.preview.frames.png_size", only_temporary)
+    _, made = await frames_of(tmp_path / "cache", fixture_media("letterbox"), count=4)
+    assert len(made.frames) == 4
+    assert all(f.path.is_file() and not f.cached for f in made.frames)
