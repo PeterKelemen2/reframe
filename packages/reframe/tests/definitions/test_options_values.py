@@ -58,7 +58,9 @@ def test_every_enum_and_bool_value_encodes(encoder_id: str) -> None:
         )
         refused = [ln for ln in result.stderr.splitlines() if _REFUSED.search(ln)]
         if result.returncode or refused:
-            return f"{option.key}={value}: rc {result.returncode} {refused[:2]}"
+            # The matched line alone can be cut short (`Svt[error]: `): the rest says why.
+            tail = result.stderr.splitlines()[-6:]
+            return f"{option.key}={value}: rc {result.returncode} {refused[:2]} {tail}"
         return None
 
     assert parallel(jobs, run) == []
