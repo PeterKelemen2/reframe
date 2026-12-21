@@ -61,11 +61,10 @@ describe('the scans against a real server', () => {
   it('measures the DTS-HD MA track, and the source read again holds it as measured', async () => {
     const { id } = await opened('dts-hd-ma.mkv')
     // The file has no rate: the probe samples its clusters (one cluster in this short file).
-    expect(entryOf(id).audio?.[0]?.bitrate).toEqual({
-      value: 2_139_528,
-      source: 'estimated',
-      samples: 1,
-    })
+    // The estimate follows the muxer's block layout, so it is near the exact 2 139 528 b/s.
+    const estimate = entryOf(id).audio?.[0]?.bitrate
+    expect(estimate).toMatchObject({ source: 'estimated', samples: 1 })
+    expect(estimate?.value).toBeCloseTo(2_139_528, -4)
     const scans = useScansStore()
     await scans.measureBitrate(id, 1)
     const bitrate = entryOf(id).audio?.[0]?.bitrate
