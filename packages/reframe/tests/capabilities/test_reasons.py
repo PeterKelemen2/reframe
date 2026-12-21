@@ -246,8 +246,8 @@ def test_texts_confirmed_in_the_build(encoder: str, text: str, reason: str) -> N
 
 def test_the_mapped_texts_are_in_the_pinned_build() -> None:
     found = {text: {e["file"] for e in hits} for text, hits in ft.library_strings().items()}
-    codec = "lib/libavcodec.so.63.1.102"
-    util = "lib/libavutil.so.61.1.102"
+    codec = "lib/libavcodec.so.63.24.100"
+    util = "lib/libavutil.so.61.19.100"
     assert codec in found["10 bit encode not supported"]
     assert codec in found["Codec not supported"]
     assert codec in found["incompatible client key"]
@@ -496,7 +496,7 @@ def test_the_vulkan_texts_are_in_the_pinned_build() -> None:
         "Failed creating logical device",
         "Failed initializing vulkan device",
     ):
-        assert "lib/libavfilter.so.12.1.102" in found[text], text
+        assert "lib/libavfilter.so.12.8.100" in found[text], text
 
 
 def test_unknown_filter_failure() -> None:

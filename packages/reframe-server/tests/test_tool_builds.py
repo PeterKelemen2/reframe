@@ -25,12 +25,13 @@ from reframe.tools import ENV_VARS
 from reframe.tools.fetch import MARKER_NAME, host_platform, install_dir_for, load_manifest
 from reframe_server.__main__ import ConsoleFilter, _log_config
 from reframe_testing import fake_tools as ft
+from reframe_testing.capabilities import PINNED_VERSION
 from reframe_testing.server import Api, ApiFactory
 
 pytestmark = pytest.mark.anyio
 
 #: What the fake ffmpeg and ffprobe print after ``ffmpeg version``.
-FAKE_VERSION = "n9.0.2-17-g2a571b6068-20260930"
+FAKE_VERSION = PINNED_VERSION
 ROOT = "ffmpeg-test-linux64"
 ARCHIVE_NAME = "ffmpeg-test-linux64-gpl-shared.tar.xz"
 

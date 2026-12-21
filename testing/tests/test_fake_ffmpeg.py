@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import time
+import tomllib
 from pathlib import Path
 
 import psutil
@@ -65,7 +66,7 @@ def test_version_defaults_are_the_real_captures(fake_tools: FakeTools) -> None:
     r = run(fake_tools, "-version")
     assert r.returncode == 0
     assert r.stdout == data("ffmpeg_version.stdout.txt")
-    assert r.stdout.startswith(b"ffmpeg version n9.0.2")
+    assert r.stdout.startswith(f"ffmpeg version {PINNED_BUILD} ".encode())
     assert b"configuration: " in r.stdout
     p = run(fake_tools, "-version", tool="ffprobe")
     assert p.stdout == data("ffprobe_version.stdout.txt")
@@ -189,16 +190,25 @@ def test_every_capture_has_its_files() -> None:
     assert caps["hw_h264_vaapi_init_failed"].env == {"LIBVA_DRIVER_NAME": "reframe_nonexistent"}
 
 
-PINNED_BUILD = "n9.0.2-17-g2a571b6068-20260930"  # tools/ffmpeg.toml [builds.default] version
+REPO = Path(__file__).resolve().parents[2]
+PINNED_BUILD = tomllib.loads((REPO / "tools" / "ffmpeg.toml").read_text(encoding="utf-8"))[
+    "builds"
+]["default"]["version"]
 #: Captures made with another build. The GPU that provoked the NVENC session limit has no driver
 #: that the pinned build's NVENC accepts; ``compat`` prints the same lines.
 OTHER_BUILDS = {"detect_hevc_nvenc_session_limit": "n8.1.3-9-g29e619e767-20260930"}
+#: Hardware captures need the GPU they were made on, so they can come from the previous pin.
+#: library_strings.json confirms their texts in the pinned build.
+EARLIER_HARDWARE_BUILD = "n9.0.2-17-g2a571b6068-20260930"
 
 
 def test_captures_come_from_the_pinned_build() -> None:
     for cap in ft.captures().values():
         assert cap.build is not None
-        assert cap.build.split()[2] == OTHER_BUILDS.get(cap.name, PINNED_BUILD), cap.name
+        allowed = {OTHER_BUILDS.get(cap.name, PINNED_BUILD)}
+        if cap.name.startswith(("hw_", "detect_")):
+            allowed.add(EARLIER_HARDWARE_BUILD)
+        assert cap.build.split()[2] in allowed, cap.name
     version = data("ffmpeg_version.stdout.txt").decode()
     assert version.startswith(f"ffmpeg version {PINNED_BUILD} ")
     assert "configuration: --prefix=/ffbuild/prefix" in version
@@ -207,8 +217,8 @@ def test_captures_come_from_the_pinned_build() -> None:
 def test_library_strings_confirm_the_hardware_error_texts() -> None:
     """Exact hardware error texts in the pinned build (see testdata/README.md)."""
     found = {text: {e["file"] for e in hits} for text, hits in ft.library_strings().items()}
-    lib = "lib/libavcodec.so.63.1.102"
-    util = "lib/libavutil.so.61.1.102"
+    lib = "lib/libavcodec.so.63.24.100"
+    util = "lib/libavutil.so.61.19.100"
     assert lib in found["Driver does not support the required nvenc API version"]
     assert lib in found["No capable devices found"]
     assert {lib, util} <= found["Cannot load %s"]

@@ -21,21 +21,21 @@ CASES = [
     (
         ft.DATA_DIR / "ffmpeg_version.stdout.txt",
         "ffmpeg",
-        "n9.0.2-17-g2a571b6068-20260930",
-        (9, 0, 2),
-        (9, 0),
-        (63, 1, 102),
-        (63, 1, 102),
+        "n9.1-7-gb19b76de55-20261130",
+        (9, 1, 0),
+        (9, 1),
+        (63, 24, 100),
+        (63, 16, 100),
         True,
     ),
     (
         ft.DATA_DIR / "ffprobe_version.stdout.txt",
         "ffprobe",
-        "n9.0.2-17-g2a571b6068-20260930",
-        (9, 0, 2),
-        (9, 0),
-        (63, 1, 102),
-        (63, 1, 102),
+        "n9.1-7-gb19b76de55-20261130",
+        (9, 1, 0),
+        (9, 1),
+        (63, 24, 100),
+        (63, 16, 100),
         False,
     ),
     (
@@ -245,8 +245,8 @@ def test_crlf_output() -> None:
     text = (ft.DATA_DIR / "ffmpeg_version.stdout.txt").read_text("utf-8").replace("\n", "\r\n")
     parsed = parse_ffmpeg_version(text)
     assert parsed is not None
-    assert parsed.release == (9, 0, 2)
-    assert parsed.configuration[-1] == "--extra-version=20260930"
+    assert parsed.release == (9, 1, 0)
+    assert parsed.configuration[-1] == "--extra-version=20261130"
 
 
 def test_unbalanced_quotes_in_configuration() -> None:

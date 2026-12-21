@@ -19,9 +19,10 @@ import pytest
 
 from reframe.tools.fetch import host_platform
 from reframe_testing import fake_tools as ft
+from reframe_testing.capabilities import PINNED_VERSION
 
 #: What the fake ffmpeg / ffprobe print after ``ffmpeg version``.
-FAKE_VERSION = "n9.0.2-17-g2a571b6068-20260930"
+FAKE_VERSION = PINNED_VERSION
 LINUX_ROOT = "ffmpeg-test-linux64"
 WINDOWS_ROOT = "ffmpeg-test-win64"
 ROOTS = {"linux-x64": LINUX_ROOT, "windows-x64": WINDOWS_ROOT}

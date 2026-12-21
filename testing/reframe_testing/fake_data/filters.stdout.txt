@@ -272,8 +272,10 @@ Filters:
  .. freezedetect      V->V       Detects frozen video input.
  .. freezeframes      VV->V      Freeze video frames.
  T. frei0r            V->V       Apply a frei0r effect.
+ .. fruc_vulkan       V->V       Frame rate up-conversion using the Vulkan NV optical flow extension
  T. fspp              V->V       Apply Fast Simple Post-processing filter.
  .. fsync             V->V       Synchronize video frames from external source.
+ .S gainmap           VV->V      Generate a gain map from a base/alternate pair.
  TS gblur             V->V       Apply Gaussian Blur filter.
  .. gblur_vulkan      V->V       Gaussian Blur in Vulkan
  TS geq               V->V       Apply generic equation to each pixel.
@@ -299,6 +301,8 @@ Filters:
  .. hwupload          V->V       Upload a normal frame to a hardware frame
  .. hwupload_cuda     V->V       Upload a system memory frame to a CUDA device.
  T. hysteresis        VV->V      Grow first stream into second stream by connecting components.
+ .. iccdetect         V->V       Detect and parse ICC profiles.
+ .. iccgen            V->V       Generate and attach ICC profiles.
  TS identity          VV->V      Calculate the Identity between two video streams.
  .. idet              V->V       Interlace detect Filter.
  T. il                V->V       Deinterleave or interleave fields.
@@ -310,6 +314,7 @@ Filters:
  TS kirsch            V->V       Apply kirsch operator.
  TS lagfun            V->V       Slowly update darker pixels.
  T. latency           V->V       Report video filtering latency.
+ .. latticepal        V->V       Convert RGB to PAL8 using a per-frame FCC lattice palette.
  .. lcevc             V->V       LCEVC
  TS lenscorrection    V->V       Rectify the image by correcting for lens distortion.
  .. libplacebo        N->V       Apply various GPU filters from libplacebo
@@ -475,7 +480,7 @@ Filters:
  .. untile            V->V       Untile a frame into a sequence of frames.
  TS uspp              V->V       Apply Ultra Simple / Slow Post-processing filter.
  .S v360              V->V       Convert 360 projection of video.
- .. v360_vulkan       V->V       Convert 360 projection of video.
+ .. v360_vulkan       N->V       Convert 360 projection of video.
  T. vaguedenoiser     V->V       Apply a Wavelet based Denoiser.
  TS varblur           VV->V      Apply Variable Blur filter.
  .. vectorscope       V->V       Video vectorscope.

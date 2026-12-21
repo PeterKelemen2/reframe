@@ -3,7 +3,7 @@ Encoder libaom-av1 [libaom AV1]:
     Threading capabilities: other
     Supported pixel formats: yuv420p yuv422p yuv444p gbrp yuv420p10le yuv422p10le yuv444p10le yuv420p12le yuv422p12le yuv444p12le gbrp10le gbrp12le gray gray10le gray12le
 libaom-av1 encoder AVOptions:
-  -cpu-used          <int>        E..V....... Quality/Speed ratio modifier (from 0 to 8) (default 1)
+  -cpu-used          <int>        E..V.....T. Quality/Speed ratio modifier (from 0 to 8) (default 1)
   -auto-alt-ref      <int>        E..V....... Enable use of alternate reference frames (2-pass only) (from -1 to 2) (default -1)
   -lag-in-frames     <int>        E..V....... Number of frames to look ahead at for alternate reference frame selection (from -1 to INT_MAX) (default -1)
   -arnr-max-frames   <int>        E..V....... altref noise reduction max frame count (from -1 to INT_MAX) (default -1)
@@ -15,7 +15,7 @@ libaom-av1 encoder AVOptions:
      cyclic          3            E..V....... Cyclic Refresh Aq
   -error-resilience  <flags>      E..V....... Error resilience configuration (default 0)
      default                      E..V....... Improve resiliency against losses of whole frames
-  -crf               <int>        E..V....... Select the quality for constant quality mode (from -1 to 63) (default -1)
+  -crf               <int>        E..V.....T. Select the quality for constant quality mode (from -1 to 63) (default -1)
   -static-thresh     <int>        E..V....... A change threshold on blocks below which they will be skipped by the encoder (from 0 to INT_MAX) (default 0)
   -drop-threshold    <int>        E..V....... Frame drop threshold (from INT_MIN to INT_MAX) (default 0)
   -denoise-noise-level <int>        E..V....... Amount of noise to be removed (from -1 to INT_MAX) (default -1)

@@ -12,9 +12,9 @@ libx264 AVOptions:
   -wpredp            <string>     E..V....... Weighted prediction for P-frames
   -a53cc             <boolean>    E..V....... Use A53 Closed Captions (if available) (default true)
   -x264opts          <string>     E..V....... x264 options
-  -crf               <float>      E..V....... Select the quality for constant quality mode (from -1 to FLT_MAX) (default -1)
-  -crf_max           <float>      E..V....... In CRF mode, prevents VBV from lowering quality beyond this point. (from -1 to FLT_MAX) (default -1)
-  -qp                <int>        E..V....... Constant quantization parameter rate control method (from -1 to INT_MAX) (default -1)
+  -crf               <float>      E..V.....T. Select the quality for constant quality mode (from -1 to FLT_MAX) (default -1)
+  -crf_max           <float>      E..V.....T. In CRF mode, prevents VBV from lowering quality beyond this point. (from -1 to FLT_MAX) (default -1)
+  -qp                <int>        E..V.....T. Constant quantization parameter rate control method (from -1 to INT_MAX) (default -1)
   -aq-mode           <int>        E..V....... AQ method (from -1 to INT_MAX) (default -1)
      none            0            E..V.......
      variance        1            E..V....... Variance AQ (complexity mask)

@@ -135,6 +135,9 @@ def test_help_of_an_audio_encoder() -> None:
         "aac_pns",
         "aac_tns",
         "aac_pce",
+        "aac_rc",
+        "aac_nmr_speed",
+        "aac_allow_71wide",
     ]
     assert parsed.pix_fmts == []
 

@@ -23,8 +23,8 @@ __all__ = [
     "tool_set",
 ]
 
-#: ``ffmpeg -version`` of the pinned build (``tools/ffmpeg.toml``).
-PINNED_VERSION = "n9.0.2-17-g2a571b6068-20260930"
+#: The version the fake ffmpeg prints: that of the pinned build the captures were made with.
+PINNED_VERSION = (ft.DATA_DIR / "ffmpeg_version.stdout.txt").read_text(encoding="utf-8").split()[2]
 
 
 def ffmpeg_info(
