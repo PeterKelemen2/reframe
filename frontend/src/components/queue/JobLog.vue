@@ -166,8 +166,7 @@ function onVisible(value: boolean): void {
             class="job-log__line"
             :style="{ height: `${lineHeight}px`, lineHeight: `${lineHeight}px` }"
           >
-            <span class="job-log__stamp">{{ splitStamp(item)[0] }}</span
-            >{{ splitStamp(item)[1] }}
+            <span class="job-log__stamp">{{ splitStamp(item)[0] }}</span>{{ splitStamp(item)[1] }}
           </div>
         </template>
       </VirtualScroller>

@@ -199,9 +199,7 @@ async function useTyped(): Promise<void> {
     <div class="encoders-section__table-wrap">
       <table class="encoders-section__table">
         <caption class="rf-sr-only">
-          {{
-            t('settings.encoders.tableCaption')
-          }}
+          {{ t('settings.encoders.tableCaption') }}
         </caption>
         <thead>
           <tr>

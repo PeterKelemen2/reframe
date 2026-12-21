@@ -100,8 +100,7 @@ async function downloadPinned(name: string): Promise<void> {
         <p class="tools-section__mismatch-title">{{ t('settings.tools.mismatchTitle') }}</p>
         <ul class="tools-section__mismatch-list">
           <li v-for="status in mismatched" :key="status.id" :data-encoder="status.id">
-            <code>{{ status.id }}</code
-            >: {{ status.reason }}
+            <code>{{ status.id }}</code>: {{ status.reason }}
           </li>
         </ul>
         <p class="tools-section__mismatch-help">{{ t('settings.tools.mismatchHelp') }}</p>

@@ -444,9 +444,7 @@ const hasRows = computed(() => rows.value.length > 0)
           <div class="chapters-tab__scroll" :class="{ 'chapters-tab__scroll--pending': pending }">
             <table class="chapters-tab__table">
               <caption class="rf-sr-only">
-                {{
-                  t('chapters.table.caption')
-                }}
+                {{ t('chapters.table.caption') }}
               </caption>
               <thead>
                 <tr>
