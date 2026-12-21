@@ -75,6 +75,12 @@ def hang() -> Action:
     return {"hang": True}
 
 
+def wait_for(path: Path) -> Action:
+    """Wait until ``path`` exists, or until ``REFRAME_FAKE_FFMPEG_MAX_LIFETIME`` is over (then
+    exit like :func:`hang`)."""
+    return {"wait_for": str(path)}
+
+
 def crash(*, signal: str = "SIGSEGV", exit_code: int | None = None) -> Action:
     """Die abruptly: by ``signal`` on POSIX (exit code 0xC0000005 on Windows),
     or with ``os._exit(exit_code)`` if ``exit_code`` is given."""

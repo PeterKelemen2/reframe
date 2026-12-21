@@ -86,6 +86,7 @@ async def test_a_second_process_leaves_a_running_encode_alone(
     env: Path,  # noqa: F811
     fake_tools: ft.FakeTools,
 ) -> None:
+    release = env / "release"
     fake_tools.set_scenario(
         ft.Scenario(
             [
@@ -95,7 +96,7 @@ async def test_a_second_process_leaves_a_running_encode_alone(
                     actions=[
                         ft.progress(blocks=1, end=False),
                         ft.write_output(4096),
-                        ft.sleep(2.5),  # the .part file must still be there afterwards
+                        ft.wait_for(release),  # runs until both other processes are done
                         ft.progress(blocks=1),
                     ],
                 ),
@@ -130,6 +131,7 @@ async def test_a_second_process_leaves_a_running_encode_alone(
             f"Another Reframe process (pid {os.getpid()}) is using the saved queue. The jobs "
             "of this process run here and are not kept after it ends."
         )
+        release.touch()
         [ended] = await app.queue.wait([first.id])
         assert ended.state is JobState.DONE, ended.error
         assert (env / "out" / "First.mkv").stat().st_size == 4096

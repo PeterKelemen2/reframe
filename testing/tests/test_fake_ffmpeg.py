@@ -228,6 +228,29 @@ def test_sleep(fake_tools: FakeTools) -> None:
     assert r.stdout == b"done\n"
 
 
+def test_wait_for(fake_tools: FakeTools, tmp_path: Path) -> None:
+    gate = tmp_path / "gate"
+    fake_tools.set_scenario(ft.Scenario([ft.Rule(actions=[ft.wait_for(gate), ft.stdout("go\n")])]))
+    proc = subprocess.Popen(
+        [*fake_tools.argv(), "-encoders"], env=fake_tools.env(), stdout=subprocess.PIPE
+    )
+    try:
+        time.sleep(0.3)
+        assert proc.poll() is None
+        gate.touch()
+        out, _ = proc.communicate(timeout=20)
+        assert (proc.returncode, out) == (0, b"go\n")
+    finally:
+        kill_tree(proc.pid)
+
+
+def test_wait_for_ends_after_the_max_lifetime(fake_tools: FakeTools, tmp_path: Path) -> None:
+    fake_tools.set_scenario(ft.Scenario([ft.Rule(actions=[ft.wait_for(tmp_path / "never")])]))
+    env = {**fake_tools.env(), ft.MAX_LIFETIME_ENV: "1"}
+    proc = subprocess.run([*fake_tools.argv(), "-encoders"], env=env, timeout=20, check=False)
+    assert proc.returncode == ft.LIFETIME_EXIT_CODE
+
+
 @posix_only
 def test_crash_by_signal(fake_tools: FakeTools) -> None:
     fake_tools.set_scenario(

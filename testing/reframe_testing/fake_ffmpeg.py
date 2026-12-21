@@ -343,6 +343,14 @@ def _exec(program: str, argv: Sequence[str]) -> NoReturn:
     os._exit(exit_code_for_os(128 - code if code < 0 else code))
 
 
+def _wait_for(path: Path) -> None:
+    end = _STARTED + max_lifetime()
+    while not path.exists():
+        if time.monotonic() >= end:
+            _hang()
+        time.sleep(0.01)
+
+
 def run_action(tool: str, argv: Sequence[str], action: dict[str, Any]) -> None:
     if len(action) != 1:
         raise ValueError(f"an action has exactly one key, got {sorted(action)}")
@@ -357,6 +365,8 @@ def run_action(tool: str, argv: Sequence[str], action: dict[str, Any]) -> None:
         time.sleep(float(value))
     elif kind == "hang":
         _hang()
+    elif kind == "wait_for":
+        _wait_for(Path(str(value)))
     elif kind == "crash":
         _crash(dict(value) if isinstance(value, dict) else {})
     elif kind == "flood":
