@@ -42,8 +42,7 @@ const notes = computed(() => (pipeline.value?.kind === 'encoded' ? pipeline.valu
       <template v-else-if="parts === null">{{ t('dimensions.header.computing') }}</template>
       <template v-else>
         <template v-for="(part, index) in parts" :key="index">
-          <span class="pipeline-header__part">{{ part }}</span
-          >{{ ' ' }}
+          <span class="pipeline-header__part">{{ part }}</span>{{ ' ' }}
         </template>
       </template>
     </p>

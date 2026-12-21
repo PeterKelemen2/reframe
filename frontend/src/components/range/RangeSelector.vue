@@ -308,8 +308,7 @@ function reset(): void {
         :size="14"
         aria-hidden="true"
       />
-      <span class="range-selector__label" data-field="range-label">{{ label }}</span
-      >{{ ' '
+      <span class="range-selector__label" data-field="range-label">{{ label }}</span>{{ ' '
       }}<span v-if="length !== null" class="range-selector__length" data-field="range-length">{{
         length
       }}</span>

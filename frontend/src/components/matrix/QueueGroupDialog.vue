@@ -78,8 +78,7 @@ const canQueue = computed(() => question.value !== null && question.value.valid 
         </p>
         <ul class="queue-group-dialog__files" data-role="failed">
           <li v-for="file in question.failed" :key="file.label" :data-source="file.sourceId">
-            <strong dir="ltr">{{ file.label }}</strong
-            >{{ ' ' }}
+            <strong dir="ltr">{{ file.label }}</strong>{{ ' ' }}
             <span class="queue-group-dialog__error">{{ file.message }}</span>
           </li>
         </ul>

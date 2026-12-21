@@ -228,8 +228,7 @@ function measured(index: number, stream: number): void {
                 :data-selected="decision.selected"
               >
                 <th scope="row" class="defaults-preview__source" tabindex="-1">
-                  <span>{{ sourceText(table, decision) }}</span
-                  >{{ ' ' }}
+                  <span>{{ sourceText(table, decision) }}</span>{{ ' ' }}
                   <span class="defaults-preview__muted">
                     {{ t('defaults.preview.stream', { index: decision.source_stream }) }}
                   </span>
