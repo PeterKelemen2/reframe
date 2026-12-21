@@ -2079,6 +2079,9 @@ pts_time=3.989000|dts_time=3.989000|duration_time=0.010000|size=2964
   `duration_time=0.010000`, so the 375 durations add up to 3.75 s for a 4 s track. The scan
   uses the first packet time to the last packet end (3.999 s): 2 140 063 b/s measured, 2 139 528
   b/s exact (0.03 %).
+- Before the scan, the probe estimates the rate from the one cluster: 2 139 528 b/s with the
+  file muxed by n9.0.2, 2 136 857 b/s by n9.1-7 (checked 2026-12-21; the same packets, 1 710 bytes more
+  block overhead in the file).
 - An ffprobe packet listing of 225 000 AC-3 packets (2 hours) takes about 2.3 s through the
   scan's line reader (load average about 7).
 
