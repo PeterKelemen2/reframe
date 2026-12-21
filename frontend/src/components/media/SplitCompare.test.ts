@@ -6,6 +6,11 @@ import { mountShell } from '@/components/shell/testing'
 
 import SplitCompare from './SplitCompare.vue'
 
+/** The before picture's clip with `right` percent cut; browsers write a zero length as `0px`. */
+function inset(right: number): RegExp {
+  return new RegExp(`inset\\(0(px)? ${right}% 0(px)? 0(px)?\\)`)
+}
+
 function geometry(overrides: Partial<Geometry>): Geometry {
   return {
     crop: { top: 0, bottom: 0, left: 0, right: 0 },
@@ -109,9 +114,9 @@ describe('the before / after compare', () => {
     const wrapper = await compare({ geometry: null })
     const range = wrapper.find('input[type="range"]')
     const svg = wrapper.find('[data-part="before"]')
-    expect(svg.attributes('style')).toContain('inset(0 50% 0 0)')
+    expect(svg.attributes('style')).toMatch(inset(50))
     await range.setValue('80')
-    expect(svg.attributes('style')).toContain('inset(0 20% 0 0)')
+    expect(svg.attributes('style')).toMatch(inset(20))
     expect(range.attributes('aria-valuetext')).toBe('80 % source')
   })
 
