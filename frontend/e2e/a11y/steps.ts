@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 
-import { openApp, openFile, waitForStore } from '../support/app'
+import { expand, openApp, openFile, waitForStore } from '../support/app'
 import { expect } from '../support/test'
 
 /** Opens the app and a file of the media root (or of `root`), and shows the editor's `tab`. */
@@ -25,9 +25,7 @@ export async function choosePreset(page: Page, id: string): Promise<void> {
 
 /** Unfolds the Video tab's advanced options. */
 export async function openAdvanced(page: Page): Promise<void> {
-  const toggle = page.locator('[data-section="advanced"] .rf-section__toggle')
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expand(page.locator('[data-section="advanced"] .rf-section__toggle'))
 }
 
 /** Follows a link of the navigation rail. */
