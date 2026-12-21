@@ -109,7 +109,7 @@ file that is not the archive of the chosen build is refused, and the message say
 example:
 
 ```text
-ffmpeg-n9.0.2-17-g2a571b6068-linux64-gpl-shared-9.0.tar.xz is not the archive of the FFmpeg build 'compat' for linux-x64 (ffmpeg-n8.1.3-9-g29e619e767-linux64-gpl-shared-8.1.tar.xz), or it is damaged: the size is 68653636 bytes, expected 71911604
+ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz is not the archive of the FFmpeg build 'compat' for linux-x64 (ffmpeg-n8.1.3-9-g29e619e767-linux64-gpl-shared-8.1.tar.xz), or it is damaged: the size is 54834744 bytes, expected 71911604
 ```
 
 When a download cannot reach the internet, Reframe tells you so and offers these choices:
@@ -207,20 +207,20 @@ to its log file. The examples are copied from a real server; its data folder is 
   and size, where it comes from, the folder, the licence and the source code:
 
   ```text
-  INFO:     FFmpeg build 'default' (n9.0.2-17-g2a571b6068-20260930, linux-x64, 65.5 MiB): installing from https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-09-30-13-08/ffmpeg-n9.0.2-17-g2a571b6068-linux64-gpl-shared-9.0.tar.xz into /data/tools/ffmpeg. Licence GPL-3.0-or-later; source: https://github.com/FFmpeg/FFmpeg/commit/2a571b606854520cf89804d8030c8b328e621689
+  INFO:     FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130, linux-x64, 52.3 MiB): installing from https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz into /data/tools/ffmpeg. Licence GPL-3.0-or-later; source: https://github.com/FFmpeg/FFmpeg/commit/b19b76de5528db185d0887a931957afbb16d3194
   ```
 
 - **During the transfer**, at most every 10 %:
 
   ```text
-  INFO:     FFmpeg build 'default': downloaded 40 % (26.2 MiB of 65.5 MiB)
+  INFO:     FFmpeg build 'default': downloaded 40 % (20.9 MiB of 52.3 MiB)
   ```
 
   (`copied` instead of `downloaded` for a file install.)
 - **At the end**, the result:
 
   ```text
-  INFO:     Installed FFmpeg build 'default' (n9.0.2-17-g2a571b6068-20260930) into /data/tools/ffmpeg; checked: the size and SHA-256 of the archive, ffmpeg -version and ffprobe -version
+  INFO:     Installed FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130) into /data/tools/ffmpeg; checked: the size and SHA-256 of the archive, ffmpeg -version and ffprobe -version
   ```
 
   or an error line with the reason. When the server could not reach the internet, the line
@@ -239,7 +239,7 @@ to its log file. The examples are copied from a real server; its data folder is 
 - **When the build is already installed and intact**:
 
   ```text
-  INFO:     FFmpeg build 'default' (n9.0.2-17-g2a571b6068-20260930) is already installed in /data/tools/ffmpeg and every file is intact: nothing to do
+  INFO:     FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130) is already installed in /data/tools/ffmpeg and every file is intact: nothing to do
   ```
 
 - **At start with an outdated build**:

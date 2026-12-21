@@ -61,7 +61,8 @@ builds. The `latest` release floats. So:
 
 - Pin only a **month-end** `autobuild-YYYY-MM-DD-HH-MM` release (the last build of a month).
   Never pin `latest` or a mid-month daily build: it is deleted after 14 days and CI breaks.
-- The current pin, `autobuild-2026-09-30-13-08`, should stay available until about 2028-09.
+- The default build's pin, `autobuild-2026-11-30-12-45`, should stay available until about
+  2028-11; `compat` and `override-test` (`autobuild-2026-09-30-13-08`) until about 2028-09.
   Re-pin before then, or mirror the archives (for example as release assets of this repository)
   and change the URLs. The SHA-256 values do not change when the URL changes.
 
