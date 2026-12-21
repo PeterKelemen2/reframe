@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { problem, settle } from '@/api/testing/fakes'
+import { deferred, problem, settle } from '@/api/testing/fakes'
 import type {
   AppSettings,
   JobSettings,
@@ -426,6 +426,29 @@ describe('the crop mode', () => {
     await setup.crop.setMode('none')
     expect(setup.editor.get('/dimensions/crop')).toEqual({ mode: 'none', rect: null })
     expect(setup.crop.rect).toBeNull()
+  })
+
+  it('starts manual from the detected crop when the picture size has not come yet', async () => {
+    const setup = setUpCrop()
+    const size = deferred<void>()
+    setup.server.on('POST /api/jobs/geometry', async () => {
+      await size.promise
+      return geometryOf()
+    })
+    const editor = useEditorStore()
+    const crop = useCropStore()
+    await editor.open('letterbox')
+    await settle()
+    setup.detections[0]!.resolve()
+    await settle()
+    expect(crop.rect).toBeNull()
+    await crop.setMode('manual')
+    expect(editor.get('/dimensions/crop')).toEqual({
+      mode: 'manual',
+      rect: { top: 22, bottom: 24, left: 0, right: 0 },
+    })
+    size.resolve()
+    await vi.waitFor(() => expect(crop.rect).toEqual({ top: 22, bottom: 24, left: 0, right: 0 }))
   })
 
   it('gives a group the mode only: its files are queued without detection', async () => {
