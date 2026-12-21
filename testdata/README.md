@@ -1229,7 +1229,7 @@ allowed ones):
 |--------|--------|
 | refused: "No wav codec tag found for codec …", exit 234 | pcm_bluray, pcm_dvd, s302m, pcm_s24daud, pcm_vidc, pcm_s8, pcm_s8_planar, pcm_s16le/s16be/s24le/s32le_planar, pcm_s64be, pcm_u16le/u16be/u24le/u24be/u32le/u32be, pcm_f32be, pcm_f64be, dsd_lsbf_planar and dsd_msbf_planar (from a hand-made DSF file), adpcm_adx, adpcm_argo, adpcm_g726le, adpcm_ima_alp/amv/apm/qt/ssi/ws, aptx, aptx_hd, comfortnoise, gsm, nellymoser, roq_dpcm, sbc |
 | refused: "Raw RGB is not supported Natively in Matroska" | rawvideo with an RGB pixel format (YUV rawvideo works) |
-| exit 0, but the file cannot be read back ("unknown codec", "Duplicate element") | dfpwm, dirac (vc2), gif, qtrle, rpza; svq1 in n9.0.2 only (n8.1.3 reads it back) |
+| exit 0, but the file cannot be read back ("unknown codec", "Duplicate element") | dfpwm, dirac (vc2), gif, qtrle, rpza; svq1 in n9.0.2 only (n8.1.3 and n9.1 read it back; it stays denied for a 9.0 that the user chooses) |
 | copied and read back | pcm_s16le/s16be/s24le/s24be/s32le/s32be/s64le, pcm_u8, pcm_f32le, pcm_f64le, pcm_alaw, pcm_mulaw, adpcm_ms, adpcm_ima_wav, adpcm_g722, adpcm_g726, adpcm_swf, adpcm_yamaha, mp2, wavpack, alac, tta, mlp, truehd, ffv1, prores, png, mjpeg … |
 
 Not verified (FFmpeg has no encoder, and no hand-made source worked): pcm_f16le, pcm_f24le,
@@ -1463,7 +1463,10 @@ REFRAME_FFMPEG=$BIN/ffmpeg REFRAME_FFPROBE=$BIN/ffprobe uv run pytest packages/r
 
 **Stream tags and dispositions are copied from the source.** Without options, the source's
 stream tags (also mkvmerge statistics: the recorded `stale-stats` probe) and dispositions go
-into the output. `-map_metadata:s -1` drops the stream tags; then the attachments need their
+into the output. FFmpeg 9.1 is different for the mkvmerge statistics of a **re-encoded**
+stream: it drops `BPS`, `NUMBER_OF_FRAMES`, `NUMBER_OF_BYTES` and the `_STATISTICS_*` tags,
+and keeps them when they are set with `-metadata:s` (n9.1-7, checked 2026-12-21; n9.0.2 and
+n8.1.3 keep them, `test_stale_statistics_after_an_ffmpeg_reencode`). `-map_metadata:s -1` drops the stream tags; then the attachments need their
 own map, or the Matroska muxer fails. An empty value removes a tag:
 
 ```console
@@ -1724,6 +1727,8 @@ video or the second audio track it never hung (400 runs each); `-progress`, `-dr
 `-ar` make no difference. BtbN `n9.1-55-g7b14643730` and Arch's `n9.1` never hung (800 runs
 each). The queue's watchdog stops such a step as stalled after `STALL_AFTER` (10 min). It is
 why `test_align_av_start_starts_every_stream_at_zero_in_sync[mkv-0.3]` sometimes timed out.
+The default build is n9.1-7 since decision
+[0130](../docs/decisions/0130-pin-ffmpeg-9-1.md): 0 hangs in 800 runs.
 
 **mkvpropedit** `--edit track:a2 --set language=pt-BR` on an FFmpeg-written MKV: `mkvmerge -J`
 then shows `language: por`, `language_ietf: pt-BR` for that track.
@@ -1773,7 +1778,9 @@ starts at 0.000 in MKV and MP4, the white frame and both beeps stay at 2.00. Wit
 (`-ss 0.3 -i … -ss 0`) the streams start at 0 and the marks are where the same range puts them
 without the option: the beeps at 1.70 and the white frame at 1.72, because FFmpeg puts the
 video on its 1/25 s frame grid after a seek that is not on it (0.3 s → the first frame at 0.32,
-also without the option). A copied track cannot be filtered: an AC-3 track passed through keeps
+also without the option). Without the option, where the encoded audio starts after that seek
+moves by less than a frame between versions (n9.0.2: 0.340 and 0.700; n9.1-7: 0.319 and 0.695);
+the marks are the same in both. A copied track cannot be filtered: an AC-3 track passed through keeps
 its start (1.0 s) while the others start at 0, and validation says so
 (`container.align_copied_track`, info, without a range). A copied video keeps its start too.
 Subtitle tracks keep their times (nothing is moved, only the start is filled); a burned-in

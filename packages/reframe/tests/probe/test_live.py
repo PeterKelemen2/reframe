@@ -26,6 +26,7 @@ from reframe.models import (
 )
 from reframe.probe import ProbeCache, Prober, list_media_files
 from reframe.tools import discover_tools
+from reframe.tools.versions import parse_ffmpeg_version
 
 pytestmark = [pytest.mark.anyio, pytest.mark.needs_ffmpeg]
 
@@ -244,7 +245,8 @@ async def test_mkvmerge_vfr_without_stats_is_found_by_packet_sampling(
 async def test_stale_statistics_after_an_ffmpeg_reencode(
     prober: Prober, fixture_media: Media, tmp_path: Path
 ) -> None:
-    """An FFmpeg re-encode keeps the mkvmerge statistics tags, which are then stale."""
+    """FFmpeg before 9.1 keeps the mkvmerge statistics tags of a re-encoded stream, which are
+    then stale; 9.1 drops them. A file with such tags still gets them flagged."""
     from reframe_testing import media
 
     muxed = tmp_path / "muxed.mkv"
@@ -254,28 +256,25 @@ async def test_stale_statistics_after_an_ffmpeg_reencode(
     )
     ffmpeg = media.find_ffmpeg()
     assert ffmpeg is not None
+    version = parse_ffmpeg_version(media.ffmpeg_version(ffmpeg))
+    assert version is not None
+    assert version.series is not None
+    encode = [ffmpeg, "-v", "error", "-i", str(muxed), "-c:v", "libx264", "-preset", "ultrafast",
+              "-b:v", "50k", "-an"]  # fmt: skip
+    reencoded = tmp_path / "reencoded.mkv"
+    _run([*encode, str(reencoded)], check=True)
+    kept = "BPS" in (await probe(prober, reencoded)).video[0].tags
+    assert kept == (version.series < (9, 1))
+
+    old_tags = {"BPS": "1858881", "NUMBER_OF_BYTES": "465185", "NUMBER_OF_FRAMES": "60",
+                "_STATISTICS_WRITING_APP": "mkvmerge v103.0",
+                "_STATISTICS_TAGS": "BPS DURATION NUMBER_OF_FRAMES NUMBER_OF_BYTES"}  # fmt: skip
     stale = tmp_path / "stale.mkv"
-    _run(
-        [
-            ffmpeg,
-            "-v",
-            "error",
-            "-i",
-            str(muxed),
-            "-c:v",
-            "libx264",
-            "-preset",
-            "ultrafast",
-            "-b:v",
-            "50k",
-            "-an",
-            str(stale),
-        ],
-        check=True,
-    )
+    metadata = [arg for k, v in old_tags.items() for arg in ("-metadata:s:v:0", f"{k}={v}")]
+    _run([*encode, *metadata, str(stale)], check=True)
     source = await probe(prober, stale)
     video = source.video[0]
-    assert "BPS" in video.tags  # the old tag is still there
+    assert "BPS" in video.tags
     assert video.bitrate.source is not BitrateSource.STATS_TAG
     if video.bitrate.value is not None and source.container.bitrate is not None:
         assert video.bitrate.value <= source.container.bitrate * 1.05

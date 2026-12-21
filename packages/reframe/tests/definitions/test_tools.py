@@ -1462,7 +1462,8 @@ _MKV_NOT_VERIFIED = frozenset(
     {"pcm_f16le", "pcm_f24le", "pcm_lxf", "pcm_sga", "dsd_lsbf", "dsd_msbf"}
 )
 _MKV_UNREADABLE = frozenset({"dfpwm", "dirac", "gif", "qtrle", "rpza", "svq1"})
-_MKV_UNREADABLE_SINCE: dict[str, tuple[int, int]] = {"svq1": (9, 0)}
+# The FFmpeg series, from and up to, that cannot read the codec back; the others read it back.
+_MKV_UNREADABLE_IN: dict[str, tuple[tuple[int, int], tuple[int, int]]] = {"svq1": ((9, 0), (9, 0))}
 
 
 def _dsf(path: Path, lsb_first: bool) -> Path:
@@ -1531,7 +1532,8 @@ def test_mkv_copy_except_matches_the_muxer(tmp_path: Path) -> None:
         back = _codec_back(out) if result.returncode == 0 else None
         if allowed:
             return None if back == codec else f"{codec}: allowed, but {_fail_text(result)}"
-        if codec in _MKV_UNREADABLE and _series() < _MKV_UNREADABLE_SINCE.get(codec, (0, 0)):
+        first, last = _MKV_UNREADABLE_IN.get(codec, ((0, 0), (999, 0)))
+        if codec in _MKV_UNREADABLE and not first <= _series() <= last:
             ok = result.returncode == 0 and back == codec
         elif codec in _MKV_UNREADABLE:
             ok = result.returncode == 0 and back is None
