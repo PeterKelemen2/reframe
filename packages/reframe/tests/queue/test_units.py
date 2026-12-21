@@ -453,11 +453,14 @@ def test_suspend_and_resume_a_real_tree() -> None:
             time.sleep(0.02)
         assert suspend_tree(root) == 2
         if sys.platform != "win32":
+            # SIGSTOP takes effect a moment after it is sent, for each process on its own.
+            tree = [root, *root.children()]
             deadline = time.monotonic() + 10
-            while root.status() != psutil.STATUS_STOPPED and time.monotonic() < deadline:
+            while time.monotonic() < deadline and any(
+                p.status() != psutil.STATUS_STOPPED for p in tree
+            ):
                 time.sleep(0.02)
-            assert root.status() == psutil.STATUS_STOPPED
-            assert root.children()[0].status() == psutil.STATUS_STOPPED
+            assert [p.status() for p in tree] == [psutil.STATUS_STOPPED] * 2
         assert resume_tree(root) == 2
     finally:
         for p in [*psutil.Process(proc.pid).children(recursive=True)]:
