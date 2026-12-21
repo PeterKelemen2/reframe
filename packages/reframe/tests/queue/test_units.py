@@ -87,9 +87,26 @@ def test_short_step_time_limit() -> None:
 
 def test_tree_cpu_seconds() -> None:
     assert (tree_cpu_seconds(os.getpid()) or 0) > 0
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="psutil counts an exited process as alive while Windows still lists its PID",
+)
+def test_a_reaped_process_has_no_cpu_seconds() -> None:
     proc = subprocess.Popen([sys.executable, "-c", "pass"])
     proc.wait()
     assert tree_cpu_seconds(proc.pid) is None
+
+
+def test_a_process_that_psutil_cannot_find_has_no_cpu_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def gone(pid: int) -> psutil.Process:
+        raise psutil.NoSuchProcess(pid)
+
+    monkeypatch.setattr("reframe.queue.watchdog.psutil.Process", gone)
+    assert tree_cpu_seconds(4321) is None
 
 
 SILENT = """[Parsed_loudnorm_0 @ 0x7f5668002bc0]
