@@ -126,9 +126,9 @@ file_options = [
 unchecked_options = ["load_plugin", "load_plugins", "qsv_params"]
 
 [private_options]
-# `ffmpeg -h encoder=<id>` of n9.0.2 (BtbN for Linux and Windows, Arch) and n8.1.3 (BtbN),
-# together: the Windows QSV encoders add `dual_gfx` and `vcm`. Used when encoder detection has
-# not read this build's list yet.
+# `ffmpeg -h encoder=<id>` of n9.1 (BtbN), n9.0.2 (BtbN for Linux and Windows, Arch) and n8.1.3
+# (BtbN), together: n9.1 adds `qp_stats` to the AMF encoders; the Windows QSV encoders add
+# `dual_gfx` and `vcm`. Used when encoder detection has not read this build's list yet.
 "libvpx-vp9" = [
     "aq-mode", "arnr-maxframes", "arnr-strength", "arnr-type", "arnr_max_frames", "arnr_strength",
     "arnr_type", "auto-alt-ref", "corpus-complexity", "cpu-used", "crf", "deadline",
@@ -201,7 +201,7 @@ h264_amf = [
     "pa_max_qp_before_force_skip", "pa_paq_mode", "pa_scene_change_detection_enable",
     "pa_scene_change_detection_sensitivity", "pa_static_scene_detection_enable",
     "pa_static_scene_detection_sensitivity", "pa_taq_mode", "preanalysis", "preencode", "preset",
-    "profile", "qp_b", "qp_i", "qp_p", "quality", "qvbr_quality_level", "rc",
+    "profile", "qp_b", "qp_i", "qp_p", "qp_stats", "quality", "qvbr_quality_level", "rc",
     "smart_access_video", "usage", "vbaq",
 ]
 hevc_amf = [
@@ -213,8 +213,8 @@ hevc_amf = [
     "pa_lookahead_buffer_depth", "pa_ltr_enable", "pa_max_qp_before_force_skip", "pa_paq_mode",
     "pa_scene_change_detection_enable", "pa_scene_change_detection_sensitivity",
     "pa_static_scene_detection_enable", "pa_static_scene_detection_sensitivity", "pa_taq_mode",
-    "preanalysis", "preencode", "preset", "profile", "profile_tier", "qp_i", "qp_p", "quality",
-    "qvbr_quality_level", "rc", "skip_frame", "smart_access_video", "usage", "vbaq",
+    "preanalysis", "preencode", "preset", "profile", "profile_tier", "qp_i", "qp_p", "qp_stats",
+    "quality", "qvbr_quality_level", "rc", "skip_frame", "smart_access_video", "usage", "vbaq",
 ]
 av1_amf = [
     "align", "aq_mode", "async_depth", "bf", "bitdepth", "enforce_hrd", "filler_data",
@@ -225,7 +225,7 @@ av1_amf = [
     "pa_lookahead_buffer_depth", "pa_ltr_enable", "pa_max_qp_before_force_skip", "pa_paq_mode",
     "pa_scene_change_detection_enable", "pa_scene_change_detection_sensitivity",
     "pa_static_scene_detection_enable", "pa_static_scene_detection_sensitivity", "pa_taq_mode",
-    "preanalysis", "preencode", "preset", "profile", "qp_b", "qp_i", "qp_p", "quality",
+    "preanalysis", "preencode", "preset", "profile", "qp_b", "qp_i", "qp_p", "qp_stats", "quality",
     "qvbr_quality_level", "rc", "skip_frame", "smart_access_video", "usage",
 ]
 h264_vaapi = [

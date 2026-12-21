@@ -941,7 +941,9 @@ async def test_align_av_start_starts_every_stream_at_zero_in_sync(
     starts = stream_starts(ffprobe, tmp_path / f"plain.{container}")
     late = media.AV_OFFSET_LATE_AUDIO_START - start
     assert starts[0] == pytest.approx(media.AV_OFFSET_VIDEO_START - start, abs=0.021)
-    assert starts[2] == pytest.approx(late, abs=0.03 if container == "mp4" else 0.001)
+    # Where an encoded audio track starts after -ss moves within one frame between FFmpeg
+    # versions; the marks below check the sync.
+    assert starts[2] == pytest.approx(late, abs=0.03)
     marks = flash_and_beeps(ffmpeg, tmp_path / f"plain.{container}", 2)
     mark = round(media.AV_OFFSET_MARK - start, 2)
     assert marks == ([mark, mark, mark] if not start else [mark + 0.02, mark, mark])
