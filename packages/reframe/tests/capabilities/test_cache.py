@@ -16,7 +16,7 @@ from reframe.capabilities.cache import (
 )
 from reframe.definitions import load_definitions
 from reframe.models import CapabilitySnapshot, EncoderState, EncoderStatus, ToolStatus
-from reframe_testing.capabilities import ffmpeg_info
+from reframe_testing.capabilities import PINNED_VERSION, ffmpeg_info
 
 DEFS = load_definitions()
 
@@ -56,7 +56,7 @@ def test_key_parts(binary: Path) -> None:
     key = key_for(binary)
     stat = binary.stat()
     assert (key.ffmpeg, key.size, key.mtime_ns) == (str(binary), stat.st_size, stat.st_mtime_ns)
-    assert key.version == "n9.0.2-17-g2a571b6068-20260930"
+    assert key.version == PINNED_VERSION
     assert key.gpu == "linux; drm 0x1002:0x7480 amdgpu"
     assert json.loads(key.options) == {
         "hardware_tests": True,

@@ -13,6 +13,7 @@ Encoders:
  V....D alias_pix            Alias/Wavefront PIX image
  V....D amv                  AMV Video
  V....D apng                 APNG (Animated Portable Network Graphics) image
+ V....D apv_vulkan           Advanced Professional Video (Vulkan) (codec apv)
  V....D liboapv              liboapv APV (codec apv)
  V....D asv1                 ASUS V1
  V....D asv2                 ASUS V2
@@ -172,6 +173,7 @@ Encoders:
  A....D aptx_hd              aptX HD (Audio Processing Technology for Bluetooth)
  A....D comfortnoise         RFC 3389 comfort noise generator
  A....D dfpwm                DFPWM1a audio
+ A..... dsd_msbf             DSD (Direct Stream Digital), most significant bit first
  A..X.D dca                  DCA (DTS Coherent Acoustics) (codec dts)
  A....D eac3                 ATSC A/52 E-AC-3
  A....D flac                 FLAC (Free Lossless Audio Codec)
@@ -186,7 +188,7 @@ Encoders:
  A....D libopus              libopus Opus (codec opus)
  A....D pcm_alaw             PCM A-law / G.711 A-law
  A....D pcm_bluray           PCM signed 16|20|24-bit big-endian for Blu-ray media
- A....D pcm_dvd              PCM signed 16|20|24-bit big-endian for DVD media
+ A....D pcm_dvd              PCM signed 16|20|24-bit big-endian for DVD-Video media
  A....D pcm_f32be            PCM 32-bit floating point big-endian
  A....D pcm_f32le            PCM 32-bit floating point little-endian
  A....D pcm_f64be            PCM 64-bit floating point big-endian

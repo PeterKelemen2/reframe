@@ -1,5 +1,5 @@
 Encoder eac3 [ATSC A/52 E-AC-3]:
-    General capabilities: dr1 reorderedopaque 
+    General capabilities: dr1 delay small reorderedopaque 
     Threading capabilities: none
     Supported sample rates: 48000 44100 32000
     Supported sample formats: fltp

@@ -77,6 +77,7 @@ hevc_amf AVOptions:
   -me_half_pel       <boolean>    E..V....... Enable ME Half Pixel (default auto)
   -me_quarter_pel    <boolean>    E..V....... Enable ME Quarter Pixel  (default auto)
   -forced_idr        <boolean>    E..V....... Force I frames to be IDR frames (default false)
+  -qp_stats          <boolean>    E..V....... Report average QP per frame as packet side data (reduces throughput) (default false)
   -aud               <boolean>    E..V....... Inserts AU Delimiter NAL unit (default auto)
   -smart_access_video <boolean>    E..V....... Enable Smart Access Video to enhance  performance by utilizing both APU and dGPU memory access (default auto)
   -preanalysis       <boolean>    E..V....... Enable preanalysis (default auto)

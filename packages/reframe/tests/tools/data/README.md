@@ -11,8 +11,8 @@ unchanged. `tests/tools/test_versions.py` parses every file.
 | `ffmpeg-btbn-n6.1.2.txt` | BtbN `ffmpeg-n6.1.2-21-gac60bc2bb0-linux64-lgpl-shared-6.1` (autobuild-2025-01-31-12-58), run with `LD_LIBRARY_PATH=lib` |
 | `ffmpeg-btbn-master-N-127032.txt` | BtbN git master `ffmpeg-N-127032-g6ae491a26c-linux64-gpl-shared` (autobuild-2026-09-30-13-08) |
 
-The pinned default build (`n9.0.2-17-g2a571b6068-20260930`) is in
+The pinned default build (`n9.1-7-gb19b76de55-20261130`) is in
 `testing/reframe_testing/fake_data/ffmpeg_version.stdout.txt` and `ffprobe_version.stdout.txt`.
 
 Library major versions per release, from these files: 6.1 → libavcodec/libavformat 60,
-7.1 → 61, 8.1 → 62, 9.0 → 63; master `N-127032` (after 9.0) → 63.
+7.1 → 61, 8.1 → 62, 9.0 → 63, 9.1 → 63; master `N-127032` (after 9.0) → 63.

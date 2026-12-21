@@ -99,11 +99,11 @@ async def test_env_override_wins_over_settings_bundled_and_path(
     assert tools.ffmpeg.origin is ToolOrigin.ENV
     assert tools.ffmpeg.path == env_tools.ffmpeg
     assert tools.ffmpeg.env_var == "REFRAME_FFMPEG"
-    assert tools.ffmpeg.version == "n9.0.2-17-g2a571b6068-20260930"
-    assert tools.ffmpeg.release == "9.0.2"
-    assert tools.ffmpeg.release_series == "9.0"
+    assert tools.ffmpeg.version == "n9.1-7-gb19b76de55-20261130"
+    assert tools.ffmpeg.release == "9.1.0"
+    assert tools.ffmpeg.release_series == "9.1"
     assert "--enable-libx265" in tools.ffmpeg.build_flags
-    assert tools.ffmpeg.library_versions["libavcodec"] == "63.1.102"
+    assert tools.ffmpeg.library_versions["libavcodec"] == "63.24.100"
     assert tools.ffmpeg.fixes == []
     # ffprobe next to the overridden ffmpeg beats the bundled ffprobe.
     assert tools.ffprobe.origin is ToolOrigin.ENV

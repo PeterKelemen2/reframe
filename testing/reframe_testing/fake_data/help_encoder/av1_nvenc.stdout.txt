@@ -1,8 +1,8 @@
 Encoder av1_nvenc [NVIDIA NVENC av1 encoder]:
     General capabilities: dr1 delay hardware reorderedopaque flush 
     Threading capabilities: none
-    Supported hardware devices: cuda cuda 
-    Supported pixel formats: yuv420p nv12 p010le yuv444p p012le p016le nv16 p210le p212le p216le yuv444p10msble yuv444p12msble yuv444p16le bgr0 bgra rgb0 rgba x2rgb10le x2bgr10le gbrp gbrp10msble gbrp16le cuda
+    Supported hardware devices: cuda cuda cuda 
+    Supported pixel formats: yuv420p nv12 p010le yuv444p p012le nv24 p016le nv16 p210le p212le p216le yuv444p10msble yuv444p12msble yuv444p16le p410le p412le p416le bgr0 bgra rgb0 rgba x2rgb10le x2bgr10le gbrp gbrp10msble gbrp16le cuda cuarray
 av1_nvenc AVOptions:
   -preset            <int>        E..V....... Set the encoding preset (from 0 to 9) (default p4)
      slow            0            E..V....... hq 2 passes
