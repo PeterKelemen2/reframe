@@ -1955,6 +1955,15 @@ allowed"), and so does SQLite for a text value; `model_dump(mode="json")` keeps 
 `json.dumps(…, ensure_ascii=True)` writes `\udcff`, which `json.loads` restores. FFmpeg gets
 the original bytes through `subprocess` (`os.fsencode`).
 
+**psutil on Windows: an exited process can still count as running.** psutil 7.2.2
+(`psutil/arch/windows/proc_utils.c`, `psutil_check_phandle`) opens the process and reads its exit
+code. A process whose code is not `STILL_ACTIVE` still counts as running while its PID is in
+`EnumProcesses`, which it can be for a while after it ends, for example while `subprocess.Popen`
+holds its handle after `wait()`. `Process(pid).cpu_times()` then returns the final times (0.0
+for a short run) instead of raising `NoSuchProcess`. On Linux `wait()` reaps the child, and psutil
+raises at once. So only Linux checks a real ended process; Windows gets psutil's error from a
+mock (`test_units.py`).
+
 **SQLite.** `PRAGMA journal_mode = WAL` rewrites the file header (bytes 18 and 19, the file
 format versions, go from 1 to 2), so the store reads `PRAGMA user_version` on a plain
 connection first and leaves a newer file untouched. A file that is not a database opens
