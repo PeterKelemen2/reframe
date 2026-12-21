@@ -3,7 +3,7 @@ name = "reframe"
 dynamic = ["version"]
 description = "Reframe core: probing, encoder capabilities, command building, presets, batch and queue for an FFmpeg-based video transcoder"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Peter Kelemen" }]
 classifiers = [

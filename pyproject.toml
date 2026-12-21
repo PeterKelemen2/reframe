@@ -37,7 +37,7 @@ default-groups = ["dev"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py313"
+target-version = "py314"
 src = ["packages/reframe/src", "packages/reframe-server/src", "testing", "scripts", "desktop/spike/scripts", "desktop/sidecar"]
 extend-exclude = ["frontend", "desktop/spike/src-tauri", "desktop/spike/ui", "docs", "*.md"]
 
@@ -63,7 +63,7 @@ known-first-party = ["reframe", "reframe_server", "reframe_testing"]
 # --------------------------------------------------------------------------- mypy
 
 [tool.mypy]
-python_version = "3.13"
+python_version = "3.14"
 strict = true
 warn_unreachable = true
 plugins = ["pydantic.mypy"]

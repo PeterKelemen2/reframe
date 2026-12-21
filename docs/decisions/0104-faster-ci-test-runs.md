@@ -27,7 +27,8 @@ matters most for a transcoder.
    module's tests together). The parts come from the per-test times in `.test_durations`,
    committed and refreshed with
    `uv run pytest -m "not needs_gpu and not benchmark" --store-durations --clean-durations`.
-3. **Python 3.13 without the real-FFmpeg tests.** The Linux 3.13 job runs
+3. **Python 3.13 without the real-FFmpeg tests** (superseded by [0129](0129-python-3.14-only.md):
+   no 3.13 job). The Linux 3.13 job runs
    `-m "not needs_ffmpeg and not needs_gpu and not benchmark"` (7,491 of 8,439 tests). The full
    suite runs on 3.14 because everything that ships uses `.python-version` (3.14): the sidecar,
    the Docker image and the release workflow. The proposal was the other way round (the full

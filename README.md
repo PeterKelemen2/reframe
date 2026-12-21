@@ -116,7 +116,7 @@ reframe tools status          # which FFmpeg is used; `tools fetch` downloads on
 
 ```
 packages/reframe          the core: probe, encoder detection, command builder, presets,
-                          batch engine, queue (Python 3.13+)
+                          batch engine, queue (Python 3.14+)
 packages/reframe-server   FastAPI server: REST, a WebSocket for queue events, login
 frontend/                 Vue 3 + TypeScript + Pinia + PrimeVue 4; one build for web and desktop
 desktop/                  Tauri 2 shell; the server runs as a sidecar
@@ -156,7 +156,7 @@ built.
 
 ## Development
 
-Python ≥ 3.13 with [uv](https://docs.astral.sh/uv/), and Node.js (the version in
+Python ≥ 3.14 with [uv](https://docs.astral.sh/uv/), and Node.js (the version in
 `frontend/.node-version`).
 
 ```sh
