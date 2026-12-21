@@ -43,11 +43,20 @@ export async function openFile(page: Page, name: string, root?: string): Promise
   await expect(page.locator('.preset-picker__trigger')).toBeEnabled()
 }
 
+/**
+ * Opens a fold by its `aria-expanded` toggle. A tab that has just opened can still grow above
+ * the toggle as its data comes, and a click in that moment lands beside it: then it clicks again.
+ */
+export async function expand(toggle: Locator): Promise<void> {
+  await expect(async () => {
+    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true', { timeout: 1000 })
+  }).toPass()
+}
+
 /** Opens the Video tab's command drawer unless it is open, and gives its command. */
 export async function openCommand(page: Page): Promise<Locator> {
-  const toggle = page.getByRole('button', { name: 'FFmpeg command' })
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expand(page.getByRole('button', { name: 'FFmpeg command' }))
   return page.getByLabel('The FFmpeg command of this job')
 }
 
@@ -57,9 +66,7 @@ export async function openCommand(page: Page): Promise<Locator> {
  */
 /** Opens the Output card's *Template and name source*, which is folded until the user opens it. */
 export async function openNaming(output: Locator): Promise<void> {
-  const toggle = output.getByRole('button', { name: 'Template and name source' })
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click()
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expand(output.getByRole('button', { name: 'Template and name source' }))
 }
 
 export async function waitForStore(
