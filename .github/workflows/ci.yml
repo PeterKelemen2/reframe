@@ -45,11 +45,6 @@ jobs:
           - python: "3.14"
             splits: 3
             tests: "not needs_gpu and not benchmark"
-          # requires-python is ">=3.13": the minimum once, without the real-FFmpeg tests,
-          # which a Python version rarely changes.
-          - os: ubuntu-latest
-            python: "3.13"
-            tests: "not needs_ffmpeg and not needs_gpu and not benchmark"
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:

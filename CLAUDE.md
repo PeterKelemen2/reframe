@@ -34,7 +34,7 @@ milestone demo passes. Never push.
 
 ## Commands
 
-Python (from the repository root; uv workspace, Python ≥ 3.13):
+Python (from the repository root; uv workspace, Python ≥ 3.14):
 
 ```sh
 uv sync                                   # install everything (dev group is the default)

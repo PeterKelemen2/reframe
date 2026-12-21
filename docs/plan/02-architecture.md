@@ -58,7 +58,7 @@ reframe/
 
 | Layer | Choice | Why |
 |-------|--------|-----|
-| Python | ≥ 3.13, managed with **uv** (workspace) | One lock file for core and server. Fast CI |
+| Python | ≥ 3.14, managed with **uv** (workspace) | One lock file for core and server. Fast CI |
 | Models | **Pydantic v2** | Validation, JSON (de)serialisation, JSON Schema for the frontend |
 | Async | `asyncio` subprocesses, `anyio` in tests | FastAPI is async. Encodes are long-running child processes |
 | Process control | `psutil` | Cross-platform suspend/resume (pause), tree kill, parent-death watch |
