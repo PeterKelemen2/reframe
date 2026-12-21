@@ -42,11 +42,12 @@ def data(name: str) -> bytes:
 
 def kill_tree(pid: int) -> list[psutil.Process]:
     """Kill a process and all its descendants (collected first); return them."""
+    # On Windows an ended process can still be found, and then its children() raises.
     try:
         root = psutil.Process(pid)
+        procs = [root, *root.children(recursive=True)]
     except psutil.NoSuchProcess:
         return []
-    procs = [root, *root.children(recursive=True)]
     for p in procs:
         with contextlib.suppress(psutil.NoSuchProcess):
             p.kill()
