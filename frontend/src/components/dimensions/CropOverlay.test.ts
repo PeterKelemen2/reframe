@@ -14,6 +14,12 @@ import { useUiStore } from '@/stores/ui'
 import CropOverlay from './CropOverlay.vue'
 import { setUpCrop } from './testing'
 
+/** A CSS percentage as a number: the DOM keeps only some of its digits, as browsers do. */
+function percent(value: string): number {
+  expect(value).toMatch(/%$/)
+  return Number.parseFloat(value)
+}
+
 const mounted: VueWrapper[] = []
 
 afterEach(() => {
@@ -63,8 +69,8 @@ describe('the crop overlay', () => {
   it('tints the removed area and draws the crop in percent of the picture, on Dimensions only', async () => {
     const { wrapper } = await mountOverlay()
     const frame = wrapper.find('.crop-overlay__frame').element as HTMLElement
-    expect(frame.style.top).toBe(`${(22 / 180) * 100}%`)
-    expect(frame.style.bottom).toBe(`${(24 / 180) * 100}%`)
+    expect(percent(frame.style.top)).toBeCloseTo((22 / 180) * 100, 3)
+    expect(percent(frame.style.bottom)).toBeCloseTo((24 / 180) * 100, 3)
     expect(frame.style.left).toBe('0%')
     expect(wrapper.findAll('.crop-overlay__removed')).toHaveLength(4)
     // Automatic mode shows the crop but has no handles.
@@ -82,7 +88,7 @@ describe('the crop overlay', () => {
     }
     const { wrapper } = await mountOverlay(job)
     const frame = wrapper.find('.crop-overlay__frame').element as HTMLElement
-    expect(frame.style.top).toBe(`${(20 / 180) * 100}%`)
+    expect(percent(frame.style.top)).toBeCloseTo((20 / 180) * 100, 3)
     expect(wrapper.find('[data-crop-handle]').exists()).toBe(false)
   })
 
