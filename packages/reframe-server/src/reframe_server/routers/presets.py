@@ -284,7 +284,7 @@ async def _read_limited(request: Request) -> bytes:
 def _import_document(raw: bytes) -> dict[str, Any]:
     try:
         data = json.loads(raw)
-    except (ValueError, RecursionError):
+    except ValueError, RecursionError:
         data = None
     if not isinstance(data, dict):
         raise ProblemError(422, "presets.import_invalid", "The preset file is not a JSON object")

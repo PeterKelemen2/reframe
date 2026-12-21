@@ -82,7 +82,7 @@ async def _first_frame_at(
     try:
         packets = json.loads(result.stdout_text).get("packets", [])
         times = [float(packet["pts_time"]) for packet in packets if "pts_time" in packet]
-    except (ValueError, TypeError, KeyError, AttributeError):
+    except ValueError, TypeError, KeyError, AttributeError:
         return start
     later = [pts for pts in times if pts >= at - 1e-6]
     return round(min(later) - offset, 6) if later else start

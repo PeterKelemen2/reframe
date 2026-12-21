@@ -128,7 +128,7 @@ def _wait_healthy(url: str, process: subprocess.Popen[bytes]) -> None:
             with urllib.request.urlopen(f"{url}/api/health", timeout=1) as answer:
                 if answer.status == 200:
                     return
-        except (urllib.error.URLError, OSError):
+        except urllib.error.URLError, OSError:
             pass
         time.sleep(0.1)
     raise SystemExit(f"dev-server: no answer from {url}/api/health within {HEALTH_TIMEOUT} s")

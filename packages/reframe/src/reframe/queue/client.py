@@ -108,7 +108,7 @@ def read_saved_queue(data_dir: Path) -> SavedQueue:
     for values in rows:
         try:
             jobs.append(_job_of(values))
-        except (ValueError, ValidationError, MigrationError, TypeError, RecursionError):
+        except ValueError, ValidationError, MigrationError, TypeError, RecursionError:
             skipped += 1
     if skipped and problem is None:
         problem = f"{skipped} saved job(s) could not be read (made by a newer Reframe?)"

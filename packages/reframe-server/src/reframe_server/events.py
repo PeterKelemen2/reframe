@@ -291,7 +291,7 @@ class _Connection:
             async with asyncio.timeout(hub._auth_timeout):
                 message = await self._websocket.receive()
             auth = AuthMessage.model_validate_json(message.get("text") or "")
-        except (TimeoutError, ValidationError):
+        except TimeoutError, ValidationError:
             auth = None
         if auth is None or not security.ws_authenticated(hub._config, self._websocket, auth.token):
             await self._hub._close(self._websocket, CLOSE_UNAUTHORIZED)

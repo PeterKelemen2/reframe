@@ -44,7 +44,7 @@ def _homes() -> list[str]:
     try:
         home = str(Path.home())
         return [home, os.path.realpath(home)]
-    except (RuntimeError, KeyError, OSError):
+    except RuntimeError, KeyError, OSError:
         return []
 
 

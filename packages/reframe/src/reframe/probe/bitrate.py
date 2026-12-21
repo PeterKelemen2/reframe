@@ -137,7 +137,7 @@ def _index(stream: Mapping[str, Any]) -> int:
 def _finite(value: Any) -> float | None:
     try:
         number = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return number if abs(number) < float("inf") else None  # also False for NaN
 

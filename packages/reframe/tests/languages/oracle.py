@@ -176,7 +176,7 @@ def _code_language(text: str) -> Language | None:
             lang = Language.get(text, normalize=False).update_dict({"language": OVERRIDES[primary]})
         else:
             lang = Language.get(text)
-    except (LanguageTagError, ValueError):
+    except LanguageTagError, ValueError:
         return None
     return lang
 
@@ -221,7 +221,7 @@ def _normalize_name(text: str) -> str | None:
     for in_language in ("en", None):
         try:
             found = Language.find(text, in_language)
-        except (LookupError, LanguageTagError, ValueError):
+        except LookupError, LanguageTagError, ValueError:
             continue
         return _normalize_code(found.to_tag())
     return None

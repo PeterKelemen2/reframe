@@ -782,7 +782,7 @@ class SettingsService:
             path = ".".join(str(part) for part in exc.errors()[0]["loc"]) if exc.errors() else ""
         except JsonPatchError as exc:
             message, path = str(exc), ""
-        except (RecursionError, ValueError):  # Pydantic's dump of a value nested far too deep
+        except RecursionError, ValueError:  # Pydantic's dump of a value nested far too deep
             pass
         return ValidationIssue(
             severity=Severity.ERROR,

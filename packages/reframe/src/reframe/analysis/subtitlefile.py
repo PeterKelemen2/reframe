@@ -25,7 +25,7 @@ def _display_sets(path: Path) -> int | None:
     try:
         with open_regular(path) as file:
             return read_display_sets(file).count
-    except (OSError, SupError):
+    except OSError, SupError:
         return None
 
 

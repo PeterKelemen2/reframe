@@ -210,7 +210,7 @@ def _wait_for_endpoint(path: Path, server: subprocess.Popen[str]) -> ServerEndpo
     while True:
         try:
             return ServerEndpoint.model_validate_json(path.read_bytes())
-        except (FileNotFoundError, PermissionError, ValueError):
+        except FileNotFoundError, PermissionError, ValueError:
             pass
         assert server.poll() is None, f"the server exited with {server.returncode}"
         assert time.monotonic() < deadline, "no endpoint file in time"

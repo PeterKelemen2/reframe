@@ -188,7 +188,7 @@ class Home:
             try:
                 cmdline = " ".join(process.info["cmdline"] or [])
                 environ = process.info["environ"] or {}
-            except (psutil.Error, OSError):
+            except psutil.Error, OSError:
                 continue
             if "reframe_server" in cmdline and environ.get("REFRAME_DATA_DIR") == str(self.data):
                 found.append(process)

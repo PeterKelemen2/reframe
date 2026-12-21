@@ -94,10 +94,10 @@ def writable_file(path: Path) -> bool:
 def _resolved(path: str | os.PathLike[str]) -> str:
     try:
         resolved = os.path.realpath(path)
-    except (OSError, ValueError):  # a NUL character: realpath's lstat refuses the path
+    except OSError, ValueError:  # a NUL character: realpath's lstat refuses the path
         try:
             resolved = os.path.abspath(path)
-        except (OSError, ValueError):
+        except OSError, ValueError:
             resolved = os.fspath(path)
     try:
         return os.path.normcase(resolved)
@@ -108,7 +108,7 @@ def _resolved(path: str | os.PathLike[str]) -> str:
 def _identity(path: str | os.PathLike[str]) -> tuple[int, int] | None:
     try:
         stat = os.stat(path)
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     if stat.st_ino == 0:  # no file index: every file of the volume would be "the same"
         return None

@@ -151,7 +151,7 @@ class CapabilityCache:
         path = self._path(key)
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             return None
         if not isinstance(raw, dict) or raw.get("format") != CACHE_FORMAT:
             return None

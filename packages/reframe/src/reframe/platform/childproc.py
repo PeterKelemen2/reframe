@@ -52,7 +52,7 @@ def _load_prctl() -> Callable[..., int] | None:
     try:
         libc = ctypes.CDLL(None, use_errno=True)
         prctl: Callable[..., int] = libc.prctl
-    except (OSError, AttributeError, TypeError, ValueError):  # pragma: no cover - not Linux
+    except OSError, AttributeError, TypeError, ValueError:  # pragma: no cover - not Linux
         return None
     return prctl
 

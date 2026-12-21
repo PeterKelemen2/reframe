@@ -398,7 +398,7 @@ def installed_build(install_dir: Path) -> dict[str, Any] | None:
     ``None`` when there is none."""
     try:
         data = json.loads((Path(install_dir) / MARKER_NAME).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     return data if isinstance(data, dict) else None
 
@@ -456,7 +456,7 @@ def download(
                             progress(written)
                     _check_cancel(cancel)
             return
-        except (FetchError, _Stopped):
+        except FetchError, _Stopped:
             dest.unlink(missing_ok=True)
             raise
         except urllib.error.HTTPError as e:

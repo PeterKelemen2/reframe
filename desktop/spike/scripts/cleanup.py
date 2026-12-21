@@ -49,7 +49,7 @@ def started(pid: int) -> tuple[str, int] | None:
     ``None`` when there is no such process."""
     try:
         text = Path(f"/proc/{pid}/stat").read_text()
-    except (FileNotFoundError, ProcessLookupError):
+    except FileNotFoundError, ProcessLookupError:
         return None
     fields = text.rsplit(") ", 1)[1].split()
     return fields[0], int(fields[19])

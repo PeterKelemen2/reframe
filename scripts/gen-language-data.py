@@ -162,7 +162,7 @@ def _language(tag: str) -> Language | None:
         if primary in OVERRIDES:
             return Language.get(text, normalize=False).update_dict({"language": OVERRIDES[primary]})
         return Language.get(text)
-    except (LanguageTagError, ValueError):
+    except LanguageTagError, ValueError:
         return None
 
 
@@ -226,7 +226,7 @@ def _related_locales(code: str) -> set[str]:
     for key in (code, *(k for k in data_dicts.LANGUAGE_REPLACEMENTS if k.split("-")[0] == code)):
         try:
             language = Language.get(key).language
-        except (LanguageTagError, ValueError):
+        except LanguageTagError, ValueError:
             continue
         if language is not None:
             related.add(language)

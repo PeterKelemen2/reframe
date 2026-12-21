@@ -180,7 +180,7 @@ def _is_ancestor(pid: int) -> bool:
         return os.getppid() == chain[0] and all(
             _parent_of(child) == parent for child, parent in itertools.pairwise(chain)
         )
-    except (FileNotFoundError, ProcessLookupError):  # a link ended while it was read
+    except FileNotFoundError, ProcessLookupError:  # a link ended while it was read
         return False
 
 
@@ -197,7 +197,7 @@ def _open_linux(pid: int) -> int | None:
         # often starts in the same tick (a fork through `timeout`), so it is checked exactly.
         if _is_ancestor(pid) or _start_ticks(pid) < _start_ticks("self"):
             return fd
-    except (FileNotFoundError, ProcessLookupError):
+    except FileNotFoundError, ProcessLookupError:
         pass
     os.close(fd)
     return None
