@@ -1727,8 +1727,12 @@ video or the second audio track it never hung (400 runs each); `-progress`, `-dr
 `-ar` make no difference. BtbN `n9.1-55-g7b14643730` and Arch's `n9.1` never hung (800 runs
 each). The queue's watchdog stops such a step as stalled after `STALL_AFTER` (10 min). It is
 why `test_align_av_start_starts_every_stream_at_zero_in_sync[mkv-0.3]` sometimes timed out.
-The default build is n9.1-7 since decision
-[0130](../docs/decisions/0130-pin-ffmpeg-9-1.md): 0 hangs in 800 runs.
+The default build is n9.1-7 since decision [0130](../docs/decisions/0130-pin-ffmpeg-9-1.md):
+0 hangs in 800 runs. FFmpeg 8.1 hangs too (n8.1.3-9: 17, n8.1.3-1018: 12, n8.1.4-43: 12 of 800).
+An output `-to` instead of `-t` hangs as well (19). An input `-t` never hung, but it cuts a
+stream that starts after the seek point `D` after that stream's first frame: the `av-offset`
+output was 4.04 s long instead of 3.72 s, so the builder keeps the output `-t` (decision
+[0131](../docs/decisions/0131-range-deadlock-in-ffmpeg-8-1-and-9-0.md)).
 
 **mkvpropedit** `--edit track:a2 --set language=pt-BR` on an FFmpeg-written MKV: `mkvmerge -J`
 then shows `language: por`, `language_ietf: pt-BR` for that track.

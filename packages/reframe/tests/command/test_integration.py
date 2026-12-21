@@ -38,6 +38,7 @@ from reframe.models import (
     TrackMetadata,
 )
 from reframe.probe import Prober
+from reframe.tools.versions import parse_ffmpeg_version
 from reframe_testing import media
 from reframe_testing.mkvtoolnix import mkvtoolnix_tool
 
@@ -931,8 +932,11 @@ async def test_align_av_start_starts_every_stream_at_zero_in_sync(
     Aligned, every stream starts at 0 and the marks are where they are without the option,
     where the video and the late track start later. (After ``-ss 0.3`` FFmpeg puts the video
     on its frame grid, 20 ms later, with or without the option.)"""
-    src = await source_of(prober, fixture_media("av-offset"))
     ffmpeg, ffprobe = tool_paths["ffmpeg"], tool_paths["ffprobe"]
+    version = parse_ffmpeg_version(media.ffmpeg_version(ffmpeg))
+    if start and version is not None and version.series in ((8, 1), (9, 0)):
+        pytest.skip("FFmpeg 8.1 and 9.0 deadlock now and then on this range (decision 0131)")
+    src = await source_of(prober, fixture_media("av-offset"))
     plain = draft(src, output=tmp_path / f"plain.{container}", container=container,
                   video=FAST_X264)  # fmt: skip
     if start:
