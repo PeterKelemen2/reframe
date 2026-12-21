@@ -26,6 +26,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from filelock import FileLock
+
 from reframe_testing import boxfont, dts, pgs, vobsub
 
 #: Bump when the generator changes in a way that the recipe text does not show.
@@ -1109,8 +1111,13 @@ def _read_manifest(out_dir: Path) -> dict[str, Any]:
     return data
 
 
+def _process_lock(out_dir: Path, name: str) -> FileLock:
+    """A lock on ``name`` across processes: pytest-xdist workers share ``out_dir``."""
+    return FileLock(out_dir / f".{name}.lock")
+
+
 def _update_manifest(out_dir: Path, name: str, entry: dict[str, Any] | None) -> None:
-    with _manifest_lock:
+    with _manifest_lock, _process_lock(out_dir, MANIFEST_NAME):
         data = _read_manifest(out_dir)
         if entry is None:
             data["fixtures"].pop(name, None)
@@ -1202,14 +1209,18 @@ def generate(
             selected.append(recipe)
 
     def one(recipe: Recipe) -> Result:
-        if not force and is_up_to_date(recipe, out_dir, version_line):
-            result = Result(recipe.name, "up-to-date", 0.0)
-        else:
-            result = Result(recipe.name, "generated", build(recipe, out_dir, ffmpeg, version_line))
+        # Another process that builds this fixture replaces its files: wait, then check again.
+        with _process_lock(out_dir, recipe.name):
+            if not force and is_up_to_date(recipe, out_dir, version_line):
+                result = Result(recipe.name, "up-to-date", 0.0)
+            else:
+                built = build(recipe, out_dir, ffmpeg, version_line)
+                result = Result(recipe.name, "generated", built)
         if log:
             log(f"{result.name:12} {result.status:10} {result.seconds:6.2f} s")
         return result
 
+    out_dir.mkdir(parents=True, exist_ok=True)
     workers = max(1, min(jobs or os.cpu_count() or 1, len(selected)))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         return list(pool.map(one, selected))

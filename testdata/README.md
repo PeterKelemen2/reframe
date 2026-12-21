@@ -39,6 +39,9 @@ uv run python scripts/make-testdata.py --list          # names and descriptions
 - Several threads can generate fixtures at the same time: every read and write of
   `manifest.json` holds one lock, and a rename that fails with `PermissionError` (Windows: the
   file is open in another thread or process) is tried again for about 5 s.
+- Several processes can too (pytest-xdist workers): each fixture and `manifest.json` have a
+  file lock (`media/.<name>.lock`, `filelock`). A worker that finds a fixture out of date waits
+  for the one that builds it, then finds it up to date, so no test sees its file replaced.
 
 | Name | File(s) | What it has |
 |------|---------|-------------|
@@ -106,7 +109,7 @@ print captured driver errors or `-progress` blocks. The texts come from the pinn
 |----------------------|------|
 | `REFRAME_FAKE_FFMPEG_SCENARIO` | Path of the scenario JSON (the launchers set a default) |
 | `REFRAME_FAKE_FFMPEG_LOG` | Folder for the call log: one `<pid>-<random>.json` file per process (written under a `.tmp` name, then renamed), sorted by a `monotonic_ns` timestamp. No shared append-only file: `O_APPEND` is not atomic between processes on Windows |
-| `REFRAME_FAKE_FFMPEG_MAX_LIFETIME` | Seconds (default 120) after which `hang` (exit code 124) and the grandchild exit by themselves, so a failed test cannot leave processes behind |
+| `REFRAME_FAKE_FFMPEG_MAX_LIFETIME` | Seconds (default 120) after which `hang` and `wait_for` (exit code 124) and the grandchild exit by themselves, so a failed test cannot leave processes behind |
 
 - The fake runs with the base interpreter (`sys._base_executable`), not the venv `python`: on
   Windows that is a launcher process. So the tree is `fake` (POSIX) or `cmd.exe -> fake`
