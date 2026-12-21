@@ -133,7 +133,12 @@ function onPointerDown(edge: Edge, event: PointerEvent): void {
   if (event.button !== 0) return
   event.preventDefault()
   const handle = event.currentTarget as HTMLElement
-  handle.setPointerCapture(event.pointerId)
+  try {
+    handle.setPointerCapture(event.pointerId)
+  } catch (error) {
+    // A pointer released before this handler ran is no longer active; the drag still works.
+    if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error
+  }
   handle.focus()
   drags += 1
   drag = { edge, key: `crop.drag.${drags}` }

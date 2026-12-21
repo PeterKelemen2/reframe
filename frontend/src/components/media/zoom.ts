@@ -80,7 +80,12 @@ export function usePanOnSpace(stage: Readonly<Ref<HTMLElement | null>>) {
         top: element.scrollTop,
       }
       dragging.value = true
-      element.setPointerCapture?.(event.pointerId)
+      try {
+        element.setPointerCapture?.(event.pointerId)
+      } catch (error) {
+        // A pointer released before this handler ran is no longer active; the drag still works.
+        if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error
+      }
     },
     { capture: true },
   )
