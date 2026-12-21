@@ -1715,6 +1715,16 @@ named layout encoded with `-c:a <encoder>` and no filter, `test_layout_tables_ma
 is source frame 10 (same MD5). With `-c copy` the cut starts at the keyframe before the seek
 (75 frames for `-ss 1.0 -t 2` on the fixture, whose only keyframe is at 0).
 
+**A range can deadlock FFmpeg 9.0.2** (checked on 2026-12-21, Linux). The builder's command for
+a range of the `av-offset` fixture (`-ss 0.3 -i … -map 0:0 -map 0:1 -map 0:2 -ss 0 -t 3.7`,
+libx264 and two AAC tracks) hung in 20 of 800 runs (8 at a time) with the pinned BtbN
+`n9.0.2-17-g2a571b6068` build: after the output header, before the first `-progress` block,
+29 threads asleep and no CPU time. Without the input `-ss`, the output `-ss`, the `-t`, the
+video or the second audio track it never hung (400 runs each); `-progress`, `-drc_scale` and
+`-ar` make no difference. BtbN `n9.1-55-g7b14643730` and Arch's `n9.1` never hung (800 runs
+each). The queue's watchdog stops such a step as stalled after `STALL_AFTER` (10 min). It is
+why `test_align_av_start_starts_every_stream_at_zero_in_sync[mkv-0.3]` sometimes timed out.
+
 **mkvpropedit** `--edit track:a2 --set language=pt-BR` on an FFmpeg-written MKV: `mkvmerge -J`
 then shows `language: por`, `language_ietf: pt-BR` for that track.
 
