@@ -247,7 +247,10 @@ describe('the first-run screen', () => {
   it('takes Choose path to the Tools section of Settings', async () => {
     const { wrapper, router } = await mountFirstRun(info({ status: 'missing', reason: 'gone' }, {}))
     await wrapper.find('.first-run__choose').trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('settings'))
+    // The Settings view is imported on first use: seconds on a busy machine, not one.
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('settings'), {
+      timeout: 10_000,
+    })
     expect(router.currentRoute.value.hash).toBe('#tools')
   })
 

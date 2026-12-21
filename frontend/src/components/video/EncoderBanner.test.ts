@@ -71,7 +71,10 @@ describe('the missing-encoder banner', () => {
     const other = wrapper.find('.encoder-banner__other-ffmpeg')
     expect(other.text()).toBe('Use another FFmpeg…')
     await other.trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('settings'))
+    // The Settings view is imported on first use: seconds on a busy machine, not one.
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('settings'), {
+      timeout: 10_000,
+    })
     expect(router.currentRoute.value.hash).toBe('#tools')
   })
 
