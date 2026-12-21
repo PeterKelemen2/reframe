@@ -410,7 +410,7 @@ describe("a row's issues", () => {
       ?.fixes?.[0]
     expect(editor.applyRowFix).toHaveBeenCalledExactlyOnceWith(sourceIdOf(11), fix)
     // The popover's row changes under it: it closes, and the focus goes back to the row.
-    expect(document.querySelector('.matrix-popover')).toBeNull()
+    await vi.waitFor(() => expect(document.querySelector('.matrix-popover')).toBeNull())
     expect(document.activeElement?.getAttribute('data-row-mark')).toBe(sourceIdOf(11))
   })
 })
@@ -547,9 +547,9 @@ describe('focus across resolutions', () => {
     cell(5, 'audio:1').focus()
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     cell(5, 'audio:1').dispatchEvent(escape)
-    await settle()
     expect(escape.defaultPrevented).toBe(true)
-    expect(document.querySelector('.matrix-popover')).toBeNull()
+    // The popover goes after its leave transition, a few animation frames later.
+    await vi.waitFor(() => expect(document.querySelector('.matrix-popover')).toBeNull())
   })
 
   it('shows another cell in the open popover, with the focus in it', async () => {
