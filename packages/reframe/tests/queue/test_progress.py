@@ -38,6 +38,8 @@ def test_parser_na_and_padded_values() -> None:
     text = progress_block({"na_blocks": 1, "blocks": 1, "na_fields": ["total_size"]}, 0, 0.5)
     [startup] = blocks_of(text)
     assert startup == ProgressBlock(out_time=None, frame=0, fps=0.0, speed=None, end=False)
+    [zero] = blocks_of("frame=0\nout_time_us=0\nspeed=   0x\nprogress=continue\n")
+    assert zero.speed is None
     padded = "frame=12\nfps=24.0\nout_time_us=500000\ntotal_size=N/A\nspeed= 4.3x\nprogress=end\n"
     [block] = blocks_of(padded)
     assert block == ProgressBlock(out_time=0.5, frame=12, fps=24.0, speed=4.3, end=True)

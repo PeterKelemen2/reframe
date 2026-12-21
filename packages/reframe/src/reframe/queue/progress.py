@@ -110,11 +110,13 @@ class ProgressParser:
             return None
         fields, self._fields = self._fields, {}
         out_us = _number(fields.get("out_time_us"))
+        speed = _number(fields.get("speed"))
         return ProgressBlock(
             out_time=None if out_us is None else max(out_us, 0.0) / 1_000_000,
             frame=_integer(fields.get("frame")),
             fps=_number(fields.get("fps")),
-            speed=_number(fields.get("speed")),
+            # FFmpeg can print `speed=0x` before any output time has passed: not known yet.
+            speed=speed if speed is not None and speed > 0 else None,
             total_size=_integer(fields.get("total_size")),
             end=fields.get("progress") == "end",
         )
