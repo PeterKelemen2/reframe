@@ -32,6 +32,7 @@ export async function mountShell<C extends Component>(
   const pinia = options.pinia ?? createPinia()
   setActivePinia(pinia)
   options.setup?.()
+  const i18n = createAppI18n()
   const router: Router = createAppRouter(createMemoryHistory())
   await router.push(options.path ?? '/')
   await router.isReady()
@@ -39,12 +40,13 @@ export async function mountShell<C extends Component>(
     props: options.props,
     attachTo: document.body,
     global: {
-      plugins: [pinia, router, createAppI18n(), [PrimeVue, { theme: 'none' }], ToastService],
+      plugins: [pinia, router, i18n, [PrimeVue, { theme: 'none' }], ToastService],
       directives: { tooltip: Tooltip },
       // PrimeVue's overlays announce that they opened or closed from their transition's hooks.
       stubs: { transition: false },
     },
   } as never)
+  i18ns.set(wrapper.vm.$.appContext.app, i18n)
   await flushPromises()
   return { wrapper, router, pinia }
 }
@@ -52,9 +54,14 @@ export async function mountShell<C extends Component>(
 type Mounted = { vm: { $: { appContext: { app: object } } } }
 type AppI18n = ReturnType<typeof createAppI18n>
 
-/** The i18n of a mounted component's app. */
+// vue-i18n's Node build does not expose the instance on the app, so the mount records it.
+const i18ns = new WeakMap<object, AppI18n>()
+
+/** The i18n of an app that `mountShell` mounted. */
 export function appI18n(wrapper: Mounted): AppI18n {
-  return Reflect.get(wrapper.vm.$.appContext.app, '__VUE_I18N__') as AppI18n
+  const i18n = i18ns.get(wrapper.vm.$.appContext.app)
+  if (!i18n) throw new Error('not mounted by mountShell')
+  return i18n
 }
 
 /**

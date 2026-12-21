@@ -9,7 +9,6 @@ import App from '@/App.vue'
 import { browse } from '@/components/sources/fileBrowser'
 import { platform } from '@/platform'
 import type { DesktopShell } from '@/platform/types'
-import type { createAppI18n } from '@/i18n'
 import { createAppRouter } from '@/router'
 import { installPlugins } from '@/setup'
 import { type AppPhase, useSystemStore } from '@/stores/system'
@@ -172,8 +171,7 @@ describe('the app shell', () => {
     })
     await flushPromises()
     expect(setTaskbarProgress).toHaveBeenLastCalledWith(0.5, '50%')
-    const i18n = Reflect.get(app!, '__VUE_I18N__') as ReturnType<typeof createAppI18n>
-    i18n.global.locale.value = 'de' as never
+    app!.config.globalProperties.$i18n.locale = 'de'
     app?.runWithContext(() => {
       useQueueStore().jobs = [{ id: 'a', state: 'running', progress: { percent: 40 } } as QueueJob]
     })
