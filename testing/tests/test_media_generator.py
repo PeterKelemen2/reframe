@@ -391,6 +391,24 @@ def test_parallel_generation_and_up_to_date_checks(fake_tools: FakeTools, out_di
     assert all(media.is_up_to_date(recipes[n], out_dir, version) for n in names)
 
 
+def test_two_processes_build_a_fixture_once(fake_tools: FakeTools, out_dir: Path) -> None:
+    """pytest-xdist workers are processes: the second waits for the first, then finds the
+    fixture up to date instead of replacing it under the first one's tests."""
+    slow = ft.Rule(argv_has=["-i"], actions=[ft.sleep(1.0), ft.write_output()])
+    fake_tools.set_scenario(ft.Scenario([slow]))
+    code = (
+        "import sys; from pathlib import Path; from reframe_testing import media; "
+        "[r] = media.generate(['anamorphic'], out_dir=Path(sys.argv[1]), ffmpeg=sys.argv[2]); "
+        "print(r.status)"
+    )
+    argv = [sys.executable, "-c", code, str(out_dir), str(fake_tools.ffmpeg)]
+    env = {**fake_tools.env(), "PYTHONPATH": str(REPO / "testing")}
+    workers = [subprocess.Popen(argv, env=env, stdout=subprocess.PIPE, text=True) for _ in range(2)]
+    statuses = sorted(w.communicate(timeout=60)[0].strip() for w in workers)
+    assert statuses == ["generated", "up-to-date"]
+    assert len([c for c in fake_tools.calls() if "-i" in c]) == 1
+
+
 def _tables(font: bytes) -> dict[bytes, bytes]:
     _, num = struct.unpack(">IH", font[:6])
     tables = {}
