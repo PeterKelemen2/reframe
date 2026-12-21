@@ -145,16 +145,22 @@ export const useCropStore = defineStore('crop', () => {
   /** Why the last change was moved onto the chroma grid; `null` when nothing moved. */
   const snapNote = ref<string | null>(null)
 
+  /** The manual rectangle, or the detected one in a detected mode, before the chroma grid. */
+  const requested = computed<CropRect | null>(() => {
+    const crop = editor.job?.dimensions?.crop
+    if (!crop || crop.mode === 'none') return null
+    return crop.rect ?? (detected(crop.mode) ? (detection.value?.[crop.mode] ?? null) : null)
+  })
+
   /**
    * The crop the job applies, on the chroma grid: the manual rectangle, or the detected one in
    * automatic and conservative mode; `null` for no crop, before detection, or with no job.
    */
-  const rect = computed<CropRect | null>(() => {
-    const crop = editor.job?.dimensions?.crop
-    if (!crop || crop.mode === 'none' || grid.value === null) return null
-    const requested = crop.rect ?? (detected(crop.mode) ? detection.value?.[crop.mode] : null)
-    return requested ? appliedCrop(requested, grid.value) : null
-  })
+  const rect = computed<CropRect | null>(() =>
+    requested.value === null || grid.value === null
+      ? null
+      : appliedCrop(requested.value, grid.value),
+  )
   /** The source picture as decoded; `null` until `geometry` has come or without video. */
   const sourceSize = computed<PictureSize | null>(() =>
     grid.value === null ? null : { width: grid.value.width, height: grid.value.height },
@@ -391,7 +397,8 @@ export const useCropStore = defineStore('crop', () => {
     const target = editor.target
     if (target === null || next === mode.value) return
     if (!detected(next)) {
-      const kept = next === 'manual' ? (rect.value ?? { ...NO_CROP }) : null
+      // The grid can come after the detection: until then the crop is the requested one.
+      const kept = next === 'manual' ? { ...(rect.value ?? requested.value ?? NO_CROP) } : null
       writeCrop({ mode: next, rect: kept })
       return
     }
