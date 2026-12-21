@@ -429,7 +429,7 @@ def parse_name(text: str) -> NameParse:
     covered = [(m.start, m.end) for m in matches]
     for token in _HDR_TOKEN.finditer(text, cut):
         if not any(a <= token.start() < b for a, b in covered):
-            hdr = True  # guessit does not report ``HDR10Plus`` or ``HLG``.
+            hdr = True  # guessit does not report every HDR tag (``HLG``).
             span("hdr", token.start(), token.end())
     spans.sort(key=lambda s: (s.start, s.end))
 

@@ -104,14 +104,14 @@ def test_quirk_site_tag_glued_to_the_group() -> None:
 
 
 def test_quirk_hdr_tags_guessit_does_not_report() -> None:
-    for name in (
-        "Movie.2020.2160p.WEB-DL.DDP5.1.HDR10Plus.HEVC-GRP",
-        "Movie.2020.2160p.HLG.HEVC-GRP",
-    ):
-        assert not [s for s in _spans(name) if s[0] == "other"]
+    hlg = "Movie.2020.2160p.HLG.HEVC-GRP"
+    assert not [s for s in _spans(hlg) if s[0] == "other"]
+    plus = "Movie.2020.2160p.WEB-DL.DDP5.1.HDR10Plus.HEVC-GRP"
+    assert [s for s in _spans(plus) if s[0] == "other"] == [("other", "HDR10+", 31, 40)]
+    for name in (hlg, plus):
         parsed = parse_name(name)
         assert "hdr" in parsed.recognised
-        assert any(span.field == "hdr" for span in parsed.spans)
+        assert [span.field for span in parsed.spans].count("hdr") == 1
 
 
 def test_quirk_duplicate_episode_matches() -> None:

@@ -40,7 +40,8 @@ Recorded in `packages/reframe/tests/naming/test_guessit_quirks.py` (real guessit
 - `UHD.BluRay` → source `Ultra HD Blu-ray` over `BluRay` only; `WEBRip` → source `WEB` +
   other `Rip`. 03's `{source_type}` example is `UHD.BluRay`.
 - `-GRP[rarbg]` → release group `GRP[rarbg]`.
-- `HDR10Plus` and `HLG` → no HDR match at all.
+- `HDR10Plus` and `HLG` → no HDR match at all. (guessit 4.5.5 reports `HDR10Plus` as other
+  `HDR10+`; `HLG` still has no match.)
 
 ### 3. Safe names
 

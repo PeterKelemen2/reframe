@@ -135,7 +135,8 @@ def test_a_file_that_cannot_be_probed_is_not_queued(
 def test_a_reframe_in_process_value_that_is_no_truth_value_is_a_usage_error() -> None:
     result = invoke("encode", "x.mkv", env={cli.IN_PROCESS_ENV: "garbage"})
     assert result.exit_code == EXIT_USAGE
-    assert "'garbage' is not a valid boolean" in result.output
+    assert "Invalid value for '--in-process'" in result.output
+    assert cli.IN_PROCESS_ENV in result.output
 
 
 def test_output_with_several_files_is_refused(season: Path, queues: Queues, tmp_path: Path) -> None:

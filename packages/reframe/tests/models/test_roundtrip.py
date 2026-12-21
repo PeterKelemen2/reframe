@@ -77,6 +77,8 @@ def test_every_public_name_is_exported() -> None:
         and issubclass(obj, BaseModel)
         and obj.__module__ == module.__name__
         and not obj.__name__.startswith("_")
+        # A parametrized generic such as RootModel[dict[str, FilterConfig]] is pydantic's.
+        and obj.__pydantic_generic_metadata__["origin"] is None
     }
     assert defined <= set(public_models())
 
