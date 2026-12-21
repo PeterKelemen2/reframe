@@ -38,6 +38,9 @@ WORKERS = 2
 RUN_TIMEOUT = 300.0
 #: Bytes of stderr kept per run.
 _STDERR_LIMIT = 256 * 1024
+# Windows refuses to open a file while another task's rename replaces it.
+_PLACE_TRIES = 5
+_PLACE_WAIT = 0.05
 
 
 @dataclass(slots=True)
@@ -130,18 +133,23 @@ async def make_frames(
             else:
                 made[item.recipe.kind, timestamp] = _frame(item, timestamp, size, cached=True)
         if missing:
+            placed: dict[str, tuple[int, int]] = {}
             async with gate:
-                error, failed = await _render(tctx, ffmpeg, path, video.index, timestamp, missing)
+                error, failed = await _render(
+                    tctx, ffmpeg, path, video.index, timestamp, missing, placed
+                )
                 own = [i for i in missing if i.recipe.kind == "source"]
                 retry = bool(failed and own and len(missing) > 1)
-                if retry and await asyncio.to_thread(png_size, own[0].path) is None:
+                if retry and own[0].key not in placed:
                     # FFmpeg refused the run (the output chain, most likely): the source frame
                     # alone, so that only the output frame is lost.
-                    alone, _ = await _render(tctx, ffmpeg, path, video.index, timestamp, own)
+                    alone, _ = await _render(
+                        tctx, ffmpeg, path, video.index, timestamp, own, placed
+                    )
                     if alone is not None:
                         error = alone
-            sizes = await asyncio.to_thread(_png_sizes, [item.path for item in missing])
-            for item, size in zip(missing, sizes, strict=True):
+            for item in missing:
+                size = placed.get(item.key)
                 if size is not None:
                     made[item.recipe.kind, timestamp] = _frame(item, timestamp, size, cached=False)
             if error is not None:
@@ -180,10 +188,6 @@ def _cached_sizes(paths: list[Path]) -> list[tuple[int, int] | None]:
     return [png_size(path) if PreviewCache.touch(path) else None for path in paths]
 
 
-def _png_sizes(paths: list[Path]) -> list[tuple[int, int] | None]:
-    return [png_size(path) for path in paths]
-
-
 def _frame(item: _Wanted, timestamp: float, size: tuple[int, int], *, cached: bool) -> PreviewFrame:
     width, height = size
     return PreviewFrame(
@@ -204,11 +208,12 @@ async def _render(
     video_index: int,
     timestamp: float,
     missing: list[_Wanted],
+    placed: dict[str, tuple[int, int]],
 ) -> tuple[str | None, bool]:
     """Make the missing frames of one timestamp: ``None`` when every one was made, else why
     not; and whether FFmpeg failed (it did not start, end in time or exit 0) rather than just
-    gave no picture. A complete PNG is renamed to its key's name; nothing else is left
-    behind."""
+    gave no picture. A complete PNG is renamed to its key's name and its size put in
+    ``placed`` under its key; nothing else is left behind."""
     assert ffmpeg.path is not None
     temps = [PreviewCache.temporary(item.path) for item in missing]
     argv = frame_argv(
@@ -230,9 +235,9 @@ async def _render(
             raise asyncio.CancelledError
         complete = 0
         for item, temp in zip(missing, temps, strict=True):
-            if not result.ok or await asyncio.to_thread(png_size, temp) is None:
-                continue
-            if await _place(temp, item.path):
+            size = await asyncio.to_thread(png_size, temp) if result.ok else None
+            if size is not None and await _place(temp, item.path):
+                placed[item.key] = size
                 complete += 1
         if complete == len(missing):
             return None, False
@@ -249,5 +254,9 @@ async def _place(temp: Path, final: Path) -> bool:
     try:
         await asyncio.to_thread(os.replace, temp, final)
     except OSError:
-        return await asyncio.to_thread(png_size, final) is not None
+        for _ in range(_PLACE_TRIES):
+            if await asyncio.to_thread(png_size, final) is not None:
+                return True
+            await asyncio.sleep(_PLACE_WAIT)
+        return False
     return True
