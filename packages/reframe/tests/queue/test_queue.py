@@ -126,7 +126,7 @@ async def test_job_log_events_are_rate_limited(harness: Harness) -> None:
     [batch] = [e for e in h.events_of(ended.id) if e.type == "job.log"]
     assert len(batch.lines) == 200
     assert batch.dropped > 300
-    assert batch.lines[-1].startswith("[")  # the newest lines are kept  # type: ignore[union-attr]
+    assert batch.lines[-1].startswith("[")  # the newest lines are kept
     assert "line 499" in h.log_text(ended.id)  # the file has them all
 
 

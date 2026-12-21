@@ -38,11 +38,12 @@ ERR, WARN, INFO = Severity.ERROR, Severity.WARNING, Severity.INFO
 
 
 def preset(**video: Any) -> Preset:
+    fields: dict[str, Any] = {"encoder": "libx265"} | video
     return Preset(
         id="h265-nvenc-1080p",
         name="H.265 NVENC 1080p",
         category="Hardware",
-        video=VideoSettings(**({"encoder": "libx265"} | video)),
+        video=VideoSettings(**fields),
     )
 
 

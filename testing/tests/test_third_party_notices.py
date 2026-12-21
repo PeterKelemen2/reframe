@@ -826,7 +826,7 @@ def test_a_source_without_a_licence_file_gets_its_committed_text(
     """A source whose licence is only in each header: the fetch finds no file."""
     committed = {"sources": [("example-*.tar.xz", "Copyright (c) the example authors")]}
     monkeypatch.setattr(tpn, "read_licence_texts", lambda: committed)
-    texts = _texts() | {"example-1.0.tar.xz": []}
+    texts: dict[str, Any] = _texts() | {"example-1.0.tar.xz": []}
     out = tmp_path / "THIRD_PARTY_NOTICES"
     options = _sources(tmp_path, texts=texts)
 
@@ -841,7 +841,7 @@ def test_a_source_without_a_licence_file_gets_its_committed_text(
 def test_a_source_with_neither_a_licence_file_nor_a_committed_text_is_an_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    texts = _texts() | {"type2-runtime-dd6cebedcbdd.tar.xz": []}
+    texts: dict[str, Any] = _texts() | {"type2-runtime-dd6cebedcbdd.tar.xz": []}
     out = tmp_path / "THIRD_PARTY_NOTICES"
 
     code = tpn.main(
