@@ -400,8 +400,9 @@ def track_rule(
 ) -> OutputTrackRule:
     if settings is None:
         settings = AudioOutputSettings() if kind == "audio" else SubtitleOutputSettings()
+    fields: dict[str, Any] = {"languages": ["en"]} | selector
     return OutputTrackRule(
-        selector=TrackSelector(kind=kind, **({"languages": ["en"]} | selector)),
+        selector=TrackSelector(kind=kind, **fields),
         multiple=multiple,
         settings=settings,
         metadata=TrackMetadataTemplate(default=default),

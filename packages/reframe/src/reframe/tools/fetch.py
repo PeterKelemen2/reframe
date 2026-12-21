@@ -1329,7 +1329,9 @@ async def _fetch_steps(
                 current.uncancel()
     finally:
         # Removing the work folder is never cut off by a cancel (it is quick, local).
-        await _to_the_end(asyncio.to_thread(shutil.rmtree, work, True), cancel)
+        await _to_the_end(
+            asyncio.to_thread(lambda: shutil.rmtree(work, ignore_errors=True)), cancel
+        )
     if native:
         ctx.progress(_CHECK + 2, "Running tool discovery")
         await _to_the_end(rescan(), cancel)

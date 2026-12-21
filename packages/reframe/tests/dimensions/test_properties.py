@@ -20,6 +20,7 @@ from reframe.models import (
     FitWithin,
     Geometry,
     Rational,
+    Rotation,
     SameAsSource,
     SourceGeometry,
 )
@@ -31,7 +32,7 @@ PROPERTY = settings(
 )
 
 STEPS = [(2, 2), (2, 1), (1, 1), (4, 1), (4, 4), (1, 2)]
-ROTATIONS = [0, 90, 180, 270]
+ROTATIONS: list[Rotation] = [0, 90, 180, 270]
 LIMIT = Fraction(1, 200)
 
 
