@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { configureClient } from '@/api/client'
 import { type Deferred, deferred, FakeServer, settle } from '@/api/testing/fakes'
 import type { TaskInfo } from '@/api/types'
+import { deepFreeze } from '@/editor/patch'
 
 import { KEEP_ENDED, TaskLostError, useTasksStore } from './tasks'
 
@@ -41,6 +42,16 @@ describe('the tasks store', () => {
     const tasks = useTasksStore()
     tasks.onTaskDone({ type: 'task.done', task: task('t1', 'done', { result: 1 }) })
     expect(await tasks.wait('t1')).toMatchObject({ result: 1 })
+  })
+
+  it('gives the plain result of a task that ended before the wait, which can be frozen', async () => {
+    const tasks = useTasksStore()
+    tasks.onTaskDone({
+      type: 'task.done',
+      task: task('t1', 'done', { result: { rows: [{ path: 'a.mkv' }] } }),
+    })
+    const { result } = (await tasks.wait('t1')) as { result: { rows: { path: string }[] } }
+    expect(deepFreeze(result).rows[0]?.path).toBe('a.mkv')
   })
 
   it('resolves a wait from a read after a lost connection', async () => {
