@@ -35,7 +35,7 @@ function framesOf(answer: Frames, kind: FrameLink['kind']): FrameLink[] {
 }
 
 /** What the output frame is made of: another edit keeps the frame. */
-function pictureKey(job: JobSettings): string {
+export function pictureKey(job: JobSettings): string {
   return JSON.stringify([job.source, job.dimensions, job.filters, job.video, job.subtitles])
 }
 

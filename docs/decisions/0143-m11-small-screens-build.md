@@ -60,6 +60,29 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **On a card, the whole output name and what *edited in place* means are text.** The source's path
   and the output's folder are still tooltips: they get F-23's way to open one with a tap.
 
+## Task B: the Workspace
+
+1. **The parts are one DOM tree for both layouts.** On a phone they lie on each other, and the two
+   that do not show are `inert` with `visibility: hidden`. Not `display: none`: a box without a
+   layout can lose its scroll position and gives 0 px to what measures it.
+2. **Each new target of the editor shows *Edit*, a closed one *Sources*.** So a file, several files
+   (the first), a season folder (its group) and *Edit* on a queue job all go to *Edit*. The banner of
+   a group is part of *Edit*. Without an open file, *Edit* and *Preview* are disabled.
+3. **A window that becomes narrow shows the part with the field that is typed in**, else the last
+   part.
+4. **Scroll positions are kept by content, not by pixels** (`useKeptScroll`): the element at the top
+   edge stays there at another width, and also after a desktop layout where nothing scrolls. The
+   browsers keep pixels, and set them to 0 there.
+5. **A hidden preview asks for no frame.** One that was shown keeps its frame, and a render on its
+   way, until an edit changes the picture.
+6. **The header** is the switch with undo and redo, the title with the file's length, and the range
+   with the preset; from 40rem one row. The range's own length is only in its popover and its name
+   for screen readers. *Modified* takes the place of the preset's *⋯* menu, whose actions it has too.
+7. **The status bar** is one row: the issues as icons with numbers, *Add* and *Start*. The output path
+   is left to the Output card, the queue's line to the bar below (it shows from 40rem).
+8. **A source's actions are in a *⋯* menu, *Remove* too**, on a phone and wherever there is no hover:
+   the desktop has them behind a right click and a button that shows on hover.
+
 ## Task C: the other views
 
 - **Two more boxes scroll sideways**: the Settings section links, one row on a phone, and the job

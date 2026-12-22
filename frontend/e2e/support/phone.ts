@@ -1,6 +1,4 @@
-import type { Page } from '@playwright/test'
-
-import { expect } from './test'
+import { expect, type Page } from '@playwright/test'
 
 /** Whether the page has the phone layout (`usePhoneLayout`); wait for the app first. */
 export function isPhone(page: Page): Promise<boolean> {
@@ -11,6 +9,15 @@ export function isPhone(page: Page): Promise<boolean> {
     }
     return doc.documentElement.getAttribute('data-layout') === 'phone'
   })
+}
+
+/** Shows a part of the workspace on a phone; a desktop shows all of them. */
+export async function showPart(page: Page, part: 'sources' | 'edit' | 'preview'): Promise<void> {
+  if (!(await isPhone(page))) return
+  const button = page.locator(`.workspace-parts [data-part="${part}"]`)
+  // The pressed one ignores a click.
+  await button.click()
+  await expect(button).toHaveAttribute('aria-pressed', 'true')
 }
 
 /**

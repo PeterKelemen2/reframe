@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, RouterLink, RouterView } from 'vue-router'
 
-import { refocusAfterNavigation } from './focus'
+import { focusWorkspace, refocusAfterNavigation } from './focus'
 
 /** The workspace's control that leads away, and two other views, each with its heading. */
 const Workspace = defineComponent(
@@ -86,5 +86,23 @@ describe('refocusAfterNavigation', () => {
     await router.push('/presets')
     await flushPromises()
     expect(document.activeElement).toBe(kept)
+  })
+})
+
+describe('focusWorkspace', () => {
+  it('passes over a part that a phone hides', () => {
+    const host = document.createElement('div')
+    host.innerHTML = `
+      <div class="workspace-parts"><button aria-pressed="true">Preview</button></div>
+      <aside inert><button class="sources-panel__open-files">Open files…</button></aside>
+      <section inert><div class="editor-tabs">
+        <button role="tab" aria-selected="true">Summary</button>
+      </div></section>`
+    document.body.append(host)
+    expect(focusWorkspace()).toBe(true)
+    expect(document.activeElement?.textContent).toBe('Preview')
+    host.querySelector('aside')?.removeAttribute('inert')
+    expect(focusWorkspace()).toBe(true)
+    expect(document.activeElement?.textContent).toBe('Open files…')
   })
 })

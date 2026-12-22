@@ -568,4 +568,61 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
   min-width: 5rem;
   max-width: 14rem;
 }
+
+/* Two rows on a phone: the shown file with the group's actions, then where edits go. */
+:root[data-layout='phone'] .group-banner {
+  gap: var(--rf-space-1) var(--rf-space-2);
+  padding: var(--rf-space-1) var(--rf-space-3);
+}
+
+:root[data-layout='phone'] .group-banner__identity {
+  flex: 1 1 0;
+}
+
+:root[data-layout='phone'] .group-banner[data-state='group'] .group-banner__actions {
+  flex: none;
+  flex-wrap: nowrap;
+}
+
+:root[data-layout='phone'] .group-banner :is(.p-button, .p-togglebutton, .p-select) {
+  min-height: max(2rem, var(--rf-touch-target));
+}
+
+:root[data-layout='phone'] .group-banner__more {
+  min-width: max(2rem, var(--rf-touch-target));
+}
+
+:root[data-layout='phone'] .group-banner__switcher :deep(.p-select-label) {
+  align-self: center;
+}
+
+:root[data-layout='phone'] .group-banner--slim .group-banner__title {
+  font-size: var(--rf-font-size-sm);
+}
+
+@container (width < 40rem) {
+  :root[data-layout='phone'] .group-banner__controls {
+    order: 1;
+    width: 100%;
+  }
+
+  :root[data-layout='phone'] .group-banner__field {
+    width: 100%;
+  }
+
+  /* The options say it: Group, This file only. */
+  :root[data-layout='phone'] .group-banner__field > .group-banner__label {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  :root[data-layout='phone'] .group-banner__field > .p-selectbutton {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 </style>
