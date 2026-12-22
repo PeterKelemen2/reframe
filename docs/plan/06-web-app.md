@@ -796,6 +796,9 @@ server browser (web) finishes and the screen goes away.
 - [ ] Below a width where the table no longer fits, each job is a card: state, name, preset and
       encoder, progress with its step, time left, size, and the job's actions. The same data and
       actions as the table's row, with the same focus rules after a state change.
+      The state's main actions and *Log* are buttons, the others are in a *⋯* menu
+      ([decision 0142](../decisions/0142-phone-layout-choices.md)).
+- [ ] *Cancel* asks first for a running or paused job, in the cards and in the desktop's table.
 - [ ] The order can be changed without dragging (move up / move down).
 - [ ] The queue controls and *When done* wrap inside the page.
 - [ ] A failed job's error, issues and fixes, and the job log, fit the width.
@@ -804,8 +807,11 @@ Done when: at 360, 412 and 820 px a running, a waiting, a failed and a done job 
 above with no sideways scroll (Playwright), and the F-16 gate passes on the cards.
 
 ### F-22 Navigation, workspace and other views on small screens
-- [ ] On a phone the navigation is a bar at the bottom instead of the rail. *Help* (F-24) can be
-      reached from it.
+- [ ] On a phone the navigation is a bar at the bottom instead of the rail: *Workspace*, *Queue*
+      and *More*, a sheet with the other views, *Help* (F-24), *Appearance* and *Log out*
+      ([decision 0142](../decisions/0142-phone-layout-choices.md)).
+- [ ] On a phone the Workspace has a switch *Sources* / *Edit* / *Preview* and shows one part at a
+      time.
 - [ ] In the phone layout, *Help* covers the whole screen, the navigation bar too, also when the
       phone is on its side. An X in the top right corner closes it and stays in sight while a page
       scrolls.
@@ -830,7 +836,8 @@ Done when: the phone-size project runs with touch input and passes, and the M11 
 on one Android phone (Chrome) and one iPhone (Safari); what could not be checked is listed in
 [Not verified](../status.md#not-verified).
 
-(F-21 to F-23 are M11, [decision 0132](../decisions/0132-small-screens-in-m11.md).)
+(F-21 to F-23 are M11, [decision 0132](../decisions/0132-small-screens-in-m11.md); the layout, and
+which real phones are checked: [decision 0142](../decisions/0142-phone-layout-choices.md).)
 
 ### F-24 Help panel
 What the user sees: [03 §Help](03-features.md#help).

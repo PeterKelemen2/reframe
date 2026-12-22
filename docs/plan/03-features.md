@@ -836,7 +836,8 @@ Same behaviour as HandBrake:
   [decision 0107](../decisions/0107-queue-store-migrations-with-alembic.md)).
 - Actions: start / pause / resume / cancel (per job and all), reorder by dragging (not a done
   job, which keeps its place), retry, duplicate, **edit** (loads the job back into the editor),
-  remove, open the output folder.
+  remove, open the output folder. Cancel asks first for a running or paused job (M11,
+  [decision 0142](../decisions/0142-phone-layout-choices.md)).
 - **Pause** suspends the FFmpeg process (psutil suspend/resume, works on both OSes).
 - **Parallel jobs**: setting, default 1.
 - **Persistence**: the queue survives restarts. Running jobs become `Interrupted` and can be

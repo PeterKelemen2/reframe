@@ -276,7 +276,8 @@ The web app works on a phone and a tablet
 ([decision 0132](../decisions/0132-small-screens-in-m11.md)). On a phone the goal is to follow and
 control the queue and to queue a file with a preset; detailed editing stays designed for a
 desktop. Released as 0.12.0, after 0.11.0; it does not wait for the release checklist of M10.
-The desktop app keeps its minimum window of 1100×700.
+The desktop app keeps its minimum window of 1100×700. The owner's choices for the layout, the tests
+and the merge are in [decision 0142](../decisions/0142-phone-layout-choices.md).
 
 **Demo:** on a phone, in the browser:
 1. Open a file, choose a preset, add it to the queue and start it.
