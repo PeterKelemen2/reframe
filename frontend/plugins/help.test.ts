@@ -122,6 +122,17 @@ describe('a rendered page', () => {
 })
 
 describe('the content module', () => {
+  it.each([
+    ['marks', 'a first column of short names', '**Keep running in tray**', '', true],
+    ['does not mark', 'a first column of messages', 'A message that says what is wrong', '', false],
+    ['does not mark', 'a table with many columns', 'Copy', ' a | b | c |', false],
+  ])('%s %s', (_, _name, first, more, marked) => {
+    const line = `|---|---|${more && '---|---|---|'}`
+    const text = `| Action | Result |${more}\n${line}\n| ${first} | Text |${more}`
+    const { pages } = renderHelp(docs({ a: `# A\n\n${text}\n` }), HOSTS)
+    expect(pages[0]?.html).toContain(marked ? '<table class="help-panel__labels">' : '<table>')
+  })
+
   it('imports each image once and puts its address into the page', () => {
     const { code } = helpModule(
       docs({ a: '# A\n\n![x](images/a.png) ![y](images/a.png)\n' }),

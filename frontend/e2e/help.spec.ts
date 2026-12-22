@@ -77,6 +77,28 @@ test('the panel takes 70 to 80 % of the window, and all of a phone', async ({ pa
   expect(scroll, 'no sideways scroll').toBeLessThanOrEqual(client!)
 })
 
+test('a table splits no word and keeps short names on one line', async ({ page }) => {
+  await openApp(page)
+  const panel = await openHelp(page)
+  await panel.getByRole('button', { name: 'Audio and subtitles', exact: true }).click()
+  /** On how many lines the name in the first column of the subtitle actions is. */
+  const lines = (name: string) =>
+    panel
+      .getByRole('cell', { name, exact: true })
+      .locator('strong')
+      .evaluate((element) => {
+        const text = element as unknown as { getClientRects: () => { length: number } }
+        return text.getClientRects().length
+      })
+  /* oxlint-disable eslint/no-await-in-loop -- one window size after the other */
+  for (const width of [412, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(await lines('Convert'), `${width} px`).toBe(1)
+    if (width > 412) expect(await lines('Burn in'), `${width} px`).toBe(1)
+  }
+  /* oxlint-enable eslint/no-await-in-loop */
+})
+
 test('the help keeps its place while it is closed', async ({ page }) => {
   await openApp(page)
   const panel = await openHelp(page)

@@ -29,6 +29,10 @@ export interface RenderedHelp extends HelpContent {
 /** The page's title is under the panel's own heading, so every level moves down by two. */
 const HEADING_SHIFT = 2
 
+/** A longer first column, or one beside more columns, needs its line breaks. */
+const LABEL_LENGTH = 24
+const LABEL_TABLE_COLUMNS = 4
+
 interface Link {
   page: string
   href: string
@@ -41,6 +45,32 @@ function plainText(token: Token): string {
       return child.type === 'text' || child.type === 'code_inline' ? child.content : ''
     })
     .join('')
+}
+
+/** Marks the tables whose first column is short names: the panel keeps those on one line. */
+function markLabelTables(tokens: readonly Token[]): void {
+  let table: Token | null = null
+  let columns = 0
+  let column = 0
+  let longest = 0
+  tokens.forEach((token, index) => {
+    if (token.type === 'table_open') {
+      table = token
+      columns = 0
+      longest = 0
+    } else if (token.type === 'tr_open') {
+      column = 0
+    } else if (token.type === 'th_open' || token.type === 'td_open') {
+      if (column === 0) longest = Math.max(longest, plainText(tokens[index + 1]!).length)
+      column += 1
+      columns = Math.max(columns, column)
+    } else if (token.type === 'table_close') {
+      if (columns <= LABEL_TABLE_COLUMNS && longest <= LABEL_LENGTH) {
+        table?.attrSet('class', 'help-panel__labels')
+      }
+      table = null
+    }
+  })
 }
 
 function readGroups(dir: string): { title: string; pages: string[] }[] {
@@ -167,6 +197,7 @@ export function renderHelp(dir: string, linkHosts: readonly string[]): RenderedH
         problems.push(`${id}.md: {{ is not shown as text on the hosted site`)
       }
     }
+    markLabelTables(tokens)
     const html = md.renderer.render(tokens, md.options, {})
     pages.push({ id, title, group, html })
   }
