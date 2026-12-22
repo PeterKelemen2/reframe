@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import { EDITOR_TABS, type EditorTabId } from '@/components/editor/tabs/registry'
+
+import { useEditorStore } from './editor'
 
 /** Which tab shows the field at a validation path (`video.encoder`, `audio[2].bitrate`). */
 const TAB_OF_SECTION: Record<string, EditorTabId> = {
@@ -19,6 +21,10 @@ export function tabForPath(path: string): EditorTabId {
   const tab = TAB_OF_SECTION[section] ?? 'summary'
   return EDITOR_TABS.some((built) => built.id === tab) ? tab : 'summary'
 }
+
+/** The parts of the workspace; the phone layout shows one at a time. */
+export const WORKSPACE_PARTS = ['sources', 'edit', 'preview'] as const
+export type WorkspacePart = (typeof WORKSPACE_PARTS)[number]
 
 export interface RevealRequest {
   /** A validation path: `video.encoder`, `audio[2]`, `output.path`. */
@@ -48,8 +54,19 @@ export const useUiStore = defineStore('ui', () => {
   /** The Video tab's advanced options panel is open (for the page, across tabs and jobs). */
   const advancedOpen = ref(false)
 
+  /** Kept in every layout, so that a window that becomes narrow shows the part in use. */
+  const part = ref<WorkspacePart>('sources')
+  const editor = useEditorStore()
+  watch(
+    () => editor.session,
+    () => {
+      part.value = editor.target === null ? 'sources' : 'edit'
+    },
+  )
+
   /** Switches to the tab of `path`; the element registered for `path` then shows itself. */
   function reveal(path: string): void {
+    part.value = 'edit'
     activeTab.value = tabForPath(path)
     if (inAdvancedPanel(path)) advancedOpen.value = true
     revealed.value = { path, at: performance.now() }
@@ -82,6 +99,7 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     activeTab,
+    part,
     revealed,
     lastRevealed,
     reveal,
