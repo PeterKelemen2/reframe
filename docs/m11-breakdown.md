@@ -38,9 +38,9 @@ the report. A `*.test.ts` belongs to the owner of the file it tests.
 | A | `components/queue/{QueueTable,JobStateMark,EncoderFixes}.vue`, new `components/queue/*Card*`, `useJobActions.ts` and its like, `views/QueueView.vue` (its body only), `i18n/messages/en/queue.json`, `docs/user/queue.md`, `frontend/e2e/phone/queue.spec.ts`, the desktop queue specs that *Cancel* changes | `QueueControls.vue`, `WhenDoneSelect.vue`, `JobLog.vue`, `PowerBanner.vue` |
 | B | `views/WorkspaceView.vue`, `stores/ui.ts`, `components/shell/{EditorTabs,StatusBar,ValidationSummary,UndoButtons,PreviewPanel}.vue`, `components/shell/focus.ts`, new `components/shell/Workspace*.vue`, the closed trigger of `components/presets/PresetPicker.vue` and `components/range/RangeSelector.vue` (not their popovers), `components/sources/{SourcesPanel,SourceItem}.vue`, `components/batch/{GroupBanner,FileOnlyNote}.vue`, `i18n/messages/en/shell.json`, `frontend/e2e/phone/workspace.spec.ts`, `frontend/e2e/support/{phone,app}.ts`, `frontend/e2e/a11y/steps.ts` | `components/{editor,strip,media}/**`, the dialogs |
 | C | `components/queue/{QueueControls,WhenDoneSelect,JobLog,PowerBanner}.vue`, the header of `views/QueueView.vue`, `views/{Settings,Presets,Activity}View.vue`, `components/settings/**`, `components/presets/{PresetDetails,PresetTree,PresetChanges,PresetNaming}.vue`, `components/defaults/**` where Settings and Presets show it (not `DefaultsDialog.vue`), `components/language/LanguageListEditor.vue`, `components/naming/{NamingOptionsEditor,ParsedNamePanel,TemplateField,VariableChips}.vue`, `components/shell/{FirstRun,Login,Boot,BackendError}Screen.vue`, `components/shell/{PrivateQueueBanner,ReconnectOverlay}.vue`, `frontend/e2e/phone/views.spec.ts` | `QueueTable.vue`, `queue.json` (ask A through the lead) |
-| D | every `*Dialog.vue`, `components/help/HelpPanel.vue`, `components/matrix/**`, `components/language/LanguagePicker.vue`, `components/presets/{PresetImport,PresetPicker}.vue`, `components/crop/CropCheckGrid.vue`, the popovers of `RangeSelector.vue` and `StatusBar.vue`, `styles/main.css`, `frontend/e2e/phone/dialogs.spec.ts` | the tabs, `components/{media,strip,dimensions}/**` |
+| D | every `*Dialog.vue`, `components/help/HelpPanel.vue`, `components/matrix/**`, `components/language/LanguagePicker.vue`, `components/presets/{PresetImport,PresetPicker}.vue`, `components/crop/CropCheckGrid.vue`, `components/shell/MenuEntryOffer.vue`, the popovers of `RangeSelector.vue`, `StatusBar.vue`, `ValidationSummary.vue` and `ThemeSwitch.vue`, `components/queue/QueueConfirm.vue`, `components/defaults/**`, `styles/main.css`, `frontend/e2e/phone/dialogs.spec.ts` | the tabs, `components/{media,strip,dimensions}/**` |
 | E | `components/editor/tabs/**`, `components/{summary,tracks,video,filters,chapters}/**` (not their dialogs), `components/dimensions/{CropSection,PipelineHeader,SizeSection}.vue`, `components/crop/CropMagnifier.vue`, `components/media/TrackTable.vue`, `components/naming/**`, `components/base/{Field,Section,Card,KeyValue,IssueList}.vue`, `frontend/e2e/phone/tabs.spec.ts` | the dialogs, `CropOverlay.vue`, `styles/**` |
-| F | `components/dimensions/CropOverlay.vue`, `components/media/{FrameViewer,ScrollStage,SplitCompare,ZoomSelect}.vue`, `components/crop/CropLoupe.vue`, `components/strip/**`, `components/clip/**`, the gestures of `RangeSelector.vue`, new `components/base/` files for the tooltip, `frontend/e2e/phone/touch-picture.spec.ts` | the places that use a tooltip (G) |
+| F | `components/dimensions/CropOverlay.vue`, `components/media/{FrameViewer,ScrollStage,SplitCompare,ZoomSelect}.vue`, `components/crop/CropLoupe.vue`, `components/strip/**`, `components/clip/**`, the gestures of `RangeSelector.vue`, `components/shell/PreviewPanel.vue` with its large preview, `components/base/HelpButton.vue`, new `components/base/` files for the tooltip, `frontend/e2e/phone/touch-picture.spec.ts` | the places that use a tooltip (G) |
 | G | set in its brief, after wave 2 | – |
 | H | `frontend/e2e/**`, `docs/user/known-limits.md` | `src/**` |
 
@@ -157,7 +157,9 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 |------|------|
 | 2026-12-22 | **Wave 0**: the base above. 2609 unit tests. The 161 desktop shots match the baseline (Settings: only its *Last check* times). `phone/` passes in Chromium and in WebKit from the container (6 tests), flow 3 in Chromium. Known until C merges: Activity is wider than a phone |
 | 2026-12-22 | **Wave 1 launched**: A (ports 8800–8819), B (8820–8839), C (8840–8859) |
-| 2026-12-23 | **C merged**: queue controls, job log, Settings, Presets, Activity, first run, login, boot and error screens. `phone/` 14 passed in Chromium. Still queued for A's merge: `HIDE_JOBS` in `e2e/phone/views.spec.ts` goes once the cards are in |
+| 2026-12-23 | **C merged**: queue controls, job log, Settings, Presets, Activity, first run, login, boot and error screens. `phone/` 14 passed in Chromium. |
+| 2026-12-23 | **A and B merged**, wave 1 done: 2761 unit tests; `phone/` and flow 3, 29 passed in Chromium. The 161 desktop shots match the baseline (Settings: only its *Last check* times) |
+| 2026-12-23 | **Wave 2 launched**: D (ports 8860–8879), E (8880–8899), F (8900–8919) |
 
 ### For G: information only a pointer sees
 
@@ -167,3 +169,19 @@ Found by the tasks; G shows each as text or through F's mechanism.
 - `PresetDetails.vue`: why *Update* is disabled.
 - `VariableChips.vue`: what each variable is.
 - `ParsedNamePanel.vue`: the value that a reset returns to.
+- `QueueCards.vue`: the source's path and the output's folder.
+- `WorkspaceView.vue`: the file name behind a parsed title, and a title that is cut off.
+- `SourceItem.vue`: the source's path, a near match's difference. `SourcesPanel.vue`,
+  `GroupBanner.vue`: a group's name that is cut off.
+- `StatusBar.vue` at 820 px: the output path.
+- The header's preset and range names when cut off: no tooltip at all, a tap opens the choice.
+
+### Known, for a later task
+
+- **F**: a season's programme strip is 2 to 4 px wider than its box, on the desktop too
+  (`ProgrammeStrip.vue`, the width of the gap mark).
+- **H**: at phone size the gate reports a focus trap on *When done* in the queue
+  (`span.p-select-label`); Tab leaves it. Find out if the gate or the page is wrong.
+- **R1**: the focus is lost when a fix button of a failed job makes the job go away (before M11 too).
+- **R2**: the encoders' table in Settings is `display: block` on a phone: does a screen reader still
+  read it as a table?
