@@ -6,7 +6,7 @@ import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { settle } from '@/api/testing/fakes'
+import { deferred, settle } from '@/api/testing/fakes'
 import type { CropDetection, JobGeometry, JobSettings, JobTemplate } from '@/api/types'
 import CropMagnifier from '@/components/crop/CropMagnifier.vue'
 import {
@@ -152,6 +152,25 @@ describe('the Dimensions tab', () => {
     await settle()
     await flushPromises()
     expect(line()).toBe(edgesText('Black on the one sample frame: T 0 · B 0 · L 0 · R 0'))
+  })
+
+  it('takes no typed crop before the picture size has come', async () => {
+    const crop = { mode: 'manual' as const, rect: { top: 22, bottom: 24, left: 0, right: 0 } }
+    const setup = setUpCrop({ job: jobWith({ crop }) })
+    const size = deferred<void>()
+    setup.server.on('POST /api/jobs/geometry', async () => {
+      await size.promise
+      return geometryOf()
+    })
+    await useEditorStore().open('letterbox')
+    const { wrapper } = await mountShell(DimensionsTab, { pinia: setup.pinia })
+    mounted.push(wrapper)
+    const top = () => wrapper.find<HTMLInputElement>('input[data-edge="top"]').element
+    expect(top().disabled).toBe(true)
+    size.resolve()
+    await settle()
+    expect(top().disabled).toBe(false)
+    expect(top().value).toBe('22')
   })
 
   it('snaps a typed crop value with a note, and the input shows the stored value', async () => {

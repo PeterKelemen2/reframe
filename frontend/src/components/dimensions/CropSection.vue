@@ -188,7 +188,7 @@ function redetect(): void {
                 :step="stepOf(edge)"
                 :model-value="drafts[edge]"
                 :invalid="invalid"
-                :disabled="locked"
+                :disabled="locked || crop.grid === null"
                 :data-edge="edge"
                 @update:model-value="drafts[edge] = $event ?? ''"
                 @change="commit(edge)"
