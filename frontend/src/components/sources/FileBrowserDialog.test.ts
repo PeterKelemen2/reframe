@@ -2,7 +2,7 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { configureClient } from '@/api/client'
-import { FakeServer, problem } from '@/api/testing/fakes'
+import { deferred, FakeServer, problem } from '@/api/testing/fakes'
 import type { FsListing } from '@/api/types'
 import { mountShell, setAppLocale } from '@/components/shell/testing'
 
@@ -356,6 +356,32 @@ describe('the file browser dialog', () => {
     expect($('[data-field="summary"]')?.textContent?.trim()).toBe('/srv/media/season')
     await click($('[data-action="confirm"]'))
     expect(await chosen).toEqual(['/srv/media/season'])
+  })
+
+  it('gives the folder just clicked while its listing is still on its way', async () => {
+    await mountDialog()
+    const { chosen } = await open({ mode: 'folder' })
+    const answer = deferred<void>()
+    server.on('GET /api/fs/list', async () => {
+      await answer.promise
+      return { path: '/srv/media/season', ...tree['/srv/media/season'] }
+    })
+    await click(entry('season'))
+    await click($('[data-action="confirm"]'))
+    expect(currentRequest()).toMatchObject({ mode: 'folder' })
+    answer.resolve()
+    expect(await chosen).toEqual(['/srv/media/season'])
+  })
+
+  it('stays open when the folder just clicked is refused', async () => {
+    await mountDialog()
+    await open({ mode: 'folder' })
+    server.on('GET /api/fs/list', () => problem(403, 'path.outside_roots', 'Not allowed'))
+    const row = entry('season')
+    row.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await click($('[data-action="confirm"]'))
+    expect(currentRequest()).toMatchObject({ mode: 'folder' })
+    expect($('[data-state="problem"]')?.textContent).toContain('Not allowed')
   })
 
   it('does not choose the folder on a double click on a file in folder mode', async () => {

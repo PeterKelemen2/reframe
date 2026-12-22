@@ -45,6 +45,8 @@ const saveName = ref('')
 const lastFolder: Partial<Record<BrowseRequest['mode'], string>> = {}
 // The newest listing wins: a slow folder answered after a later click is dropped.
 let reads = 0
+/** The newest listing's request, while it runs. */
+let coming: Promise<boolean> | null = null
 
 const mode = computed(() => request.value?.mode ?? 'files')
 const filtered = computed(() => (request.value?.filters.length ?? 0) > 0)
@@ -104,7 +106,15 @@ async function read<T>(call: () => Promise<{ data?: T; error?: unknown; response
 }
 
 /** Shows the folder; on a refusal the folder shown stays and the problem shows above it. */
-async function show(path: string, focusPath?: string): Promise<boolean> {
+function show(path: string, focusPath?: string): Promise<boolean> {
+  const listed = list(path, focusPath).finally(() => {
+    if (coming === listed) coming = null
+  })
+  coming = listed
+  return listed
+}
+
+async function list(path: string, focusPath?: string): Promise<boolean> {
   const mine = ++reads
   loading.value = true
   const extensions = request.value === null ? null : listedExtensions(request.value)
@@ -163,7 +173,12 @@ function close(paths: string[] | null): void {
   if (open !== null) finish(open, paths)
 }
 
-function confirm(): void {
+async function confirm(): Promise<void> {
+  // The folder of the last click is the one meant, also while its listing is on its way.
+  if (mode.value !== 'files' && coming !== null) {
+    const asked = request.value
+    if (!(await coming) || request.value !== asked) return
+  }
   const folder = listing.value?.path
   if (folder === undefined || !canConfirm.value) return
   if (mode.value === 'files') close([...selected.value])
