@@ -806,6 +806,9 @@ above with no sideways scroll (Playwright), and the F-16 gate passes on the card
 ### F-22 Navigation, workspace and other views on small screens
 - [ ] On a phone the navigation is a bar at the bottom instead of the rail. *Help* (F-24) can be
       reached from it.
+- [ ] In the phone layout, *Help* covers the whole screen, the navigation bar too, also when the
+      phone is on its side. An X in the top right corner closes it and stays in sight while a page
+      scrolls.
 - [ ] A compact workspace header: the file, the preset and the editor tabs leave most of the
       height to the open tab. The status bar keeps the issues and *Add to queue*.
 - [ ] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.

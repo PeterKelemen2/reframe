@@ -902,7 +902,8 @@ The user docs inside the app, on the desktop and on the web
 - **Open**: *Help* in the navigation, or `F1`. A panel slides in from the right over the open view.
   Closing it returns to the view as it was; an encode goes on.
 - **Width**: 70 to 80 % of the window (80 % in a small window, 70 % in a large one); the full width
-  below 768 px. The text keeps a readable line length.
+  below 768 px. On a phone it covers the whole screen, with an X in the top right corner to close
+  it. The text keeps a readable line length.
 - **Contents**: the list of pages and the search on the left, the page beside them. A narrow panel
   folds the list into a menu above the page.
 - **Search**: over all pages, as you type, with small typing errors allowed. A result names its page
