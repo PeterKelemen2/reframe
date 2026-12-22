@@ -881,19 +881,11 @@ Needs S-9. Settings → Tools gets the list that VortexDL has for yt-dlp.
 - [ ] The first-run screen keeps its two builds, with a link to the full list.
 - [ ] The hint for an encoder that needs newer system software (F-20) names an available build that
       fits, when a tested note says so.
+- [ ] The job details in the queue show the FFmpeg version (C-25).
 - [ ] The help pages, i18n keys and the F-16 gate cover the new texts and screens. The list works at
       360 px (M11).
 
-Done when: the demo of [M12](08-roadmap.md#m12--ffmpeg-builds-0130), items 1, 3 and 5, runs as a
+Done when: the demo of [M12](08-roadmap.md#m12--ffmpeg-builds-0130), items 1, 3, 5 and 6, runs as a
 Playwright test with a local release server.
 
-### F-26 The FFmpeg version in the queue and the presets
-Needs C-25. Built only if the owner agrees with item 9 of decision 0139.
-
-- [ ] The job details show the FFmpeg version. The preset's details show "Saved with FFmpeg 9.1".
-- [ ] An issue that names both versions has **Use another FFmpeg…** (opens Settings → Tools).
-
-Done when: item 6 of M12's demo passes in Playwright, and a preset with another version but no
-problem shows no warning.
-
-(F-25 and F-26 are M12, [decision 0139](../decisions/0139-choose-any-ffmpeg-build.md).)
+(F-25 is M12, [decision 0139](../decisions/0139-choose-any-ffmpeg-build.md).)

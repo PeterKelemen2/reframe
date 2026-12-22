@@ -98,7 +98,7 @@ Known flaky under the full parallel suite (they pass alone): `test_subtitles.py`
 ## Before v1.0.0
 
 - FFmpeg builds: M12, planned as 0.13.0 ([0139](decisions/0139-choose-any-ffmpeg-build.md), proposed). The release checklist above is done after
-  it. The owner has to decide whether presets note the FFmpeg version (item 9).
+  it.
 
 ## After v1 (does not block the release)
 

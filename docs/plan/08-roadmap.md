@@ -287,16 +287,15 @@ The desktop app keeps its minimum window of 1100×700.
 
 ## M12 — FFmpeg builds (0.13.0)
 
-| Steps | `C-22` (builds side by side), `C-23` (the release list), `C-24` (any archive), `C-25` (the version in jobs and presets), `S-9`, `F-25` (the build manager), `F-26` (the version in the queue and the presets), `Q-10` (tests with other builds) |
+| Steps | `C-22` (builds side by side), `C-23` (the release list), `C-24` (any archive), `C-25` (the version of a job), `S-9`, `F-25` (the build manager), `Q-10` (tests with other builds) |
 |-------|---|
 
 Changing the FFmpeg build is as easy as choosing it from a list
 ([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md), proposed: the owner reads it
-first). The two pinned builds stay the default. A preset does not choose a build; it only notes the
-version it was saved with.
+first). The two pinned builds stay the default. Presets have nothing about FFmpeg.
 
-It starts after `Q-8` is merged, because it changes the same help pages. The order is C-22, C-23 and
-C-24, S-9, F-25; then C-25 and F-26. Q-10's test runs come right after C-23, so that their results
+It starts after `Q-8` is merged, because it changes the same help pages. The order is C-22, C-23 to
+C-25, S-9, F-25. Q-10's test runs come right after C-23, so that their results
 are in the notes that F-25 shows. **v1.0.0 waits for M12.**
 
 **Demo:**
@@ -311,8 +310,7 @@ are in the notes that F-25 shows. **v1.0.0 waits for M12.**
    available, or the note about it is removed.
 5. With the network off, the installed builds can still be switched, and the list says why it is
    old or empty.
-6. A preset saved with 9.1 that uses an option 8.1 does not have: with 8.1 in use, the issue names
-   both versions and offers **Use another FFmpeg…**.
+6. A finished job shows the FFmpeg version that made it.
 
 ## After v1
 

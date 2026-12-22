@@ -1,11 +1,11 @@
-# 0139 — Choose any FFmpeg build; a preset does not pin one
+# 0139 — Choose any FFmpeg build; presets stay out of it
 
-- Status: proposed. The owner reads it before M12 starts; item 9 (presets) needs their answer.
+- Status: proposed. The owner reads it before M12 starts; item 9 (presets) is decided (2026-12-22).
   When accepted, it supersedes [0093](0093-ffmpeg-download-and-build-choice.md) item 3 ("no other
   version is offered") and the archive check of its item 4, and
   [0097](0097-ffmpeg-build-env-and-offered-builds-only.md) item 3 for the API
 - Date: 2026-12-22
-- Steps: C-22, C-23, C-24, C-25, S-9, F-25, F-26, Q-10 (new); milestone M12
+- Steps: C-22, C-23, C-24, C-25, S-9, F-25, Q-10 (new); milestone M12
 
 ## Context
 
@@ -120,12 +120,11 @@ BtbN's releases (`api.github.com/repos/BtbN/FFmpeg-Builds`, now `FFmpeg-Builds/F
    when GitHub's API cannot be reached.
 8. **Known problems are shown before the install**: the manifest gets short notes per branch, for
    example that a range can stall with 8.1 and 9.0 ([0131](0131-range-deadlock-in-ffmpeg-8-1-and-9-0.md)).
-9. **A preset does not choose the FFmpeg build.** It notes the version that it was saved with, and
-   so does each job. Reframe uses the note only to explain a problem: "This preset was saved with
-   FFmpeg 9.1. FFmpeg 8.1 is in use.", with **Use another FFmpeg…**. It never blocks a job and
-   never switches the build.
+9. **A preset has nothing about FFmpeg**: no build, no version, not even a note of the version it was
+   saved with (the owner's decision).
+10. **Each job records the FFmpeg version that made its file**, in the queue and in the job log.
 
-### Why a preset should not pin the build
+### Why a preset does not name a build
 
 - **A preset is portable, a build is not.** The right build depends on the computer: its system, its
   processor, its NVIDIA driver. A preset saved with 9.1 on one computer would take NVENC away on
@@ -139,7 +138,7 @@ BtbN's releases (`api.github.com/repos/BtbN/FFmpeg-Builds`, now `FFmpeg-Builds/F
   use one FFmpeg. With a build per preset, choosing a preset would change which encoders exist, and
   a season and the queue would need one encoder detection per build.
 - **What it would solve is mostly solved.** Validation already reports an encoder or an option that
-  the build does not have. What is missing is the reason, and the note gives it.
+  the build does not have.
 
 If two builds are really needed in one queue (for example 9.1 for x265 and 7.1 for an old card), a
 build **per job** is the better feature: items 1 and 2 prepare it. It is not part of M12.
@@ -154,7 +153,7 @@ build **per job** is the better feature: items 1 and 2 prepare it. It is not par
   with a message, and the pins still work. A weekly CI job notices it.
 - Each installed build takes about 245 MB until the user removes it.
 - After a downgrade, an older Reframe does not see the builds in `tools/builds/`.
-- FFmpeg pages of the help change (`ffmpeg.md`, `settings.md`, `command-line.md`, `presets.md`,
+- FFmpeg pages of the help change (`ffmpeg.md`, `settings.md`, `command-line.md`, `queue.md`,
   `troubleshooting.md`), so M12 starts after Q-8 is merged.
 
 Not in M12: master builds, other providers in the list, 7z, a build per job, automatic updates.
@@ -162,6 +161,6 @@ Not in M12: master builds, other providers in the list, 7z, a build per job, aut
 ## Plan changes
 
 `08-roadmap.md` (M12, the graph, M10's release checklist), `05-core.md` (C-22 to C-25),
-`06-web-app.md` (S-9, F-25, F-26), `09-quality-and-release.md` (Q-10). `docs/status.md` and
+`06-web-app.md` (S-9, F-25), `09-quality-and-release.md` (Q-10). `docs/status.md` and
 `docs/progress.md` list the new steps. `01-scope.md`, `02-architecture.md` and `03-features.md`
 describe what is built today; each step updates them when it lands.

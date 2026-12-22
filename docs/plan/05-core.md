@@ -1023,16 +1023,10 @@ Done when: archives made by the tests cover each message; BtbN's shared and stat
 gyan.dev zip and a jellyfin-ffmpeg portable archive install without changes on their system; a
 renamed archive of a pinned build is recognised.
 
-## C-25 The FFmpeg version in jobs and presets
+## C-25 The FFmpeg version of a job
 
 - [ ] `EncodePlan` has the FFmpeg version of the job; the job log starts with the version and the
-      build's id.
-- [ ] A user preset notes the FFmpeg version when it is saved or updated. The field is optional, does
-      not count as a change (**Modified**), and is not in built-in presets. An older Reframe keeps it.
-- [ ] The issues `encoder.unavailable`, `encoder.option_unsupported` and a missing filter name both
-      versions when the preset's version is another release branch than the one in use. The severity
-      and the fixes do not change.
+      build's id. Presets and job settings get no such field.
 
-Done when: a preset saved with 9.1 whose option is missing in 8.1 gives the issue with both versions;
-the same preset without a problem gives no issue; an export and import keeps the field; a finished
-job shows its FFmpeg version after a restart.
+Done when: a finished job shows its FFmpeg version after a restart, also after the build in use has
+changed; a job from an older queue shows none.
