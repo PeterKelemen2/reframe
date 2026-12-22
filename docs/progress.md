@@ -60,8 +60,8 @@ are release work, where problems usually show up.
 - [ ] **GPL sources release named in the notices**: built in Q-5, never run.
 - [ ] **User docs** (quick start, presets, batch mode, keyboard shortcuts): **written**, M10b
       ([0134](decisions/0134-help-in-the-app-and-hosted-docs.md)): the Help panel in the app is built
-      (F-24, D-11) and the pages are written (Q-8, branch `user-docs`), but the owner has not read
-      them yet. The hosted site (Q-9) is online.
+      (F-24, D-11) and the pages are written (Q-8) and read by the owner; some of their procedures
+      are not tried yet ([status.md](status.md)). The hosted site (Q-9) is online.
 
 Then merge `m10-hardening` into `main`.
 
