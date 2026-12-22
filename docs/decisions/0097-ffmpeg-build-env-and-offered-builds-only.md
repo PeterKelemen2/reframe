@@ -1,6 +1,6 @@
 # 0097 — REFRAME_FFMPEG_BUILD also replaces an unusable PATH FFmpeg; the API takes offered builds only
 
-- Status: accepted
+- Status: accepted; item 3 (the API takes offered builds only) is superseded by [0139](0139-choose-any-ffmpeg-build.md) (M12)
 - Date: 2026-11-19
 - Steps: S-8; supersedes item 3 of [0094](0094-docker-image-without-ffmpeg.md) and refines item 3
   of [0093](0093-ffmpeg-download-and-build-choice.md) for the API

@@ -291,8 +291,7 @@ The desktop app keeps its minimum window of 1100×700.
 |-------|---|
 
 Changing the FFmpeg build is as easy as choosing it from a list
-([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md), proposed: the owner reads it
-first). The two pinned builds stay the default. Presets have nothing about FFmpeg.
+([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). The two pinned builds stay the default. Presets have nothing about FFmpeg.
 
 It starts after `Q-8` is merged, because it changes the same help pages. The order is C-22, C-23 to
 C-25, S-9, F-25. Q-10's test runs come right after C-23, so that their results

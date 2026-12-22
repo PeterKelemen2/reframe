@@ -1,7 +1,6 @@
 # 0139 — Choose any FFmpeg build; presets stay out of it
 
-- Status: proposed. The owner reads it before M12 starts; item 9 (presets) is decided (2026-12-22).
-  When accepted, it supersedes [0093](0093-ffmpeg-download-and-build-choice.md) item 3 ("no other
+- Status: accepted; supersedes [0093](0093-ffmpeg-download-and-build-choice.md) item 3 ("no other
   version is offered") and the archive check of its item 4, and
   [0097](0097-ffmpeg-build-env-and-offered-builds-only.md) item 3 for the API
 - Date: 2026-12-22
