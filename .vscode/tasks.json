@@ -1,0 +1,60 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Reframe: server",
+      "detail": "reframe-server on http://127.0.0.1:8765, with your own settings and queue",
+      "type": "shell",
+      "command": "uv",
+      "args": [
+        "run",
+        "reframe-server",
+        "--port",
+        "8765",
+        "--media-root",
+        "${userHome}",
+        "--output-root",
+        "${userHome}"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "reframe-server",
+        "pattern": { "regexp": "^(?!)(.)(.)$", "kind": "file", "file": 1, "message": 2 },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Started server process",
+          "endsPattern": "Uvicorn running on"
+        }
+      },
+      "presentation": { "group": "reframe", "panel": "dedicated", "reveal": "always" },
+      "runOptions": { "instanceLimit": 1 }
+    },
+    {
+      "label": "Reframe: frontend",
+      "detail": "The Vite dev server on http://127.0.0.1:5173; it needs the server task for its data",
+      "type": "npm",
+      "script": "dev:web",
+      "path": "frontend",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "reframe-frontend",
+        "pattern": { "regexp": "^(?!)(.)(.)$", "kind": "file", "file": 1, "message": 2 },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE v",
+          "endsPattern": "Local:"
+        }
+      },
+      "presentation": { "group": "reframe", "panel": "dedicated", "reveal": "always" },
+      "runOptions": { "instanceLimit": 1 }
+    },
+    {
+      "label": "Reframe: server and frontend",
+      "detail": "Both, side by side",
+      "dependsOn": ["Reframe: server", "Reframe: frontend"],
+      "dependsOrder": "parallel",
+      "problemMatcher": []
+    }
+  ]
+}
