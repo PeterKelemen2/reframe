@@ -123,6 +123,10 @@ address and SHA-256 checksum.
 | **Recommended** (`default`) | Almost always. It is the build that Reframe is tested with. For NVIDIA hardware encoding (NVENC) it needs NVIDIA driver 610 or newer. |
 | **Compatibility** (`compat`) | Your NVIDIA driver is 570 to 609, for example a GeForce 10 series card (GTX 1050, 1060, 1070, 1080) with driver 580, its last driver series. It is an older FFmpeg version. For NVENC it needs NVIDIA driver 570 or newer. |
 
+On Windows, an encode with the Detelecine filter sometimes fails with "ffmpeg crashed" with
+**Compatibility** (and with the FFmpeg 9.0 of Reframe 0.10). Run the job again, or use
+**Recommended** (FFmpeg 9.1), which does not have this problem.
+
 If you are not sure, take **Recommended**. If Reframe then shows the warning below for an
 NVIDIA encoder, change to **Compatibility**.
 
