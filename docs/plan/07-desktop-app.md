@@ -309,6 +309,19 @@ VAAPI on iHD 26.3.5 and Media SDK 23.2.2; the .deb in an Ubuntu 22.04 container 
 Ubuntu's iHD 22.3.1. The AppImage shows no taskbar progress without an installed
 `Reframe.desktop`.
 
+### D-11 External links from the help
+- [ ] `open_external` also accepts an `https` link whose host is on a fixed list (`github.com`,
+      `reframe.petidev.hu`, and the hosts that a help page needs), without a user name, password or
+      port in it. Every other link is refused, as today.
+- [ ] It opens in the system's browser; in an AppImage with the user's environment, like a preview
+      clip.
+
+Done when: Rust tests accept a link of each listed host and refuse `http:`, `file:`,
+`https://github.com.example.org/`, `https://github.com@example.org/` and an unlisted host; a link in
+the help opens the browser from the AppImage and the .deb.
+
+(M10b, with F-24: [decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md).)
+
 ## Risks
 
 | Risk | Mitigation |

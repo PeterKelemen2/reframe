@@ -62,7 +62,7 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
 - **Undo and redo**: two icon buttons in the workspace header, before the preset picker; their
   tooltips name `Ctrl+Z` and `Ctrl+Y` ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 - Keyboard: `Ctrl+O` open, `Ctrl+Enter` the status bar's primary add (in a group, the group),
-  `Ctrl+1…8` switch tabs, `←/→` move through preview frames.
+  `Ctrl+1…8` switch tabs, `←/→` move through preview frames, `F1` [Help](#help).
 
 ---
 
@@ -891,6 +891,26 @@ The Summary tab shows which job type you will get, and why.
 | Preview | Number of sample frames, cache size limit, clear cache |
 | Queue | Parallel jobs, when done, sleep inhibit, notifications |
 | Appearance | Theme, density, UI language |
+
+---
+
+## Help
+
+The user docs inside the app, on the desktop and on the web
+([decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md)):
+
+- **Open**: *Help* in the navigation, or `F1`. A panel slides in from the right over the open view.
+  Closing it returns to the view as it was; an encode goes on.
+- **Width**: 70 to 80 % of the window (80 % in a small window, 70 % in a large one); the full width
+  below 768 px. The text keeps a readable line length.
+- **Contents**: the list of pages and the search on the left, the page beside them. A narrow panel
+  folds the list into a menu above the page.
+- **Search**: over all pages, as you type, with small typing errors allowed. A result names its page
+  and section and opens there.
+- **Offline**: the pages, the images and the search are part of the app and describe the installed
+  version, which the panel shows.
+- The same pages are on the web at `https://reframe.petidev.hu/docs/`, for the latest release.
+- Later: *?* links next to controls that open the matching page.
 
 ---
 

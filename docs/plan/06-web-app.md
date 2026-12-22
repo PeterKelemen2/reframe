@@ -431,6 +431,7 @@ frontend/src/
 │   ├── base/         # Field, Section, Card, RoleBadge, CodecLabel, LanguageChip, StatusDot, KeyValue,
 │   │                 # IssueList
 │   ├── shell/        # navigation rail, status bar, login and first-run screens, toasts
+│   ├── help/         # HelpPanel: page list, search, page (F-24)
 │   ├── editor/tabs/  # SummaryTab … TagsTab, and the tab registry
 │   ├── sources/      # SourcesPanel, FileBrowserDialog (web)
 │   ├── naming/       # NamingOptionsEditor, JobNamingEditor
@@ -785,7 +786,8 @@ Done when: at 360, 412 and 820 px a running, a waiting, a failed and a done job 
 above with no sideways scroll (Playwright), and the F-16 gate passes on the cards.
 
 ### F-22 Navigation, workspace and other views on small screens
-- [ ] On a phone the navigation is a bar at the bottom instead of the rail.
+- [ ] On a phone the navigation is a bar at the bottom instead of the rail. *Help* (F-24) can be
+      reached from it.
 - [ ] A compact workspace header: the file, the preset and the editor tabs leave most of the
       height to the open tab. The status bar keeps the issues and *Add to queue*.
 - [ ] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
@@ -808,3 +810,36 @@ on one Android phone (Chrome) and one iPhone (Safari); what could not be checked
 [Not verified](../status.md#not-verified).
 
 (F-21 to F-23 are M11, [decision 0132](../decisions/0132-small-screens-in-m11.md).)
+
+### F-24 Help panel
+What the user sees: [03 §Help](03-features.md#help).
+
+- [ ] A Vite plugin turns `docs/user/*.md` into HTML and one search entry per section
+      (`markdown-it`, raw HTML off). `docs/user/pages.json` gives the pages' order and groups. The
+      images become build assets. The pages and the search load on the first opening, not with the
+      app.
+- [ ] Heading anchors follow GitHub's rule. Unit tests fail on a dead link, a dead anchor, a missing
+      image, raw HTML, `{{`, a page that is not in `pages.json`, and an external link whose host the
+      desktop shell refuses (D-11).
+- [ ] The panel: a modal PrimeVue drawer from the right, `clamp(70vw, 75rem, 80vw)` wide, the full
+      width below 768 px. Escape and *Close* close it, and the focus returns to where it was. The
+      open page and its scroll position are kept until the app is closed.
+- [ ] Page list, search (MiniSearch: prefix and fuzzy) with keyboard selection, *Back*, and a clear
+      text when nothing matches.
+- [ ] Links between pages open in the panel; an external link opens through
+      `platform.openExternal`.
+- [ ] *Help* in the navigation rail, and `F1`, also while the first-run screen shows. `F1` does
+      nothing in the detached preview window or under an open dialog.
+- [ ] The Docker build copies `docs/user/` (`docker/Dockerfile`, `.dockerignore`). The dev server
+      reloads a changed page.
+- [ ] MiniSearch and markdown-it are in `THIRD_PARTY_NOTICES` where they are in an artefact.
+
+First content: `docs/user/ffmpeg.md`.
+
+Done when: with the network off, the web build and the desktop build open the help with `F1`, find
+"without internet" by search and open that section; the panel is 70 to 80 % of the window at 1100,
+1440, 1920 and 2560 px and the full width at 412 px; an edit in the open view survives opening and
+closing the panel; the F-16 gate covers the panel, in both themes; the Docker image shows the same
+pages. Checked in Chromium, Firefox and WebKit (`F1` is a browser key too).
+
+(F-24 is M10b, built before M11: [decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md).)

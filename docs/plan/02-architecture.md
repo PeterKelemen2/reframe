@@ -47,10 +47,12 @@ reframe/
 │   └── sidecar/                  # PyInstaller spec + build script for reframe-server
 ├── docker/                       # Dockerfile, compose example
 ├── tools/                        # ffmpeg.toml: pinned FFmpeg version, URLs and SHA-256 per platform
+├── website/                      # the hosted docs site: VitePress over docs/user/ (Q-9)
 ├── scripts/                      # dev helpers (generate API types, make test media, …)
 ├── testing/                      # shared test infrastructure (`reframe_testing`): fake FFmpeg, fixture helpers
 ├── testdata/                     # small generated fixtures (git-ignored large ones)
 └── docs/
+    ├── user/                     # the user docs: the app's Help and the hosted site (decision 0133)
     └── plan/                     # this folder
 ```
 
