@@ -1004,6 +1004,8 @@ export function installProbe(): void {
   let stops = 0
   let pageFocused = true
   let visited = new Set<Element>()
+  /** The stops since the last new one, all visited before. */
+  let again = new Set<Element>()
   let startStops = new Set<Element>()
   let lastStop: Element | null = null
   let shots = new Map<number, Element>()
@@ -1085,6 +1087,7 @@ export function installProbe(): void {
     stops = 0
     pageFocused = document.hasFocus()
     visited = new Set()
+    again = new Set()
     startStops = new Set(tabStops())
     lastStop = null
     shots = new Map()
@@ -1231,7 +1234,11 @@ export function installProbe(): void {
       done = outside >= 2
     } else {
       outside = 0
-      done = active === first || stops >= limit
+      // Firefox goes on from the last text field after the end of the page, not from its top: the
+      // focus then goes round without its first stop.
+      if (!visited.has(active)) again.clear()
+      done = active === first || again.has(active) || stops >= limit
+      if (visited.has(active)) again.add(active)
       if (!done) {
         first ??= active
         stops += 1
