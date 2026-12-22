@@ -3919,6 +3919,17 @@ The pinned BtbN build `n9.0.2-17-g2a571b6068-20260930`, MKVToolNix 103.0 and Med
   400 runs each on the 6-processor VM): the pin 2, BtbN n9.0.2-39 (2026-10-31) 5, gyan.dev
   9.0.2 `full_build-shared` 4; the pin with `-filter_threads 1` 0; the chain without
   `decimate` 11, and with `-filter_threads 1` 16; the pin's Linux build on the same CPU 0. Git Bash shows `0xC0000005` as exit 139.
+  FFmpeg 9.1 does not crash. Windows 10 22H2 on a real PC (i5-6600, 4 cores), 2026-12-22, two
+  runs at a time, 9.0.2 and 9.1 in turn:
+
+  | Build | Whole chain | Without `decimate` |
+  |-------|-------------|--------------------|
+  | BtbN n9.1-7 (`default`) | 0 of 400 | 0 of 400 |
+  | BtbN n9.0.2-17 | 24 of 400 | 67 of 400 |
+  | BtbN n8.1.3-9 (`compat`) | 3 of 100 | 12 of 100 |
+- The Vulkan loader ignores `VK_ICD_FILENAMES` in an elevated process, such as an administrator's
+  SSH session on Windows: `test_libplacebo_without_a_vulkan_driver` then fails, because libplacebo
+  finds the real driver.
 - `mkvpropedit.exe` of the portable MKVToolNix zip is linked statically: alone in a folder it
   prints `mkvpropedit v103.0 ('The Darkness') 64-bit`. `MediaInfo.exe` without `LIBCURL.DLL`
   prints its version and reads a local file.

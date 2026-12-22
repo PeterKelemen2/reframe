@@ -336,11 +336,11 @@ hands its jobs to the server or desktop app that owns the queue, or starts one
 
 - **Known limits left from the Windows testing phase** ([0070](decisions/0070-windows-testing-phase.md)
   "The desktop part"; recorded, not fixed):
-  - **FFmpeg's Windows build crashes now and then with Detelecine**: BtbN n9.0.2 win64 exits with
-    `0xC0000005` in some runs when `fieldmatch` runs before other filters (2 of 40; the Linux
-    build 0 of 80). Such a job fails as "ffmpeg crashed"; a retry usually works. **Question for
-    the owner**: report it upstream, or try another Windows build (the build source in
-    `tools/ffmpeg.toml` is not final).
+  - **FFmpeg 8.1 and 9.0 for Windows crash now and then with Detelecine**: they exit with
+    `0xC0000005` in some runs when `fieldmatch` runs before other filters. Such a job fails as
+    "ffmpeg crashed"; a retry usually works. **Fixed in the `default` build (9.1)**: 0 of 800 runs
+    on a Windows PC where 9.0.2 crashed 91 times (2026-12-22, `testdata/README.md`). The limit
+    stays for `compat` (8.1).
   - After a hard kill of the app on Windows (Task Manager), the job's `.part` file stays until the
     next start, which removes it (on Linux the sidecar gets a death signal and removes it).
   - On Windows the config and data folders are one folder, so the server shows a data path as
