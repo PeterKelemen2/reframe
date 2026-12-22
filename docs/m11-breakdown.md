@@ -1,0 +1,158 @@
+# M11 task breakdown: small screens (F-21, F-22, F-23)
+
+Working notes of the lead for the branch `m11-small-screens` (from `main` a01067e7). The spec is
+[plan/06-web-app.md](plan/06-web-app.md) §F-21 to §F-23, [plan/03-features.md](plan/03-features.md)
+§App layout, §Queue, §Help, and [plan/08-roadmap.md](plan/08-roadmap.md) §M11. The owner's choices
+are in [0142](decisions/0142-phone-layout-choices.md), the build choices in
+[0143](decisions/0143-m11-small-screens-build.md). If the lead's context is summarised, this file
+and [status.md](status.md) are the source of truth.
+
+**Not in this run**: a merge into `main`, a push, a version change, a release (0142 item 7); a PWA,
+push notifications, swipe gestures, new features, changes to the Python packages, M12.
+
+## Tasks and waves
+
+At most three agents at once, each in its own worktree, effort `high`.
+
+| Wave | Task | Model | Work |
+|------|------|-------|------|
+| 0 | lead | – | the breakpoint, shell height and safe areas, bar and More sheet, toasts, the queue's question dialog, the Playwright phone projects and the sideways check |
+| 1 | A | opus | F-21: the queue's cards; the question before *Cancel*; `queue.md` |
+| 1 | B | opus | F-22: the *Sources* / *Edit* / *Preview* switch, workspace header, tab row, status bar; nothing lost |
+| 1 | C | sonnet | F-21, F-22: queue controls, *When done*, job log; Settings, Presets, Activity, first run, login, boot, error screens |
+| 2 | D | sonnet | F-22: dialogs, drawers, popovers; Help over the whole screen; the season matrix |
+| 2 | E | sonnet | F-22: the content of the eight editor tabs |
+| 2 | F | opus | F-23: crop handles, range, split, zoomed frame, programme strip by finger; the shared way to a tooltip's content |
+| 3 | G | sonnet | F-23: 44 px targets, hover-only information, no zoom on focus |
+| 3 | H | sonnet | tests: flow 3 and the gate at phone size, no sideways scroll at 320, 360, 412, 820 px; the rest of the user docs |
+| 4 | R1, R2 | opus | two fresh reviews of the branch, no edits; then the fixes |
+
+## Who owns which files
+
+Paths are relative to `frontend/src/` unless they start with `frontend/`, `docs/` or `.github/`. An
+agent edits only what it owns; new files go into its own folders. Anything else goes to the lead in
+the report. A `*.test.ts` belongs to the owner of the file it tests.
+
+| Task | Owns | Must not touch |
+|------|------|----------------|
+| A | `components/queue/{QueueTable,JobStateMark,EncoderFixes}.vue`, new `components/queue/*Card*`, `useJobActions.ts` and its like, `views/QueueView.vue` (its body only), `i18n/messages/en/queue.json`, `docs/user/queue.md`, `frontend/e2e/phone/queue.spec.ts`, the desktop queue specs that *Cancel* changes | `QueueControls.vue`, `WhenDoneSelect.vue`, `JobLog.vue`, `PowerBanner.vue` |
+| B | `views/WorkspaceView.vue`, `stores/ui.ts`, `components/shell/{EditorTabs,StatusBar,ValidationSummary,UndoButtons,PreviewPanel}.vue`, `components/shell/focus.ts`, new `components/shell/Workspace*.vue`, the closed trigger of `components/presets/PresetPicker.vue` and `components/range/RangeSelector.vue` (not their popovers), `components/sources/{SourcesPanel,SourceItem}.vue`, `components/batch/{GroupBanner,FileOnlyNote}.vue`, `i18n/messages/en/shell.json`, `frontend/e2e/phone/workspace.spec.ts`, `frontend/e2e/support/{phone,app}.ts`, `frontend/e2e/a11y/steps.ts` | `components/{editor,strip,media}/**`, the dialogs |
+| C | `components/queue/{QueueControls,WhenDoneSelect,JobLog,PowerBanner}.vue`, the header of `views/QueueView.vue`, `views/{Settings,Presets,Activity}View.vue`, `components/settings/**`, `components/presets/{PresetDetails,PresetTree,PresetChanges,PresetNaming}.vue`, `components/defaults/**` where Settings and Presets show it (not `DefaultsDialog.vue`), `components/language/LanguageListEditor.vue`, `components/naming/{NamingOptionsEditor,ParsedNamePanel,TemplateField,VariableChips}.vue`, `components/shell/{FirstRun,Login,Boot,BackendError}Screen.vue`, `components/shell/{PrivateQueueBanner,ReconnectOverlay}.vue`, `frontend/e2e/phone/views.spec.ts` | `QueueTable.vue`, `queue.json` (ask A through the lead) |
+| D | every `*Dialog.vue`, `components/help/HelpPanel.vue`, `components/matrix/**`, `components/language/LanguagePicker.vue`, `components/presets/{PresetImport,PresetPicker}.vue`, `components/crop/CropCheckGrid.vue`, the popovers of `RangeSelector.vue` and `StatusBar.vue`, `styles/main.css`, `frontend/e2e/phone/dialogs.spec.ts` | the tabs, `components/{media,strip,dimensions}/**` |
+| E | `components/editor/tabs/**`, `components/{summary,tracks,video,filters,chapters}/**` (not their dialogs), `components/dimensions/{CropSection,PipelineHeader,SizeSection}.vue`, `components/crop/CropMagnifier.vue`, `components/media/TrackTable.vue`, `components/naming/**`, `components/base/{Field,Section,Card,KeyValue,IssueList}.vue`, `frontend/e2e/phone/tabs.spec.ts` | the dialogs, `CropOverlay.vue`, `styles/**` |
+| F | `components/dimensions/CropOverlay.vue`, `components/media/{FrameViewer,ScrollStage,SplitCompare,ZoomSelect}.vue`, `components/crop/CropLoupe.vue`, `components/strip/**`, `components/clip/**`, the gestures of `RangeSelector.vue`, new `components/base/` files for the tooltip, `frontend/e2e/phone/touch-picture.spec.ts` | the places that use a tooltip (G) |
+| G | set in its brief, after wave 2 | – |
+| H | `frontend/e2e/**`, `docs/user/known-limits.md` | `src/**` |
+
+**The lead's**: `App.vue`, `main.ts`, `router/**`, `components/shell/{NavBar,NavRail,AppearanceChoices,ThemeSwitch,ShellToasts,ConnectionStatus}.vue`,
+`components/queue/{QueueConfirm.vue,confirm.ts}`, `composables/usePhoneLayout.ts`, `styles/tokens.css`,
+`frontend/playwright.config.ts`, `frontend/package*.json`, `.github/**`, this file, 0142.
+
+**Shared** (the lead resolves conflicts): `docs/status.md` (one sentence in the row of the task's
+step), `docs/decisions/0143-…` (one section "Task X": what the task chose and why, only what a later
+reader needs), `OWN_SCROLLERS` in `frontend/e2e/support/phone.ts` (one line per box, only for a
+table, a row of tabs, or code), the check boxes of the task's step in `06-web-app.md`.
+
+## Contracts
+
+Built in wave 0:
+
+- **Layout.** `usePhoneLayout()` (`composables/usePhoneLayout.ts`) gives a readonly ref; stylesheets
+  use `:root[data-layout='phone'] .x` (works in a scoped style). No other `@media (width …)` for the
+  phone layout. A test sets it with `setPhoneLayout(true)`, and back after itself. Prefer CSS: a
+  component that mounts something else per layout loses the state inside it on a turn.
+- **Tokens.** `--rf-safe-top/right/bottom/left` (0 on a desktop); `--rf-touch-target` (44px on a
+  touch screen, else 0px: `min-height: max(2rem, var(--rf-touch-target))`). `100dvh`, never `100vh`.
+- **The shell.** One window high; the page never scrolls. `.nav-bar` is the last row, in the flow.
+  `--shell-nav-bar-height` has its height, `--shell-status-bar-height` the status bar's.
+- **The queue's questions.** `useQueueConfirm()` (`components/queue/confirm.ts`): `ask({header,
+  message, acceptLabel, rejectLabel, accept})` and `close()`. `QueueView` mounts the one dialog
+  (`QueueConfirm.vue`). A uses it for *Cancel* on a job, C keeps *Cancel all* on it.
+- **Browser checks.** `expectNoSidewaysScroll(page, where)`, `sidewaysFindings(page)` and
+  `isPhone(page)` in `frontend/e2e/support/phone.ts`.
+
+Built by a task, used by the later ones:
+
+- **The Workspace's part (B).** `ui.part: 'sources' | 'edit' | 'preview'` in `stores/ui.ts`, kept in
+  every layout and used only in the phone layout. `ui.reveal(path)` goes to `edit`. The switch is
+  `.workspace-parts` with a `[data-part="…"]` for each part. All three parts stay mounted; the
+  hidden ones cannot be focused or read. `showPart(page, part)` in `frontend/e2e/support/phone.ts`
+  does nothing on a desktop, and `showTab` / `openFile` use it, so that one test runs in both.
+- **A card (A).** `.queue-cards` in place of the table, `[data-job]` with `[data-state]` on the card,
+  `data-action="…"` on its buttons as in the table, `data-action="more"` on the *⋯* button; the
+  menu's items have the same `data-action`, and `data-move="up"` / `"down"`.
+- **A tooltip's content by touch (F).** Written here by F; G uses it.
+
+## Done when
+
+The plan's lines, word for word (06):
+
+- **F-21**: "at 360, 412 and 820 px a running, a waiting, a failed and a done job show all of the
+  above with no sideways scroll (Playwright), and the F-16 gate passes on the cards."
+- **F-22**: "a Playwright project at phone size runs flow 3 and opens every view, tab and dialog that
+  the F-16 gate knows; at 320 px (WCAG 1.4.10) no page scrolls sideways."
+- **F-23**: "the phone-size project runs with touch input and passes, and the M11 demo works by hand
+  on one Android phone (Chrome) and one iPhone (Safari); what could not be checked is listed in Not
+  verified."
+
+| Task | Done when |
+|------|-----------|
+| A | F-21's line without the gate (H runs it). Each action works from a card, live progress included; the focus after a state change and after a removal goes where the table puts it; *Move up* / *Move down* change the order; *Cancel* on a running or paused job asks in the cards and the table, a waiting one is cancelled at once, and a job that ends while the question is open is not cancelled |
+| B | The switch as 0142 item 2 says. A test for each of: an edit, the open tab, a scroll position in each part and a running request survive a switch, a turn of the phone and a resize to a desktop width and back. The header takes one or two rows at 360 px; the issues and *Add to queue* are there in every part |
+| C | At 320, 360 and 412 px and on its side, each of its screens shows everything with no sideways scroll, light and dark, both densities |
+| D | Each dialog, drawer and popover of the app fits at 320 and 360 px and on its side: its title, its content (it scrolls) and its buttons can be reached. Help as 0142 item 5. The matrix scrolls in its own box |
+| E | Each of the eight tabs can be read and used at 320 and 360 px; a wide table scrolls in its own box |
+| F | F-23's third box: "The crop handles, the range and the before/after split work with a finger, and a drag on them does not scroll the page." Tested with real touch events in Chromium. A tooltip's content opens with a tap |
+| G | F-23's first, second and fourth boxes |
+| H | F-22's line; the user docs have no sentence that M11 made false |
+
+## Rules for every agent (in each brief)
+
+- First `git merge --ff-only m11-small-screens`. Set up: `uv sync`, `npm ci --prefer-offline` in
+  `frontend/`, and `cp -a <main checkout>/testdata/media testdata/`.
+- CLAUDE.md applies. Load the `code-comments` skill before writing code, and `user-docs` before a
+  page of `docs/user/`. Every visible string goes through vue-i18n.
+- The same app: its tokens, components, icons and words; light, dark and both densities. No new
+  visual language, component library, route or build. The desktop layout does not change, except the
+  question before *Cancel*.
+- Build what the task says and nothing more. Reuse what is there.
+- A test names a defect that a user would see. Break the code once for each new test: it must fail.
+- Check in a headless browser at 360 and 412 px, light and dark, and read the screenshots yourself.
+- Only private servers: `scripts/dev-server.py` or the e2e servers, on the task's own ports
+  (`REFRAME_E2E_PORT`). Never the owner's data folder. Stop only what you started, by pid.
+- One Playwright run or full test run at a time on this machine: put `flock <lock file>` before it.
+- Do not weaken a test or the accessibility gate, and add nothing to its known lists. Report it.
+- Commits have the step ID as scope and end with the co-author line. Never merge into another
+  branch, never push.
+- The report: what was checked and how, what was not, each file touched outside the list, each
+  problem found outside the owned files.
+
+## This machine: commands
+
+8 threads and 11 GB of RAM, often with little free.
+
+```sh
+# The phone project alone (its server only), on another port range
+E2E_PROJECTS=phone REFRAME_E2E_PORT=8800 npx playwright test phone/
+
+# WebKit does not start on this host (ICU 74 is missing): it runs in Playwright's own image
+docker run -d --rm --name m11-webkit --init --ipc=host --network host --user pwuser \
+  --workdir /home/pwuser -e HOME=/home/pwuser mcr.microsoft.com/playwright:v1.66.1-noble \
+  bash -c "npx -y playwright@1.66.1 run-server --port 8799 --host 127.0.0.1"
+PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:8799/ E2E_PROJECTS=phone-webkit E2E_PHONE_FULL=1 \
+  npx playwright test
+docker stop m11-webkit
+```
+
+The connection setting is for every project of the run, so a WebKit run is a run of its own.
+
+**The desktop baseline**: 161 screenshots of `main` a01067e7 (each view, each editor tab, the
+group, Help, the queue with a done, a failed and a waiting job) at 1100, 1280, 1440 and 1920 px,
+light and dark, in the lead's scratch folder. Two runs of the same build differ only in Settings at
+2600 px height (a live value). Compared after each wave.
+
+## Progress
+
+| Date | What |
+|------|------|
+| 2026-12-22 | **Wave 0**: the base above. 2609 unit tests. The 161 desktop shots match the baseline (Settings: only its *Last check* times). `phone/` passes in Chromium and in WebKit from the container (6 tests), flow 3 in Chromium. Known until C merges: Activity is wider than a phone |

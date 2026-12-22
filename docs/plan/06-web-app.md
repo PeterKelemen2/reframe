@@ -761,7 +761,8 @@ F-18, built before F-16. Built on 2026-11-13: 0074 "Built"; in a group the shown
   0074](../decisions/0074-range-selector-in-m10.md), "Built".)
 - [x] Each flow comes with its screens: the Playwright set-up and flow 3 in M4, flow 1 in M6,
       flow 2 in M7, flow 4 in M8, flow 5 with F-19 in M10. M10 runs all five in Chromium and WebKit
-      ([decision 0043](../decisions/0043-plan-review-before-m3.md) item 8).
+      ([decision 0043](../decisions/0043-plan-review-before-m3.md) item 8). M11 adds two projects at
+      phone size ([decision 0143](../decisions/0143-m11-small-screens-build.md) item 8).
 
 ### F-18 Naming editor
 - [x] Template field with `{` autocomplete and variable chips (current values, click to insert).
@@ -807,7 +808,7 @@ Done when: at 360, 412 and 820 px a running, a waiting, a failed and a done job 
 above with no sideways scroll (Playwright), and the F-16 gate passes on the cards.
 
 ### F-22 Navigation, workspace and other views on small screens
-- [ ] On a phone the navigation is a bar at the bottom instead of the rail: *Workspace*, *Queue*
+- [x] On a phone the navigation is a bar at the bottom instead of the rail: *Workspace*, *Queue*
       and *More*, a sheet with the other views, *Help* (F-24), *Appearance* and *Log out*
       ([decision 0142](../decisions/0142-phone-layout-choices.md)).
 - [ ] On a phone the Workspace has a switch *Sources* / *Edit* / *Preview* and shows one part at a
@@ -837,7 +838,8 @@ on one Android phone (Chrome) and one iPhone (Safari); what could not be checked
 [Not verified](../status.md#not-verified).
 
 (F-21 to F-23 are M11, [decision 0132](../decisions/0132-small-screens-in-m11.md); the layout, and
-which real phones are checked: [decision 0142](../decisions/0142-phone-layout-choices.md).)
+which real phones are checked: [decision 0142](../decisions/0142-phone-layout-choices.md); how it is
+built: [decision 0143](../decisions/0143-m11-small-screens-build.md).)
 
 ### F-24 Help panel
 What the user sees: [03 §Help](03-features.md#help).

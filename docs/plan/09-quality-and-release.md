@@ -40,7 +40,7 @@
 | Fault injection | **fake FFmpeg** | a small Python script in the place of `ffmpeg`/`ffprobe` that sleeps, hangs, crashes, or prints driver errors. Selected by env var | `C-1`, `C-4`, `C-11` |
 | API | httpx AsyncClient + WebSocket test client | every route, auth, path jail, event coalescing | `S-1`–`S-3` |
 | Frontend units | Vitest + Vue Test Utils | stores, `Field`, `CropMagnifier` maths, `LanguagePicker` search | `F-*` |
-| End-to-end | Playwright (Chromium + WebKit) | the 4 flows in `F-17`, each added in the milestone of its screens (M4, M6, M7, M8) | `F-17` |
+| End-to-end | Playwright (Chromium + WebKit; from M11 also at phone size) | the 4 flows in `F-17`, each added in the milestone of its screens (M4, M6, M7, M8); the phone layout and touch | `F-17`, `F-21`–`F-23` |
 | Desktop smoke | tauri-driver | start, open, encode, quit with no orphan processes | `D-9` |
 | GPU | manual / self-hosted runner, `needs_gpu` marker | NVENC, QSV, VAAPI detection and short encodes | `C-4` |
 
