@@ -156,3 +156,4 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | Date | What |
 |------|------|
 | 2026-12-22 | **Wave 0**: the base above. 2609 unit tests. The 161 desktop shots match the baseline (Settings: only its *Last check* times). `phone/` passes in Chromium and in WebKit from the container (6 tests), flow 3 in Chromium. Known until C merges: Activity is wider than a phone |
+| 2026-12-22 | **Wave 1 launched**: A (ports 8800–8819), B (8820–8839), C (8840–8859) |
