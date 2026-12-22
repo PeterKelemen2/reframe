@@ -59,8 +59,9 @@ are release work, where problems usually show up.
       groups are still open.
 - [ ] **GPL sources release named in the notices**: built in Q-5, never run.
 - [ ] **User docs** (quick start, presets, batch mode, keyboard shortcuts): **planned** as M10b
-      ([0133](decisions/0133-help-in-the-app-and-hosted-docs.md)): a Help panel in the app (F-24,
-      D-11), the pages (Q-8), the hosted site (Q-9). Only `docs/user/ffmpeg.md` is written. The
+      ([0134](decisions/0134-help-in-the-app-and-hosted-docs.md)): the Help panel in the app is built
+      (F-24, D-11); the pages (Q-8) and the hosted site (Q-9) are not. Only `docs/user/ffmpeg.md`
+      is written. The
       largest piece of real work left.
 
 Then merge `m10-hardening` into `main`.

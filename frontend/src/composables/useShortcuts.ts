@@ -5,6 +5,7 @@ import { ApiError } from '@/api/client'
 import { EDITOR_TABS } from '@/components/editor/tabs/registry'
 import { isTextField } from '@/editor/focus'
 import { useEditorStore } from '@/stores/editor'
+import { useHelpStore } from '@/stores/help'
 import { useSourcesStore } from '@/stores/sources'
 import { useSystemStore } from '@/stores/system'
 import { useUiStore } from '@/stores/ui'
@@ -52,6 +53,7 @@ export function useShortcuts(): void {
   const sources = useSourcesStore()
   const editor = useEditorStore()
   const ui = useUiStore()
+  const help = useHelpStore()
   const actions = useQueueActions()
 
   function open(): void {
@@ -64,7 +66,19 @@ export function useShortcuts(): void {
     )
   }
 
+  function openHelp(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
+    if (system.phase !== 'ready' || route.meta.bare) return
+    // Under a dialog too: the browser's own help would open.
+    event.preventDefault()
+    if (topModal() === undefined) help.show()
+  }
+
   function onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'F1' && !event.defaultPrevented) {
+      openHelp(event)
+      return
+    }
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return
     // The detached preview window shows the preview alone: no editor, no workspace to go to.
     if (system.phase !== 'ready' || route.meta.bare) return

@@ -251,7 +251,7 @@ pre-release tag cannot be released: [decision 0105](../decisions/0105-release-re
 
 The user docs as Markdown in `docs/user/`, shown inside the app, offline and with a search, and later
 the same pages at `https://reframe.petidev.hu/docs/`
-([decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md)). Built before M11, in the
+([decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md)). Built before M11, in the
 order F-24 and D-11, Q-8, Q-9. It does not wait for the rest of M10, whose release checklist needs
 Q-8. Released in 0.12.0 with M11, unless the owner releases it earlier.
 

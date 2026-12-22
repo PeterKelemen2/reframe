@@ -172,6 +172,27 @@ export const screens: Screen[] = [
     },
   },
   {
+    id: 'help',
+    area: 'shell',
+    region: '.help-panel',
+    async setup(page) {
+      await openApp(page)
+      await page.keyboard.press('F1')
+      await expect(page.locator('.help-panel__article')).toBeVisible()
+    },
+  },
+  {
+    id: 'help-search',
+    area: 'shell',
+    region: '.help-panel',
+    async setup(page) {
+      await openApp(page)
+      await page.locator('.nav-rail [data-action="help"]').click()
+      await page.getByRole('searchbox', { name: 'Search the help' }).fill('internet')
+      await expect(page.locator('.help-panel__result').first()).toBeVisible()
+    },
+  },
+  {
     id: 'activity',
     area: 'shell',
     async setup(page) {

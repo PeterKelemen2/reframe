@@ -5,6 +5,7 @@ import { RouterView, useRoute, useRouter } from 'vue-router'
 
 import { desktopBackend } from '@/api/boot'
 import DefaultsDialog from '@/components/defaults/DefaultsDialog.vue'
+import HelpPanel from '@/components/help/HelpPanel.vue'
 import PowerBanner from '@/components/queue/PowerBanner.vue'
 import BackendErrorScreen from '@/components/shell/BackendErrorScreen.vue'
 import BootScreen from '@/components/shell/BootScreen.vue'
@@ -91,6 +92,7 @@ watch(
       <PrivateQueueBanner v-if="privateQueue" :queue="privateQueue" />
       <RouterView />
     </div>
+    <HelpPanel />
   </div>
   <LoginScreen v-else-if="system.phase === 'login'" />
   <BootScreen v-else :offline="system.phase === 'offline'" />

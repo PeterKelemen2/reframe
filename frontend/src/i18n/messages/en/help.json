@@ -1,0 +1,13 @@
+{
+  "title": "Help",
+  "version": "Reframe {version}",
+  "search": "Search the help",
+  "pages": "Pages",
+  "back": "Back",
+  "loading": "Loading the help…",
+  "failed": "The help could not be loaded. Check the connection to the Reframe server.",
+  "retry": "Try again",
+  "results": "No results | {n} result | {n} results",
+  "noResults": "Nothing found for “{query}”. Try fewer or other words.",
+  "linkFailed": "The link could not be opened"
+}

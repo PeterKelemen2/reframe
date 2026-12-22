@@ -234,7 +234,7 @@ Tier C findings are not planned; they are listed in [docs/test-audit/README.md](
 ## Q-8 User docs
 
 The pages in `docs/user/`, for people who use Reframe and do not know its code or FFmpeg
-([decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md)). M10b, after F-24.
+([decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md)). M10b, after F-24.
 
 - [ ] `index.md`: what Reframe does, and where to start.
 - [ ] `quick-start.md`: from a file to a finished job, on the desktop and on the web.

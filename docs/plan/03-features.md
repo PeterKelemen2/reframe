@@ -897,7 +897,7 @@ The Summary tab shows which job type you will get, and why.
 ## Help
 
 The user docs inside the app, on the desktop and on the web
-([decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md)):
+([decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md)):
 
 - **Open**: *Help* in the navigation, or `F1`. A panel slides in from the right over the open view.
   Closing it returns to the view as it was; an encode goes on.

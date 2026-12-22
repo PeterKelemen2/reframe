@@ -11,9 +11,9 @@
  */
 import { type ChildProcess, execFile, spawn } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { after, before, describe, it, type TestContext } from 'node:test'
@@ -23,6 +23,7 @@ import {
   Builder,
   By,
   Capabilities,
+  Key,
   type WebDriver,
   type WebElement,
   until,
@@ -79,6 +80,8 @@ let driver: WebDriver | undefined
 let appProc: Proc | undefined
 let sidecar: Proc | undefined
 let outputPath = ''
+/** Where the stand-in for `xdg-open` writes what the app opens. */
+let opened = ''
 let broken = ''
 
 /** Runs a step only while the steps before it passed: each one needs the state they left. */
@@ -198,6 +201,12 @@ describe('the desktop app', { concurrency: 1 }, () => {
       env.XDG_CONFIG_HOME = join(work, 'xdg-config')
       env.XDG_DATA_HOME = join(work, 'xdg-data')
       env.XDG_CACHE_HOME = join(work, 'xdg-cache')
+      opened = join(work, 'opened')
+      const bin = join(work, 'bin')
+      await mkdir(bin)
+      const script = `#!/bin/sh\nprintf '%s\\n' "$1" >> '${opened}'\n`
+      await writeFile(join(bin, 'xdg-open'), script, { mode: 0o755 })
+      env.PATH = [bin, process.env.PATH].join(delimiter)
     }
     driverProcess = spawn(
       'tauri-driver',
@@ -297,6 +306,37 @@ describe('the desktop app', { concurrency: 1 }, () => {
     for (const build of builds) {
       assert.ok(screen.includes(build.label), `the first-run screen does not list ${build.label}`)
     }
+  })
+
+  step('opens the help with F1 on the first-run screen', async () => {
+    await page().actions().sendKeys(Key.F1).perform()
+    await visible('.help-panel__article h3', 'F1 opened no help page', 10_000)
+    const search = await visible('.help-panel input', 'no search in the help', 10_000)
+    await search.sendKeys('without internet')
+    await visible('.help-panel__result', 'the search found nothing', 10_000)
+    await search.sendKeys(Key.ENTER)
+    await page().wait(
+      async () =>
+        (await (await page().switchTo().activeElement()).getText()) === 'Without internet',
+      10_000,
+      'the result did not open its section',
+    )
+    if (!WINDOWS) {
+      const link = await page().findElement(By.css('.help-panel [data-help-external]'))
+      const address = await link.getAttribute('href')
+      await page().executeScript('arguments[0].click()', link)
+      await waitFor(
+        `${address} opens in the browser`,
+        async () => (await readFile(opened, 'utf8').catch(() => '')) === `${address}\n`,
+        10_000,
+      )
+    }
+    await page().actions().sendKeys(Key.ESCAPE).perform()
+    await waitFor(
+      'the help closes',
+      async () => (await page().findElements(By.css('.help-panel'))).length === 0,
+      10_000,
+    )
   })
 
   step('installs the default build from a file and goes past the first-run screen', async () => {

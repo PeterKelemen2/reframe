@@ -5,6 +5,8 @@ import vue from '@vitejs/plugin-vue'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
+import { helpPlugin } from './plugins/help.ts'
+
 const PLATFORMS = ['web', 'desktop'] as const
 
 // The dev server forwards REST calls and the `/api/events` WebSocket to a reframe-server, so the
@@ -28,7 +30,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [vue()],
+    plugins: [vue(), helpPlugin()],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -45,6 +47,8 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       port: DEV_PORT,
       strictPort: DEV_PORT !== undefined,
+      // The help's images are next to its pages, outside this folder.
+      fs: { allow: ['.', '../docs/user'] },
       proxy: {
         '/api': {
           target: BACKEND,
@@ -65,7 +69,7 @@ export default defineConfig(({ mode }) => {
             name: 'unit',
             environment: 'jsdom',
             setupFiles: ['src/testing/setup.ts'],
-            include: ['src/**/*.test.ts'],
+            include: ['src/**/*.test.ts', 'plugins/**/*.test.ts'],
             exclude: ['src/**/*.server.test.ts'],
           },
         },
