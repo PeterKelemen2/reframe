@@ -33,6 +33,7 @@ const severityLabel = useSeverityLabel()
   display: flex;
   align-items: flex-start;
   gap: var(--rf-space-1);
+  overflow-wrap: anywhere;
 }
 
 .refusal-list__item svg {

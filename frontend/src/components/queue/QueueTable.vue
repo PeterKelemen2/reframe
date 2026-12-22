@@ -1,115 +1,47 @@
 <script setup lang="ts">
-import {
-  ArrowDown,
-  ArrowUp,
-  Copy,
-  FilePenLine,
-  FolderOpen,
-  ListVideo,
-  LoaderCircle,
-  Pause,
-  Pencil,
-  Play,
-  RotateCcw,
-  ScrollText,
-  Square,
-  Trash2,
-} from '@lucide/vue'
+import { ArrowDown, ArrowUp, FilePenLine, LoaderCircle } from '@lucide/vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
 import ProgressBar from 'primevue/progressbar'
 import vTooltip from 'primevue/tooltip'
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
 
-import { ApiError } from '@/api/client'
 import type { QueueJob } from '@/api/types'
-import { SEVERITY_ICON, useSeverityLabel } from '@/components/base/severity'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
-import { focusLost, focusWorkspace } from '@/components/shell/focus'
 import { fileName } from '@/components/shell/format'
-import { platform } from '@/platform'
-import { useEditorStore } from '@/stores/editor'
-import { useQueueStore } from '@/stores/queue'
-import { SourceOpenError } from '@/stores/sources'
-import { useSystemStore } from '@/stores/system'
-import { TaskLostError } from '@/stores/tasks'
-import { useUiStore } from '@/stores/ui'
 
-import EncoderFixes from './EncoderFixes.vue'
-import {
-  canMove,
-  encoderUnavailable,
-  isHeld,
-  type JobAction,
-  jobActions,
-  jobStateLabel,
-  liveColumns,
-  moveTarget,
-  outputPath,
-  sourceName,
-  STATE_TONE,
-} from './format'
-import { identityLine } from './identity'
+import { type JobAction, jobStateLabel, outputPath, sourceName, STATE_TONE } from './format'
+import JobProblem from './JobProblem.vue'
 import JobStateMark from './JobStateMark.vue'
+import type { JobRow } from './useJobActions'
+import { ACTION_ICON, useJobText } from './useJobText'
 
-const emit = defineEmits<{ openLog: [jobId: string, opener: HTMLElement] }>()
+/** The queue's jobs as a table, where it has the room (`QueueJobs`). */
+const props = defineProps<{
+  rows: JobRow[]
+  /** The job being loaded into the editor. */
+  editing: string | null
+}>()
+const emit = defineEmits<{
+  act: [action: JobAction, job: QueueJob, button: HTMLElement]
+  move: [row: JobRow, way: 'up' | 'down']
+  reorder: [ids: string[]]
+  /** Open the job in the workspace at the field `path`. */
+  choose: [job: QueueJob, path: string]
+}>()
 
-const { t, n } = useI18n()
-const severityLabel = useSeverityLabel()
-const queue = useQueueStore()
-const editor = useEditorStore()
-const system = useSystemStore()
-const ui = useUiStore()
-const router = useRouter()
-const root = useTemplateRef<HTMLElement>('root')
-
-/** Reveal is the desktop app's; the web platform has no file manager to open. */
-const canReveal = platform.kind === 'desktop'
-/** The job being loaded into the editor. */
-const editing = ref<string | null>(null)
-
-const rows = computed(() =>
-  queue.jobs.map((job, index) => ({
-    job,
-    index,
-    movable: canMove(job),
-    up: moveTarget(queue.jobs, index, -1),
-    down: moveTarget(queue.jobs, index, 1),
-    actions: jobActions(job, canReveal, isHeld(job, queue.processing, queue.only)),
-    live: liveColumns(job, t, n),
-    identity: identityLine(job),
-  })),
-)
+const { t } = useI18n()
+const { actionLabel, actionTip, encoderName, inPlaceText } = useJobText()
 
 /** A failed job shows its error and issues under its row. */
 const expanded = computed<Record<string, boolean>>(() =>
-  Object.fromEntries(
-    queue.jobs
-      .filter((job) => job.error || (job.state === 'failed' && (job.issues ?? []).length > 0))
-      .map((job) => [job.id, true]),
-  ),
+  Object.fromEntries(props.rows.filter((row) => row.problem).map((row) => [row.job.id, true])),
 )
 
-/**
- * What the job's video does, by label: its own encoder (not the preset's), a copy, or a
- * metadata edit.
- */
-function encoderName(job: QueueJob): string | null {
-  if (job.settings.output?.edit_in_place) return t('queue.table.metadataEdit')
-  const video = job.settings.video
-  if (video === undefined) return null
-  if (video.passthrough) return t('queue.table.videoCopy')
-  return system.definitions?.video_encoders?.[video.encoder]?.label ?? video.encoder
-}
-
 function inPlaceTip(job: QueueJob): { value: string; id: string } {
-  return {
-    value: t('queue.table.inPlaceTip', { path: job.settings.source.path }),
-    id: `queue-in-place-${job.id}`,
-  }
+  return { value: inPlaceText(job), id: `queue-in-place-${job.id}` }
 }
 
 // PrimeVue's tooltip shows on hover, or with `.focus` on focus only: this one does both.
@@ -121,247 +53,18 @@ function hideTip(event: FocusEvent): void {
   event.target?.dispatchEvent(new MouseEvent('mouseleave'))
 }
 
-/** A failed job's issues, without the ones its error already quotes. */
-function otherIssues(job: QueueJob): NonNullable<QueueJob['issues']> {
-  const error = job.error ?? ''
-  return (job.issues ?? []).filter((issue) => !error.includes(issue.message))
-}
-
-/** The API client has shown the problem as a toast. */
-async function run(action: () => Promise<unknown>): Promise<void> {
-  try {
-    await action()
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error
-  }
-}
-
-/** Loads the job into the editor; `path`: the field to show there (its tab opens). */
-async function edit(job: QueueJob, path?: string): Promise<void> {
-  if (editing.value !== null) return
-  editing.value = job.id
-  try {
-    await editor.loadJob(job.settings)
-    await router.push({ name: 'workspace' })
-    await nextTick()
-    focusWorkspace()
-    if (path !== undefined) ui.reveal(path)
-  } catch (error) {
-    // The source could not be opened; the reason is a toast already.
-    const shown =
-      error instanceof ApiError ||
-      error instanceof SourceOpenError ||
-      error instanceof TaskLostError
-    if (!shown) throw error
-  } finally {
-    editing.value = null
-  }
-}
-
-function act(action: JobAction, job: QueueJob, event: Event): void {
-  switch (action) {
-    case 'start':
-      void run(() => queue.start([job.id]))
-      return
-    case 'pause':
-      void run(() => queue.pause(job.id))
-      return
-    case 'resume':
-      void run(() => queue.resume(job.id))
-      return
-    case 'cancel':
-      void run(() => queue.cancel(job.id))
-      return
-    case 'retry':
-      void run(() => queue.retry(job.id))
-      return
-    case 'duplicate':
-      void run(() => queue.duplicate(job.id))
-      return
-    case 'remove':
-      void run(() => queue.remove(job.id))
-      return
-    case 'edit':
-      void edit(job)
-      return
-    case 'log':
-      emit('openLog', job.id, event.currentTarget as HTMLElement)
-      return
-    case 'reveal': {
-      const path = outputPath(job)
-      if (path !== null) void platform.revealInFolder(path)
-      return
-    }
-  }
-}
-
-function actionLabel(action: JobAction, name: string): string {
-  switch (action) {
-    case 'start':
-      return t('queue.actions.start', { job: name })
-    case 'pause':
-      return t('queue.actions.pause', { job: name })
-    case 'resume':
-      return t('queue.actions.resume', { job: name })
-    case 'cancel':
-      return t('queue.actions.cancel', { job: name })
-    case 'retry':
-      return t('queue.actions.retry', { job: name })
-    case 'duplicate':
-      return t('queue.actions.duplicate', { job: name })
-    case 'edit':
-      return t('queue.actions.edit', { job: name })
-    case 'remove':
-      return t('queue.actions.remove', { job: name })
-    case 'log':
-      return t('queue.actions.log', { job: name })
-    case 'reveal':
-      return t('queue.actions.reveal', { job: name })
-  }
-}
-
-function actionTip(action: JobAction): string {
-  switch (action) {
-    case 'start':
-      return t('queue.actionTips.start')
-    case 'pause':
-      return t('queue.actionTips.pause')
-    case 'resume':
-      return t('queue.actionTips.resume')
-    case 'cancel':
-      return t('queue.actionTips.cancel')
-    case 'retry':
-      return t('queue.actionTips.retry')
-    case 'duplicate':
-      return t('queue.actionTips.duplicate')
-    case 'edit':
-      return t('queue.actionTips.edit')
-    case 'remove':
-      return t('queue.actionTips.remove')
-    case 'log':
-      return t('queue.actionTips.log')
-    case 'reveal':
-      return t('queue.actionTips.reveal')
-  }
-}
-
-const ICONS = {
-  start: Play,
-  pause: Pause,
-  resume: Play,
-  cancel: Square,
-  retry: RotateCcw,
-  duplicate: Copy,
-  edit: Pencil,
-  remove: Trash2,
-  log: ScrollText,
-  reveal: FolderOpen,
-} as const
-
-/** The row button that had the focus before the jobs changed: its job, action and place. */
-let focused: { jobId: string; name: string | null; index: number; row: number } | null = null
-
-function rowButtons(group: Element | null | undefined): HTMLButtonElement[] {
-  return [...(group?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
-}
-
-function buttonName(button: Element): string | null {
-  return button.getAttribute('data-action') ?? button.getAttribute('data-move')
-}
-
-function usable(button: HTMLButtonElement | undefined): button is HTMLButtonElement {
-  return button !== undefined && !button.disabled
-}
-
-/** Cancel and Remove ask for no confirmation: a second Enter must not land on them. */
-function harmless(button: HTMLButtonElement): boolean {
-  const action = button.dataset.action
-  return action !== undefined && action !== 'cancel' && action !== 'remove'
-}
-
-// A state change swaps a row's buttons (Pause for Resume) and a removal drops the row: the
-// focused button goes away, and the focus goes to the button that took its place.
-watch(
-  rows,
-  () => {
-    focused = null
-    const active = document.activeElement
-    const group = active?.closest('[data-job]')
-    const jobId = group?.getAttribute('data-job')
-    if (!jobId || !group || !root.value?.contains(group)) return
-    // The page still shows the rows from before the change.
-    const row = [...root.value.querySelectorAll('[data-job]')].indexOf(group)
-    const index = rowButtons(group).indexOf(active as HTMLButtonElement)
-    focused = { jobId, name: active ? buttonName(active) : null, index, row }
-  },
-  { flush: 'pre' },
-)
-
-watch(
-  rows,
-  () => {
-    const before = focused
-    focused = null
-    if (before === null || !focusLost()) return
-    const groups = [...(root.value?.querySelectorAll('[data-job]') ?? [])]
-    const same = groups.find((found) => found.getAttribute('data-job') === before.jobId)
-    // A removed job's place goes to the job after it, else to the new last one.
-    const group = same ?? groups[Math.min(before.row, groups.length - 1)]
-    const buttons = rowButtons(group)
-    const target =
-      buttons.find((button) => usable(button) && buttonName(button) === before.name) ??
-      // The job's new state brought its own action first (Resume for Pause, Retry for Cancel).
-      (same === undefined
-        ? undefined
-        : buttons.find((button) => usable(button) && harmless(button))) ??
-      buttons.slice(before.index).find(usable) ??
-      buttons.slice(0, before.index).findLast(usable)
-    if (target !== undefined) target.focus()
-    else root.value?.querySelector<HTMLElement>('.queue-table__empty-link')?.focus()
-  },
-  { flush: 'post' },
-)
-
 function onReorder(event: DataTableRowReorderEvent): void {
   if (event.dragIndex === event.dropIndex) return
-  const ids = (event.value as { job: QueueJob }[]).map((row) => row.job.id)
-  void run(() => queue.reorder(ids))
-}
-
-/** Up or down to the place of the job at `to`; the focus stays on the moved job's button. */
-async function move(index: number, to: number | null): Promise<void> {
-  if (to === null) return
-  const jobs = queue.jobs
-  const moved = jobs[index]
-  const other = jobs[to]
-  if (moved === undefined || other === undefined) return
-  // The two jobs swap the places they had among themselves; the others do not move.
-  const ids = to < index ? [moved.id, other.id] : [other.id, moved.id]
-  const done = run(() => queue.reorder(ids))
-  await nextTick()
-  const row = root.value?.querySelector(`[data-job="${moved.id}"]`)
-  const first = to < index ? '[data-move="up"]' : '[data-move="down"]'
-  const second = to < index ? '[data-move="down"]' : '[data-move="up"]'
-  const target =
-    row?.querySelector<HTMLElement>(`${first}:not(:disabled)`) ??
-    row?.querySelector<HTMLElement>(`${second}:not(:disabled)`)
-  target?.focus()
-  await done
+  emit(
+    'reorder',
+    (event.value as JobRow[]).map((row) => row.job.id),
+  )
 }
 </script>
 
 <template>
-  <div ref="root" class="queue-table">
-    <div v-if="queue.loaded && rows.length === 0" class="queue-table__empty" data-state="empty">
-      <ListVideo class="queue-table__empty-icon" :size="40" aria-hidden="true" />
-      <h2 class="queue-table__empty-title">{{ t('queue.empty.title') }}</h2>
-      <p class="queue-table__empty-text">{{ t('queue.empty.text') }}</p>
-      <RouterLink :to="{ name: 'workspace' }" class="queue-table__empty-link">
-        {{ t('queue.empty.link') }}
-      </RouterLink>
-    </div>
+  <div class="queue-table">
     <DataTable
-      v-else
       :value="rows"
       data-key="job.id"
       :expanded-rows="expanded"
@@ -498,7 +201,7 @@ async function move(index: number, to: number | null): Promise<void> {
               data-move="up"
               :disabled="data.up === null"
               :aria-label="t('queue.actions.moveUp', { job: sourceName(data.job) })"
-              @click="move(data.index, data.up)"
+              @click="emit('move', data, 'up')"
             >
               <template #icon><ArrowUp :size="18" aria-hidden="true" /></template>
             </Button>
@@ -511,7 +214,7 @@ async function move(index: number, to: number | null): Promise<void> {
               data-move="down"
               :disabled="data.down === null"
               :aria-label="t('queue.actions.moveDown', { job: sourceName(data.job) })"
-              @click="move(data.index, data.down)"
+              @click="emit('move', data, 'down')"
             >
               <template #icon><ArrowDown :size="18" aria-hidden="true" /></template>
             </Button>
@@ -527,7 +230,7 @@ async function move(index: number, to: number | null): Promise<void> {
               :disabled="action === 'edit' && editing !== null"
               :aria-busy="(action === 'edit' && editing === data.job.id) || undefined"
               :aria-label="actionLabel(action, sourceName(data.job))"
-              @click="act(action, data.job, $event)"
+              @click="emit('act', action, data.job, $event.currentTarget as HTMLElement)"
             >
               <template #icon>
                 <LoaderCircle
@@ -536,41 +239,18 @@ async function move(index: number, to: number | null): Promise<void> {
                   :size="18"
                   aria-hidden="true"
                 />
-                <component :is="ICONS[action]" v-else :size="18" aria-hidden="true" />
+                <component :is="ACTION_ICON[action]" v-else :size="18" aria-hidden="true" />
               </template>
             </FocusSafeButton>
           </div>
         </template>
       </Column>
       <template #expansion="{ data }">
-        <div class="queue-table__problem" data-field="problem">
-          <p v-if="data.job.error" class="queue-table__error" data-field="error">
-            <component :is="SEVERITY_ICON.error" :size="16" aria-hidden="true" />
-            <span>{{ data.job.error }}</span>
-          </p>
-          <ul v-if="otherIssues(data.job).length > 0" class="queue-table__issues">
-            <li
-              v-for="(issue, index) in otherIssues(data.job)"
-              :key="`${issue.code}:${index}`"
-              :class="`queue-table__issue--${issue.severity}`"
-              :data-severity="issue.severity"
-            >
-              <component
-                :is="SEVERITY_ICON[issue.severity as 'error']"
-                :size="16"
-                aria-hidden="true"
-              />
-              <span class="rf-sr-only">{{ severityLabel(issue.severity) }}: </span>
-              <span>{{ issue.message }}</span>
-            </li>
-          </ul>
-          <EncoderFixes
-            v-if="encoderUnavailable(data.job)"
-            :job="data.job"
-            :issue="encoderUnavailable(data.job)!"
-            @choose="(path: string) => edit(data.job, path)"
-          />
-        </div>
+        <JobProblem
+          class="queue-table__problem"
+          :job="data.job"
+          @choose="(path: string) => emit('choose', data.job, path)"
+        />
       </template>
     </DataTable>
   </div>
@@ -583,30 +263,6 @@ async function move(index: number, to: number | null): Promise<void> {
   --p-datatable-body-cell-padding: var(--rf-space-2);
 
   min-width: 0;
-}
-
-.queue-table__empty {
-  display: grid;
-  justify-items: center;
-  gap: var(--rf-space-3);
-  padding: var(--rf-space-6) var(--rf-space-4);
-  color: var(--rf-color-text-muted);
-  text-align: center;
-}
-
-.queue-table__empty-title {
-  margin: 0;
-  color: var(--rf-color-text);
-  font-size: var(--rf-text-heading);
-}
-
-.queue-table__empty-text {
-  margin: 0;
-}
-
-.queue-table__empty-link {
-  color: var(--rf-color-primary);
-  font-weight: var(--rf-font-weight-medium);
 }
 
 .queue-table :deep(.p-datatable) {
@@ -760,8 +416,8 @@ async function move(index: number, to: number | null): Promise<void> {
   flex: none;
 }
 
-/* Cancel and Remove ask for no confirmation: they show their danger under the pointer and the
-   focus, so the rows are not a column of red. */
+/* Cancel and Remove show their danger under the pointer and the focus only, so the rows are not
+   a column of red. */
 .queue-table__buttons
   :deep(:is([data-action='cancel'], [data-action='remove']):is(:hover, :focus-visible)) {
   color: var(--p-status-error-color);
@@ -778,39 +434,6 @@ async function move(index: number, to: number | null): Promise<void> {
 }
 
 .queue-table__problem {
-  display: grid;
-  gap: var(--rf-space-2);
   padding-inline-start: var(--rf-space-6);
-}
-
-.queue-table__error,
-.queue-table__issues li {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--rf-space-2);
-  margin: 0;
-}
-
-.queue-table__error svg,
-.queue-table__issues svg {
-  flex: none;
-  margin-top: 0.15em;
-}
-
-.queue-table__error,
-.queue-table__issue--error {
-  color: var(--p-status-error-color);
-}
-
-.queue-table__issue--warning {
-  color: var(--p-status-warn-color);
-}
-
-.queue-table__issues {
-  display: grid;
-  gap: var(--rf-space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 </style>

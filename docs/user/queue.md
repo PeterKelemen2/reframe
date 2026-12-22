@@ -77,7 +77,7 @@ After Reframe or the server restarts, the queue is stopped. Click **Start**.
 |---|---|
 | **Pause** on a row, or **Pause all** | Halts the encode. |
 | **Resume** on a row, or **Resume all** | Continues it. |
-| **Cancel** on a row | Ends the job and deletes its unfinished output, without asking. |
+| **Cancel** on a row | Ends the job and deletes its unfinished output. Asks **Cancel this job?** first if the job is running or paused: click **Cancel job** or **Keep it**. |
 | **Cancel all** | Ends every waiting, running and paused job, also those that the [command line](command-line.md) added. Asks **Cancel all jobs?** first: click **Cancel all jobs** or **Keep them**. |
 
 A cancelled job cannot continue where it stopped. **Retry** starts it from the beginning.

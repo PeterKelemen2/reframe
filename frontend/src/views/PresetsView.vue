@@ -17,6 +17,7 @@ import PresetNameDialog, {
 import PresetTree from '@/components/presets/PresetTree.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { focusLost, focusWorkspace } from '@/components/shell/focus'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useEditorStore } from '@/stores/editor'
 import {
   type PresetImportReport,
@@ -32,6 +33,7 @@ const editor = useEditorStore()
 const toasts = useToastStore()
 const route = useRoute()
 const router = useRouter()
+const phone = usePhoneLayout()
 
 const chosen = ref<string | null>(
   typeof route.query.preset === 'string' ? route.query.preset : null,
@@ -41,6 +43,7 @@ const renaming = ref<Preset | null>(null)
 /** The preset a confirmation is open for, and what it confirms. */
 const confirming = ref<{ preset: Preset; action: 'remove' | 'update' } | null>(null)
 const tree = useTemplateRef<InstanceType<typeof PresetTree>>('tree')
+const detailsPane = useTemplateRef<HTMLElement>('detailsPane')
 
 onMounted(() => void presets.load().catch(() => undefined))
 
@@ -54,6 +57,13 @@ const selected = computed<Preset | null>(() => {
 })
 
 const userPresets = computed(() => presets.presets.filter((preset) => !preset.built_in))
+
+/** A phone has the details below the whole tree: a tapped preset brings them into sight. */
+async function showDetails(): Promise<void> {
+  if (!phone.value) return
+  await nextTick()
+  detailsPane.value?.scrollIntoView({ block: 'start' })
+}
 
 function toastFailure(summary: string, error: unknown): void {
   if (!(error instanceof ApiError)) throw error
@@ -246,10 +256,11 @@ const renameInitial = computed<PresetDetailsInput>(() => ({
           @select="chosen = $event"
           @apply="apply"
           @remove="askRemove"
+          @choose="showDetails"
         />
         <p class="presets-view__keys">{{ t('presets.tree.keys') }}</p>
       </div>
-      <section class="presets-view__details">
+      <section ref="detailsPane" class="presets-view__details">
         <PresetDetails
           v-if="selected"
           :key="selected.id"
@@ -380,19 +391,30 @@ const renameInitial = computed<PresetDetailsInput>(() => ({
   margin: 0;
 }
 
+/* Tree above details, and the view is the one scroller of both. */
 @media (width < 60rem) {
   .presets-view {
-    height: auto;
-    overflow: visible;
+    overflow-y: auto;
   }
 
   .presets-view__body {
+    flex: none;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
+  }
+
+  .presets-view__tree,
+  .presets-view__details {
+    overflow: visible;
   }
 
   .presets-view__tree {
     border-right: none;
   }
+}
+
+:root[data-layout='phone'] .presets-view {
+  gap: var(--rf-space-3);
+  padding: var(--rf-space-3);
 }
 </style>

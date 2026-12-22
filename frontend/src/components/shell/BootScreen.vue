@@ -35,7 +35,7 @@ const { t } = useI18n()
 <style scoped>
 .boot-screen {
   display: grid;
-  min-height: 100vh;
+  min-height: 100dvh;
   place-items: center;
   padding: var(--rf-space-4);
 }
@@ -74,5 +74,10 @@ const { t } = useI18n()
   to {
     transform: rotate(360deg);
   }
+}
+
+:root[data-layout='phone'] .boot-screen {
+  padding: max(var(--rf-space-4), var(--rf-safe-top)) max(var(--rf-space-4), var(--rf-safe-right))
+    max(var(--rf-space-4), var(--rf-safe-bottom)) max(var(--rf-space-4), var(--rf-safe-left));
 }
 </style>

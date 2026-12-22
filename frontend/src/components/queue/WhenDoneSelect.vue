@@ -78,3 +78,10 @@ async function choose(value: WhenDone): Promise<void> {
     </template>
   </Field>
 </template>
+
+<style scoped>
+/* The label takes its own width: the choice gets the rest of a narrow screen. */
+:root[data-layout='phone'] .when-done {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+</style>

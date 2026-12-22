@@ -24,7 +24,13 @@ export async function showPart(page: Page, part: 'sources' | 'edit' | 'preview')
  * The boxes that may scroll sideways inside themselves. A box is added here only when its
  * content is a table, a row of tabs or code that would lose its meaning when wrapped.
  */
-const OWN_SCROLLERS = ['.editor-tabs .p-tablist-viewport', 'pre']
+const OWN_SCROLLERS = [
+  '.editor-tabs .p-tablist-viewport',
+  'pre',
+  // The row of section links, and the log: FFmpeg's own lines, which wrapped would not align.
+  '.settings-view__nav',
+  '.job-log__scroller',
+]
 
 /** What of the page is wider than the screen: a scroller, or an element cut off or pushed out. */
 export function sidewaysFindings(page: Page): Promise<string[]> {

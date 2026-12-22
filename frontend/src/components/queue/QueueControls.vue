@@ -147,4 +147,8 @@ function cancelAll(): void {
   flex-wrap: wrap;
   gap: var(--rf-space-2);
 }
+
+:root[data-layout='phone'] .queue-controls__buttons > * {
+  min-height: max(2rem, var(--rf-touch-target));
+}
 </style>

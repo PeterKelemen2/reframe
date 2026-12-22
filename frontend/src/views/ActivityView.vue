@@ -67,6 +67,7 @@ const lines = computed(() =>
         option-value="value"
         :allow-empty="false"
         :pt="{ root: { 'aria-label': t('queue.activity.filter') } }"
+        class="activity-view__filter"
         data-field="filter"
       />
       <Button
@@ -132,6 +133,18 @@ const lines = computed(() =>
   margin: 0;
   font-size: var(--rf-text-title);
   line-height: var(--rf-line-height-tight);
+}
+
+/* The background makes wrapped lines one block. */
+:root[data-layout='phone'] .activity-view__filter {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: var(--p-togglebutton-border-radius);
+  background: var(--p-togglebutton-background);
+}
+
+:root[data-layout='phone'] .activity-view__filter :deep(.p-togglebutton) {
+  flex: 1 1 auto;
 }
 
 .activity-view__clear {
@@ -211,11 +224,35 @@ const lines = computed(() =>
   display: grid;
   gap: var(--rf-space-1);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .activity-view__detail {
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
   overflow-wrap: anywhere;
+}
+
+/* The time above its line: beside it, the text of a narrow screen is a few words wide. */
+:root[data-layout='phone'] .activity-view__entry {
+  grid-template-columns: 1rem minmax(0, 1fr);
+  grid-template-areas:
+    'mark time'
+    '. text';
+  column-gap: var(--rf-space-2);
+  row-gap: 0;
+  padding-inline: var(--rf-space-3);
+}
+
+:root[data-layout='phone'] .activity-view__time {
+  grid-area: time;
+}
+
+:root[data-layout='phone'] .activity-view__mark {
+  grid-area: mark;
+}
+
+:root[data-layout='phone'] .activity-view__text {
+  grid-area: text;
 }
 </style>

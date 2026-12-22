@@ -6,6 +6,7 @@ import VirtualScroller from 'primevue/virtualscroller'
 import { computed, nextTick, onMounted, ref, toRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useQueueStore } from '@/stores/queue'
 import { useToastStore } from '@/stores/toasts'
 
@@ -21,6 +22,7 @@ const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const queue = useQueueStore()
 const toasts = useToastStore()
+const phone = usePhoneLayout()
 
 const { lines, loading, failed, text } = useJobLog(toRef(props, 'jobId'))
 const job = computed(() => (props.jobId === null ? undefined : queue.byId(props.jobId)))
@@ -103,7 +105,9 @@ function onVisible(value: boolean): void {
     :visible="visible"
     position="right"
     class="job-log"
-    :pt="{ root: { 'data-component': 'job-log', style: { width: 'min(64rem, 96vw)' } } }"
+    :pt="{
+      root: { 'data-component': 'job-log', style: { width: phone ? '100%' : 'min(64rem, 96vw)' } },
+    }"
     @update:visible="onVisible"
   >
     <template #header>
@@ -153,7 +157,13 @@ function onVisible(value: boolean): void {
     <p v-else-if="lines.length === 0" class="job-log__note" data-state="empty">
       {{ t('queue.log.empty') }}
     </p>
-    <div v-if="lines.length > 0" ref="box" role="log" :aria-label="t('queue.log.label')">
+    <div
+      v-if="lines.length > 0"
+      ref="box"
+      class="job-log__box"
+      role="log"
+      :aria-label="t('queue.log.label')"
+    >
       <VirtualScroller
         class="job-log__scroller"
         :items="lines as string[]"
@@ -221,7 +231,7 @@ function onVisible(value: boolean): void {
 }
 
 .job-log__scroller {
-  height: calc(100vh - 11rem);
+  height: calc(100dvh - 11rem);
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-md);
   background: var(--rf-color-booth);
@@ -237,5 +247,38 @@ function onVisible(value: boolean): void {
 
 .job-log__stamp {
   color: var(--rf-color-text-muted);
+}
+
+:root[data-layout='phone'] .job-log__file {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+</style>
+
+<!-- Not scoped: the drawer's header and content are PrimeVue's. -->
+<style>
+:root[data-layout='phone'] .job-log .p-drawer-header {
+  padding: calc(var(--rf-space-3) + var(--rf-safe-top))
+    calc(var(--rf-space-3) + var(--rf-safe-right)) var(--rf-space-3)
+    calc(var(--rf-space-3) + var(--rf-safe-left));
+}
+
+:root[data-layout='phone'] .job-log .p-drawer-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0 calc(var(--rf-space-3) + var(--rf-safe-right))
+    calc(var(--rf-space-3) + var(--rf-safe-bottom)) calc(var(--rf-space-3) + var(--rf-safe-left));
+}
+
+/* The log takes the height that the title and the buttons leave, however many lines they need. */
+:root[data-layout='phone'] .job-log .job-log__box {
+  flex: 1;
+  min-height: 8rem;
+}
+
+/* The scroller writes the height it measured on the element, and keeps it when the phone is
+   turned. */
+:root[data-layout='phone'] .job-log .job-log__scroller {
+  height: 100% !important;
 }
 </style>

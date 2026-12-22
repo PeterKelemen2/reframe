@@ -50,13 +50,14 @@ async function retryNow(): Promise<void> {
 <style scoped>
 .backend-error {
   display: grid;
-  min-height: 100vh;
+  min-height: 100dvh;
   place-items: center;
   padding: var(--rf-space-4);
 }
 
 .backend-error__box {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: var(--rf-space-3);
   max-width: 36rem;
@@ -86,5 +87,10 @@ async function retryNow(): Promise<void> {
 .backend-error__log {
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+:root[data-layout='phone'] .backend-error {
+  padding: max(var(--rf-space-4), var(--rf-safe-top)) max(var(--rf-space-4), var(--rf-safe-right))
+    max(var(--rf-space-4), var(--rf-safe-bottom)) max(var(--rf-space-4), var(--rf-safe-left));
 }
 </style>
