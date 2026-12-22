@@ -123,4 +123,8 @@ async function otherFfmpeg(): Promise<void> {
   flex-wrap: wrap;
   gap: var(--rf-space-2);
 }
+
+.encoder-fixes > * {
+  min-height: var(--rf-touch-target);
+}
 </style>

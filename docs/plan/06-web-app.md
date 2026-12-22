@@ -794,13 +794,13 @@ offline message with **Install from file** and **Choose path**; a file install f
 server browser (web) finishes and the screen goes away.
 
 ### F-21 Queue on small screens
-- [ ] Below a width where the table no longer fits, each job is a card: state, name, preset and
+- [x] Below a width where the table no longer fits, each job is a card: state, name, preset and
       encoder, progress with its step, time left, size, and the job's actions. The same data and
       actions as the table's row, with the same focus rules after a state change.
       The state's main actions and *Log* are buttons, the others are in a *⋯* menu
       ([decision 0142](../decisions/0142-phone-layout-choices.md)).
-- [ ] *Cancel* asks first for a running or paused job, in the cards and in the desktop's table.
-- [ ] The order can be changed without dragging (move up / move down).
+- [x] *Cancel* asks first for a running or paused job, in the cards and in the desktop's table.
+- [x] The order can be changed without dragging (move up / move down).
 - [ ] The queue controls and *When done* wrap inside the page.
 - [ ] A failed job's error, issues and fixes, and the job log, fit the width.
 
