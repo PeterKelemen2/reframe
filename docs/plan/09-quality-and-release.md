@@ -280,6 +280,22 @@ Done when: after a deployment, `/`, `/docs/`, each page and a link to a section 
 search finds a word of each page, an unknown address shows the 404 page, and the same section link
 works in the app, on the site and on GitHub.
 
+## Q-10 Tests with other FFmpeg builds
+
+Users can choose builds that the main CI jobs do not test
+([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). M12.
+
+- [ ] The core tests run with the newest 8.1 and the newest 7.1 build. Each failure is a fix, a note
+      in the manifest, or an entry in `testdata/README.md`. If a branch is not usable, the list does
+      not offer it.
+- [ ] A weekly CI job runs the same tests with the newest build of each offered branch, reads the
+      real release list, and checks that the pinned archives can still be downloaded. It does not
+      block pull requests.
+- [ ] The 7.1 build of 2026-07-31 is tried on an NVIDIA card with a driver from 470 to 569, on Linux
+      and on Windows. `ffmpeg.md` says which drivers were tested.
+
+Done when: the results for 8.1 and 7.1 are recorded, and the weekly job has run once on GitHub.
+
 ## Licensing
 
 This is not legal advice. Review it before any public or commercial distribution.

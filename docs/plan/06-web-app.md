@@ -408,6 +408,24 @@ Done when: the routes are in the OpenAPI document and the generated types; a tes
 build from a file through the API and then sees it in `GET /api/system`; a fetch that cannot
 reach the server fails with `tools.fetch_offline`.
 
+## S-9 FFmpeg build manager
+
+Needs C-22 to C-24 ([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). Milestone M12.
+
+- [ ] Routes to list the installed builds, list the releases (`refresh` asks GitHub again), install a
+      listed version, use a build and remove a build. An install is a `tools_fetch` task with the
+      progress and log lines of S-8. The routes are added to the table in S-2.
+- [ ] A client names a version of the list or an installed id, never a URL.
+- [ ] `install-file` can allow an unknown archive in desktop mode only. In web mode it is 403
+      `tools.archive_unknown`, and the message names the command line and `REFRAME_FFMPEG`. A web
+      client may set `tools.build` to an installed build, but still no path.
+- [ ] While an environment variable or a Settings path decides, `use` is refused with that reason.
+- [ ] `REFRAME_FFMPEG_BUILD` stays as it is: a pinned build, only when no usable FFmpeg is found.
+
+Done when: the routes are in the OpenAPI document and the generated types; tests install, use and
+remove a build from a local server; a web client cannot install an unknown archive, not even one in
+a media folder.
+
 ## Stack
 
 Vue 3.5+ · TypeScript 6 (strict) · Vite · Pinia · Vue Router · oxlint · oxfmt · PrimeVue 4 (styled mode, Aura's
@@ -844,3 +862,38 @@ closing the panel; the F-16 gate covers the panel, in both themes; the Docker im
 pages. Checked in Chromium, Firefox and WebKit (`F1` is a browser key too).
 
 (F-24 is M10b, built before M11: [decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md).)
+
+### F-25 FFmpeg build manager
+Needs S-9. Settings → Tools gets the list that VortexDL has for yt-dlp.
+
+- [ ] **Installed**: each build with its version, size and trust level, **In use** or **Use**, and
+      **Remove** with a question. A switch while a job runs says that the job keeps its build.
+- [ ] **Available**: *Recommended* and *Compatibility* first, then the newest build of each release
+      branch, with *Older builds* folded. Each has its date, size, licence, notes and **Install**.
+      Text on the group, not on each row: these builds are not tested with Reframe.
+- [ ] The list loads when the user opens it, and shows its date and **Refresh**. Offline and
+      rate-limit messages keep the installed builds usable.
+- [ ] **Install and use** is the main action; *Install only* is there too.
+- [ ] After a switch, a notice names the encoders that are no longer available, with **Switch back**.
+- [ ] **Install from file** needs no choice of a build first. For an unknown archive the desktop app
+      shows the file name, the SHA-256 and what is not checked, then asks. The web app says what to
+      do instead.
+- [ ] The first-run screen keeps its two builds, with a link to the full list.
+- [ ] The hint for an encoder that needs newer system software (F-20) names an available build that
+      fits, when a tested note says so.
+- [ ] The help pages, i18n keys and the F-16 gate cover the new texts and screens. The list works at
+      360 px (M11).
+
+Done when: the demo of [M12](08-roadmap.md#m12--ffmpeg-builds-0130), items 1, 3 and 5, runs as a
+Playwright test with a local release server.
+
+### F-26 The FFmpeg version in the queue and the presets
+Needs C-25. Built only if the owner agrees with item 9 of decision 0139.
+
+- [ ] The job details show the FFmpeg version. The preset's details show "Saved with FFmpeg 9.1".
+- [ ] An issue that names both versions has **Use another FFmpeg…** (opens Settings → Tools).
+
+Done when: item 6 of M12's demo passes in Playwright, and a preset with another version but no
+problem shows no warning.
+
+(F-25 and F-26 are M12, [decision 0139](../decisions/0139-choose-any-ffmpeg-build.md).)

@@ -32,6 +32,7 @@ M0 Foundations
                                    all ──► M10 Windows testing phase, hardening & v1.0 release
 
 M4 (web frontend) ──► M10b Help and docs ──► M11 Small screens (0.12.0)
+                       └─► M12 FFmpeg builds (0.13.0, after M11) ──► M10's release checklist: v1.0.0
 ```
 
 M6, M8 and M9 do not depend on each other. The order below puts your biggest pain points
@@ -222,6 +223,10 @@ pre-release tag cannot be released: [decision 0105](../decisions/0105-release-re
 
 ### Release checklist
 
+Done after [M12](#m12--ffmpeg-builds-0130): v1.0.0 waits for it
+([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)).
+
+- [ ] M12 is released as 0.13.0.
 - [x] The Tier A steps of `Q-6` are done.
 - [ ] Every "Must-have for v1" item in [01-scope.md](01-scope.md#must-have-for-v1) is checked off
       against its demo.
@@ -279,6 +284,35 @@ The desktop app keeps its minimum window of 1100×700.
    resume it, then cancel it.
 3. The finished job shows its size; its log opens and closes.
 4. Every view opens from the navigation, and no page scrolls sideways.
+
+## M12 — FFmpeg builds (0.13.0)
+
+| Steps | `C-22` (builds side by side), `C-23` (the release list), `C-24` (any archive), `C-25` (the version in jobs and presets), `S-9`, `F-25` (the build manager), `F-26` (the version in the queue and the presets), `Q-10` (tests with other builds) |
+|-------|---|
+
+Changing the FFmpeg build is as easy as choosing it from a list
+([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md), proposed: the owner reads it
+first). The two pinned builds stay the default. A preset does not choose a build; it only notes the
+version it was saved with.
+
+It starts after `Q-8` is merged, because it changes the same help pages. The order is C-22, C-23 and
+C-24, S-9, F-25; then C-25 and F-26. Q-10's test runs come right after C-23, so that their results
+are in the notes that F-25 shows. **v1.0.0 waits for M12.**
+
+**Demo:**
+1. Settings → Tools lists the installed builds and the builds that can be installed. Install the
+   newest 8.1 build, click **Use**, then **Use** on the recommended build: the second switch
+   downloads nothing.
+2. Switch the build while a 2-pass job runs, on Linux and on Windows: the job finishes with the
+   build it started with, and the next job uses the new one.
+3. **Install from file** with a zip from gyan.dev, not renamed or repacked: the desktop app asks,
+   installs and uses it. The web app refuses it and says what to do.
+4. On the NVIDIA machine with a driver from 470 to 569: the 7.1 build of 2026-07-31 makes NVENC
+   available, or the note about it is removed.
+5. With the network off, the installed builds can still be switched, and the list says why it is
+   old or empty.
+6. A preset saved with 9.1 that uses an option 8.1 does not have: with 8.1 in use, the issue names
+   both versions and offers **Use another FFmpeg…**.
 
 ## After v1
 

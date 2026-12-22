@@ -946,3 +946,93 @@ Done when:
 3. With a manifest whose `default` pin changed, the installed build is reported `outdated`.
 4. On Linux, a fetch with a packaged libva leaves `libva.so.2` and `libva-drm.so.2` in the
    build's `lib/`, and VAAPI detection works with that build on Ubuntu 22.04 (container).
+
+## C-22 FFmpeg builds side by side
+
+Several builds are installed at once, and one is in use
+([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). Milestone M12, as are C-23 to C-25.
+
+- [ ] A new build is installed into `<data dir>/tools/builds/<id>/`. The id is the version that
+      `ffmpeg -version` prints, or `file-<12 digits of the SHA-256>` for an unknown archive (C-24).
+      Only an id of a strict form becomes a folder name. The marker file and the move into place
+      stay as they are.
+- [ ] `AppSettings.tools.build`: the id in use. Without it, the build in `<data dir>/tools/ffmpeg`
+      is used, as today; that build is listed with the others and never moved.
+- [ ] Discovery: environment, Settings path, the build in use, a build at a bundled location, `PATH`.
+      If `tools.build` names a build that is missing or damaged, that is an error with fixes (use
+      another installed build, install it again), never a silent change to another one.
+- [ ] `ToolsService`: list the installed builds (version, size, trust level, in use, in use by a
+      job), `use(id)`, `remove(id)`. The build in use and a build that a running or paused job uses
+      cannot be removed.
+- [ ] A job keeps the build that it started with until its last step.
+- [ ] A Linux build whose library path is broken gets `LD_LIBRARY_PATH=<build>/lib` in
+      `ToolInfo.env`. The packaged libva is copied into every Linux build, as today.
+- [ ] After a switch, encoder detection runs, or its cached result is used. The result names the
+      encoders that were available with the previous build and are not with this one.
+- [ ] CLI: `reframe tools list`, `use ID`, `remove ID`. When a server owns the data folder, `use` and
+      `remove` go through it, so it sees the change at once. `reframe tools fetch` keeps its options.
+
+Done when:
+
+1. Two builds are installed; switching both ways downloads nothing, and discovery finds the right one.
+2. A 2-pass job during which the build is switched runs both passes with the first build (fake
+   tools); on the Windows VM a build is installed and switched while `ffmpeg.exe` runs.
+3. A data folder of 0.11 with a build in `tools/ffmpeg` works with no download.
+4. The 8.1 build of 2026-07-31 (linux-x64) starts and encodes.
+5. Removing the build in use, or the build of a running job, is refused.
+
+## C-23 The list of FFmpeg releases
+
+- [ ] Read BtbN's releases from GitHub's API and list the `gpl-shared` archives for this computer
+      from FFmpeg 7.0 on: the newest build of each release branch, and the month-end builds. Names
+      that do not have the expected form are skipped. No master builds.
+- [ ] The list is cached in the cache folder for 1 hour. When GitHub cannot be reached or refuses
+      (60 requests per hour), the old list is used with its date; without one there is a clear
+      problem (`tools.list_offline`, `tools.list_rate_limited` with the time when it works again).
+      Nothing asks GitHub in the background.
+- [ ] Install a listed build: only HTTPS and only GitHub's hosts, also after a redirect. The SHA-256
+      comes from the release's `checksums.sha256`; if GitHub gives a `digest`, it must be the same.
+      Nothing is unpacked before the check. Then `ffmpeg -version` and `ffprobe -version` must print
+      the expected version.
+- [ ] A build that is also a pin is shown once, as the pin.
+- [ ] The manifest gets notes per release branch, with a text and optionally the builds they are for.
+      First notes: the range stall (8.1, 9.0), the Detelecine crash on Windows, the NVIDIA driver
+      that a branch needs. A note about a driver is added only after a test on a card.
+- [ ] CLI: `reframe tools list --available [--all]`, `reframe tools install VERSION`.
+
+Done when: a recorded API answer gives the expected list for the three platforms; a wrong
+checksum, a `digest` that differs, a missing `checksums.sha256` and a redirect to another host each
+install nothing and say why; a real 8.1 build installs and encodes; the pinned builds install with
+the API blocked.
+
+## C-24 Any FFmpeg archive
+
+- [ ] `tools.install_file()` takes a zip or a tar (xz, gz, bz2, zstd). It finds the one folder that
+      has both `ffmpeg` and `ffprobe` and keeps the archive's layout, so that the libraries are
+      found. The rules for safe unpacking stay, with a limit for the unpacked size.
+- [ ] A SHA-256 of the manifest or of the cached list identifies the build, whatever the file is
+      called. Any other archive is `tools.archive_unknown` unless the caller allows it. The problem
+      has the file name, the size and the SHA-256 for the question to the user.
+- [ ] An allowed unknown archive must run, be FFmpeg 7.0 or newer, and be built for this computer.
+- [ ] Each refusal has its own message with the next step: no `ffmpeg` or no `ffprobe` in it, more
+      than one of them, the wrong system or processor, too old, a 7z file (unpack it and set its
+      path), the source code instead of a build.
+- [ ] CLI: `reframe tools install --file ARCHIVE [--allow-unknown]`.
+
+Done when: archives made by the tests cover each message; BtbN's shared and static archives, a
+gyan.dev zip and a jellyfin-ffmpeg portable archive install without changes on their system; a
+renamed archive of a pinned build is recognised.
+
+## C-25 The FFmpeg version in jobs and presets
+
+- [ ] `EncodePlan` has the FFmpeg version of the job; the job log starts with the version and the
+      build's id.
+- [ ] A user preset notes the FFmpeg version when it is saved or updated. The field is optional, does
+      not count as a change (**Modified**), and is not in built-in presets. An older Reframe keeps it.
+- [ ] The issues `encoder.unavailable`, `encoder.option_unsupported` and a missing filter name both
+      versions when the preset's version is another release branch than the one in use. The severity
+      and the fixes do not change.
+
+Done when: a preset saved with 9.1 whose option is missing in 8.1 gives the issue with both versions;
+the same preset without a problem gives no issue; an export and import keeps the field; a finished
+job shows its FFmpeg version after a restart.
