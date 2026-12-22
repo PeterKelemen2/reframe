@@ -7,9 +7,9 @@
 # [data] tables at the end are the notices of the language tables' data, each its own entry.
 
 [npm."rfc6902"]
-version = "5.3.0"
+version = "6.0.0"
 # The README's "License" section points to this page with the years 2014-2021.
-source = "https://github.com/chbrown/rfc6902/blob/v5.3.0/README.md#license, https://chbrown.github.io/licenses/MIT/#2014-2021"
+source = "https://github.com/chbrown/rfc6902/blob/v6.0.0/README.md#license, https://chbrown.github.io/licenses/MIT/#2014-2021"
 text = """MIT License
 
 Copyright © 2014-2021 Christopher Brown <io@henrian.com>
