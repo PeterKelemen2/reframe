@@ -22,7 +22,7 @@ import signal
 import sys
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Coroutine, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -478,15 +478,17 @@ async def _execute(
             if task.done() and not task.cancelled():
                 task.result()
     finally:
-        if proc.returncode is None:  # an exception or a cancelled caller: never leak
-            await asyncio.shield(_kill_and_reap(proc))
-        for task in (*readers, *(t for t in (cancel_waiter,) if t is not None)):
-            if not task.done():
+        try:
+            if proc.returncode is None:  # an exception or a cancelled caller: never leak
+                await _to_the_end(lambda: _kill_and_reap(proc))
+        finally:
+            helpers = [*readers, waiter, *(t for t in (cancel_waiter,) if t is not None)]
+            for task in helpers:
                 task.cancel()
-        await asyncio.gather(*readers, *(t for t in (cancel_waiter,) if t), return_exceptions=True)
-        if not waiter.done():
-            waiter.cancel()
-        _close_transport(proc)
+            try:
+                await asyncio.gather(*helpers, return_exceptions=True)
+            finally:
+                _close_transport(proc)
 
     return RunResult(
         proc.returncode,
@@ -507,7 +509,7 @@ async def _spawn(args: list[str], **options: Any) -> asyncio.subprocess.Process:
     try:
         return await asyncio.shield(spawn)
     except asyncio.CancelledError:
-        await asyncio.shield(_end_cancelled_spawn(spawn))
+        await _to_the_end(lambda: _end_cancelled_spawn(spawn))
         raise
 
 
@@ -517,9 +519,27 @@ async def _end_cancelled_spawn(spawn: asyncio.Future[asyncio.subprocess.Process]
         return
     proc = spawn.result()
     try:
-        await _kill_and_reap(proc)
+        if proc.returncode is None:
+            await _kill_and_reap(proc)
     finally:
         _close_transport(proc)
+
+
+async def _to_the_end(cleanup: Callable[[], Coroutine[Any, Any, None]]) -> None:
+    """Run ``cleanup`` until it has finished, however often the caller is cancelled meanwhile;
+    the cancellation is raised after it."""
+    interrupted: asyncio.CancelledError | None = None
+    task = asyncio.ensure_future(cleanup())
+    while True:
+        try:
+            await asyncio.shield(task)
+            break
+        except asyncio.CancelledError as exc:
+            interrupted = exc
+            if task.cancelled():  # a loop that shuts down cancels every task, this one too
+                task = asyncio.ensure_future(cleanup())
+    if interrupted is not None:
+        raise interrupted
 
 
 async def _exited(proc: asyncio.subprocess.Process) -> None:
