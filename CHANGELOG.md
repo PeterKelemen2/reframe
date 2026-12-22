@@ -6,6 +6,77 @@ commits ([docs/release.md](docs/release.md)).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
+A new look for the whole app, season editing that keeps every edit, and FFmpeg 9.1.
+
+### Breaking
+
+- Running Reframe from a checkout needs Python 3.14; 3.13 no longer works. The desktop packages
+  and the Docker image bring their own Python, so nothing changes there.
+
+### Added
+
+- **Seasons.** A season folder opens as one group, and its episodes are listed by number and
+  title. The main button adds the whole season to the queue; its menu adds only the shown episode
+  or all open files.
+- Switching between editing the group and one episode asks what happens to edits that are not
+  applied yet, so none is lost.
+- *Check group* shows what really differs between the episodes, can apply a fix to the whole
+  group, and queues it. Before a season with differences is queued, Reframe says what each
+  differing file gets, leaves out files that are in the queue already, and can queue only the
+  files like the shown one.
+- **Programme strip.** Under the preview, a timeline of the output shows its chapters, the chosen
+  range, the sampled frames and every track. On the track and tag tabs it moves above the editor.
+- **Crop check in every crop mode.** The magnifier and *Check crop on all frames* also work in
+  Automatic and Conservative, and a warning says when the frames disagree about the crop.
+- Warnings when a track's name no longer fits what is written (such as "DTS-HD MA 5.1" on an AAC
+  stereo track), with a fix that renames it, and when lossless surround becomes lossy stereo.
+- Undo and redo buttons in the workspace header.
+- The message after adding to the queue says what was added, with *Start now*, *Open queue* and
+  *Undo*. Files in the queue are marked in the source list.
+- A finished job shows the size of its output, also after a restart, and that size in percent of
+  the original's.
+
+### Changed
+
+- **FFmpeg 9.1** is the recommended build. An installed 9.0 keeps working; Settings → Tools offers
+  the new one. Its AAC encoder uses a new method by default, so AAC tracks can sound slightly
+  different from those made with 9.0. The driver requirement for NVIDIA NVENC stays at 610.
+- **A new design** in light and dark: a colour for each language, bundled fonts, and more room for
+  the editor on smaller desktop windows.
+- The Summary reads as a receipt: the output's tracks first, each with what it was made from
+  ("DTS-HD MA 5.1 → AAC Stereo").
+- The preview is collapsed on the tabs that do not use the picture, and the FFmpeg command is open
+  at first. Both remember your choice.
+- A file that you open becomes the shown one.
+- Finished jobs keep their place in the queue: they have no drag handle and no move buttons.
+
+### Fixed
+
+- Encoding progress could stop, for example at 52 %, while a subtitle or short audio track had
+  ended and the video went on.
+- *Add to queue* for a season could do nothing, without a message.
+- *Choose this folder* could open the folder above the one just clicked.
+- Switching to Manual crop just after opening a file could lose the detected crop, and a crop
+  typed that early was dropped.
+- The queue shows the preset of jobs that were queued as a group, and `{preset}` works in their
+  names.
+- On Windows, a preview could miss a frame when two previews of one file were made at once.
+- On Windows, encodes with Detelecine sometimes failed with "ffmpeg crashed". FFmpeg 9.1 fixes
+  it: install it in Settings → Tools.
+- Security updates for the web interface's libraries.
+
+### Known issues
+
+- Phones and other small screens are not fully supported yet: in the queue you have to scroll
+  sideways. A layout for them is planned for 0.12.0.
+- The *Compatibility* build (FFmpeg 8.1, for NVIDIA drivers 570 to 609) has two problems that the
+  recommended build does not have. A retry usually works for both:
+  - On Windows, an encode with Detelecine sometimes fails with "ffmpeg crashed".
+  - Encoding a part of a file with several audio tracks can stall now and then. Reframe stops such
+    a job after 10 minutes.
+
 ## [0.10.0] - 2026-11-24
 
 ### Added
