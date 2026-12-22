@@ -94,7 +94,7 @@ Known flaky under the full parallel suite (they pass alone): `test_subtitles.py`
 
 ## After v1 (does not block the release)
 
-- A layout for windows below 1100×700.
+- Small screens in the browser: M11, planned as 0.12.0 ([0132](decisions/0132-small-screens-in-m11.md)).
 - NVENC on Turing and newer GPUs and with the `default` build (driver 610+); QSV on Tiger Lake and newer Intel GPUs.
 - Q-2.4, the local samples suite (optional).
 - The Windows cold start on slow machines (known limit).
