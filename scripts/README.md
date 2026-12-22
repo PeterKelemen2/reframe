@@ -40,6 +40,7 @@ For each offered build, the script runs:
 | presets | the built-in NVENC presets through the queue; the output must decode, and keep HDR10 |
 | quality | three CQ values on a grainy 1080p picture: the sizes must differ, and the picture must match the source. The sizes at CQ 1, 2, 3 and 5 are information only |
 | features | which options of newer GPUs this GPU takes (information only) |
+| av1 limits | whether NVENC AV1 refuses the choices that Reframe does not offer, and when its temporal filter works without 4 B-frames (information only) |
 | sessions | how many encodes run at once, and that the next one is reported as "busy" |
 
 At the end it looks for GPU errors (Xid) in the kernel log. The log has no serial number, host name

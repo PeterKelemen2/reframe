@@ -205,6 +205,10 @@ A lower quality value is always better.
 VAAPI works only on Linux. "Yes" for 10-bit means that the encoder has the mode. Your graphics card
 can still lack it.
 
+**NVIDIA NVENC AV1** has had little testing, on one card (GeForce RTX 4060), so your results may
+vary. An advanced option can still make a job fail. If one does, reset the advanced options, or use
+**SVT-AV1**.
+
 ## An encoder is not available
 
 Reframe tests the encoders on your computer. You cannot choose an encoder with the status

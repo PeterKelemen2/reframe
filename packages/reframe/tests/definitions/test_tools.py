@@ -1041,15 +1041,16 @@ def _quality_args(q: QualityMode, value: float | None) -> tuple[list[str], dict[
     return [fill(a) for a in q.args], {k: fill(v) for k, v in q.params.items()}
 
 
-def _quality_points(q: QualityMode) -> dict[str, float | None]:
-    """Each end of the range, its neighbour one unit in, the default and "not set"."""
+def _quality_points(q: QualityMode, near_min: float | None = None) -> dict[str, float | None]:
+    """Each end of the range, a value near it (one unit in, or ``near_min``), the default and
+    "not set"."""
     unit = max(q.step, 1)
     return {
         "unset": None,
         "min": q.min,
-        "min+1": q.min + unit,
+        "near min": q.min + unit if near_min is None else near_min,
         "default": q.default,
-        "max-1": q.max - unit,
+        "near max": q.max - unit,
         "max": q.max,
     }
 
@@ -1059,8 +1060,8 @@ def _check_quality_points(results: dict[str, tuple[int, str]]) -> list[str]:
     size = {k: v[0] for k, v in results.items()}
     digest = {k: v[1] for k, v in results.items()}
     problems = [
-        f"{a} gives the same file as {b}"
-        for a, b in (("min", "unset"), ("min", "min+1"), ("max", "max-1"))
+        f"{a} gives the same file as {b}: {size}"
+        for a, b in (("min", "unset"), ("min", "near min"), ("max", "near max"))
         if digest[a] == digest[b]
     ]
     if not size["min"] > size["default"] > size["max"]:
@@ -1989,6 +1990,11 @@ def _fits(enc: VideoEncoderDef, label: str) -> bool:
     return x265_level_fits(level, 320, 240, Fraction(25), None, min_cu=8) is None
 
 
+#: A quality value that must differ from the lowest one, where the next value may not: an RTX 4060
+#: gives H.265 CQ 1 and 2 the same file on the small test picture.
+_NEAR_MIN_QUALITY = {"hevc_nvenc": 5.0}
+
+
 @pytest.mark.needs_gpu
 @pytest.mark.parametrize(
     "encoder_id",
@@ -2007,7 +2013,8 @@ def test_hardware_quality_range_ends_are_honoured(encoder_id: str, tmp_path: Pat
     limit = nvenc_quality_rate_limit(enc.id, quality)
     grain = ["-vf", "noise=alls=8:allf=t"] if enc.family == "nvenc" else []
     results: dict[str, tuple[int, str]] = {}
-    for label, value in _quality_points(q).items():  # one at a time: GPU sessions are limited
+    points = _quality_points(q, _NEAR_MIN_QUALITY.get(enc.id))
+    for label, value in points.items():  # one at a time: GPU sessions are limited
         args, _ = _quality_args(q, value)
         out = tmp_path / f"{label}.mkv"
         got = _encode_digest([*_hw_args(enc, 8), *grain, *args, *limit], out, timeout=60)

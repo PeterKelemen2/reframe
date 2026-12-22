@@ -1041,26 +1041,34 @@ level 2.0) and differ with it (305 582 and 280 116 bytes); H.264 likewise.
 `test_hardware_quality_range_ends_are_honoured` runs NVENC on that grainy picture with the
 buffer.
 
-**A GeForce 40 series GPU.** `scripts/nvenc-report.py` on 2026-12-22, CachyOS, GeForce RTX 4060
-(Ada), driver 620.85.02. The `default` (n9.1) and `compat` (n8.1.3) builds gave the same results:
+**A GeForce 40 series GPU.** `scripts/nvenc-report.py`, twice on 2026-12-22, CachyOS, GeForce RTX
+4060 (Ada), driver 620.85.02. The `default` (n9.1) and `compat` (n8.1.3) builds gave the same results:
 
 - Encoders: H.264 in 8-bit only, H.265 and AV1 in 8-bit and 10-bit. 12 encodes ran at once; the
   next one was refused as busy (`OpenEncodeSessionEx failed: incompatible client key (21)`).
 - It takes what Pascal refuses in the table above, except 10-bit H.264: `-refs 2`, B-frames and
   `-b_ref_mode middle` in H.265, temporal AQ, `-lookahead_level 3`, `-unidir_b 1`, and
   `-tune uhq` (H.265 and AV1).
-- `-tf_level 4` fails in every codec without `-bf`, and works with `-bf 4`. FFmpeg only warns
+- `-tf_level 4` fails in H.264 and H.265 without `-bf`, and works in every codec with `-bf 4`.
+  FFmpeg only warns
   (`libavcodec/nvenc.c`: "Temporal filtering needs at least 4 B-Frames (-bf 4)."); the encoder then
   does not open.
-- AV1 refuses `-tune lossless`.
-- AV1 levels: 23 choices failed in the AV1 test, and the log names only the first. Lossless (8 and
-  10-bit) and `tf_level` are 3; the other 20 match the 10 levels that AV1 reserves without limits
+- AV1 refuses `-tune lossless`, and `-weighted_pred 1` also with `-bf 0` (`Weighted Prediction not
+  supported`). H.264 and H.265 take weighted prediction with `-bf 0`.
+- AV1 takes the 14 levels that the standard defines. **Inferred, not read from a log:** in the first
+  run 23 AV1 choices failed, and the log names only the first. Lossless (8 and 10-bit) and
+  weighted prediction are 3; the other 20 match the 10 levels that AV1 reserves without limits
   (2.2, 2.3, 3.2, 3.3, 4.2, 4.3, 7.0 to 7.3; missing in FFmpeg's `av1_levels.c` too) at both bit
-  depths. This is inferred, not read from the log.
+  depths. Then `-tf_level 4` without `-bf` did not fail in AV1. The "av1 limits" check of the
+  script tests both points. It has not run on a GPU: this one is no longer available (decision
+  0141).
 - AV1 constant quality without a rate buffer, grainy 1080p25, 50 frames: CQ 10 / 20 / 33 give
   27.0 / 7.1 / 1.5 MB. The level does not cap it there; 2160p was not measured.
-- H.265 CQ 1 and 2 give the same file on the grainy 320x240 test picture, unlike on Pascal. The
-  reason is not known; `test_hardware_quality_range_ends_are_honoured[hevc_nvenc]` fails there.
+- H.265 CQ 1 and 2 give the same file on the grainy 320x240 test picture, unlike on Pascal. On
+  grainy 1080p25 (50 frames) the files differ, but CQ 1 / 2 / 3 / 5 give 41.68 / 41.49 / 41.69 /
+  38.10 MB: the first three are at the 160 Mbit/s rate buffer. The reason for the small picture is
+  not known. `test_hardware_quality_range_ends_are_honoured` compares H.265 CQ 1 with CQ 5
+  (not run on this GPU).
 
 **Docker.** With the NVIDIA Container Toolkit 1.20.2 in CDI mode, `--gpus all`, `--device
 nvidia.com/gpu=all`, `--runtime nvidia` and the compose `deploy` reservation all mount the same 63

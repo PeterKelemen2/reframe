@@ -604,6 +604,14 @@ CASES: list[Case] = [
         video(advanced={"bframes": 4}),
     ),
     Case(
+        "NVENC AV1 has no weighted prediction",
+        "encoder.option_unknown",
+        "video.advanced.weighted_pred",
+        ERR,
+        video(encoder="av1_nvenc", advanced={"weighted_pred": True, "bf": 0}),
+        video(encoder="hevc_nvenc", advanced={"weighted_pred": True, "bf": 0}),
+    ),
+    Case(
         "option not in this build",
         "encoder.option_unsupported",
         "video.advanced.b_ref_mode",

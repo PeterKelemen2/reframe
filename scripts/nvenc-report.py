@@ -61,6 +61,16 @@ FEATURES: dict[str, list[str]] = {
     "unidirectional B-frames": ["-bf", "2", "-unidir_b", "1"],
     "tune uhq": ["-tune", "uhq"],
 }
+#: Choices of NVENC AV1 that Reframe does not offer. AV1 reserves the levels without limits.
+AV1_NOT_OFFERED = {
+    "weighted prediction": ["-bf", "0", "-weighted_pred", "1"],
+    "tune lossless": ["-tune", "lossless"],
+}
+AV1_RESERVED_LEVELS = ("2.2", "2.3", "3.2", "3.3", "4.2", "4.3", "7.0", "7.1", "7.2", "7.3")
+#: A level that works, to show that a refusal of the others is about the level.
+AV1_KNOWN_LEVEL = "2.0"
+AV1_TUNES = ("hq", "uhq", "ll", "ull")
+TEMPORAL_FILTER = ["-tf_level", "4"]
 
 type Level = Literal["PASS", "FAIL", "GAP", "INFO"]
 
@@ -365,6 +375,17 @@ async def judge_output(
     return "PASS", where, f"encoded and decoded{', HDR10 kept' if hdr else ''}"
 
 
+def quality_args(encoder: str, cq: float) -> list[str]:
+    """The constant quality arguments of a Reframe job."""
+    quality = load_definitions().video_encoders[encoder].rate_control.quality
+    assert quality is not None
+    values = {"value": f"{cq:g}"}
+    values |= {name: f"{d.compute(cq):g}" for name, d in quality.derived.items()}
+    settings = VideoSettings(encoder=encoder, rate_control=ConstantQuality(value=cq))
+    args = [arg.format_map(values) for arg in quality.args]
+    return [*args, *nvenc_quality_rate_limit(encoder, settings)]
+
+
 async def check_quality(report: Report, build: Build) -> None:
     for encoder in build.usable:
         where = f"{build.name}/quality {encoder}"
@@ -373,17 +394,10 @@ async def check_quality(report: Report, build: Build) -> None:
         assert quality is not None
         sizes: dict[float, int] = {}
         for cq in (*LOW_CQ, 10.0, 20.0, quality.default):
-            values = {"value": f"{cq:g}"}
-            values |= {name: f"{d.compute(cq):g}" for name, d in quality.derived.items()}
-            args = [arg.format_map(values) for arg in quality.args]
-            rate = ConstantQuality(value=cq)
-            args += nvenc_quality_rate_limit(
-                encoder, VideoSettings(encoder=encoder, rate_control=rate)
-            )
             out = build.work / f"{encoder}-{cq:g}.mkv"
             argv = [build.ffmpeg, "-hide_banner", "-nostdin", "-v", "error", "-y", "-f", "lavfi"]
             argv += ["-i", GRAIN, "-frames:v", str(GRAIN_FRAMES)]
-            argv += ["-c:v", encoder, *args, str(out)]
+            argv += ["-c:v", encoder, *quality_args(encoder, cq), str(out)]
             if (await command(report, argv, seconds=300)).ok:
                 sizes[cq] = out.stat().st_size
         if len(sizes) < len(LOW_CQ) + 3:
@@ -422,6 +436,60 @@ async def check_features(report: Report, build: Build) -> None:
             result = await command(report, argv, seconds=60, quiet=True)
             answers.append(f"{name}: {feature_answer(result, encoder)}")
         report.add("INFO", f"{build.name}/features {encoder}", "; ".join(answers))
+
+
+def grouped(answers: Mapping[str, str]) -> str:
+    """``{"a": "yes", "b": "no", "c": "yes"}`` as ``yes: a, c; no: b``."""
+    names: dict[str, list[str]] = {}
+    for name, answer in answers.items():
+        names.setdefault(answer, []).append(name)
+    return "; ".join(f"{answer}: {', '.join(found)}" for answer, found in names.items())
+
+
+async def check_av1_limits(report: Report, build: Build) -> None:
+    """Does NVENC AV1 still refuse what Reframe does not offer, and does its temporal filter need
+    4 B-frames in every preset and tune?"""
+    where = f"{build.name}/av1 limits"
+    encoder = "av1_nvenc"
+    definition = load_definitions().video_encoders[encoder]
+    quality = definition.rate_control.quality
+    assert quality is not None
+    assert definition.presets is not None
+    rate = quality_args(encoder, quality.default)
+
+    async def encode(args: Sequence[str], pix_fmt: str, output: str) -> RunResult:
+        # A small picture: it fits every level.
+        argv = [build.ffmpeg, "-hide_banner", "-nostdin", "-f", "lavfi", "-i"]
+        argv += ["testsrc2=size=320x240:rate=25,noise=alls=8:allf=t", "-frames:v", "30"]
+        argv += ["-pix_fmt", pix_fmt, "-c:v", encoder, *rate, *args, "-f", output, "-"]
+        return await command(report, argv, seconds=60, quiet=True)
+
+    async def ask(title: str, choices: Mapping[str, list[str]], pix_fmt: str = "yuv420p") -> None:
+        answers = {
+            name: feature_answer(await encode(args, pix_fmt, "null"), encoder)
+            for name, args in choices.items()
+        }
+        report.add("INFO", where, f"{title}: {grouped(answers)}")
+
+    await ask("not offered", AV1_NOT_OFFERED)
+    levels = {level: ["-level", level] for level in (AV1_KNOWN_LEVEL, *AV1_RESERVED_LEVELS)}
+    for depth, pix_fmt in definition.pix_fmts.items():
+        await ask(f"levels, {depth}-bit", levels, pix_fmt)
+    combinations = {
+        f"{preset.value}/{tune}": ["-preset", preset.value, "-tune", tune, *TEMPORAL_FILTER]
+        for tune in AV1_TUNES
+        for preset in definition.presets.choices
+    }
+    await ask("temporal filter, B-frames not set", combinations)
+    counts = {f"{count} B-frames": ["-bf", str(count), *TEMPORAL_FILTER] for count in range(5)}
+    await ask("temporal filter", counts)
+    # An option that the encoder takes and ignores leaves the output as it was.
+    off, on = [
+        await encode(["-tf_level", level], "yuv420p", "md5") for level in ("0", TEMPORAL_FILTER[1])
+    ]
+    if off.ok and on.ok:
+        effect = "no effect" if off.stdout == on.stdout else "changes the output"
+        report.add("INFO", where, f"temporal filter, B-frames not set: {effect}")
 
 
 async def check_sessions(report: Report, build: Build) -> None:
@@ -506,6 +574,8 @@ async def check_build(report: Report, name: str, work: Path, gpu: Gpu) -> None:
     await guarded(report, f"{name}/presets", check_presets(report, build))
     await guarded(report, f"{name}/quality", check_quality(report, build))
     await guarded(report, f"{name}/features", check_features(report, build))
+    if "av1_nvenc" in build.usable:
+        await guarded(report, f"{name}/av1 limits", check_av1_limits(report, build))
     await guarded(report, f"{name}/sessions", check_sessions(report, build))
 
 
