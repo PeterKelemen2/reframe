@@ -63,7 +63,7 @@ The Docker image does not contain FFmpeg. Reframe downloads it into the data fol
       -e REFRAME_FFMPEG=/opt/custom-ffmpeg/bin/ffmpeg reframe:local
   ```
 
-For hardware encoding in Docker, see [Deployment → GPU](../deployment.md#gpu).
+For hardware encoding in Docker, see [Deployment → GPU](https://github.com/PeterKelemen2/reframe/blob/main/docs/deployment.md#gpu).
 
 ## A server without Docker
 

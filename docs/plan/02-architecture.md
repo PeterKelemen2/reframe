@@ -52,7 +52,7 @@ reframe/
 ├── testing/                      # shared test infrastructure (`reframe_testing`): fake FFmpeg, fixture helpers
 ├── testdata/                     # small generated fixtures (git-ignored large ones)
 └── docs/
-    ├── user/                     # the user docs: the app's Help and the hosted site (decision 0133)
+    ├── user/                     # the user docs: the app's Help and the hosted site (decision 0134)
     └── plan/                     # this folder
 ```
 

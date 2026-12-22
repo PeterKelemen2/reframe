@@ -11,6 +11,8 @@
 !packages/reframe-server/README.md
 !packages/reframe-server/src
 !frontend
+!docs/user
+!desktop/src-tauri/link-hosts.json
 !tools/ffmpeg.toml
 !scripts/fetch-tools.py
 !docker/entrypoint.sh

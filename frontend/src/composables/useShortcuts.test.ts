@@ -5,6 +5,7 @@ import { defineComponent, reactive, ref } from 'vue'
 
 import type { SystemInfo } from '@/api/types'
 import { mountShell } from '@/components/shell/testing'
+import { useHelpStore } from '@/stores/help'
 import { useSystemStore } from '@/stores/system'
 import { useUiStore } from '@/stores/ui'
 
@@ -61,6 +62,17 @@ function press(
   return event
 }
 
+function pressF1(init: KeyboardEventInit = {}): KeyboardEvent {
+  const event = new KeyboardEvent('keydown', {
+    key: 'F1',
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  })
+  document.body.dispatchEvent(event)
+  return event
+}
+
 function element(html: string): HTMLElement {
   const host = document.createElement('div')
   host.innerHTML = html
@@ -82,6 +94,29 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   document.body.replaceChildren()
   vi.unstubAllEnvs()
+})
+
+describe('F1', () => {
+  it.each(['/', '/queue'])('opens the help instead of the browser’s at %s', async (path) => {
+    await mountAt(path)
+    expect(pressF1().defaultPrevented).toBe(true)
+    expect(useHelpStore().open).toBe(true)
+  })
+
+  it('opens nothing under an open dialog, not the browser’s help either', async () => {
+    await mountAt()
+    element('<div role="dialog" aria-modal="true"><p data-target></p></div>')
+    expect(pressF1().defaultPrevented).toBe(true)
+    expect(useHelpStore().open).toBe(false)
+  })
+
+  it('is left alone before the app is ready and with a modifier key', async () => {
+    await mountAt('/', 'login')
+    expect(pressF1().defaultPrevented).toBe(false)
+    useSystemStore().phase = 'ready'
+    expect(pressF1({ ctrlKey: true }).defaultPrevented).toBe(false)
+    expect(useHelpStore().open).toBe(false)
+  })
 })
 
 describe('Ctrl+O', () => {

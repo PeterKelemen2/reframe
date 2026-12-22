@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { Activity, Columns3, ListVideo, LogOut, Settings, SlidersHorizontal } from '@lucide/vue'
+import {
+  Activity,
+  CircleQuestionMark,
+  Columns3,
+  ListVideo,
+  LogOut,
+  Settings,
+  SlidersHorizontal,
+} from '@lucide/vue'
 import Button from 'primevue/button'
 import vTooltip from 'primevue/tooltip'
 import { computed } from 'vue'
@@ -7,6 +15,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/client'
+import { useHelpStore } from '@/stores/help'
 import { useSystemStore } from '@/stores/system'
 
 import ConnectionStatus from './ConnectionStatus.vue'
@@ -14,6 +23,7 @@ import ThemeSwitch from './ThemeSwitch.vue'
 
 const { t } = useI18n()
 const system = useSystemStore()
+const help = useHelpStore()
 
 const items = computed(() => [
   { to: '/', name: 'workspace', label: t('app.views.workspace'), icon: Columns3 },
@@ -63,8 +73,21 @@ async function logout(): Promise<void> {
           <LogOut :size="20" aria-hidden="true" />
         </template>
       </Button>
-      <!-- Settings closes the rail, apart from the views. -->
+      <!-- Help and Settings close the rail, apart from the views. -->
       <ul class="nav-rail__items nav-rail__items--end">
+        <li>
+          <button
+            type="button"
+            class="nav-rail__link"
+            data-action="help"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="F1"
+            @click="help.show()"
+          >
+            <CircleQuestionMark :size="20" aria-hidden="true" />
+            <span class="nav-rail__label">{{ t('help.title') }}</span>
+          </button>
+        </li>
         <li>
           <RouterLink :to="settings.to" class="nav-rail__link" :data-view="settings.name">
             <component :is="settings.icon" :size="20" aria-hidden="true" />
@@ -117,6 +140,13 @@ async function logout(): Promise<void> {
   line-height: var(--rf-line-height-tight);
   text-align: center;
   text-decoration: none;
+}
+
+button.nav-rail__link {
+  width: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 
 .nav-rail__link:hover {

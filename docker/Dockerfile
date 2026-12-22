@@ -36,6 +36,9 @@ WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+# The app's help is built from the user docs.
+COPY docs/user/ ../docs/user/
+COPY desktop/src-tauri/link-hosts.json ../desktop/src-tauri/
 RUN npm run build:web
 
 FROM ${DEBIAN_IMAGE} AS python

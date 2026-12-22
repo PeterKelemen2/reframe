@@ -814,25 +814,26 @@ on one Android phone (Chrome) and one iPhone (Safari); what could not be checked
 ### F-24 Help panel
 What the user sees: [03 §Help](03-features.md#help).
 
-- [ ] A Vite plugin turns `docs/user/*.md` into HTML and one search entry per section
+- [x] A Vite plugin turns `docs/user/*.md` into HTML and one search entry per section
       (`markdown-it`, raw HTML off). `docs/user/pages.json` gives the pages' order and groups. The
       images become build assets. The pages and the search load on the first opening, not with the
       app.
-- [ ] Heading anchors follow GitHub's rule. Unit tests fail on a dead link, a dead anchor, a missing
-      image, raw HTML, `{{`, a page that is not in `pages.json`, and an external link whose host the
-      desktop shell refuses (D-11).
-- [ ] The panel: a modal PrimeVue drawer from the right, `clamp(70vw, 75rem, 80vw)` wide, the full
+- [x] Heading anchors follow GitHub's rule. The build and a unit test fail on a dead link, a dead
+      anchor, a missing image, raw HTML, `{{` outside a code block (VitePress runs it, in inline code
+      too), a page that is not in `pages.json`, and an external link whose host the desktop shell
+      refuses (both read `desktop/src-tauri/link-hosts.json`, D-11).
+- [x] The panel: a modal PrimeVue drawer from the right, `clamp(70vw, 75rem, 80vw)` wide, the full
       width below 768 px. Escape and *Close* close it, and the focus returns to where it was. The
       open page and its scroll position are kept until the app is closed.
-- [ ] Page list, search (MiniSearch: prefix and fuzzy) with keyboard selection, *Back*, and a clear
+- [x] Page list, search (MiniSearch: prefix and fuzzy) with keyboard selection, *Back*, and a clear
       text when nothing matches.
-- [ ] Links between pages open in the panel; an external link opens through
+- [x] Links between pages open in the panel; an external link opens through
       `platform.openExternal`.
-- [ ] *Help* in the navigation rail, and `F1`, also while the first-run screen shows. `F1` does
+- [x] *Help* in the navigation rail, and `F1`, also while the first-run screen shows. `F1` does
       nothing in the detached preview window or under an open dialog.
-- [ ] The Docker build copies `docs/user/` (`docker/Dockerfile`, `.dockerignore`). The dev server
+- [x] The Docker build copies `docs/user/` (`docker/Dockerfile`, `.dockerignore`). The dev server
       reloads a changed page.
-- [ ] MiniSearch and markdown-it are in `THIRD_PARTY_NOTICES` where they are in an artefact.
+- [x] MiniSearch and markdown-it are in `THIRD_PARTY_NOTICES` where they are in an artefact.
 
 First content: `docs/user/ffmpeg.md`.
 
@@ -842,4 +843,4 @@ Done when: with the network off, the web build and the desktop build open the he
 closing the panel; the F-16 gate covers the panel, in both themes; the Docker image shows the same
 pages. Checked in Chromium, Firefox and WebKit (`F1` is a browser key too).
 
-(F-24 is M10b, built before M11: [decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md).)
+(F-24 is M10b, built before M11: [decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md).)
