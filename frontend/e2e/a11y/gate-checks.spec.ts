@@ -188,6 +188,29 @@ test('the walk of a whole page reaches the workspace header, the sources and the
   expect(unseen(found, 'editor-tabs')).not.toEqual([])
 })
 
+test('the walk ends when the focus goes round without its first stop', async ({ page }) => {
+  await preparePage(page)
+  await openApp(page)
+  await page.evaluate(() => {
+    // This file is type-checked without the DOM library.
+    type Key = { key: string; preventDefault(): void }
+    type Box = { focus(): void; matches(s: string): boolean }
+    const doc = Reflect.get(globalThis, 'document') as {
+      activeElement: Box | null
+      querySelector(s: string): Box | null
+      addEventListener(type: string, on: (event: Key) => void): void
+    }
+    doc.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab' || !doc.activeElement?.matches('[data-view="settings"]')) return
+      event.preventDefault()
+      doc.querySelector('.nav-rail [data-view="presets"]')?.focus()
+    })
+  })
+  const screen: Screen = { id: 'round', area: 'shell', setup: openApp }
+  // Ends, and names a stop that the round never reaches.
+  expect(hits(await focusFindings(page, screen), 'unreached', 'sources-panel')).not.toEqual([])
+})
+
 test('the walk judges the element the set-up left the focus on', async ({ page }) => {
   // The field's ink border on focus is an indicator of its own: it goes too.
   const shown = await broken(

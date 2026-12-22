@@ -34,8 +34,8 @@ export interface ShotPlace {
 
 export interface WalkStep {
   /**
-   * The walk is over: the focus came back to its first stop, left the page or the region, or
-   * stayed put.
+   * The walk is over: the focus came back to its first stop, went round stops it had been on,
+   * left the page or the region, or stayed put.
    */
   done: boolean
   /**
