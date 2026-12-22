@@ -40,6 +40,14 @@ def cases(h: Any) -> list[Any]:
             video(encoder="h264_nvenc", advanced={"weighted_pred": True, "bf": 0}),
         ),
         case(
+            "NVENC temporal filter with fewer than 4 B-frames",
+            "encoder.option_inactive",
+            "video.advanced.tf_level",
+            warn,
+            video(encoder="hevc_nvenc", advanced={"tf_level": "4", "bf": 3}),
+            video(encoder="hevc_nvenc", advanced={"tf_level": "4", "bf": 4}),
+        ),
+        case(
             "x264 HRD without VBV",
             "encoder.option_inactive",
             "video.advanced.nal-hrd",

@@ -25,7 +25,7 @@ description = "Recommended build: BtbN FFmpeg-Builds, release/9.1, GPL, shared l
 # The user may choose it: the first-run screen and Settings → Tools show `label` and `summary`.
 offered = true
 label = "Recommended"
-summary = "The build Reframe is tested with. NVIDIA NVENC needs driver 610 or newer and is not tested yet."
+summary = "The build Reframe is tested with. NVIDIA NVENC needs driver 610 or newer."
 # `version` is the exact string that `ffmpeg -version` and `ffprobe -version` print after
 # "ffmpeg version " / "ffprobe version ": the describe string of the source commit plus the
 # build date that BtbN adds with --extra-version. fetch-tools.py checks it after every fetch.

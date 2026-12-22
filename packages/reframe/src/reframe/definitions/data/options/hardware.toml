@@ -449,7 +449,8 @@ choices = [
     { value = "0", label = "Off" },
     { value = "4", label = "On (level 4)" },
 ]
-help = "Temporal noise filtering of the source before encoding (needs a recent GPU and driver, and B-frames; a GeForce 10 series (Pascal) GPU refuses it)."
+help = "Temporal noise filtering of the source before encoding (needs a recent GPU and driver; a GeForce 10 series (Pascal) GPU refuses it). Only with B-frames set to 4."
+requires = [{ field = "option:bf", op = "eq", value = 4 }]
 mapping = { kind = "private_opt", name = "tf_level" }
 default = { kind = "encoder", note = "the driver decides" }
 

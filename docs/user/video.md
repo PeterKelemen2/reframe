@@ -46,8 +46,8 @@ the shorter side of the output picture:
 | Up to 1080 | 20 to 24 | 25 to 35 |
 | More than 1080 | 22 to 28 | 25 to 40 |
 
-With x264 and x265, RF 0 is lossless in 8-bit. With NVENC, the **Tune** choice **Lossless** does
-this.
+With x264 and x265, RF 0 is lossless in 8-bit. With NVENC H.264 and H.265, the **Tune** choice
+**Lossless** does this.
 
 ## Aim for a file size
 

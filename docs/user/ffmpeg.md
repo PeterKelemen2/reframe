@@ -118,7 +118,7 @@ ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz is not the archive of th
 
 | Build | Choose it when |
 |-------|----------------|
-| **Recommended** (`default`) | Almost always. It is the build that Reframe is tested with, except for NVIDIA hardware encoding (NVENC). That needs NVIDIA driver 610 or newer, and is not tested yet (see [Tested hardware](deployment.md#tested-hardware)). |
+| **Recommended** (`default`) | Almost always. It is the build that Reframe is tested with. NVIDIA hardware encoding (NVENC) needs NVIDIA driver 610 or newer. |
 | **Compatibility** (`compat`) | Your NVIDIA driver is 570 to 609, for example a GeForce 10 series card (GTX 1050, 1060, 1070, 1080) with driver 580, its last driver series. It is an older FFmpeg version. NVENC needs NVIDIA driver 570 or newer. |
 
 If you are not sure, take **Recommended**. If Reframe then shows the warning below for an

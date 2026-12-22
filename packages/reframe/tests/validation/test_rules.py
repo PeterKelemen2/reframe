@@ -564,6 +564,22 @@ CASES: list[Case] = [
         video(encoder="h264_qsv"),
     ),
     Case(
+        "lossless tune with NVENC AV1",
+        "encoder.tune_unsupported",
+        "video.tune",
+        ERR,
+        video(encoder="av1_nvenc", tune="lossless"),
+        video(encoder="hevc_nvenc", tune="lossless"),
+    ),
+    Case(
+        "reserved AV1 level with NVENC",
+        "encoder.level_unsupported",
+        "video.level",
+        ERR,
+        video(encoder="av1_nvenc", level="4.2"),
+        video(encoder="av1_nvenc", level="4.1"),
+    ),
+    Case(
         "profile for another bit depth",
         "encoder.profile_unsupported",
         "video.profile",
