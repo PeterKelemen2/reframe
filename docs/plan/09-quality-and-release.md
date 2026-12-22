@@ -286,7 +286,7 @@ exactly as written; the owner has read the pages.
       it, and the 404 page at the root, where GitHub Pages looks for it.
 - [x] `docs.yml` builds and deploys it. The release workflow calls it after *Publish the release*,
       only for the release that becomes "Latest"; the owner can also start it by hand on `main`.
-      A failed deployment does not undo the release. (Not run on GitHub yet.)
+      A failed deployment does not undo the release. (Run by hand; not by a release yet.)
 - [x] CI builds the site on pull requests, without a deployment. `audit.yml` and Dependabot cover
       `website/`.
 - [x] The `github-pages` environment allows `v*` tags; *Enforce HTTPS* is on.
