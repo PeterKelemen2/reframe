@@ -179,7 +179,7 @@ software encoders. Delete the `devices` lines in both cases.
 |------|-----------------|
 | AMD, VAAPI | Radeon RX 7600 |
 | Intel, VAAPI and QSV | UHD 620 (Kaby Lake). Tiger Lake and newer are not tested. |
-| NVIDIA, NVENC | GeForce GTX 1050 Ti with driver 580 and the `compat` build: H.264 (8-bit) and HEVC (8-bit and 10-bit, HDR10 kept). This card has no AV1 encoder. GeForce RTX 4060 with driver 620 and both builds, on Linux without Docker: H.264 (8-bit), HEVC and AV1 (8-bit and 10-bit, HDR10 kept). |
+| NVIDIA, NVENC | GeForce GTX 1050 Ti with driver 580 and the `compat` build: H.264 (8-bit) and HEVC (8-bit and 10-bit, HDR10 kept). This card has no AV1 encoder. GeForce RTX 4060 with driver 620 and both builds, on Linux without Docker: H.264 (8-bit), HEVC (8-bit and 10-bit, HDR10 kept) and AV1 (8-bit and 10-bit, HDR10 kept; [little tested](video.md#all-encoders)). |
 
 ## The published image on an NVIDIA host
 

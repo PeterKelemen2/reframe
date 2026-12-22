@@ -504,7 +504,7 @@ vendor = "nvidia"
 pix_fmts = { "8" = "yuv420p", "10" = "p010le" }
 fallback = ["h264_qsv", "h264_amf", "h264_vaapi", "libx264"]
 extends = "nvenc"
-option_sets = ["nvenc", "nvenc_qp51", "nvenc_h264", "nvenc_bluray"]
+option_sets = ["nvenc", "nvenc_weighted_pred", "nvenc_qp51", "nvenc_h264", "nvenc_bluray"]
 
 [encoder.h264_nvenc.profiles]
 mapping = { kind = "private_opt", name = "profile" }
@@ -543,7 +543,9 @@ vendor = "nvidia"
 pix_fmts = { "8" = "yuv420p", "10" = "p010le" }
 fallback = ["hevc_qsv", "hevc_amf", "hevc_vaapi", "libx265"]
 extends = "nvenc"
-option_sets = ["nvenc", "nvenc_qp51", "nvenc_bluray", "nvenc_hevc", "nvenc_split"]
+option_sets = [
+    "nvenc", "nvenc_weighted_pred", "nvenc_qp51", "nvenc_bluray", "nvenc_hevc", "nvenc_split",
+]
 
 [encoder.hevc_nvenc.tunes]
 choices = [
@@ -584,6 +586,7 @@ vendor = "nvidia"
 pix_fmts = { "8" = "yuv420p", "10" = "p010le" }
 fallback = ["av1_qsv", "av1_amf", "av1_vaapi", "libsvtav1"]
 extends = "nvenc"
+# No weighted prediction: NVENC refuses it for AV1, also without B-frames.
 option_sets = ["nvenc", "nvenc_av1", "nvenc_split"]
 
 [encoder.av1_nvenc.tunes]

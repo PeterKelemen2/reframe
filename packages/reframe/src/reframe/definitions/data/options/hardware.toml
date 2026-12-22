@@ -6,8 +6,7 @@
 # AMD RX 7600, and the options its driver refuses are not offered (testdata/README.md); values
 # that an Intel UHD 620 refuses stay offered, and the help says so.
 # QSV options were encoded on an Intel UHD 620 (Windows and Linux); one that GPU refuses or ignores
-# stays offered, since it is a feature of the GPU generation, and the help says so. NVENC
-# options are NOT verified on a GPU. Whether the GPU honours a value (B-frames on AMD H.265,
+# stays offered, since it is a feature of the GPU generation, and the help says so. Whether the GPU honours a value (B-frames on AMD H.265,
 # for example) is up to the driver.
 
 [[set.nvenc]]
@@ -395,7 +394,7 @@ mapping = { kind = "private_opt", name = "b_adapt" }
 requires = [{ field = "option:rc-lookahead", op = "ne", value = 0 }]
 default = { kind = "fixed", value = true }
 
-[[set.nvenc]]
+[[set.nvenc_weighted_pred]]
 key = "weighted_pred"
 label = "Weighted prediction"
 category = "Frame types / GOP"

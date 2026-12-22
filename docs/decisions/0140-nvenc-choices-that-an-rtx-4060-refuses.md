@@ -17,6 +17,10 @@ Reframe offered three things that this GPU refuses, so the job failed:
    the numbers and defines no limits for them. The log names only the first of the 23 failed AV1
    choices; that the levels are among them is inferred from the count.
 
+**Correction** (second run, [0141](0141-nvenc-av1-has-no-weighted-prediction.md)): item 1 is proved
+for H.264 and H.265 only. In AV1 the temporal filter probably works without 4 B-frames. The
+decision stays until a GPU has shown it.
+
 ## Decision
 
 1. `tf_level` requires `bf` = 4, the highest value of that option. As for weighted prediction, the

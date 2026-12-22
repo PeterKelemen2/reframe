@@ -111,6 +111,22 @@ def test_an_option_that_ffmpeg_ignores_is_not_a_feature(
     assert script.feature_answer(result, "hevc_nvenc").startswith(answer)
 
 
+def test_the_av1_limits_are_the_choices_that_reframe_does_not_offer() -> None:
+    av1 = load_definitions().video_encoders["av1_nvenc"]
+    assert av1.tunes is not None
+    assert av1.levels is not None
+    offered = {choice.value for choice in av1.levels.choices}
+    assert script.AV1_KNOWN_LEVEL in offered
+    assert offered.isdisjoint(script.AV1_RESERVED_LEVELS)
+    assert set(script.AV1_TUNES) == {choice.value for choice in av1.tunes.choices}
+    assert av1.option("weighted_pred") is None
+
+
+def test_answers_are_grouped() -> None:
+    answers = {"2.0": "yes", "2.2": "no (Invalid Level)", "2.3": "no (Invalid Level)"}
+    assert script.grouped(answers) == "yes: 2.0; no (Invalid Level): 2.2, 2.3"
+
+
 @pytest.mark.parametrize(
     ("levels", "finished", "result"),
     [
