@@ -10,7 +10,7 @@
     "smoke:typecheck": "tsc -p tests/smoke"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.13.1",
+    "@tauri-apps/cli": "2.12.4",
     "@types/node": "24.19.2",
     "@types/selenium-webdriver": "4.35.7",
     "selenium-webdriver": "4.52.0",
