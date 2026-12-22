@@ -6,6 +6,7 @@ import { installDialogFocus } from '@/components/base/dialogFocus'
 import { installKeyboardFixes } from '@/components/base/keyboard'
 import { installReducedMotionScrolling } from '@/components/base/motion'
 import { installStillPointerFilter } from '@/components/base/stillPointer'
+import { initPhoneLayout } from '@/composables/usePhoneLayout'
 import { initTheme } from '@/composables/useTheme'
 import { createAppRouter } from '@/router'
 import { installPlugins } from '@/setup'
@@ -16,6 +17,7 @@ import '@fontsource-variable/red-hat-mono/index.css'
 import '@/styles/main.css'
 
 initTheme()
+initPhoneLayout()
 installKeyboardFixes()
 installDialogFocus()
 installReducedMotionScrolling()

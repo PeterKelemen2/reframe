@@ -44,6 +44,15 @@
      start their controls on one line. */
   --rf-field-label-height: 1.75rem;
 
+  /* The parts of the screen under a notch, a rounded corner or the home bar: 0 on a desktop. */
+  --rf-safe-top: env(safe-area-inset-top, 0px);
+  --rf-safe-right: env(safe-area-inset-right, 0px);
+  --rf-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --rf-safe-left: env(safe-area-inset-left, 0px);
+
+  /* The least size of a control on a touch screen. In px: the compact density shrinks rem. */
+  --rf-touch-target: 0px;
+
   --rf-radius-sm: var(--p-border-radius-sm);
   --rf-radius-md: var(--p-border-radius-md);
   --rf-radius-lg: var(--p-border-radius-lg);
@@ -74,6 +83,12 @@
 
   --rf-duration: 0.15s;
   --rf-reveal-duration: 2.4s;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --rf-touch-target: 44px;
+  }
 }
 
 /*

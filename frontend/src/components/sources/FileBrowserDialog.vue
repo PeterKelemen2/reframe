@@ -11,7 +11,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError, apiQuiet, unwrap } from '@/api/client'
 import type { FsListing, FsRoot, Problem } from '@/api/types'
-import { focusLost, focusWorkspace } from '@/components/shell/focus'
+import { focusLost, focusNavigation, focusWorkspace } from '@/components/shell/focus'
 import { fileName, formatList } from '@/components/shell/format'
 import { createTypeahead } from '@/components/shell/typeahead'
 import { formatBytes } from '@/components/summary/format'
@@ -193,7 +193,7 @@ function onVisible(value: boolean): void {
 // Ctrl+O opens it with the focus on no control: PrimeVue then has nowhere to give it back to.
 function afterHide(): void {
   if (focusLost() && !focusWorkspace()) {
-    document.querySelector<HTMLElement>('.nav-rail [aria-current="page"]')?.focus()
+    focusNavigation()
   }
 }
 

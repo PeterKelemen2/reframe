@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
-import { focusLost } from '@/components/shell/focus'
+import { focusLost, focusNavigation } from '@/components/shell/focus'
 import { useQueueStore } from '@/stores/queue'
 
 import { powerActionName } from './activityLines'
@@ -33,7 +33,7 @@ watch(
 watch(cancellable, async (now) => {
   if (now || !hadFocus) return
   await nextTick()
-  if (focusLost()) document.querySelector<HTMLElement>('.nav-rail [aria-current="page"]')?.focus()
+  if (focusLost()) focusNavigation()
 })
 
 async function cancel(): Promise<void> {

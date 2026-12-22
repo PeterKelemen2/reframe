@@ -7,14 +7,16 @@ import type { StatusTone } from '@/components/base/types'
 import { useSystemStore } from '@/stores/system'
 
 /**
- * `compact`: the navigation rail's copy, a dot with a short label under it while the connection
- * is not open, nothing while it is. Only the rail's copy is a live region: it is on every screen,
- * and two would announce each change twice.
+ * `compact`, `bar`: the copy in the navigation, shown only while the connection is not open. In the
+ * rail a dot with a short label under it, over the phone's bar a line with the whole label. Only
+ * the navigation's copy is a live region: it is on every screen, and two would announce each
+ * change twice.
  */
-defineProps<{ compact?: boolean }>()
+const props = defineProps<{ compact?: boolean; bar?: boolean }>()
 
 const { t } = useI18n()
 const system = useSystemStore()
+const navigation = computed(() => props.compact || props.bar)
 
 const state = computed<{ tone: StatusTone; label: string; short: string | null }>(() => {
   switch (system.connection) {
@@ -51,11 +53,11 @@ const state = computed<{ tone: StatusTone; label: string; short: string | null }
 <template>
   <span
     class="connection-status"
-    :class="{ 'connection-status--compact': compact }"
-    :role="compact ? 'status' : undefined"
+    :class="{ 'connection-status--compact': compact, 'connection-status--bar': bar }"
+    :role="navigation ? 'status' : undefined"
     :data-connection="system.connection"
   >
-    <StatusDot v-if="!compact || state.short !== null" :tone="state.tone" :label="state.label" />
+    <StatusDot v-if="!navigation || state.short !== null" :tone="state.tone" :label="state.label" />
     <span v-if="state.short !== null" class="connection-status__label" aria-hidden="true">
       {{ compact ? state.short : state.label }}
     </span>
@@ -74,6 +76,16 @@ const state = computed<{ tone: StatusTone; label: string; short: string | null }
   flex-direction: column;
   font-size: var(--rf-font-size-xs);
   text-align: center;
+}
+
+.connection-status--bar {
+  display: flex;
+  justify-content: center;
+}
+
+.connection-status--bar:not(:empty) {
+  padding-block: var(--rf-space-1);
+  border-bottom: 1px solid var(--rf-color-border);
 }
 
 .connection-status__label {

@@ -1,6 +1,7 @@
 {
   "nav": {
     "label": "Main",
+    "more": "More",
     "logout": "Sign out"
   },
   "theme": {

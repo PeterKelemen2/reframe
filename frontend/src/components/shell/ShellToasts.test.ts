@@ -76,7 +76,10 @@ describe('the toasts', () => {
     coveredBelow.focus()
     await flushPromises()
     expect(host().classList.contains('p-toast-top-right')).toBe(true)
-    expect([host().style.top, host().style.bottom]).toEqual(['var(--rf-space-3)', 'auto'])
+    expect([host().style.top, host().style.bottom]).toEqual([
+      'calc(var(--rf-safe-top) + var(--rf-space-3))',
+      'auto',
+    ])
     expect(host().classList.contains('shell-toasts--aside')).toBe(false)
     coveredAbove.focus()
     await flushPromises()

@@ -18,6 +18,7 @@ import {
   useToastStore,
 } from '@/stores/toasts'
 
+import { NAV_BAR_HEIGHT } from './NavBar.vue'
 import { STATUS_BAR_HEIGHT } from './StatusBar.vue'
 
 const { t } = useI18n()
@@ -71,8 +72,11 @@ const position = computed(() => ({
   root: {
     class: { 'shell-toasts--aside': aside.value },
     style: atTop.value
-      ? { top: 'var(--rf-space-3)', bottom: 'auto' }
-      : { top: 'auto', bottom: `calc(var(${STATUS_BAR_HEIGHT}, 0px) + var(--rf-space-3))` },
+      ? { top: 'calc(var(--rf-safe-top) + var(--rf-space-3))', bottom: 'auto' }
+      : {
+          top: 'auto',
+          bottom: `calc(var(${STATUS_BAR_HEIGHT}, 0px) + var(${NAV_BAR_HEIGHT}, 0px) + var(--rf-space-3))`,
+        },
   },
 }))
 
@@ -220,6 +224,11 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
 .shell-toasts .p-toast-detail {
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+:root[data-layout='phone'] .shell-toasts {
+  right: calc(var(--rf-safe-right) + var(--rf-space-3)) !important;
+  width: min(25rem, 100vw - var(--rf-safe-left) - var(--rf-safe-right) - 2 * var(--rf-space-3));
 }
 
 .shell-toasts--aside {

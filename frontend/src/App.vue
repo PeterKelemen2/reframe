@@ -11,6 +11,7 @@ import BackendErrorScreen from '@/components/shell/BackendErrorScreen.vue'
 import BootScreen from '@/components/shell/BootScreen.vue'
 import LoginScreen from '@/components/shell/LoginScreen.vue'
 import MenuEntryOffer from '@/components/shell/MenuEntryOffer.vue'
+import NavBar from '@/components/shell/NavBar.vue'
 import NavRail from '@/components/shell/NavRail.vue'
 import PrivateQueueBanner from '@/components/shell/PrivateQueueBanner.vue'
 import QuitDialog from '@/components/shell/QuitDialog.vue'
@@ -21,6 +22,7 @@ import FileBrowserDialog from '@/components/sources/FileBrowserDialog.vue'
 import { useInPlaceReload } from '@/components/summary/useInPlaceReload'
 import { useOpenPaths } from '@/composables/useOpenPaths'
 import { type QuitAnswer, useQuitFlow } from '@/composables/useQuitFlow'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useShortcuts } from '@/composables/useShortcuts'
 import { useTheme } from '@/composables/useTheme'
 import { platform } from '@/platform'
@@ -31,6 +33,7 @@ const system = useSystemStore()
 const queue = useQueueStore()
 const route = useRoute()
 const { n } = useI18n()
+const phone = usePhoneLayout()
 
 // Follows the theme and density saved in the server's settings.
 useTheme()
@@ -85,13 +88,14 @@ watch(
   />
   <RouterView v-else-if="system.phase === 'ready' && route.meta.bare" />
   <div v-else-if="system.phase === 'ready'" class="app-shell">
-    <NavRail />
+    <NavRail v-if="!phone" />
     <div class="app-shell__main">
       <!-- Above every view: a when-done countdown must be seen and cancelled wherever the user is. -->
       <PowerBanner />
       <PrivateQueueBanner v-if="privateQueue" :queue="privateQueue" />
       <RouterView />
     </div>
+    <NavBar v-if="phone" />
     <HelpPanel />
   </div>
   <LoginScreen v-else-if="system.phase === 'login'" />
@@ -111,7 +115,7 @@ watch(
 <style scoped>
 .app-shell {
   display: flex;
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .app-shell__main {
@@ -119,7 +123,20 @@ watch(
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  height: 100vh;
+  height: 100dvh;
+  padding-inline: var(--rf-safe-left) var(--rf-safe-right);
+  padding-top: var(--rf-safe-top);
+}
+
+:root[data-layout='phone'] .app-shell {
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+}
+
+:root[data-layout='phone'] .app-shell__main {
+  height: auto;
+  min-height: 0;
 }
 
 /* Each view fills what the banner leaves; a view's own height would push the page past the window. */

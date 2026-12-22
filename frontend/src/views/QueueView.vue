@@ -3,6 +3,7 @@ import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import JobLog from '@/components/queue/JobLog.vue'
+import QueueConfirm from '@/components/queue/QueueConfirm.vue'
 import QueueControls from '@/components/queue/QueueControls.vue'
 import QueueTable from '@/components/queue/QueueTable.vue'
 import WhenDoneSelect from '@/components/queue/WhenDoneSelect.vue'
@@ -39,6 +40,7 @@ async function closeLog(): Promise<void> {
     <div class="queue-view__body">
       <QueueTable @open-log="openLog" />
     </div>
+    <QueueConfirm />
     <JobLog :job-id="logJob" @close="closeLog" />
   </main>
 </template>

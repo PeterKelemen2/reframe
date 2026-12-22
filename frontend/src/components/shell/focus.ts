@@ -27,6 +27,12 @@ export function focusView(): boolean {
   return true
 }
 
+/** Focuses the navigation's current item: the rail's, or the one in the phone's bar. */
+export function focusNavigation(): void {
+  const current = '.nav-rail [aria-current="page"], .nav-bar [aria-current]'
+  document.querySelector<HTMLElement>(current)?.focus()
+}
+
 /**
  * After each move to another view, a focus that went away with the old view goes to the new
  * one: the workspace's editor or *Open files…*, another view's heading. The first view of a page

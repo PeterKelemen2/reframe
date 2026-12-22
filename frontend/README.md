@@ -21,7 +21,8 @@ npm run typecheck      # vue-tsc --noEmit (strict templates), app and Node confi
 npm test               # vitest run
 npm run build:web      # dist/ for reframe-server
 npm run build:desktop  # dist/ for Tauri (VITE_PLATFORM=desktop)
-npm run e2e            # Playwright end-to-end tests, headless only (playwright.config.ts)
+npm run e2e            # Playwright end-to-end tests, headless only (playwright.config.ts);
+                       # E2E_PROJECTS=phone,phone-webkit runs only those projects
 ```
 
 `npm run dev:web` reads `REFRAME_DEV_BACKEND` (default `http://127.0.0.1:8765`) and

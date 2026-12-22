@@ -30,11 +30,18 @@ export function inShard(position: number, shard: Shard | null = shardOf()): bool
 /** It splits its screens itself, so every shard runs it. */
 const SPLIT_INSIDE = 'a11y/gate.spec.ts'
 
-/** The spec files under `dir` that `shard` runs, as paths relative to `dir`. */
-export function specFiles(dir: string, shard: Shard | null = shardOf()): string[] {
+/**
+ * The spec files under `dir` that `shard` runs, as paths relative to `dir`; `wanted` picks a
+ * browser project's files before they are split.
+ */
+export function specFiles(
+  dir: string,
+  wanted: (path: string) => boolean = () => true,
+  shard: Shard | null = shardOf(),
+): string[] {
   const files = readdirSync(dir, { recursive: true })
     .map((path) => String(path).replaceAll('\\', '/'))
-    .filter((path) => path.endsWith('.spec.ts'))
+    .filter((path) => path.endsWith('.spec.ts') && wanted(path))
     .toSorted()
   const others = files.filter((path) => path !== SPLIT_INSIDE)
   return [

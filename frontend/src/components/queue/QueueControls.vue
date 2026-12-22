@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { Ban, Pause, Play, Square, StepForward } from '@lucide/vue'
-import ConfirmDialog from 'primevue/confirmdialog'
-import { useConfirm } from 'primevue/useconfirm'
 import vTooltip from 'primevue/tooltip'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -12,13 +10,13 @@ import StatusDot from '@/components/base/StatusDot.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { useQueueStore } from '@/stores/queue'
 
+import { useQueueConfirm } from './confirm'
 import { runState } from './format'
 
 /** The run state in words and the global controls: start, stop, pause, resume, cancel all. */
 const { t } = useI18n()
 const queue = useQueueStore()
-const confirm = useConfirm()
-const CONFIRM_GROUP = 'queue-cancel-all'
+const { ask } = useQueueConfirm()
 
 const state = computed(() => runState(queue.processing, queue.only, queue.jobs))
 const busy = ref(false)
@@ -56,15 +54,11 @@ async function run(action: () => Promise<unknown>): Promise<void> {
 }
 
 function cancelAll(): void {
-  confirm.require({
-    group: CONFIRM_GROUP,
+  ask({
     header: t('queue.cancelAll.title'),
     message: t('queue.cancelAll.message', open.value),
     acceptLabel: t('queue.cancelAll.accept'),
     rejectLabel: t('queue.cancelAll.reject'),
-    acceptProps: { severity: 'danger' },
-    rejectProps: { severity: 'secondary', outlined: true },
-    defaultFocus: 'reject',
     accept: () => void run(() => queue.cancelAll()),
   })
 }
@@ -132,7 +126,6 @@ function cancelAll(): void {
         <template #icon><Ban :size="16" aria-hidden="true" /></template>
       </FocusSafeButton>
     </div>
-    <ConfirmDialog :group="CONFIRM_GROUP" />
   </div>
 </template>
 
