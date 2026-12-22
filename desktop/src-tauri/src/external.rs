@@ -1,5 +1,5 @@
-//! Opens a preview clip in the user's player: its cached file, since the system gives a URL to
-//! the browser. Inside an AppImage the opener plugin's launcher would inherit the image's
+//! Opens a preview clip in the user's player (its cached file, since the system gives a URL to
+//! the browser) and a link of the help in the user's browser. Inside an AppImage the opener plugin's launcher would inherit the image's
 //! environment, whose libraries break the user's programs, so there the launcher is started
 //! here with the user's environment.
 
@@ -9,12 +9,29 @@ use std::path::PathBuf;
 
 use crate::backend::Backend;
 
-/// Only the server's preview clips may be opened.
 fn is_preview_clip(url: &str) -> bool {
     tauri::Url::parse(url).is_ok_and(|url| {
         url.scheme() == "http"
             && url.host_str() == Some("127.0.0.1")
             && url.path().starts_with("/api/preview/clips/")
+    })
+}
+
+/// The hosts that a link of the help may lead to; the frontend checks the help's links against
+/// the same file.
+const LINK_HOSTS: &str = include_str!("../link-hosts.json");
+
+fn is_help_link(url: &str) -> bool {
+    let hosts: Vec<String> =
+        serde_json::from_str(LINK_HOSTS).expect("link-hosts.json is a list of host names");
+    tauri::Url::parse(url).is_ok_and(|url| {
+        url.scheme() == "https"
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.port().is_none()
+            && url
+                .host_str()
+                .is_some_and(|host| hosts.iter().any(|known| known == host))
     })
 }
 
@@ -53,10 +70,13 @@ pub async fn open_external(
     #[cfg_attr(not(target_os = "linux"), allow(unused_variables))] app: tauri::AppHandle,
     backend: tauri::State<'_, Backend>,
 ) -> Result<(), String> {
-    if !is_preview_clip(&url) {
-        return Err(format!("Not a preview clip: {url}"));
-    }
-    let file = clip_file(&backend, &url).await;
+    let file = if is_preview_clip(&url) {
+        clip_file(&backend, &url).await
+    } else if is_help_link(&url) {
+        None
+    } else {
+        return Err(format!("Not a link that the app opens: {url}"));
+    };
     #[cfg(target_os = "linux")]
     if let Some((env, folder)) = appimage_user_side(&app.config().identifier) {
         let commands = match &file {
@@ -172,6 +192,33 @@ mod tests {
             "/api/preview/clips/c1",
         ] {
             assert!(!is_preview_clip(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_help_link_opens_only_on_a_listed_host() {
+        for url in [
+            "https://github.com/PeterKelemen2/reframe/issues",
+            "https://reframe.petidev.hu/docs/ffmpeg#docker",
+            "https://GitHub.com:443/",
+        ] {
+            assert!(is_help_link(url), "{url}");
+        }
+        for url in [
+            "http://github.com/",
+            "https://github.com:8443/",
+            "https://github.com.example.org/",
+            "https://github.com@example.org/",
+            "https://user@github.com/",
+            "https://:secret@github.com/",
+            "https://gist.github.com/",
+            "https://example.org/?https://github.com/",
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "//github.com/",
+            "",
+        ] {
+            assert!(!is_help_link(url), "{url}");
         }
     }
 
