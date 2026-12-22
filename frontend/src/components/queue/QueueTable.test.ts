@@ -171,7 +171,7 @@ describe('the queue table', () => {
     expect(sizeCell('a')).toEqual(['1.0 MiB', undefined])
     queue.jobs = [{ ...running, state: 'done', output_size: 4 * 1024 ** 2 }]
     await flushPromises()
-    expect(sizeCell('a')).toEqual(['4.0 MiB', '(40.00% of original)'])
+    expect(sizeCell('a')).toEqual(['4.0 MiB', '(40.00%)'])
   })
 
   it('follows a job that the store replaces with new progress', async () => {

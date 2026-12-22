@@ -85,7 +85,7 @@ export interface LiveColumns {
   speed: string | null
   eta: string | null
   size: string | null
-  /** The size of a done job's output as a share of its source's: `(46.25% of original)`. */
+  /** The size of a done job's output as a share of its source's: `(46.25%)`. */
   share: string | null
 }
 
