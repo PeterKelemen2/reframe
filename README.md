@@ -43,6 +43,24 @@ Version 0.11.0. Linux is the primary platform. Windows is tested, but less.
 - **Output naming.** Output names come from a template and from the parsed release name
   (series, season, episode, title, year).
 
+## Documentation
+
+The user docs are also in the app: **Help** in the left bar, or `F1`.
+
+- Start: [what Reframe does](docs/user/index.md), [quick start](docs/user/quick-start.md),
+  [getting FFmpeg](docs/user/ffmpeg.md), [open files and folders](docs/user/sources.md),
+  [presets](docs/user/presets.md), [encode a season](docs/user/batch.md),
+  [queue](docs/user/queue.md)
+- The settings of a job: [output file and name](docs/user/output-and-naming.md),
+  [crop, size and filters](docs/user/picture.md), [preview](docs/user/preview.md),
+  [video](docs/user/video.md), [audio and subtitles](docs/user/audio-and-subtitles.md),
+  [choose tracks automatically](docs/user/track-defaults.md),
+  [chapters, tags and range](docs/user/chapters-and-tags.md),
+  [change a file without an encode](docs/user/remux-and-edit.md)
+- Look up: [keyboard shortcuts](docs/user/keyboard.md), [command line](docs/user/command-line.md),
+  [settings](docs/user/settings.md), [troubleshooting](docs/user/troubleshooting.md),
+  [known limits](docs/user/known-limits.md)
+
 ## Install
 
 Reframe does not contain FFmpeg. The first start asks you to download a pinned build (Reframe
@@ -60,7 +78,8 @@ Download the package for your system from the
 | Windows 10 or 11 | `x64-setup.exe` or `.msi` |
 
 The Windows installers are not code-signed, so Windows SmartScreen warns before the first
-start. The desktop app updates itself from the GitHub releases. Each release has a
+start. On Windows, the app that `x64-setup.exe` installed offers new releases itself; for the
+other packages, download the new release. Each release has a
 `SHA256SUMS` file with a GPG signature (`SHA256SUMS.asc`).
 
 ### Docker
@@ -76,7 +95,7 @@ docker compose exec -it reframe reframe-server --set-password
 ```
 
 The web UI is on `http://<host>:8765/`. To build the image yourself, start from
-[`docker/compose.example.yml`](docker/compose.example.yml). [Deployment](docs/deployment.md) has
+[`docker/compose.example.yml`](docker/compose.example.yml). [Deployment](docs/user/deployment.md) has
 the volumes, the GPU set-up, rootless Docker and Podman, and reverse proxies.
 
 ### Bare metal
@@ -91,7 +110,7 @@ reframe-server --set-password
 ```
 
 Then build the web UI and run the server as a systemd user unit:
-[Deployment → Bare metal](docs/deployment.md#bare-metal).
+[Deployment → Bare metal](docs/user/deployment.md#bare-metal).
 
 ## Command line
 

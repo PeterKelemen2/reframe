@@ -240,12 +240,25 @@ Tier C findings are not planned; they are listed in [docs/test-audit/README.md](
 The pages in `docs/user/`, for people who use Reframe and do not know its code or FFmpeg
 ([decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md)). M10b, after F-24.
 
-- [ ] `index.md`: what Reframe does, and where to start.
+- [ ] `index.md`: what Reframe does, the parts of the window, and where to start.
 - [ ] `quick-start.md`: from a file to a finished job, on the desktop and on the web.
-- [ ] `presets.md`: choose, change, save, import and export a preset.
+- [ ] `sources.md`: open files and folders, the web app's file browser, which edits are kept.
+- [ ] `presets.md`: choose, change, save, import and export a preset; the built-in ones.
+- [ ] `output-and-naming.md`: the container, the folder, the name, name templates and variables.
+- [ ] `picture.md`: the crop, the size, the filters, HDR to SDR.
+- [ ] `preview.md`: frames, compare, the preview clip, the programme strip.
+- [ ] `video.md`: encoders, quality, HDR, the advanced options, an encoder that is not available.
+- [ ] `audio-and-subtitles.md`: the tracks of a job, external subtitles, languages, names, flags.
+- [ ] `track-defaults.md`: preferred languages, the audio and subtitle defaults, codec rules.
+- [ ] `chapters-and-tags.md`: chapters, tags, and the range (a part of the file).
+- [ ] `remux-and-edit.md`: a remux, and the metadata edit in place.
 - [ ] `batch.md`: a season as one group: apply to all, the matrix, exceptions, naming.
+- [ ] `queue.md`: start, pause, job states, a failed job, logs, when done.
+- [ ] `settings.md`: every setting, where Reframe keeps its files, how to report a problem.
 - [ ] `keyboard.md`: every shortcut. A test compares it with the shortcuts of the app.
+- [ ] `command-line.md`: the `reframe` command, for users.
 - [ ] `ffmpeg.md`: exists; checked against the current first-run screen.
+- [ ] `troubleshooting.md`: what you see, why, and what to do.
 - [ ] `known-limits.md`: the unsigned Windows installers, the AppImage's preview codecs, small
       screens until M11, and what else `docs/status.md` lists for users.
 - [ ] `deployment.md`: moved from `docs/deployment.md`, with the links in the README, `docker/`,

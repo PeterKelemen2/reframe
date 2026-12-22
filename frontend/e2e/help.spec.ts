@@ -80,7 +80,8 @@ test('the panel takes 70 to 80 % of the window, and all of a phone', async ({ pa
 test('the help keeps its place while it is closed', async ({ page }) => {
   await openApp(page)
   const panel = await openHelp(page)
-  await panel.locator('.help-panel__article a[data-help-anchor="without-internet"]').click()
+  await panel.locator('.help-panel__article a[data-help-page="ffmpeg"]').first().click()
+  await panel.locator('.help-panel__article a[data-help-anchor="without-internet"]').first().click()
   await expect(panel.getByRole('heading', { name: 'Without internet' })).toBeInViewport()
   await panel.getByRole('button', { name: 'Close' }).click()
   await expect(panel).toBeHidden()

@@ -1,6 +1,31 @@
 [
   {
-    "title": "Set-up",
-    "pages": ["ffmpeg"]
+    "title": "Start",
+    "pages": ["index", "quick-start", "ffmpeg"]
+  },
+  {
+    "title": "Use Reframe",
+    "pages": [
+      "sources",
+      "presets",
+      "output-and-naming",
+      "picture",
+      "preview",
+      "video",
+      "audio-and-subtitles",
+      "track-defaults",
+      "chapters-and-tags",
+      "remux-and-edit",
+      "batch",
+      "queue"
+    ]
+  },
+  {
+    "title": "Look up",
+    "pages": ["settings", "keyboard", "command-line", "troubleshooting", "known-limits"]
+  },
+  {
+    "title": "Server",
+    "pages": ["deployment"]
   }
 ]
