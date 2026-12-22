@@ -322,7 +322,9 @@ describe('the desktop app', { concurrency: 1 }, () => {
       'the result did not open its section',
     )
     if (!WINDOWS) {
-      const link = await page().findElement(By.css('.help-panel [data-help-external]'))
+      await search.clear()
+      await (await visible('.help-panel [data-page="settings"]', 'no page list', 10_000)).click()
+      const link = await visible('.help-panel [data-help-external]', 'no web link', 10_000)
       const address = await link.getAttribute('href')
       await page().executeScript('arguments[0].click()', link)
       await waitFor(
