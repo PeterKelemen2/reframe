@@ -30,7 +30,7 @@ case $kind in
     rpm)
         dnf install -y -q /pkgs/*.rpm > /tmp/install.log 2>&1 || { cat /tmp/install.log; fail "dnf install"; }
         ok "dnf install $(basename /pkgs/*.rpm)"
-        dnf install -y -q desktop-file-utils jq xorg-x11-server-Xvfb dbus-daemon curl procps-ng > /dev/null
+        dnf install -y -q desktop-file-utils diffutils jq xorg-x11-server-Xvfb dbus-daemon curl procps-ng > /dev/null
         rpm -q --qf '%{NAME} %{VERSION}-%{RELEASE}\n' reframe
         rpm -q --requires reframe | sed 's/^/  requires: /'
         rpm -q --recommends reframe | sed 's/^/  recommends: /'
@@ -132,8 +132,8 @@ done
 
 if [ -c /dev/dri/renderD128 ]; then
     case $kind in
-        deb) apt-get install -y -qq --no-install-recommends mesa-va-drivers > /dev/null ;;
-        rpm) dnf install -y -q mesa-va-drivers > /dev/null ;;
+        deb) apt-get install -y -qq --no-install-recommends mesa-va-drivers intel-media-va-driver > /dev/null ;;
+        rpm) dnf install -y -q mesa-va-drivers libva-intel-media-driver > /dev/null ;;
     esac
     # The build loads libva at run time: the loader's log names the file it took.
     LD_DEBUG=libs "$installed/bin/ffmpeg" -hide_banner -v verbose \
