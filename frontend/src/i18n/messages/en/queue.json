@@ -22,7 +22,8 @@
   "units": {
     "fps": "{value} fps",
     "speed": "{value}×",
-    "percent": "{value} %"
+    "percent": "{value} %",
+    "ofOriginal": "({value}% of original)"
   },
   "table": {
     "label": "Jobs in the queue",

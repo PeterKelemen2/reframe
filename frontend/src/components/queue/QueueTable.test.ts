@@ -104,6 +104,11 @@ const unavailable = (): QueueJob =>
 const order = () =>
   [...document.querySelectorAll('[data-job]')].map((el) => el.getAttribute('data-job'))
 
+const sizeCell = (id: string) =>
+  ['size', 'share'].map((field) =>
+    row(id).querySelector(`[data-field="${field}"]`)?.textContent?.trim(),
+  )
+
 describe('the queue table', () => {
   it('shows the jobs in queue order with state, identity, output, preset and live progress', async () => {
     queue.jobs = [
@@ -154,6 +159,19 @@ describe('the queue table', () => {
     await flushPromises()
     expect(presetCell('a')).toEqual(['H.265 NVENC 1080p', 'x264'])
     expect(presetCell('b')).toEqual(['H.265 NVENC 1080p', 'Video copied'])
+  })
+
+  it('shows the share of the source’s size under the size once the job is done', async () => {
+    const running = job('a', 'running', {
+      progress: { percent: 50, step: 0, step_count: 1, output_size: 1024 ** 2 },
+    })
+    running.settings.source.fingerprint = { size: 10 * 1024 ** 2, mtime: 0 }
+    queue.jobs = [running]
+    await mountTable()
+    expect(sizeCell('a')).toEqual(['1.0 MiB', undefined])
+    queue.jobs = [{ ...running, state: 'done', output_size: 4 * 1024 ** 2 }]
+    await flushPromises()
+    expect(sizeCell('a')).toEqual(['4.0 MiB', '(40.00% of original)'])
   })
 
   it('follows a job that the store replaces with new progress', async () => {
@@ -238,6 +256,33 @@ describe('the queue table', () => {
     expect(queue.reorder).toHaveBeenCalledWith(['b', 'a'])
     expect(button('a', '[data-move="up"]').disabled).toBe(true)
     expect(button('c', '[data-move="down"]').disabled).toBe(true)
+  })
+
+  it('keeps a done job in its place: no handle, no arrows', async () => {
+    queue.jobs = [job('a', 'done'), job('b', 'failed'), job('c')]
+    await mountTable()
+    const fixed = (id: string) => row(id).classList.contains('queue-table__fixed')
+    expect(['a', 'b', 'c'].map(fixed)).toEqual([true, false, false])
+    expect(row('a').querySelector('[data-move]')).toBeNull()
+    expect(button('b', '[data-move="up"]').disabled).toBe(true)
+    expect(button('b', '[data-move="down"]').disabled).toBe(false)
+  })
+
+  it('moves a job past the done ones', async () => {
+    queue.jobs = [job('a'), job('b', 'done'), job('c', 'done'), job('d')]
+    await mountTable()
+    button('d', '[data-move="up"]').click()
+    await flushPromises()
+    expect(queue.reorder).toHaveBeenCalledWith(['d', 'a'])
+  })
+
+  it('moves the focus to a harmless action when the job with the focused arrow is done', async () => {
+    queue.jobs = [job('a', 'running'), job('b')]
+    await mountTable()
+    button('a', '[data-move="down"]').focus()
+    queue.jobs = [job('a', 'done'), job('b')]
+    await flushPromises()
+    expect(document.activeElement).toBe(button('a', '[data-action="log"]'))
   })
 
   it('sends the dragged order of every job', async () => {

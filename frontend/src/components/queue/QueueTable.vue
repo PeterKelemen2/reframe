@@ -40,12 +40,14 @@ import { useUiStore } from '@/stores/ui'
 
 import EncoderFixes from './EncoderFixes.vue'
 import {
+  canMove,
   encoderUnavailable,
   isHeld,
   type JobAction,
   jobActions,
   jobStateLabel,
   liveColumns,
+  moveTarget,
   outputPath,
   sourceName,
   STATE_TONE,
@@ -73,6 +75,9 @@ const rows = computed(() =>
   queue.jobs.map((job, index) => ({
     job,
     index,
+    movable: canMove(job),
+    up: moveTarget(queue.jobs, index, -1),
+    down: moveTarget(queue.jobs, index, 1),
     actions: jobActions(job, canReveal, isHeld(job, queue.processing, queue.only)),
     live: liveColumns(job, t, n),
     identity: identityLine(job),
@@ -323,8 +328,9 @@ function onReorder(event: DataTableRowReorderEvent): void {
   void run(() => queue.reorder(ids))
 }
 
-/** One place up or down; the focus stays on the moved job's button. */
-async function move(index: number, to: number): Promise<void> {
+/** Up or down to the place of the job at `to`; the focus stays on the moved job's button. */
+async function move(index: number, to: number | null): Promise<void> {
+  if (to === null) return
   const jobs = queue.jobs
   const moved = jobs[index]
   const other = jobs[to]
@@ -360,6 +366,7 @@ async function move(index: number, to: number): Promise<void> {
       data-key="job.id"
       :expanded-rows="expanded"
       :table-props="{ 'aria-label': t('queue.table.label') }"
+      :row-class="(row: { movable: boolean }) => (row.movable ? undefined : 'queue-table__fixed')"
       scrollable
       @row-reorder="onReorder"
     >
@@ -471,6 +478,9 @@ async function move(index: number, to: number): Promise<void> {
       >
         <template #body="{ data }">
           <span data-field="size">{{ data.live.size }}</span>
+          <span v-if="data.live.share" class="queue-table__share" data-field="share">
+            {{ data.live.share }}
+          </span>
         </template>
       </Column>
       <Column body-class="queue-table__actions">
@@ -480,26 +490,28 @@ async function move(index: number, to: number): Promise<void> {
         <template #body="{ data }">
           <div class="queue-table__buttons" :data-job="data.job.id" :data-state="data.job.state">
             <Button
+              v-if="data.movable"
               text
               rounded
               size="small"
               severity="secondary"
               data-move="up"
-              :disabled="data.index === 0"
+              :disabled="data.up === null"
               :aria-label="t('queue.actions.moveUp', { job: sourceName(data.job) })"
-              @click="move(data.index, data.index - 1)"
+              @click="move(data.index, data.up)"
             >
               <template #icon><ArrowUp :size="18" aria-hidden="true" /></template>
             </Button>
             <Button
+              v-if="data.movable"
               text
               rounded
               size="small"
               severity="secondary"
               data-move="down"
-              :disabled="data.index >= rows.length - 1"
+              :disabled="data.down === null"
               :aria-label="t('queue.actions.moveDown', { job: sourceName(data.job) })"
-              @click="move(data.index, data.index + 1)"
+              @click="move(data.index, data.down)"
             >
               <template #icon><ArrowDown :size="18" aria-hidden="true" /></template>
             </Button>
@@ -633,6 +645,14 @@ async function move(index: number, to: number): Promise<void> {
   cursor: grab;
 }
 
+.queue-table :deep(.queue-table__fixed .queue-table__handle) {
+  cursor: auto;
+}
+
+.queue-table :deep(.queue-table__fixed .p-datatable-reorderable-row-handle) {
+  display: none;
+}
+
 .queue-table :deep(.queue-table__state) {
   white-space: nowrap;
 }
@@ -695,7 +715,8 @@ async function move(index: number, to: number): Promise<void> {
 
 .queue-table__percent,
 .queue-table__step,
-.queue-table__encoder {
+.queue-table__encoder,
+.queue-table__share {
   display: block;
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
@@ -704,6 +725,11 @@ async function move(index: number, to: number): Promise<void> {
 .queue-table__percent {
   color: var(--rf-color-text);
   font-size: var(--rf-font-size-sm);
+}
+
+.queue-table__share {
+  font-family: var(--rf-font-family);
+  font-variant-numeric: tabular-nums;
 }
 
 .queue-table :deep(.queue-table__number) {
