@@ -71,7 +71,7 @@ npm ci
 npm run lint          # oxlint
 npm run fmt:check     # oxfmt --check (npm run fmt to fix)
 npm run typecheck     # vue-tsc --noEmit (strict templates)
-npm test              # vitest run
+npm test              # vitest run (an agent gets a [progress] line about every 10 s)
 npm run build:web     # production build (web); build:desktop for the Tauri build
 ```
 

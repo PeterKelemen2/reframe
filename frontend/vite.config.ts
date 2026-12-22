@@ -6,6 +6,7 @@ import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
 import { helpPlugin } from './plugins/help.ts'
+import { testProgressPlugin } from './plugins/testProgress.ts'
 
 const PLATFORMS = ['web', 'desktop'] as const
 
@@ -30,7 +31,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [vue(), helpPlugin()],
+    plugins: [vue(), helpPlugin(), testProgressPlugin()],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
