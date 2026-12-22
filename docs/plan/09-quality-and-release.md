@@ -9,6 +9,8 @@
     is also the minimum, so no other Python runs
     ([decision 0129](../decisions/0129-python-3.14-only.md)).
   - Frontend: `npm ci`, `oxlint`, `oxfmt --check`, `vue-tsc --noEmit`, `vitest run`.
+  - It runs on pull requests and on `main`. A merge whose files its pull request has just tested
+    is not tested again ([decision 0134](../decisions/0134-ci-on-main-skips-what-the-pull-request-tested.md)).
 - [ ] **Q-1.2** FFmpeg in CI: the same pinned build that ships, from `tools/ffmpeg.toml`
       ([02 §Bundled FFmpeg](02-architecture.md#bundled-ffmpeg)). Cached and checksum-verified,
       so tests run against the shipped binaries and do not change when the runner image changes.
