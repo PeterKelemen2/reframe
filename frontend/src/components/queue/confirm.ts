@@ -9,6 +9,9 @@ export interface QueueQuestion {
   acceptLabel: string
   rejectLabel: string
   accept: () => void
+  reject?: () => void
+  /** Escape or the X closed the question. */
+  onHide?: () => void
 }
 
 /** Asks before something that cannot be undone; the focus starts on the answer that keeps it. */

@@ -61,13 +61,9 @@ async function addJob(page: Page): Promise<void> {
   await expect(page.locator('.p-toast-message')).not.toHaveCount(0)
 }
 
-// The jobs below the header have their own tests.
-const HIDE_JOBS = '.queue-view__body { display: none !important }'
-
 test('the queue controls and When done fit a phone', async ({ page }) => {
   await addJob(page)
   await openView(page, 'queue')
-  await page.addStyleTag({ content: HIDE_JOBS })
   const whenDone = page.locator('[data-field="when-done"]')
   await expect(whenDone).toBeVisible()
   await atEverySize(page, async (where) => {
@@ -93,7 +89,6 @@ test('the job log takes the whole screen of a phone', async ({ page }) => {
   const done = page.locator('[data-job][data-state="done"]')
   await expect(done).toHaveCount(1, { timeout: 60_000 })
   await done.locator('[data-action="log"]').tap()
-  await page.addStyleTag({ content: HIDE_JOBS })
   const drawer = page.locator('[data-component="job-log"]')
   await expect(drawer).toBeVisible()
   await atEverySize(page, async (where) => {

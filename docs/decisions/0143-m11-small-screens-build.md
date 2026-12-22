@@ -40,6 +40,26 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 10. **Touch targets come from one token**, `--rf-touch-target`: 44 px on a touch screen, else 0. It is
     in px, because the compact density shrinks `rem`.
 
+## Task A: the queue's cards
+
+- **The table changes to cards when its box is narrower than 960 px.** Measured in Chromium, the
+  table needs 1110 to 1200 px (comfortable) or 940 to 1010 px (compact) to show every column, and
+  1330 px with an unavailable encoder. A window of 1100 px gives it 988 px, so it already scrolled
+  sideways in its box there. The desktop layout must not change, so the limit is below that and not
+  at the measured need. It is one number for both densities: a job's state or a progress value never
+  moves it.
+- **One of the two is mounted.** What the buttons do, their words, the question and the focus rules
+  are in composables above both (`useJobActions`, `useJobText`, `useJobFocus`), so a swap keeps the
+  focus, an edit under way and an open question. A button that a card has in its menu maps to *⋯*,
+  and *⋯* maps to *Edit*.
+- **After a choice in the *⋯* menu the focus goes to the job's *⋯* button**, also after a move.
+  After *Remove* it goes to the next job's *⋯*: a second Enter opens a menu and removes nothing.
+- **An open menu keeps its entries.** When the job's state changes, an entry that no longer fits is
+  disabled and none is added, so *Remove* never comes under a finger that aims at *Edit*.
+- **The question for one job closes when the job ends or leaves**, also when another client did it.
+- **On a card, the whole output name and what *edited in place* means are text.** The source's path
+  and the output's folder are still tooltips: they get F-23's way to open one with a tap.
+
 ## Task C: the other views
 
 - **Two more boxes scroll sideways**: the Settings section links, one row on a phone, and the job

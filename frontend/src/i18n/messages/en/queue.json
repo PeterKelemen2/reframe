@@ -56,7 +56,8 @@
     "log": "Show the log of {job}",
     "reveal": "Show the output of {job} in its folder",
     "moveUp": "Move {job} up",
-    "moveDown": "Move {job} down"
+    "moveDown": "Move {job} down",
+    "more": "More actions for {job}"
   },
   "encoderFixes": "Fixes for {job}",
   "actionTips": {
@@ -69,7 +70,10 @@
     "edit": "Edit in the workspace",
     "remove": "Remove",
     "log": "Log",
-    "reveal": "Show in folder"
+    "reveal": "Show in folder",
+    "startShort": "Start",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   },
   "empty": {
     "title": "The queue is empty",
@@ -93,6 +97,12 @@
     "pauseAll": "Pause all",
     "resumeAll": "Resume all",
     "cancelAll": "Cancel all"
+  },
+  "cancelJob": {
+    "title": "Cancel this job?",
+    "message": "{job} cannot continue where it stopped: Retry starts it again from the beginning.",
+    "accept": "Cancel job",
+    "reject": "Keep it"
   },
   "cancelAll": {
     "title": "Cancel all jobs?",
