@@ -3310,7 +3310,7 @@ uv 0.13.5), with the image of `docker/Dockerfile` and no `/dev/dri` in any conta
 - **`uv tool install './packages/reframe[cli]' --with ./packages/reframe-server
   --with-executables-from reframe-server`** makes one tool environment (`reframe`) with both
   commands; `--with-executables-from` takes the package name of a path given with `--with`.
-  `systemd-analyze --user verify` accepts the unit of `docs/deployment.md`.
+  `systemd-analyze --user verify` accepts the unit of `docs/user/deployment.md`.
 
 Checked again on 2026-10-28 for the review of S-6 (same Docker and Compose, nginx
 1.31.8-alpine-slim, util-linux 2.41.5 `setpriv` and Debian's `dash` in the image):

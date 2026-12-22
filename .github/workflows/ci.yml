@@ -33,7 +33,7 @@ on:
         description: Run only this job
         type: choice
         default: all
-        options: [all, python, frontend, desktop, desktop-smoke, frontend-server, api-contract, ffmpeg-override, benchmark]
+        options: [all, python, frontend, website, desktop, desktop-smoke, frontend-server, api-contract, ffmpeg-override, benchmark]
 
 permissions:
   contents: read
@@ -202,6 +202,30 @@ jobs:
       - run: npm test # vitest run
       - run: npm run build:web
       - run: npm run build:desktop
+
+  website:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' && (!inputs.job || inputs.job == 'all' || inputs.job == 'website') }}
+    # Only builds and checks the hosted docs; docs.yml deploys them.
+    name: Docs site
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: frontend/.node-version
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
 
   desktop:
     needs: tested

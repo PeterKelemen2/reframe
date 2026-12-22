@@ -237,15 +237,30 @@ Tier C findings are not planned; they are listed in [docs/test-audit/README.md](
 
 ## Q-8 User docs
 
-The pages in `docs/user/`, for people who use Reframe and do not know its code or FFmpeg
-([decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md)). M10b, after F-24.
+The pages in `docs/user/` ([decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md)),
+for people who know video basics, as a HandBrake user does, but not Reframe, its code or FFmpeg's
+options ([decision 0138](../decisions/0138-user-docs-for-readers-who-know-video-basics.md)). M10b,
+after F-24.
 
-- [ ] `index.md`: what Reframe does, and where to start.
+- [ ] `index.md`: what Reframe does, the parts of the window, and where to start.
 - [ ] `quick-start.md`: from a file to a finished job, on the desktop and on the web.
-- [ ] `presets.md`: choose, change, save, import and export a preset.
+- [ ] `sources.md`: open files and folders, the web app's file browser, which edits are kept.
+- [ ] `presets.md`: choose, change, save, import and export a preset; the built-in ones.
+- [ ] `output-and-naming.md`: the container, the folder, the name, name templates and variables.
+- [ ] `picture.md`: the crop, the size, the filters, HDR to SDR.
+- [ ] `preview.md`: frames, compare, the preview clip, the programme strip.
+- [ ] `video.md`: encoders, quality, HDR, the advanced options, an encoder that is not available.
+- [ ] `audio-and-subtitles.md`: the tracks of a job, external subtitles, languages, names, flags.
+- [ ] `track-defaults.md`: preferred languages, the audio and subtitle defaults, codec rules.
+- [ ] `chapters-and-tags.md`: chapters, tags, and the range (a part of the file).
+- [ ] `remux-and-edit.md`: a remux, and the metadata edit in place.
 - [ ] `batch.md`: a season as one group: apply to all, the matrix, exceptions, naming.
+- [ ] `queue.md`: start, pause, job states, a failed job, logs, when done.
+- [ ] `settings.md`: every setting, where Reframe keeps its files, how to report a problem.
 - [ ] `keyboard.md`: every shortcut. A test compares it with the shortcuts of the app.
+- [ ] `command-line.md`: the `reframe` command, for users.
 - [ ] `ffmpeg.md`: exists; checked against the current first-run screen.
+- [ ] `troubleshooting.md`: what you see, why, and what to do.
 - [ ] `known-limits.md`: the unsigned Windows installers, the AppImage's preview codecs, small
       screens until M11, and what else `docs/status.md` lists for users.
 - [ ] `deployment.md`: moved from `docs/deployment.md`, with the links in the README, `docker/`,
@@ -263,18 +278,19 @@ exactly as written; the owner has read the pages.
 
 `https://reframe.petidev.hu/docs/`, from the same files. M10b, after Q-8.
 
-- [ ] `website/`: VitePress over `docs/user/` with its local search, `base: '/docs/'`, its own
+- [x] `website/`: VitePress over `docs/user/` with its local search, `base: '/docs/'`, its own
       lock file, the page order from `pages.json`, GitHub's anchor rule and Reframe's colours. No
-      analytics and no file from another origin.
-- [ ] The published folder has the site in `docs/`, an `index.html` at the root that redirects to
+      analytics and no file from another origin. VitePress is pinned to `2.0.0-alpha.21`: 2 is
+      not stable yet. `finish.ts` fails the build on a dead link or anchor.
+- [x] The published folder has the site in `docs/`, an `index.html` at the root that redirects to
       it, and the 404 page at the root, where GitHub Pages looks for it.
-- [ ] `docs.yml` builds and deploys it. The release workflow calls it after *Publish the release*,
+- [x] `docs.yml` builds and deploys it. The release workflow calls it after *Publish the release*,
       only for the release that becomes "Latest"; the owner can also start it by hand on `main`.
-      A failed deployment does not undo the release.
-- [ ] CI builds the site on pull requests, without a deployment. `audit.yml` and Dependabot cover
+      A failed deployment does not undo the release. (Not run on GitHub yet.)
+- [x] CI builds the site on pull requests, without a deployment. `audit.yml` and Dependabot cover
       `website/`.
-- [ ] Owner: allow `v*` tags in the `github-pages` environment; turn on *Enforce HTTPS*.
-- [ ] The README and the repository's website field link to the site.
+- [x] The `github-pages` environment allows `v*` tags; *Enforce HTTPS* is on.
+- [x] The README and the repository's website field link to the site.
 
 Done when: after a deployment, `/`, `/docs/`, each page and a link to a section open over HTTPS,
 search finds a word of each page, an unknown address shows the 404 page, and the same section link

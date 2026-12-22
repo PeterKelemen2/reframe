@@ -10,6 +10,10 @@ Tauri 2 desktop app. FFmpeg/FFprobe run as subprocesses.
 - Build what the plan says. A step is done only when its **"Done when"** criteria pass.
 - `docs/status.md` says which steps and features are built (done, partial, not started).
   Update it in the same commit as each step that lands.
+- `docs/user/` is the app's Help. A step that changes what a page there describes (a control's
+  name, a default, a message, a shortcut) updates the page in the same commit. The pages use the
+  app's own words, and the frontend build fails on a dead link. Write them, and the README, by the
+  `user-docs` skill (`.claude/skills/user-docs/`); `/user-docs [pages]` trims existing ones.
 - If the plan is wrong or cannot be done, do not quietly change course: write a decision
   record (below) and update the affected plan file **in the same commit**.
 - Do not rely on memory for FFmpeg, ffprobe, Matroska, MKVToolNix, guessit or library behaviour. Check
@@ -69,6 +73,14 @@ npm run fmt:check     # oxfmt --check (npm run fmt to fix)
 npm run typecheck     # vue-tsc --noEmit (strict templates)
 npm test              # vitest run
 npm run build:web     # production build (web); build:desktop for the Tauri build
+```
+
+Hosted docs (from `website/`; `docs/user/` at `https://reframe.petidev.hu/docs/`):
+
+```sh
+npm ci
+npm run dev           # the site, reloaded when a page changes
+npm run build         # builds dist/ and fails on a dead link or anchor
 ```
 
 All of these must be green before a step is done. CI (`.github/workflows/`) runs the same

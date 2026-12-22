@@ -463,8 +463,13 @@ function onVisible(visible: boolean): void {
   margin-bottom: var(--rf-space-2);
 }
 
-.help-panel__article :is(p, li, td, th) {
+.help-panel__article :is(p, li, td code, th code) {
   overflow-wrap: anywhere;
+}
+
+/* `anywhere` would let a column shrink to one letter beside a column of long text. */
+.help-panel__article :is(td, th) {
+  overflow-wrap: break-word;
 }
 
 .help-panel__article code {
@@ -481,7 +486,8 @@ function onVisible(visible: boolean): void {
   overflow-wrap: anywhere;
 }
 
-.help-panel__article table {
+.help-panel__article > table {
+  max-width: 60rem;
   border-collapse: collapse;
 }
 
@@ -495,6 +501,18 @@ function onVisible(visible: boolean): void {
 .help-panel__article img {
   max-width: 100%;
   height: auto;
+}
+
+@container (width >= 45rem) {
+  .help-panel__labels :is(th, td):first-child {
+    white-space: nowrap;
+  }
+}
+
+@container (width < 60rem) {
+  .help-panel__article :is(th, td) {
+    padding: var(--rf-space-1) var(--rf-space-2);
+  }
 }
 
 @container (width < 45rem) {

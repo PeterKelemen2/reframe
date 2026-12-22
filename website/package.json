@@ -1,0 +1,21 @@
+{
+  "name": "reframe-website",
+  "private": true,
+  "description": "The hosted user docs: VitePress over docs/user/",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build && node finish.ts",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "@fontsource-variable/red-hat-mono": "^5.3.1",
+    "@fontsource-variable/red-hat-text": "^5.3.1",
+    "github-slugger": "^2.0.0",
+    "vitepress": "2.0.0-alpha.21"
+  }
+}

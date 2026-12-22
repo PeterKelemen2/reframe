@@ -320,7 +320,7 @@ start-up (exit 2)
       run from a terminal. A Windows service wrapper comes later.
 - [x] Reverse-proxy notes (WebSocket upgrade headers, body size, timeouts).
 
-`docker/Dockerfile`, `docker/compose.example.yml` and [deployment.md](../deployment.md)
+`docker/Dockerfile`, `docker/compose.example.yml` and [deployment.md](../user/deployment.md)
 ([decision 0059](../decisions/0059-s6-docker-image-and-bare-metal.md)). The image declares no
 `VOLUME`: the four folders are mount points, so a missing mount is not hidden by an anonymous
 volume. It sets `auth: password`, the media and output roots and `REFRAME_STATIC_DIR`; the

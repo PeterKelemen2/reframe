@@ -34,7 +34,7 @@
   },
   "login": {
     "title": "Sign in to Reframe",
-    "tokenIntro": "This server wants its access token. It is part of the address the server printed when it started (after #token=).",
+    "tokenIntro": "This server wants its access token: the value of REFRAME_TOKEN on the server. If none is set, set one and restart the server.",
     "passwordIntro": "This server is protected by a password.",
     "token": "Access token",
     "password": "Password",

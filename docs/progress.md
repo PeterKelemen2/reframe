@@ -58,11 +58,10 @@ are release work, where problems usually show up.
 - [ ] **Third-party licence notices bundled**: generated and shipped; four licence-text
       groups are still open.
 - [ ] **GPL sources release named in the notices**: built in Q-5, never run.
-- [ ] **User docs** (quick start, presets, batch mode, keyboard shortcuts): **planned** as M10b
+- [ ] **User docs** (quick start, presets, batch mode, keyboard shortcuts): **written**, M10b
       ([0134](decisions/0134-help-in-the-app-and-hosted-docs.md)): the Help panel in the app is built
-      (F-24, D-11); the pages (Q-8) and the hosted site (Q-9) are not. Only `docs/user/ffmpeg.md`
-      is written. The
-      largest piece of real work left.
+      (F-24, D-11) and the pages are written (Q-8, branch `user-docs`), but the owner has not read
+      them yet. The hosted site (Q-9) is built, not deployed.
 
 Then merge `m10-hardening` into `main`.
 

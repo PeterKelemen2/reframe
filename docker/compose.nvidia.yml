@@ -1,7 +1,7 @@
 # Reframe from the published image, with an NVIDIA GPU, on a host whose drives are mounted
 # under one folder (/mnt): the videos are read from any drive and the encodes are written back
 # next to them. Needs the NVIDIA driver and the NVIDIA Container Toolkit on the host. See
-# docs/deployment.md, "The published image on an NVIDIA host".
+# docs/user/deployment.md, "The published image on an NVIDIA host".
 #
 # Copy this file as compose.yml into a folder of its own on the host (config/ and data/ are
 # made there). docker compose finds compose.yml in the current folder, so run each command
