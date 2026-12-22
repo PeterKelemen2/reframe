@@ -13,6 +13,7 @@ import threading
 import time
 import types
 from asyncio import base_subprocess
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -288,6 +289,84 @@ async def test_a_cancel_while_the_pipes_connect_kills_the_tree_and_closes_every_
     pipes = transport._pipes.values()
     assert pipes
     assert all(p is not None and p.pipe.is_closing() for p in pipes)
+
+
+def _spy_on_kills(
+    monkeypatch: pytest.MonkeyPatch, then: Callable[[], object], *, slow: bool = False
+) -> list[Any]:
+    """The transports of the processes started from here; ``then`` runs at each tree kill. With
+    ``slow`` the first kill has no effect yet."""
+    transports: list[Any] = []
+    connect = base_subprocess.BaseSubprocessTransport._connect_pipes
+    kill = runner_mod.kill_process_tree
+
+    async def spy(self: Any, waiter: asyncio.Future[Any] | None) -> None:
+        transports.append(self)
+        await connect(self, waiter)
+
+    kills: list[int] = []
+
+    def kill_then(pid: int) -> list[psutil.Process]:
+        kills.append(pid)
+        killed = [] if slow and len(kills) == 1 else kill(pid)
+        then()
+        return killed
+
+    monkeypatch.setattr(base_subprocess.BaseSubprocessTransport, "_connect_pipes", spy)
+    monkeypatch.setattr(runner_mod, "kill_process_tree", kill_then)
+    return transports
+
+
+async def test_a_second_cancel_during_the_kill_still_reaps_the_process(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    started = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    transports = _spy_on_kills(monkeypatch, lambda: loop.call_soon(task.cancel))
+    task = asyncio.ensure_future(
+        run_streaming(
+            [sys.executable, "-c", "import time; time.sleep(60)"],
+            on_stdout_line=None,
+            on_stderr_line=None,
+            cancel=None,
+            on_start=lambda _pid: started.set(),
+        )
+    )
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    [transport] = transports
+    assert transport.get_returncode() is not None
+    assert transport.is_closing()
+
+
+def test_a_loop_that_ends_during_the_kill_still_reaps_the_process(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``asyncio.run`` cancels every task at its end, the one that waits for the exit too."""
+    killing = asyncio.Event()
+    transports = _spy_on_kills(monkeypatch, killing.set, slow=True)
+
+    async def main() -> None:
+        started = asyncio.Event()
+        task = asyncio.ensure_future(
+            run_streaming(
+                [sys.executable, "-c", "import time; time.sleep(60)"],
+                on_stdout_line=None,
+                on_stderr_line=None,
+                cancel=None,
+                on_start=lambda _pid: started.set(),
+            )
+        )
+        await started.wait()
+        task.cancel()
+        await killing.wait()
+
+    asyncio.run(main())
+    [transport] = transports
+    assert transport.get_returncode() is not None
+    assert transport.is_closing()
 
 
 async def test_cancel_after_exit_is_a_normal_result(fake_tools: ft.FakeTools) -> None:
