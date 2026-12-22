@@ -1,7 +1,6 @@
 # Queue
 
-The queue holds the jobs that Reframe encodes. A job is one source with its settings. This page
-tells you how to add jobs, start and control them, and find out why a job failed.
+The queue holds the jobs that Reframe encodes. A job is one source with its settings.
 
 ## Add a job
 
@@ -9,37 +8,36 @@ tells you how to add jobs, start and control them, and find out why a job failed
 2. Click **Add to queue**, or press Ctrl+Enter.
 3. Click **Start**.
 
-The job waits until you start the queue. After the last step, Reframe encodes the waiting jobs from
-the top of the list. After a job is added, the button shows **1 queued · Open queue**. A click opens
-the queue. The button returns to **Add to queue** when you change the settings, when you remove the
-job, or when the job ends.
+After you add a job, the button shows **1 queued · Open queue** and opens the queue. It returns to
+**Add to queue** when you change the settings, remove the job, or the job ends.
 
 For one file, **Add to queue** is not available while the file loads, when the job has an error, or
 when it has no output path.
 
-For a group, such as a season, the button shows **Add 12 episodes to queue** or **Add 12 files to
-queue**. [Encode a season](batch.md) explains the questions that Reframe can ask.
+For a group, the button shows **Add 12 episodes to queue** or **Add 12 files to queue**. [Encode a
+season](batch.md) explains the questions that Reframe can ask.
 
-The arrow next to the button (**More ways to add to the queue**) shows when you have a group or
-other open files:
+With a group or several open files, the arrow next to the button (**More ways to add to the queue**)
+offers:
 
 | Choice | Result |
 |---|---|
 | **Add only E01 to queue**, or **Add only this file to queue** | Adds one file of the group. |
-| **Add all open files** | Adds every open file with the settings of the current preset. Only a file that is open on its own in the editor keeps your changes. Do not use it for a group that you set up, because it does not use the settings of the group. |
+| **Add all open files** | Adds every open file with the settings of the current preset. |
 
-With **Add all open files**, only the file that is open on its own in the editor gets a crop of its
-black bars. To remove the bars of the others, add each file on its own, or add them as a group.
+**Add all open files** does not use a group's settings, so do not use it for a group you set up.
+Only the file that is open on its own in the editor keeps your changes and gets a crop of its black
+bars. To crop the others, add each file on its own, or add them as a group.
 
 ### The message after you add
 
-A short message gives the preset and the output folder. Its buttons are:
+The message shows the preset and the output folder. It can have these buttons:
 
 | Button | Result |
 |---|---|
-| **Start now** | Starts the queue. It is not there when the queue already takes the job. |
-| **Open queue** | Shows the queue. It is not there when you are on the queue. |
-| **Undo** | Removes the jobs that you just added and that still wait. |
+| **Start now** | Starts the queue. Not shown when the queue already takes the job. |
+| **Open queue** | Not shown when you are on the queue. |
+| **Undo** | Removes the jobs you just added that still wait. |
 
 If the message says "The file was not queued", see [Jobs with the same
 output](#jobs-with-the-same-output).
@@ -49,31 +47,29 @@ output](#jobs-with-the-same-output).
 A job keeps its own copy of the settings from the moment you add it. Later changes in the editor or
 in a preset do not change it.
 
-Some things are not copied. Reframe reads them when the job runs:
+Reframe reads these only when the job runs:
 
 - the settings **When the file exists**, **Partial file**, **Parallel jobs**, **When done**,
-  **Prevent sleep while encoding** and **Notifications**,
-- the FFmpeg that Reframe uses.
-
-Reframe also reads and checks the source again. [Settings](settings.md) explains these settings.
+  **Prevent sleep while encoding** and **Notifications** ([Settings](settings.md)),
+- the FFmpeg that Reframe uses,
+- the source, which it checks again.
 
 ## Start and stop the queue
 
-Click **Start** in the status bar at the bottom of the **Workspace**, or on the queue. After that,
-the queue stays on: a job that you add later starts when its turn comes.
+Use the buttons on the queue, or **Start** in the status bar of the **Workspace**:
 
 | Button | Result |
 |---|---|
-| **Start** | Takes the waiting jobs in order. |
-| **Stop** | Takes no new job. Jobs that run now continue to the end. |
+| **Start** | Runs the waiting jobs from the top of the list. The queue stays on: a job you add later starts when its turn comes. |
+| **Stop** | Takes no new job. Running jobs continue to the end. |
 
 The line at the top of the queue shows the state, for example **Stopped: 2 jobs wait for Start**.
 
-To run one waiting job only, click **Start this job only** on its row. This button shows for a
-waiting job that the queue does not take now. When only some jobs run, the button **Start** changes
-to **Start all**, which takes every waiting job.
+To run one waiting job, click **Start this job only** on its row. It shows only when the queue does
+not take that job now. While only some jobs run, **Start** becomes **Start all**, which takes every
+waiting job.
 
-After Reframe or the server starts again, the queue is stopped. Click **Start**.
+After Reframe or the server restarts, the queue is stopped. Click **Start**.
 
 ## Pause, resume and cancel
 
@@ -81,58 +77,47 @@ After Reframe or the server starts again, the queue is stopped. Click **Start**.
 |---|---|
 | **Pause** on a row, or **Pause all** | Halts the encode. |
 | **Resume** on a row, or **Resume all** | Continues it. |
-| **Cancel** on a row | Ends the job and deletes its unfinished output. Reframe does not ask first. |
-| **Cancel all** | Asks **Cancel all jobs?** Click **Cancel all jobs** to end every waiting, running and paused job, or **Keep them**. |
+| **Cancel** on a row | Ends the job and deletes its unfinished output, without asking. |
+| **Cancel all** | Ends every waiting, running and paused job, also those that the [command line](command-line.md) added. Asks **Cancel all jobs?** first: click **Cancel all jobs** or **Keep them**. |
 
 A cancelled job cannot continue where it stopped. **Retry** starts it from the beginning.
 
-**Cancel all** also ends jobs that the [command line](command-line.md) added.
-
 ## Change the order
 
-Drag a row by its handle (**Drag to reorder**), or use the arrow buttons of the row. Finished jobs
-(**Done**) do not move. The queue takes jobs from the top. A job that writes the same file as a
-running job waits until that job ends.
+Drag a row by its handle (**Drag to reorder**), or use its arrow buttons. Finished jobs (**Done**)
+do not move. A job that writes the same file as a running job waits until that job ends.
 
-To take a job out, click **Remove**. Reframe does not ask first, and it deletes the log of the job
-also. You cannot remove a running or paused job. Cancel it first. There is no button that removes
-all finished jobs.
+**Remove** takes a job out and deletes its log, without asking. Cancel a running or paused job
+before you remove it. No button removes all finished jobs.
 
 ## Change a job that waits
 
-A change in the editor does not change a job that is in the queue. Replace the job.
+A change in the editor does not change a queued job, so replace the job.
 
-Before you start, add the settings of the file in the editor to the queue, or save them as a
-[preset](presets.md). The next step replaces them.
+First, add the settings that are in the editor now to the queue, or save them as a
+[preset](presets.md). Step 1 replaces them.
 
-1. Click **Edit in the workspace** on the row of the job. Its settings open in the editor.
+1. Click **Edit in the workspace** on the job's row.
 2. Change the settings.
-3. Open the queue.
-4. Click **Remove** on the old job.
-5. Open the **Workspace**.
-6. Click **Add to queue**. For a file of a group, click the arrow next to the button, then **Add
-   only E01 to queue**.
-
-If you do not remove the old job first, Reframe refuses the new one.
+3. In the queue, click **Remove** on the old job. If you do not, Reframe refuses the new one.
+4. In the **Workspace**, click **Add to queue**. For a file of a group, click the arrow next to the
+   button, then **Add only E01 to queue**.
 
 ## Run a finished job again
 
-1. Click **Duplicate** on the finished job. A copy shows after it.
-2. Click **Start**.
+Click **Duplicate** on the job, then **Start**. With **When the file exists** on **Auto-rename**,
+the new output gets a number in its name. See [when the file
+exists](output-and-naming.md#when-the-file-exists).
 
-With **When the file exists** on **Auto-rename**, the new output gets a number in its name. See
-[when the file exists](output-and-naming.md#when-the-file-exists).
-
-Use **Duplicate** for a finished job. A copy of a waiting, running or paused job fails, because both
-jobs write the same file.
+**Duplicate** fails on a waiting, running or paused job, because both jobs would write the same
+file.
 
 ## Encode several jobs at the same time
 
-1. Open **Settings → Queue**.
-2. Set **Parallel jobs** to a number from 1 to 16. The default is 1.
+In **Settings → Queue**, set **Parallel jobs** to a number from 1 to 16. The default is 1.
 
 A higher number takes effect when a running job ends or when you add a job. More jobs use more
-memory. Graphics cards also limit how many encodes they run at the same time.
+memory, and graphics cards limit how many encodes they run at once.
 
 ## Read a row
 
@@ -140,16 +125,14 @@ memory. Graphics cards also limit how many encodes they run at the same time.
 |---|---|
 | **State** | The [state of the job](#job-states). |
 | **Job** | The title of the job and the name of the output file. **Source, edited in place** means that Reframe writes into the source itself. |
-| **Preset and encoder** | The preset and the encoder, or **Video copied**, or **Metadata edit** (a change of names and tags without an encode). |
+| **Preset and encoder** | The preset and the encoder, or **Video copied**, or **Metadata edit** (names and tags change, without an encode). |
 | **Progress** | A bar, the percentage and the current step, for example **Encoding · step 1 of 2** or **Pass 1 of 2 · step 1 of 3**. |
-| **FPS** | Video frames that Reframe encodes each second. |
-| **Speed** | Seconds of video that Reframe encodes each second. |
+| **FPS** | Video frames encoded each second. |
+| **Speed** | Seconds of video encoded each second. |
 | **Time left** | Shows only while the job runs. |
 | **Size** | The size of the output so far. A finished job can also show its share of the source size. |
 
-The buttons at the end of a row are icons. The two arrows move the job. Point to one of the others
-to read its name. The names are the ones on this page, for example **Start this job only**,
-**Cancel**, **Log**, **Edit in the workspace**, **Duplicate** and **Remove**. In the desktop app, a
+The buttons at the end of a row are icons: point at one to read its name. In the desktop app, a
 finished job also has **Show in folder**.
 
 The **Activity** page lists what happened in this session. See [Settings](settings.md).
@@ -170,15 +153,12 @@ The **Activity** page lists what happened in this session. See [Settings](settin
 ## When a job fails
 
 1. Read the red text under the row. It gives the step that failed and the reason.
-2. Click **Log** for the details. The log shows the checks, the commands and the output of FFmpeg.
-3. Correct the cause.
+2. For the checks, the commands and FFmpeg's output, click **Log**.
+3. Correct the cause. If you must change a setting, [replace the job](#change-a-job-that-waits).
 4. Click **Retry**. The job waits again in the same place and starts from the beginning.
 
-If you must change a setting, use [Change a job that waits](#change-a-job-that-waits).
-
-In the log, **Follow** keeps the newest lines in view, and **Copy all** copies the text. Press
-Escape to close the log. A log contains file names and full paths, so read it before you send it to
-someone.
+In the log, **Follow** keeps the newest lines in view, and Escape closes it. A log contains file
+names and full paths, so read it before you send it to someone.
 
 The most usual reasons:
 
@@ -187,9 +167,9 @@ The most usual reasons:
 | No space left on device: the disk is full. | Free some space or choose another output folder. |
 | Permission denied. | Choose a folder that you can write to. |
 | The output folder is on a read-only file system. | Choose another output folder. |
-| The source … cannot be read | Make sure that the file is still there and that its drive is connected. |
+| The source … cannot be read | Check that the file is still there and that its drive is connected. |
 | Not enough memory. | Close other programs, or set **Parallel jobs** lower. |
-| Every NVENC session of the GPU is in use by other programs | NVENC is the encoder of NVIDIA graphics cards. Wait until the other programs finish. |
+| Every NVENC session of the GPU is in use by other programs | Wait until the other programs finish. NVENC is the encoder of NVIDIA graphics cards. |
 | The job has errors | Open the job, correct the errors, and add it again. |
 | FFmpeg made no progress for 10 minutes | Check network drives and the graphics driver, then click **Retry**. |
 
@@ -197,35 +177,33 @@ The most usual reasons:
 
 ### A job whose encoder is not available
 
-The row can show buttons under the error. Some replace the encoder of the job with another one.
-**Choose encoder** opens the job in the **Workspace** at its encoder. **Use another FFmpeg…** opens
-**Settings → Tools**, and shows only when another FFmpeg build can help. **Check again** tests the
-encoders again, and retries the job if its encoder works now.
+The row can show these buttons under the error:
+
+- buttons that replace the encoder with another one,
+- **Choose encoder** opens the job in the **Workspace** at its encoder,
+- **Use another FFmpeg…** opens **Settings → Tools**. It shows only when another FFmpeg build can
+  help,
+- **Check again** tests the encoders again, and retries the job if its encoder works now.
 
 See [an encoder is not available](video.md#an-encoder-is-not-available).
 
 ### Partial files and the check of the output
 
-Reframe writes to a temporary file with `.part` in its name. It checks the finished file and then
-gives it the final name. The check makes sure that the file can be read and has the planned tracks.
-It does not play the whole file.
+Reframe writes to a temporary file with `.part` in its name. It gives the file its final name after
+it checks that the file can be read and has the planned tracks. The check does not play the whole
+file.
 
-| The job | The partial file |
-|---|---|
-| Failed | **Partial file** decides: **Delete** (default) or **Keep**. |
-| Cancelled or interrupted | Always deleted. |
+If a job fails, **Partial file** decides what happens to the partial file: **Delete** (default) or
+**Keep**. The partial file of a cancelled or interrupted job is always deleted.
 
 Reframe never changes the source, except when you [edit a file in
 place](remux-and-edit.md#edit-in-place).
 
 ## Jobs with the same output
 
-Two waiting, running or paused jobs cannot write the same file. Reframe then refuses the second job,
-with a message such as "a job in the queue writes the same output with other settings". Do one of
-these:
-
-- Remove the job that waits, then add the new one.
-- Choose another output name, then add the job.
+Two waiting, running or paused jobs cannot write the same file. Reframe refuses the second one, with
+a message such as "a job in the queue writes the same output with other settings". Remove the
+waiting job, or choose another output name, then add the new job.
 
 Reframe also leaves out a job that is in the queue already, with the message "already in the queue".
 A finished, failed or cancelled job does not block its output name.
@@ -236,20 +214,14 @@ A finished, failed or cancelled job does not block its output name.
 
 | Choice | Result |
 |---|---|
-| **Do nothing** | Nothing. This is the default. |
+| **Do nothing** | The default. |
 | **Notify** | A message "Queue finished" with the number of jobs done and failed. A single job that already sent its own notification gets no second one. |
 | **Quit Reframe** | Closes the app. Desktop app only. |
-| **Sleep** | Puts the computer to sleep. |
-| **Shut down** | Shuts the computer down. |
-
-**Sleep** and **Shut down** act on the computer that runs Reframe. In the web app, that is the
-server, not the computer with your browser. A server in a container, such as Docker, does not offer
-them.
+| **Sleep**, **Shut down** | Acts on the computer that runs Reframe. In the web app, that is the server. A server in a container, such as Docker, does not offer them. |
 
 Before **Quit Reframe**, **Sleep** or **Shut down**, a countdown of 60 seconds shows with a
-**Cancel** button. Reframe also cancels the countdown when a job starts, when Reframe closes, or
-when you choose something else. On Windows, a shut down then shows a second warning of 60 seconds
-from Windows.
+**Cancel** button. The countdown also stops when a job starts, when Reframe closes, or when you
+choose something else. On Windows, a shut down then shows a second warning of 60 seconds.
 
 The action also runs if some jobs failed. It does not run:
 
@@ -264,40 +236,39 @@ does not ask for a password, so your account must have the right to do this.
 
 ## Notifications and sleep during an encode
 
-**Notifications** in **Settings → Queue** is on by default. Reframe shows a message when a job is
+**Notifications** in **Settings → Queue** is on by default: Reframe shows a message when a job is
 done or fails. If the window is hidden or not in front, you also get a system notification. In the
 web app, your browser asks for permission the first time.
 
-**Prevent sleep while encoding** is on by default. It stops the computer from sleeping on its own
+**Prevent sleep while encoding**, also on by default, stops the computer from sleeping on its own
 while jobs run. Your own **Sleep** choice, the power button and the lid still work. A paused job
 does not keep the computer awake. If Reframe cannot prevent sleep, **Activity → Warnings** says so.
 
-The progress also shows outside the window. The web app puts it in the tab title. The desktop app
-puts it on the taskbar or dock, if your system supports that.
+The progress also shows in the browser's tab title, or on the taskbar or dock if your system
+supports that.
 
 ## Quit, restart and crash
 
-The queue is saved. After a restart, waiting, done, failed and cancelled jobs are still there. Jobs
-that ran or were paused become **Interrupted**. Click **Retry** to run them from the beginning.
+The queue is saved. After a restart, jobs that ran or were paused are **Interrupted**. Click
+**Retry** to run them from the beginning. Other jobs keep their state.
 
-In the web app, the jobs run on the server. You can close or reload the browser tab, and the jobs
-continue.
+In the web app, the jobs run on the server, so they continue when you close or reload the tab.
 
-In the desktop app, you can close the window with waiting jobs and Reframe quits. With a running or
-paused job, Reframe asks **Quit Reframe?** and offers:
+In the desktop app, closing the window quits Reframe, even with waiting jobs. With a running or
+paused job, Reframe asks **Quit Reframe?**
 
 | Button | Result |
 |---|---|
 | **Cancel** | Keeps Reframe open. |
-| **Keep running in tray** | Closes the window and continues the jobs. It shows only with the tray icon on, see [Settings](settings.md). |
-| **Stop jobs and quit** | Ends the jobs as **Interrupted**. If the app uses a server that another program started, they end as **Cancelled**. |
+| **Keep running in tray** | Closes the window and continues the jobs. Shows only with the tray icon on, see [Settings](settings.md). |
+| **Stop jobs and quit** | Ends the jobs as **Interrupted**, or as **Cancelled** if the app uses a server that another program started. |
 
 ## More than one Reframe on one computer
 
-All Reframe programs that use the same data folder share one queue. This includes the desktop app
-and the [command line](command-line.md). They share the **Parallel jobs** limit too.
+All Reframe programs that use the same data folder share one queue and its **Parallel jobs** limit,
+including the desktop app and the [command line](command-line.md).
 
 The desktop app can show **The queue of this window is not saved and not shared.** This happens when
-another Reframe holds the shared queue and the app cannot use it. An example is a different version
-of Reframe or a web server. Jobs that you add in this window are lost when you quit. Close or update
-the other Reframe, then start the app again.
+another Reframe, for example a different version or a web server, holds the shared queue and the app
+cannot use it. Jobs that you add in this window are lost when you quit. Close or update the other
+Reframe, then start the app again.

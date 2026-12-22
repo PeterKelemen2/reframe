@@ -93,8 +93,9 @@ What HandBrake does, plus the eight things it does not do (from `docs/plan/01-sc
 
 - The name **Reframe** is fixed. The current app icon, favicon and visual look are not binding
   and may change.
-- Copy in the docs and UI is plain, short-sentence technical English (the repository's
-  `ste-writing` practice). This is current practice, not a confirmed brand voice.
+- UI copy is plain, short-sentence technical English (the repository's `ste-writing` practice).
+  The user docs and the README follow the `user-docs` skill, where brevity comes first. This is
+  current practice, not a confirmed brand voice.
 
 ## Evidence on Hand
 

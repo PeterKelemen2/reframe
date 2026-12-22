@@ -237,8 +237,10 @@ Tier C findings are not planned; they are listed in [docs/test-audit/README.md](
 
 ## Q-8 User docs
 
-The pages in `docs/user/`, for people who use Reframe and do not know its code or FFmpeg
-([decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md)). M10b, after F-24.
+The pages in `docs/user/` ([decision 0134](../decisions/0134-help-in-the-app-and-hosted-docs.md)),
+for people who know video basics, as a HandBrake user does, but not Reframe, its code or FFmpeg's
+options ([decision 0138](../decisions/0138-user-docs-for-readers-who-know-video-basics.md)). M10b,
+after F-24.
 
 - [ ] `index.md`: what Reframe does, the parts of the window, and where to start.
 - [ ] `quick-start.md`: from a file to a finished job, on the desktop and on the web.

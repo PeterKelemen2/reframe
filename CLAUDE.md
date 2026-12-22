@@ -12,7 +12,8 @@ Tauri 2 desktop app. FFmpeg/FFprobe run as subprocesses.
   Update it in the same commit as each step that lands.
 - `docs/user/` is the app's Help. A step that changes what a page there describes (a control's
   name, a default, a message, a shortcut) updates the page in the same commit. The pages use the
-  app's own words, and the frontend build fails on a dead link.
+  app's own words, and the frontend build fails on a dead link. Write them, and the README, by the
+  `user-docs` skill (`.claude/skills/user-docs/`); `/user-docs [pages]` trims existing ones.
 - If the plan is wrong or cannot be done, do not quietly change course: write a decision
   record (below) and update the affected plan file **in the same commit**.
 - Do not rely on memory for FFmpeg, ffprobe, Matroska, MKVToolNix, guessit or library behaviour. Check
