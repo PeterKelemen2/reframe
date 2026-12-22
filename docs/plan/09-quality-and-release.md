@@ -231,6 +231,51 @@ Tier B:
 
 Tier C findings are not planned; they are listed in [docs/test-audit/README.md](../test-audit/README.md).
 
+## Q-8 User docs
+
+The pages in `docs/user/`, for people who use Reframe and do not know its code or FFmpeg
+([decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md)). M10b, after F-24.
+
+- [ ] `index.md`: what Reframe does, and where to start.
+- [ ] `quick-start.md`: from a file to a finished job, on the desktop and on the web.
+- [ ] `presets.md`: choose, change, save, import and export a preset.
+- [ ] `batch.md`: a season as one group: apply to all, the matrix, exceptions, naming.
+- [ ] `keyboard.md`: every shortcut. A test compares it with the shortcuts of the app.
+- [ ] `ffmpeg.md`: exists; checked against the current first-run screen.
+- [ ] `known-limits.md`: the unsigned Windows installers, the AppImage's preview codecs, small
+      screens until M11, and what else `docs/status.md` lists for users.
+- [ ] `deployment.md`: moved from `docs/deployment.md`, with the links in the README, `docker/`,
+      `docs/release.md`, `docs/status.md`, the plan and the tests. Accepted decision records keep
+      the old path.
+- [ ] The README links to the pages. `CLAUDE.md` gets the rule that a step which changes what a page
+      describes updates the page in the same commit.
+
+A page follows the app's own words for its controls. Pictures only where text is not enough.
+
+Done when: F-24's link checks pass on every page; each procedure was done once in the running app,
+exactly as written; the owner has read the pages.
+
+## Q-9 Hosted docs
+
+`https://reframe.petidev.hu/docs/`, from the same files. M10b, after Q-8.
+
+- [ ] `website/`: VitePress over `docs/user/` with its local search, `base: '/docs/'`, its own
+      lock file, the page order from `pages.json`, GitHub's anchor rule and Reframe's colours. No
+      analytics and no file from another origin.
+- [ ] The published folder has the site in `docs/`, an `index.html` at the root that redirects to
+      it, and the 404 page at the root, where GitHub Pages looks for it.
+- [ ] `docs.yml` builds and deploys it. The release workflow calls it after *Publish the release*,
+      only for the release that becomes "Latest"; the owner can also start it by hand on `main`.
+      A failed deployment does not undo the release.
+- [ ] CI builds the site on pull requests, without a deployment. `audit.yml` and Dependabot cover
+      `website/`.
+- [ ] Owner: allow `v*` tags in the `github-pages` environment; turn on *Enforce HTTPS*.
+- [ ] The README and the repository's website field link to the site.
+
+Done when: after a deployment, `/`, `/docs/`, each page and a link to a section open over HTTPS,
+search finds a word of each page, an unknown address shows the 404 page, and the same section link
+works in the app, on the site and on GitHub.
+
 ## Licensing
 
 This is not legal advice. Review it before any public or commercial distribution.

@@ -31,7 +31,7 @@ M0 Foundations
                      └─► M9 Advanced encoder options
                                    all ──► M10 Windows testing phase, hardening & v1.0 release
 
-M4 (web frontend) ──► M11 Small screens (0.12.0)
+M4 (web frontend) ──► M10b Help and docs ──► M11 Small screens (0.12.0)
 ```
 
 M6, M8 and M9 do not depend on each other. The order below puts your biggest pain points
@@ -239,10 +239,28 @@ pre-release tag cannot be released: [decision 0105](../decisions/0105-release-re
       [decisions 0093](../decisions/0093-ffmpeg-download-and-build-choice.md),
       [0094](../decisions/0094-docker-image-without-ffmpeg.md))
       ([decision 0073](../decisions/0073-gpl-corresponding-source-per-tool-pin.md)).
-- [ ] User docs: quick start, presets, batch mode, keyboard shortcuts; getting FFmpeg
+- [ ] User docs ([M10b](#m10b--help-and-docs), `Q-8`): quick start, presets, batch mode, keyboard shortcuts; getting FFmpeg
       (`docs/user/ffmpeg.md`: the first-run choice, install from a file, your own build, the
       `compat` build for older NVIDIA drivers, Docker's `/data` and `REFRAME_FFMPEG_BUILD`, what
       the server log says; [decision 0094](../decisions/0094-docker-image-without-ffmpeg.md)).
+
+## M10b — Help and docs
+
+| Steps | `F-24` (the Help panel), `D-11` (external links on the desktop), `Q-8` (the pages), `Q-9` (the hosted site) |
+|-------|---|
+
+The user docs as Markdown in `docs/user/`, shown inside the app, offline and with a search, and later
+the same pages at `https://reframe.petidev.hu/docs/`
+([decision 0133](../decisions/0133-help-in-the-app-and-hosted-docs.md)). Built before M11, in the
+order F-24 and D-11, Q-8, Q-9. It does not wait for the rest of M10, whose release checklist needs
+Q-8. Released in 0.12.0 with M11, unless the owner releases it earlier.
+
+**Demo:**
+1. With the network off, in the desktop app and in the browser: `F1` opens the help over a season
+   that is being edited. Search "commentary", open a result, follow a link to another page, go
+   back, close the help. The season is as it was.
+2. A person who has not used Reframe follows the quick start and gets a finished file.
+3. After a release, the same pages open at `https://reframe.petidev.hu/docs/`, without the app.
 
 ## M11 — Small screens (0.12.0)
 
