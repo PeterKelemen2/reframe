@@ -300,7 +300,8 @@ describe.each([
     await press(button('a', 'cancel'))
     queue.jobs = [running('a', 99), job('b')]
     await flushPromises()
-    expect(question()).not.toBeNull()
+    // A question that closes gives the focus back first and then fades out.
+    expect(question()!.contains(document.activeElement)).toBe(true)
     queue.jobs = [job('a', 'done'), job('b')]
     await flushPromises()
     await vi.waitFor(() => expect(question()).toBeNull())
@@ -369,8 +370,8 @@ describe('when the width changes', () => {
   })
 
   it('stays as it is while the view is not on screen', async () => {
-    await show(CARDS, [job('a')])
+    await show(TABLE, [job('a')])
     await resize(0)
-    expect(document.querySelector('.queue-cards')).not.toBeNull()
+    expect(document.querySelector('.queue-table')).not.toBeNull()
   })
 })

@@ -110,7 +110,8 @@ watch(
     const moved = top
     await nextTick()
     top = root.value?.getBoundingClientRect().top ?? 0
-    if (moved !== top) (menu.value as unknown as { alignOverlay(): void } | null)?.alignOverlay()
+    if (isOpen.value && moved !== top)
+      (menu.value as unknown as { alignOverlay(): void } | null)?.alignOverlay()
   },
   { flush: 'post' },
 )
