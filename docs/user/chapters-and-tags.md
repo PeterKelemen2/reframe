@@ -1,61 +1,43 @@
 # Chapters, tags and range
 
-This page helps you set the chapter markers and the file information of the output. It also shows
-you how to encode only a part of a file.
-
-Chapters are markers in a file. A player uses them to jump to a scene. Tags are information about
-the whole file, for example its title.
+Set the chapters and tags of the output, or encode only a part of a file.
 
 ## Keep or remove chapters
 
-The output keeps the chapters of the source. To remove them:
+The output keeps the chapters of the source. To remove them, turn off **Create chapter markers** on
+the **Chapters** tab.
 
-1. Open the **Chapters** tab.
-2. Turn **Create chapter markers** off. The output gets no chapters.
-
-The table shows the chapters that the output gets, with **Start**, **Duration** and **Name**. You
-can change only the names. You cannot add or delete one chapter, or change its times.
+The table shows the chapters that the output gets. You can change only their names. You cannot add
+or delete one chapter, or change its times.
 
 ## Rename chapters
 
-To rename one chapter:
+On the **Chapters** tab, type the new text in the chapter's **Name** field and press Enter. If the
+name differs from the source, **Source:** shows the old one. Clear the field to get the source name
+back, or the number name of a generated chapter, for example **Chapter 3**.
 
-1. Open the **Chapters** tab.
-2. Type the new text in the **Name** field of the chapter.
-3. Press Enter, or click elsewhere.
+To change all names, click **Reset names** and choose **To Chapter 1, Chapter 2, …** or **To the
+source names**.
 
-The source name shows under the field as **Source:** when the two names differ. If you clear the
-field, the name from the source comes back. A generated chapter gets its number name again, for
-example **Chapter 3**.
-
-To number all chapters, click **Reset names** and choose **To Chapter 1, Chapter 2, …**. To get the
-names of the source back, click **Reset names** and choose **To the source names**.
-
-In a [group](batch.md), **Chapter names** sets the names for every file. Choose **From each file**
-or **Chapter 1, Chapter 2, …**. To type a name for one file, set **Apply edits to** to **This file
+In a [group](batch.md), **Chapter names** sets the names for every file: **From each file** or
+**Chapter 1, Chapter 2, …**. To type a name for one file, set **Apply edits to** to **This file
 only**.
 
 ## Make chapters for a file that has none
 
-1. Open the **Chapters** tab.
-2. Turn **Generate chapters** on. This switch shows only when the source has no chapters.
-3. Type the number of minutes in **every … min**. The default is 5.
+On the **Chapters** tab, turn on **Generate chapters** and type the number of minutes in **every …
+min**. The default is 5. The switch shows only when the source has no chapters.
 
 Reframe merges a very short last chapter into the one before it. The maximum is 1000 chapters. If
 your interval makes more, an error shows with a button that sets a longer interval.
 
 ## Import names from a file
 
-Import takes only the names. It ignores the times in the file, and applies the names in order.
+On the **Chapters** tab, click **Import…** and choose a chapter file. Reframe takes only the names,
+in order, and ignores the times.
 
-1. Open the **Chapters** tab.
-2. Click **Import…**.
-3. Choose a chapter file.
-
-In the desktop app, you choose a file on your computer. In the web app, you choose a file on the
-server, in a folder that the server allows. You cannot upload a file from your own computer.
-
-Reframe reads these formats:
+In the web app, the file must be on the server, in a folder that the server allows. You cannot
+upload one from your own computer.
 
 | Format | What it looks like |
 |---|---|
@@ -63,37 +45,28 @@ Reframe reads these formats:
 | OGM text | Lines such as `CHAPTER01=00:00:00.000` and `CHAPTER01NAME=Intro` |
 | Matroska XML | An XML chapter file, as MKV tools use |
 
-The file can be 4 MiB at most. A message tells you when the number of chapters or their times differ
-from the output. Check the names then. If the import fails, the message gives the reason, for
-example a bad line.
+The file can be 4 MiB at most. If a message says that the number of chapters or their times differ
+from the output, check the names.
 
 ## Export the chapters
 
-1. Open the **Chapters** tab.
-2. Click **Export**.
-3. Choose **CSV**, **OGM text** or **Matroska XML**.
+On the **Chapters** tab, click **Export** and choose a format. The file has the chapters of the
+output, after your changes. In the web app, the browser downloads it.
 
-Reframe saves a file with the chapters of the output, after your changes. In the web app, the
-browser saves it as a download. CSV holds numbers and names. OGM text also holds the start times.
-Matroska XML holds the start and end times.
+| Format | Holds |
+|---|---|
+| **CSV** | Numbers and names |
+| **OGM text** | Also the start times |
+| **Matroska XML** | Also the start and end times |
 
 To use the names of one episode for another, export them from the first and import them into the
 second.
 
 ## Tags
 
-The **Tags** tab has these fields:
-
-| Field | Use it for |
-|---|---|
-| **Title** | The title of the film or episode |
-| **Actors** | The actors |
-| **Director** | The director |
-| **Release date** | The date of release, in any format |
-| **Comment** | A free comment |
-| **Genre** | The genre |
-| **Description** | A short description |
-| **Plot** | A longer summary of the story |
+The **Tags** tab has the fields **Title**, **Actors**, **Director**, **Release date** (in any
+format), **Comment**, **Genre**, **Description** (short) and **Plot** (a longer summary of the
+story).
 
 Under each field, **Written:** shows what the output gets, and **Source:** shows what the source
 has.
@@ -103,83 +76,50 @@ A tag can use variables, for example the episode number. Type `{` in a field for
 
 ### Where the values come from
 
-The fields start empty, unless your preset has tags. The **Passthru common metadata** switch is on
-the **Summary** tab, and it is on by default.
+The fields start empty, unless your preset has tags. What the output gets depends on **Passthru
+common metadata** on the **Summary** tab, which is on by default:
 
 | **Passthru common metadata** | Empty field | Filled field |
 |---|---|---|
 | On | The output keeps the tag of the source | Your text replaces the tag of the source |
 | Off | The output has no such tag | The output gets your text |
 
-With the switch on, Reframe copies all tags of the source, not only the eight above.
+When it is on, Reframe copies all tags of the source, not only the eight above.
 
-To delete the tags of the source:
-
-1. Open the **Summary** tab.
-2. Turn **Passthru common metadata** off.
-3. Open the **Tags** tab.
-4. Type again each tag that you want to keep.
+To delete the tags of the source, turn it off, then type again each tag that you want to keep.
 
 In a group, a tag applies to every file. For one file, choose **This file only** under
 **Apply edits to**.
 
 ## Covers, fonts and other attachments
 
-Some files hold extra items: a cover picture, or the fonts that subtitles use. Reframe has no
-controls for them.
+Reframe has no controls for cover pictures or attached fonts.
 
 - A new file does not get the cover picture.
-- A new file gets the fonts only when it is MKV and keeps an ASS subtitle track of the source. ASS
-  is a subtitle format with its own styles.
+- A new file gets the fonts only when it is MKV and keeps an ASS subtitle track of the source.
 - [Edit in place](remux-and-edit.md#edit-in-place) leaves covers and fonts as they are.
 
 ## Encode only a part
 
-A range is the part of the source that goes into the output. Use it to make a short sample, or to
-cut off the credits.
+The range is the part of the source that goes into the output. Click the range button at the top of
+the Workspace, which shows **Whole source** until you set a range. Then choose under **Encode**:
 
-The range button is at the top of the Workspace. It shows **Whole source** and the length until you
-set a range.
-
-To encode some chapters:
-
-1. Click the range button. The **Range** box opens.
-2. Choose **Chapters** under **Encode**.
-3. Choose the first chapter under **From**.
-4. Choose the last chapter under **To**. Both chapters are included.
-
-To encode a time span:
-
-1. Click the range button.
-2. Choose **Seconds** under **Encode**.
-3. Type the time in **Start**. Press Enter.
-4. Type the time in **End**, or leave it empty to go to the end. Press Enter.
-
-Type a time as `H:MM:SS.mmm`, `MM:SS` or seconds, for example `1:02:30`, `05:00` or `90.5`.
-
-To encode by frame numbers:
-
-1. Click the range button.
-2. Choose **Frames** under **Encode**.
-3. Type the first frame in **From frame**. The first frame of the file is 0.
-4. Type the end in **To frame (not included)**.
-
-The **To frame** is not encoded: 0 to 25 gives the first 25 frames. On a video with a variable frame
-rate, frame numbers are approximate.
-
-To go back to the full file, choose **Whole source**. **Undo** also reverses a range change.
+| Choice | What to set |
+|---|---|
+| **Chapters** | The first chapter in **From** and the last in **To**. Both are included. |
+| **Seconds** | **Start** and **End**. An empty **End** goes to the end of the file. Type a time as `H:MM:SS.mmm`, `MM:SS` or seconds, for example `1:02:30`, `05:00` or `90.5`, and press Enter. |
+| **Frames** | **From frame** and **To frame (not included)**. The first frame of the file is 0, so 0 to 25 gives the first 25 frames. On a video with a variable frame rate, frame numbers are approximate. |
+| **Whole source** | Nothing. This removes the range. |
 
 ### What happens to the rest
 
 - Audio and subtitles are cut to the same part.
 - The output keeps the chapters that are inside the range, also in part. Their times start at 0
   again.
-- When the video is encoded, a subtitle line from a separate file that is on screen at the start of
-  the range is dropped.
-- When the video is encoded, the cut is exact to the frame.
-- When the video is copied (**Video passthrough**), the output can start some seconds early. A copy
-  can only start at a keyframe, a full picture that the video stores now and then. Reframe shows no
-  message about this.
+- When the video is encoded, the cut is exact to the frame. A subtitle line from a separate file
+  that is on screen at the start of the range is dropped.
+- When the video is copied (**Video passthrough**), the output can start some seconds early, because
+  a copy can only start at a keyframe. Reframe shows no message about this.
 - [Edit in place](remux-and-edit.md#edit-in-place) is not possible with a range.
 
 In a group, a range is for the shown file only. To remove it from that file, click **Reset to

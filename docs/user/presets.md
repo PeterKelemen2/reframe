@@ -1,30 +1,24 @@
 # Presets
 
-A preset is a set of encoding settings with a name. This page tells you how to choose a preset, how
-to save your own settings, and how to move presets to another computer.
-
-Reframe has built-in presets, which you cannot change, and your own user presets. In the web app,
-the presets are on the server. Everybody who uses that server sees and changes the same presets.
+A preset is a set of encoding settings with a name. You cannot change the built-in presets, only
+your own. In the web app, the presets are on the server, and everybody who uses it sees and changes
+the same ones.
 
 ## Choose a preset
 
 1. Open a source (see [Open files and folders](sources.md)).
 2. Click the button next to **Preset** at the top of the **Workspace**.
-3. Type part of a name in **Find a preset**, if the list is long.
-4. Click the preset. The settings change at once, and the button shows its name.
+3. Click a preset, or type part of its name in **Find a preset** first.
 
 The first source that you open gets your default preset. While a source is open, the next one gets
 the same preset. The factory default is **H.265 MKV 1080p**.
 
-A new preset replaces your changes. Only the range (the part of the file that you encode) stays.
-The video, size, crop, filters, tracks, chapters, tags and output name come from the new preset.
-To get your old settings back, use **Undo**.
+A new preset replaces all your changes except the range (the part of the file that you encode). To
+get your old settings back, use **Undo**. In a group, the preset replaces the shared settings, and
+the [exceptions for one file](batch.md#exceptions-for-one-file) stay.
 
-In a group, the preset replaces the shared settings, and the
-[exceptions for one file](batch.md#exceptions-for-one-file) stay.
-
-You can also open **Presets** in the left bar, select a preset and click **Use for the open job**.
-A double click on a preset does the same.
+You can also open **Presets** in the left bar, select a preset and click **Use for the open job**,
+or double-click the preset.
 
 ## Which one to choose
 
@@ -41,18 +35,16 @@ A double click on a preset does the same.
 | Encode with the graphics card | a preset in **Hardware** |
 | Edit the video in an editing program | a preset in **Production** |
 
-**Social 25 MB 1 Minute 720p60** sets an average bitrate (data for each second) and encodes in two
-passes (it reads the video twice). It does not check the size, so a longer clip gives a bigger file.
+**Social 25 MB 1 Minute 720p60** sets an average bitrate. It does not check the size, so a longer
+clip gives a bigger file.
 
 ## See what you changed
 
-When your settings differ from the preset, **Modified** shows next to the preset name.
+When your settings differ from the preset, **Modified** shows next to the preset name. Click it to
+see the old and new values (**Changes from** and the preset name).
 
-1. Click **Modified**. A list opens with the title **Changes from** and the preset name.
-2. Read each entry. It shows the old value and the new value, or what you added or removed.
-
-An automatically detected crop does not count as a change. Audio and subtitle tracks that you add,
-remove or change by hand also do not count.
+An automatically detected crop does not count as a change, nor do audio and subtitle tracks that you
+add, remove or change by hand.
 
 To go back to the values of the preset, do one of these:
 
@@ -62,34 +54,29 @@ To go back to the values of the preset, do one of these:
 
 ## Save your settings as a preset
 
-1. Change the settings until they are as you want.
-2. Click the **…** button next to the preset name (**Preset actions**).
-3. Click **Save as new preset…**.
-4. Type a **Name**.
-5. Choose or type a **Category** (a heading in the list of presets). An empty field means
+1. Click the **…** button next to the preset name (**Preset actions**), then **Save as new
+   preset…**.
+2. Type a **Name**, and optionally a **Description**.
+3. Choose or type a **Category** (a heading in the list of presets). An empty field means
    **Custom**.
-6. Type a **Description**, if you want one.
-7. Click **Save preset**. Reframe shows **Saved as** and the name, and your job now uses the new
-   preset.
+4. Click **Save preset**. Your job now uses the new preset.
 
 Names must be different, and capital letters do not count. If the name is taken, click the button
 **Use** with the proposed name, or type another name.
 
 For a group, open the **More** menu in the bar above the tabs and click **Save as preset**. See
-[Encode a season](batch.md).
+[Encode a season](batch.md#use-the-settings-for-the-next-season).
 
 ## Change your preset
 
-1. Choose your preset.
-2. Change the settings.
-3. Click the **…** button, then **Update preset**. You can also click **Modified**, then
-   **Update preset**.
+1. Choose your preset and change the settings.
+2. Click the **…** button or **Modified**, then **Update preset**.
 
-Reframe replaces the settings without a question. The name, category and description stay.
-**Update preset** is only available for your own presets, after a change.
+Reframe replaces the settings without asking. The name, category and description stay.
 
-A built-in preset cannot be changed. Save your settings as a new preset, or make a copy with
-**Duplicate** (see [Manage your presets](#manage-your-presets)).
+**Update preset** is only available for your own presets, after a change. For a built-in preset,
+save your settings as a new preset, or make a copy with **Duplicate** (see [Manage your
+presets](#manage-your-presets)).
 
 ## What a preset stores
 
@@ -116,8 +103,8 @@ See [Crop, size and filters](picture.md#remove-black-bars).
 
 ## Manage your presets
 
-Open **Presets** in the left bar. The list on the left shows the presets by category. Select one to
-see its details on the right. A star marks the default, and a lock marks a built-in preset.
+Open **Presets** in the left bar and select a preset. A star marks the default, and a lock marks a
+built-in preset.
 
 | To | Do this |
 |---|---|
@@ -130,39 +117,33 @@ see its details on the right. A star marks the default, and a lock marks a built
 **Rename…**, **Update from the open job** and **Delete** are only there for your own presets. If
 you delete your default preset, **H.265 MKV 1080p** is the default again.
 
-The buttons **Audio defaults…** and **Subtitle defaults…** show which tracks a preset takes. See
-[Choose tracks automatically](track-defaults.md).
+**Audio defaults…** and **Subtitle defaults…** show which tracks a preset takes. See [Choose tracks
+automatically](track-defaults.md).
 
-Under **Output naming**, your own preset can have its own name template (a pattern for the output
-name). Turn off **Use the naming of Settings → Output** to set it. See [Name
-templates](output-and-naming.md#name-templates).
+Your own preset can have its own name template. Under **Output naming**, turn off **Use the naming
+of Settings → Output** to set it. See [Name templates](output-and-naming.md#name-templates).
 
 ## Export and import presets
 
 Use a preset file to move your presets to another computer.
 
-To export:
-
-1. Open **Presets** in the left bar.
-2. To export one preset, select it and click **Export**.
-3. To export all your own presets, click **Export user presets**.
-
-Reframe saves a `.json` file. In the web app, the browser saves it as a download.
+To export, open **Presets** in the left bar. Select a preset and click **Export**, or click **Export
+user presets** for all your own. Reframe saves a `.json` file. In the web app, the browser downloads
+it.
 
 To import:
 
-1. Open **Presets** in the left bar.
-2. Click **Import…**.
-3. Choose a preset file that Reframe made.
-4. If a preset has the name or id (hidden identifier) of one that you have, choose what to do. Then
+1. Open **Presets** in the left bar and click **Import…**.
+2. Choose a preset file that Reframe made.
+3. If a preset has the name or id (hidden identifier) of one that you have, choose what to do. Then
    click **Import**.
-5. Read the report and click **Close**.
+4. Read the report and click **Close**.
 
 | Choice | Result |
 |---|---|
-| **Rename** | Reframe imports them under the next free name. This is the preselected choice. |
-| **Replace** | Reframe overwrites your presets of the same name. It never replaces a built-in preset: it renames the imported one. |
-| **Skip** | Reframe leaves them out. |
+| **Rename** | Imports them under the next free name. This is the preselected choice. |
+| **Replace** | Overwrites your presets of the same name. It never replaces a built-in preset: it renames the imported one. |
+| **Skip** | Leaves them out. |
 
 The imported file can also set your default preset, if you never chose a default.
 
@@ -172,14 +153,13 @@ imported: update Reframe first. Reframe cannot import HandBrake presets.
 
 ## Built-in presets
 
-The size is a maximum: Reframe scales the picture down to fit. The quality value has its own scale
-for each encoder (RF, CQ, ICQ, QP). Do not compare numbers from different encoders. A lower number
-gives better quality and a bigger file. See [Video](video.md).
+The size is a maximum: Reframe scales the picture down to fit. Each encoder has its own quality
+scale (RF, CQ, ICQ, QP), so do not compare numbers from different encoders. A lower number gives
+better quality and a bigger file. See [Video](video.md).
 
-The frame rate "up to 30" or "up to 60" is a maximum. The audio column shows what a preset makes of
-each track that it takes. "Surround" means this: a source with 5.1 channels or more gets AC-3 5.1 at
-up to 640 kb/s, plus an AAC stereo track. A suitable AC-3 source is copied. Other sources get AAC
-stereo.
+The audio column shows what a preset makes of each track that it takes. "Surround" means that a
+source with 5.1 channels or more gets AC-3 5.1 at up to 640 kb/s, plus an AAC stereo track. A
+suitable AC-3 source is copied. Other sources get AAC stereo.
 
 If you have not set preferred languages, every audio and subtitle track of the source is kept. See
 [Choose tracks automatically](track-defaults.md#set-your-languages).
@@ -225,8 +205,7 @@ If you have not set preferred languages, every audio and subtitle track of the s
 
 ### Hardware
 
-These presets use the graphics card. They do not crop black bars and do not deinterlace (remove the
-comb lines of interlaced video). They do not burn in (draw into the picture) subtitles.
+These presets use the graphics card. They do not crop black bars, deinterlace or burn in subtitles.
 
 | Name | Container | Video encoder | Quality | Largest size | Frame rate | Audio |
 |---|---|---|---|---|---|---|
@@ -251,10 +230,10 @@ These presets are for video editing and do not crop. They take every audio track
 
 ## Presets for an encoder that you do not have
 
-The list shows every preset, also one whose encoder this computer cannot use. After you choose it,
-the **Video** tab shows **The video encoder is not available**. See
-[An encoder is not available](video.md#an-encoder-is-not-available). The preset itself does not
-change. To keep a new encoder, save the settings as a preset.
+The list also shows presets whose encoder this computer cannot use. If you choose one, the **Video**
+tab shows **The video encoder is not available**. See
+[An encoder is not available](video.md#an-encoder-is-not-available). To keep the encoder that you
+choose instead, save the settings as a preset: the original preset does not change.
 
 Your presets are in the **Config** folder of Reframe. See [Where Reframe keeps its
 files](settings.md#where-reframe-keeps-its-files).

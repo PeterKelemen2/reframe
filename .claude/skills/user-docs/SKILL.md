@@ -96,7 +96,8 @@ A banned word stays if it is the app's own text.
   page covers, if the title does not say it, and where to go instead.
 - **Steps**: a numbered list only for two or more actions in order. Put the actions in one place
   on the screen in one step. One action is a sentence.
-- **Bold**: only for text that the app shows, such as a control's name. Not for emphasis or labels.
+- **Bold**: only for text that the app shows, such as a control's name. Not for labels, and
+  not for emphasis, except a warning that data is lost.
 - **Tables**: for values that a reader looks up. A cell is a phrase, not a sentence with "This".
   Drop a column that repeats another or is mostly empty. A table with one row is a sentence.
 - One fact has one home. Other pages link to it.

@@ -1,8 +1,6 @@
 # Change a file without an encode
 
-This page helps you change track languages, names, flags or the file format, without a new encode of
-the video. An encode makes a new compressed track. A copy takes a track over unchanged, so the
-quality does not change.
+Change track languages, names, flags or the container without re-encoding the video.
 
 ## Which way to use
 
@@ -12,24 +10,21 @@ quality does not change.
 | Keep the video, but change the audio format | **Video passthrough** | Does not change | The audio encode |
 | Change only languages, names, flags or the title of an MKV | **Edit in place** | **Changes** | Seconds |
 
-The container is the file format, such as MKV or MP4.
-
-The **Summary** tab shows the job type on the **Job type** card: **Encode**, **Remux** or
-**Metadata edit**, with the reason.
+The **Job type** card on the **Summary** tab shows **Encode**, **Remux** or **Metadata edit**, with
+the reason.
 
 ## Copy all tracks into a new file
 
 **Remux only** works on a file that is open on its own. It does nothing while you edit a
 [group](batch.md).
 
-1. Open the file.
-2. Open the **Summary** tab.
-3. Click **Remux only**. The job type becomes **Remux**.
-4. Choose the container in **Container**, if you want another one.
-5. Change languages, names or flags, or remove tracks (see below).
-6. Click **Add to queue**, then start the [queue](queue.md).
+1. On the **Summary** tab, click **Remux only**. The job type becomes **Remux**.
+2. If you want another container, choose it in **Container**.
+3. Change languages, names or flags, or remove tracks (see below).
+4. Click **Add to queue**, then start the [queue](queue.md).
 
-**Remux only** first resets your choices:
+Click **Remux only** before you make other changes, because it resets your choices. One **Undo**
+reverses it.
 
 - Every audio and subtitle track of the source comes back, in source order, as a copy.
 - The video is copied, and the range is **Whole source**.
@@ -38,18 +33,10 @@ The **Summary** tab shows the job type on the **Job type** card: **Encode**, **R
 - Subtitle files that you added are removed.
 - The container is that of the preset again, and the output name and folder are the automatic ones.
 
-So click **Remux only** first, and make your other changes after it. One **Undo** reverses it.
-
-To change the tracks:
-
-1. Open the **Audio** tab or the **Subtitles** tab.
-2. Open **Metadata** of a track.
-3. Change **Language**, **Name** or the flag switches, for example **Default** or **Forced**.
-
-The video track has the same fields on the **Video** tab, under **Track metadata**.
-
-To remove a track, click the remove button of that track. See
-[Audio and subtitles](audio-and-subtitles.md).
+To change a track, open its **Metadata** on the **Audio** or **Subtitles** tab and change
+**Language**, **Name** or the flag switches. The video track has the same fields on the **Video**
+tab, under **Track metadata**. To remove a track, click its remove button. See [Audio and
+subtitles](audio-and-subtitles.md).
 
 A new file does not get the cover picture, and it gets fonts only in some cases. See [Covers, fonts
 and other attachments](chapters-and-tags.md#covers-fonts-and-other-attachments).
@@ -59,30 +46,27 @@ Choose MKV in **Container**.
 
 ## Copy the video, encode only the audio
 
-1. Open the file.
-2. Open the **Video** tab.
-3. Turn **Video passthrough** on. The video settings, dimensions and filters no longer apply.
-4. Open the **Audio** tab.
-5. Set **Action** of the track to **Encode**.
-6. Choose the **Encoder**, for example AAC.
-7. Open the **Summary** tab. If the **Issues** card says that subtitles cannot be burned in, click
+1. On the **Video** tab, turn **Video passthrough** on. The video settings, dimensions and filters
+   no longer apply.
+2. On the **Audio** tab, set the track's **Action** to **Encode** and choose the **Encoder**.
+3. If the **Issues** card on the **Summary** tab says that subtitles cannot be burned in, click
    **Copy the track**.
-8. Click **Add to queue**, then start the [queue](queue.md).
+4. Click **Add to queue**, then start the [queue](queue.md).
 
-The job type shows **Encode**, because one track is encoded. The video stays as it is.
+The job type shows **Encode**, because one track is encoded. The video is still copied.
 
 ## Edit in place
 
-**Edit in place** writes the changes into the source file itself. No new file is made. The output
-name and folder are not used.
+**Edit in place** writes the changes into the source file itself. The output name and folder are not
+used.
 
 **The original file changes. Reframe asks no question, and you cannot undo it.** Before you start,
 keep a copy of the file, or write down the old values.
 
-You can change these items:
+You can change:
 
-- The language, name and flags of the video, audio and subtitle tracks.
-- The title of the file, in **Title** on the **Tags** tab. An empty field leaves the title as it is.
+- the language, name and flags of the video, audio and subtitle tracks,
+- the title of the file, in **Title** on the **Tags** tab. An empty field leaves the title as it is.
 
 All these conditions must be true:
 
@@ -97,26 +81,23 @@ All these conditions must be true:
 To edit a file in place:
 
 1. Open the MKV file on its own.
-2. Open the **Summary** tab.
-3. Turn **Edit in place** on. An error can say that this is not possible yet.
-4. Click **Remux only**. The job type becomes **Metadata edit**, and a warning names the file that
+2. On the **Summary** tab, turn **Edit in place** on. An error can say that this is not possible
+   yet.
+3. Click **Remux only**. The job type becomes **Metadata edit**, and a warning names the file that
    changes.
-5. Change languages, names or flags on the **Audio**, **Subtitles** or **Video** tab.
-6. Change **Title** on the **Tags** tab, if you want to.
-7. Make sure that the job type still shows **Metadata edit** and that the warning names the correct
+4. Change languages, names or flags on the **Audio**, **Subtitles** or **Video** tab, and **Title**
+   on the **Tags** tab.
+5. Check that the job type still shows **Metadata edit** and that the warning names the correct
    file.
-8. Click **Add to queue**, then start the queue.
-
-In the queue, the job shows **Metadata edit** and **Source, edited in place**. When it ends, Reframe
-reads the file again, and the tracks show the new values.
+6. Click **Add to queue**, then start the queue.
 
 If another job reads or writes the same file, this job waits for it. Once Reframe starts to write, a
 cancel, or closing Reframe, does not stop the write. The job ends as cancelled or interrupted, and
 its message says that the edit was written. If Reframe stops during the write, the file has all the
 old values or all the new ones. A power failure is different: check that the file still opens.
 
-In the web app, a folder that the server can only read blocks **Edit in place**. In the standard
-Docker set-up, the media folder is read-only. Write a new file instead.
+In the web app, **Edit in place** does not work in a folder that the server can only read, such as
+the media folder of the standard Docker set-up. Make a new file instead.
 
 ## Why Edit in place is not possible
 
@@ -135,11 +116,9 @@ The **Job type** card lists the reasons under **Why Edit in place is not possibl
 | Tags other than the title are set | Clear those fields, or make a new file |
 | The folder can only be read | Make a new file in an output folder |
 
-A burned-in subtitle is drawn into the picture.
-
 If you turn **Edit in place** on and it is not possible, an error says so. To make a new file
-instead, click the button in the message that starts with **Write a new file**. The same button
-shows when the file itself is read-only.
+instead, click the button that starts with **Write a new file**. It also shows when the file itself
+is read-only.
 
 ## Messages in the queue
 
@@ -150,7 +129,7 @@ shows when the file itself is read-only.
 | "The disk has … free; writing the header safely needs …" | Free some disk space, then add the job again |
 | "The header of the file may be damaged" | The message names a saved copy of the old header in the job log folder. Keep it |
 | "The edited source does not have the values of the job" | Open the file and check its tracks |
-| "The file changed while its header was read" | Make sure that no other program writes the file, then try again |
+| "The file changed while its header was read" | Check that no other program writes the file, then try again |
 
-The header is the part at the start of an MKV that lists the tracks and the title. For the job log,
-see [Queue](queue.md).
+The header is the part of an MKV that lists the tracks and the title. For the job log, see
+[Queue](queue.md).

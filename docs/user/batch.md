@@ -1,42 +1,36 @@
 # Encode a season
 
 A **group** is a set of files with the same tracks, for example the episodes of a season. You set
-up the files of a group once. This page shows how to check that each episode gets the correct
-tracks, and how to add all of them to the queue.
-
-A **track** is one stream inside a video file: the picture, one audio language or one subtitle
-language. A **job** is one file with its settings, as it goes into the queue.
+up its files once.
 
 ## The short version
 
 1. Click **Open folder…** and choose the folder of the season. In the web app, go into the folder
    and click **Choose this folder**.
-2. Make sure that the files opened as a group. The bar above the tabs shows the group name, the
-   number of files and **Apply edits to**.
-3. Choose a [preset](presets.md), which is a set of saved settings.
+2. Check that the files opened as a group: the bar above the tabs shows the group name, the number
+   of files and **Apply edits to**.
+3. Choose a [preset](presets.md).
 4. Keep **Apply edits to** set to **Group**, and change the settings in the tabs.
 5. Click **Check group**.
 6. Correct the files that have an error, read the warnings, and close the window.
-7. Click **Add 12 episodes to queue**, with the number of your group (or press Ctrl+Enter). Reframe
-   adds one job for each file.
+7. Click **Add 12 episodes to queue**, or press Ctrl+Enter. Reframe adds one job for each file.
 8. Click **Start**.
 
-If some files have no episode number, the button says **files** in place of **episodes**.
+If some files have no episode number, the button says **files** instead of **episodes**.
 
 ## How Reframe makes a group
 
 Reframe compares the tracks of the files, not their names. Files are in one group when they have:
 
-- the same picture size and the same kind of HDR (a wider range of brightness and colour), or
-  no HDR
+- the same picture size and the same kind of HDR, or no HDR
 - the same video, audio and subtitle tracks in the same order
 - the same format, number of audio channels, language and role for each track (for example
   commentary or forced)
 
 Track titles do not count. Two different films with the same tracks also form a group.
 
-A **near match** is a file with one or two small differences, for example an extra audio track. It
-is in the group, and the **Sources** list shows the difference under its name.
+A **near match** is a file in the group with one or two small differences, for example an extra
+audio track. The **Sources** list shows the difference under its name.
 
 You cannot add a file to a group or move it out by hand. To take a file out, remove it from
 **Sources**.
@@ -61,10 +55,8 @@ settings, [save them as a preset](#use-the-settings-for-the-next-season).
 
 ## Change all episodes or only one
 
-With **Group**, each change goes to every file. With **This file only**, the change goes to the
-shown episode, and the other files keep the settings of the group.
-
-Some settings always belong to one file. You can change them only with **This file only**:
+Some settings always belong to one file. You can change them only with **Apply edits to** set to
+**This file only**:
 
 | Setting | In a group |
 |---|---|
@@ -73,10 +65,9 @@ Some settings always belong to one file. You can change them only with **This fi
 | Title and language of the video track | Each file has its own. |
 | Range (encode only a part) | Always for the shown file only. See [Chapters, tags and range](chapters-and-tags.md). |
 
-In a group you cannot use **Add external subtitle…**, also with **This file only**. To add a
-subtitle file, see [An extra track or subtitle file for one
-episode](#an-extra-track-or-subtitle-file-for-one-episode). **Remux only** works only for a file
-that is open on its own.
+In a group you cannot use **Add external subtitle…**, even with **This file only**. See [An extra
+track or subtitle file for one episode](#an-extra-track-or-subtitle-file-for-one-episode). **Remux
+only** works only for a file that is open on its own.
 
 With **Crop mode** set to **Automatic** or **Conservative**, Reframe finds the black bars of each
 file when you add the group to the queue. With **Manual**, all files get the same crop. See
@@ -91,8 +82,8 @@ where the changes go. The window has the title **Your changes to** and the episo
 | Button | Result |
 |---|---|
 | **Apply to the group** | All files of the group get the changes. |
-| **Keep for E05 only** | Only this episode keeps the changes. It is not available if you added or removed a track. |
-| **Discard** | Reframe removes the changes. |
+| **Keep for E05 only** | Only this episode keeps the changes. Not available if you added or removed a track. |
+| **Discard** | Removes the changes. |
 | **Cancel** | Nothing changes. |
 
 Press Ctrl+Z to undo your choice.
@@ -100,9 +91,8 @@ Press Ctrl+Z to undo your choice.
 ## Set up the tracks once
 
 Set up the audio and subtitle tracks on one episode, with **Apply edits to** set to **Group**.
-Reframe does not remember "track number 2". It remembers a rule, for example "the Japanese
-5.1 main track". In each other file, it looks for the track that fits the rule by language, role
-and format.
+Reframe remembers a rule, for example "the Japanese 5.1 main track", not "track number 2". In each
+other file, it looks for the track that fits the rule by language, role and format.
 
 Until you set your languages, the built-in presets keep every audio and subtitle track. See
 [Choose tracks automatically](track-defaults.md#set-your-languages).
@@ -115,17 +105,14 @@ can refuse the change. It then tells you which episode to choose in **showing**.
 1. Click **Check group**.
 2. Look at the mark beside each file in the **File** column.
 3. Click a file to read its problems, or click a track cell to see its tracks.
-4. Correct the problems.
-5. Close the window.
-
-The table has one row for each file.
+4. Correct the problems, then close the window.
 
 | Column | Shows |
 |---|---|
 | **File** | The episode and the mark for the whole row. |
 | **Video** | The picture size. |
 | **Audio**, **Subtitles** | The source track that each output track uses. The heading shows the rule. |
-| **Output name** | The name of the file that Reframe writes. The pencil button edits its name fields. |
+| **Output name** | The name of the output file. The pencil button edits its name fields. |
 
 | Mark in a cell | Meaning |
 |---|---|
@@ -136,17 +123,15 @@ The table has one row for each file.
 | Warning triangle | The file differs from the shown file in this track. |
 | Hand | **Picked by hand** |
 
-A warning does not stop the queue. A file with an error cannot go into the queue. Problems that
-most files share are above the table. Tick **Problems only** to hide the files that have no
-problem and no difference.
+A file with an error cannot go into the queue. A file with a warning can. Problems that most files
+share are above the table. Tick **Problems only** to hide the files that have no problem and no
+difference.
 
 ### Choose another track for one episode
 
-1. Click the track cell of the episode.
-2. Choose a track in the list, or choose **No track**.
-
-The change is for this file only. To remove it, open the cell and click **Back to the group's
-rule**. You cannot add an output track for one file here.
+Click the track cell of the episode and choose a track, or **No track**. The change is for this file
+only. To remove it, open the cell and click **Back to the group's rule**. You cannot add an output
+track for one file here.
 
 A column that comes from the preset's track settings does not let you choose. First change an audio
 setting (for an audio column) or a subtitle setting (for a subtitle column) with **Group**. Then the
@@ -154,11 +139,11 @@ column has rules, and you can choose tracks.
 
 ### When a file does not have a track
 
-If a file has no track for a rule, its row has an error. To skip the track in such files, click
-the file in the **File** column. Then click **Make the rule optional (skip it where no track
-matches)**. This applies to all files. The cell then shows **Skipped**.
+If a file has no track for a rule, its row has an error. To skip the track in all such files, click
+the file in the **File** column, then **Make the rule optional (skip it where no track matches)**.
+The cell then shows **Skipped**.
 
-A skipped track causes no question when you add the group. Look for dashes before you add it.
+Reframe does not ask about skipped tracks when you add the group, so look for dashes first.
 
 ### Correct a wrong name
 
@@ -195,23 +180,21 @@ Exceptions cannot add a track. Queue that episode on its own first:
 2. Click **More**, then **Close group**. If Reframe asks about your changes, click **Apply to the
    group**.
 3. Add the track on the [Audio or Subtitles tab](audio-and-subtitles.md).
-4. Click the arrow **More ways to add to the queue**.
-5. Click **Add only E05 to queue**, with the number of your episode.
-6. Click **Add 12 episodes to queue**. Reframe says that your changes to E05 are not in the settings
+4. Click the arrow **More ways to add to the queue**, then **Add only E05 to queue**.
+5. Click **Add 12 episodes to queue**. Reframe says that your changes to E05 are not in the settings
    of the group.
-7. Click **Queue without them**.
+6. Click **Queue without them**.
 
-Reframe queues the other episodes. It leaves out the episode that is in the queue already. Do this
-while the episode still waits or runs. If it is done, a message says that its output already exists:
+Reframe queues the other episodes and leaves out the one that is already in the queue. Do this while
+that episode still waits or runs. If it is done, a message says that its output already exists:
 click **Queue the valid files, skip the others**. With **When the file exists** set to
 **Overwrite**, there is no message, and Reframe replaces the finished episode.
 
 ## Names of the episodes
 
-One template makes the names of all files in the group. A **template** is a name with variables,
-for example `{episode_code}`, that Reframe fills for each file. To change it, type in **Template**
-on the **Summary** tab. If you do not see the field, open **Template and name source**. See
-[name templates](output-and-naming.md#name-templates).
+One [name template](output-and-naming.md#name-templates) makes the names of all files in the group.
+To change it, type in **Template** on the **Summary** tab. If you do not see the field, open
+**Template and name source**.
 
 Two errors are common in a group:
 
@@ -224,31 +207,30 @@ Reframe never writes over a file that is open in the group.
 
 ## Add the group to the queue
 
-Click **Add 12 episodes to queue**. You can also right-click the group row and choose **Add group to
-queue**. Reframe first detects the crop, if necessary. **Cancel** stops this, and nothing goes into
-the queue.
+Click **Add 12 episodes to queue**, or right-click the group row and choose **Add group to queue**.
+Reframe first detects the crop, if necessary. **Cancel** stops this, and nothing goes into the
+queue.
 
 If some files have errors or get other tracks than the shown episode, Reframe asks you what to do:
 
 | Button | Result |
 |---|---|
-| **Queue all** | Adds all files. This button shows when no file has an error. |
+| **Queue all** | Adds all files. Shows only when no file has an error. |
 | **Queue the valid files, skip the others** | Adds the files without errors. |
 | **Queue 10 like E01** | Adds only the files that get the same tracks as the shown episode. |
 | **Check group** | Opens the table at the first file with a problem. |
 | **Cancel** | Adds nothing. |
 
 The table also has buttons to add the files. Files that are already waiting, running or paused in
-the queue are not added again. Then see the [Queue](queue.md) page.
+the [queue](queue.md) are not added again.
 
 ## Use the settings for the next season
 
 1. Click **More**, then **Save as preset**.
-2. Type a **Name**.
-3. Click **Save preset**.
+2. Type a **Name** and click **Save preset**.
 
-The preset keeps the track rules of the group. It does not keep exceptions for one file. For the
-next season, open the folder, choose this preset, check the group and add it to the queue.
+The preset keeps the track rules of the group, but not the exceptions for one file. For the next
+season, open the folder, choose this preset, check the group and add it to the queue.
 
 ## Example: a season with two odd episodes
 
@@ -262,12 +244,10 @@ commentary. E11 has no English audio.
    track.
 4. Click **Check group**. E05 has a warning. E11 has an error, because it has no English audio.
 5. Click E11 in the **File** column, then **Make the rule optional (skip it where no track
-   matches)**. E11 now shows a warning.
-6. Close the window.
-7. Click **Add 12 episodes to queue**.
-8. Click **Start**.
+   matches)**. E11 now shows a warning. Close the window.
+6. Click **Add 12 episodes to queue**, then **Start**.
 
 E11 gets the Japanese audio only. E05 does not get the commentary, because no rule asks for it.
 To keep the commentary, use the steps in
 [An extra track or subtitle file for one episode](#an-extra-track-or-subtitle-file-for-one-episode)
-before step 7.
+before step 6.

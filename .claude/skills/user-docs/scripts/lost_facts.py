@@ -39,8 +39,10 @@ def facts(page: str) -> dict[str, list[str]]:
     # List markers are not numbers of the text, and code fences are not inline code.
     prose = re.sub(r"^\s*(?:\d+\. |```.*$)", "", page, flags=re.MULTILINE)
     flat = normalise(prose)
+    # A quote mark in inline code opens no quoted message.
+    texts = {"headings": prose, "quotes": KINDS["code"].sub("", flat)}
     return {
-        kind: list(dict.fromkeys(pattern.findall(prose if kind == "headings" else flat)))
+        kind: list(dict.fromkeys(pattern.findall(texts.get(kind, flat))))
         for kind, pattern in KINDS.items()
     }
 

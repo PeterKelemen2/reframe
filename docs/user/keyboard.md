@@ -1,8 +1,5 @@
 # Keyboard shortcuts
 
-This page lists the keys that you can use in Reframe. The first table has the shortcuts of the whole
-app. The other tables have the keys that work in one list or control.
-
 ## Shortcuts of the app
 
 | Keys | What it does | Where |
@@ -25,21 +22,19 @@ The keys `1` to `8` work on the number row and on the number pad.
 
 ### When a shortcut does not work
 
-- A dialog is open. Only undo and redo work in **Check group** and in the range window. `F1` does
-  nothing.
+- A dialog is open. Then only undo and redo work, in **Check group** and in the range window.
 - You type in a text field. There, `Ctrl+Z` and `Ctrl+Y` undo and redo your typing. In a number
   field, they undo and redo your last change in Reframe. `Ctrl+Enter` still adds to the queue.
-- Reframe cannot use FFmpeg, the program that reads and encodes your videos. Then only `F1` works.
-  See [Getting FFmpeg](ffmpeg.md).
+- Reframe cannot use FFmpeg. Then only `F1` works. See [Getting FFmpeg](ffmpeg.md).
 - The preview is in its own window. That window does not have these shortcuts.
 
 In the web app, the browser keeps its own use of a key when Reframe does not use it. For example,
-`Ctrl+1` can then change the browser tab. In a browser on a Mac, you can use `Cmd` in place of
+`Ctrl+1` can then change the browser tab. In a browser on a Mac, you can use `Cmd` instead of
 `Ctrl`.
 
 ## Keys in a list or control
 
-These keys work when the list or control has the focus. Use `Tab` to move the focus.
+These keys work when the list or control has the focus. `Tab` moves the focus.
 
 ### Sources
 
@@ -50,7 +45,7 @@ These keys work when the list or control has the focus. Use `Tab` to move the fo
 | `Right` | Open a group, or go into it |
 | `Left` | Close a group, or go to the group of a file |
 | `Enter` or `Space` | Show the file. On a group, open or close it. |
-| `Delete` or `Backspace` | Remove the item. Reframe asks you first. `Escape` keeps the files. |
+| `Delete` or `Backspace` | Remove the item. Reframe asks first: `Escape` keeps the files. |
 | `Shift+F10` or the menu key | Open the menu of the item |
 | Letters | Go to the next name that starts with them |
 
@@ -65,7 +60,7 @@ These keys work when the list or control has the focus. Use `Tab` to move the fo
 | `Ctrl+A` | Select all files, when you can select more than one |
 | Letters | Go to a name |
 
-With the mouse, `Shift` and a click selects a range. `Ctrl` and a click adds or removes one file.
+`Shift` and a click selects a range. `Ctrl` and a click adds or removes one file.
 
 ### Presets list
 
@@ -76,14 +71,14 @@ With the mouse, `Shift` and a click selects a range. `Ctrl` and a click adds or 
 | `Left` | Close a category, or go to the category of a preset |
 | `Enter` | Use the preset for the open file. On a category, open or close it. |
 | `Space` | Show the details of the preset |
-| `Delete` | Delete a preset of your own. You cannot delete a built-in preset. |
+| `Delete` | Delete a preset of your own |
 | Letters | Go to a name |
 
 ### Preview
 
 | Keys | What it does |
 |------|--------------|
-| `Left`, `Right` | Show the previous or next sample frame (a still picture from the video) |
+| `Left`, `Right` | Show the previous or next sample frame |
 | `Space` and drag | Move a picture that is larger than its box |
 | `Enter` | In the time field, go to the time that you typed |
 | `Left`, `Right`, `Home`, `End` on **Split position** | Move the divider between the source and the output |
@@ -94,7 +89,7 @@ handle. On a zoomed picture that can move sideways, they move the picture. See
 
 ### Programme strip
 
-The **Programme** strip is the time line with the tracks of the file.
+See [The Programme strip](preview.md#the-programme-strip).
 
 | Keys | What it does |
 |------|--------------|
@@ -108,8 +103,8 @@ In the separate preview window, the track rows do nothing.
 
 ### Crop handles
 
-The crop handles are on the picture when you set the crop to **Manual** on the **Dimensions** tab.
-See [Crop, size and filters](picture.md). Use `Tab` to go to a handle.
+The handles are on the picture when the crop is **Manual** on the **Dimensions** tab. See [Crop,
+size and filters](picture.md).
 
 | Keys | What it does |
 |------|--------------|
@@ -128,8 +123,8 @@ See [Crop, size and filters](picture.md). Use `Tab` to go to a handle.
 | `Page Down`, `Page Up` | Change the value by a larger step |
 | `Home`, `End` | Set the smallest or largest value |
 
-See [Video](video.md) to learn which direction gives a better picture. The **Speed preset** slider
-and the **DRC** slider of an audio track also use the arrow keys, `Home` and `End`.
+[Video](video.md) says which direction gives a better picture. The **Speed preset** and **DRC**
+sliders also use the arrow keys, `Home` and `End`.
 
 ### Language picker
 
@@ -143,8 +138,7 @@ and the **DRC** slider of an audio track also use the arrow keys, `Home` and `En
 
 ### Name template field
 
-These keys work in the list of suggestions. See
-[Name templates](output-and-naming.md#name-templates).
+In the list of suggestions. See [Name templates](output-and-naming.md#name-templates).
 
 | Keys | What it does |
 |------|--------------|

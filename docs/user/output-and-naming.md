@@ -1,123 +1,100 @@
 # Output file and name
 
-The output is the file that Reframe writes. This page tells you how to choose its type, folder and
-name. It also tells you what happens when a file with that name exists.
+The output is the file that Reframe writes. The **Output** card on the **Summary** tab sets its
+container, folder and name.
 
 ## See where the file goes
 
-- The status bar is the line at the bottom of the Workspace. **Output** there shows the full path of
-  the output for the file that you see.
-- The **Summary** tab has an **Output** card. It shows the name, the **Folder** and the settings
-  below.
-- The **Issues** card on the same tab shows problems with the name or the folder. Many of them have
-  a button that corrects the problem.
+**Output** in the status bar, at the bottom of the Workspace, shows the full path of the output for
+the file you see. The **Issues** card on the **Summary** tab shows problems with the name or the
+folder. Many of them have a button that corrects the problem.
 
 ## Choose the container
 
-The container is the type of file that holds the video, audio and subtitle tracks. On the
-**Output** card, click **Matroska (MKV)**, **MP4** or **WebM**. The extension of the name changes at
-once. **Matroska (MKV)** is the normal choice, unless a preset sets another one.
+On the **Output** card, click **Matroska (MKV)**, **MP4** or **WebM**. The extension of the name
+changes with it. **Matroska (MKV)** is the normal choice, unless a preset sets another one.
 
 | Container | Choose it when | It cannot hold |
 |---|---|---|
 | **Matroska (MKV)** | You keep a film library. It holds almost every format, chapters, fonts and all track flags. | A few rare formats |
-| **MP4** | The file must play on Apple devices, in browsers and on almost everything else. | Attached files such as fonts, PGS (picture) subtitles, the **Original language** flag. Text subtitles change to the MP4 text format. |
+| **MP4** | The file must play on Apple devices, in browsers and on almost everything else. | Attached files such as fonts, PGS subtitles, the **Original language** flag. Text subtitles change to the MP4 text format. |
 | **WebM** | The file is for a web page. | Encoded video other than VP9 and AV1, encoded audio other than Opus, subtitles other than WebVTT, attached files, track flags other than **Default** and **Forced** |
 
 The **Output** card also has these switches:
 
 | Switch | What it does | Default |
 |---|---|---|
-| **Web optimized** (MP4 only) | Puts the index at the start of the file. A player can then start before it has the whole file. | Off |
+| **Web optimized** (MP4 only) | Puts the index at the start of the file, so a player can start before it has the whole file. | Off |
 | **Align A/V start** | Makes audio and video start at the same time, for players that do not handle an offset. | Off |
 | **Passthru common metadata** | Copies the title, dates and other common tags of the source. See [Chapters, tags and range](chapters-and-tags.md). | On |
 
 ## Choose the folder
 
-At first, Reframe writes the output into the folder of the source.
+By default, Reframe writes the output into the folder of the source.
 
 ### For one file
 
-1. Open the **Summary** tab.
-2. On the **Output** card, click **Choose folder…**.
-3. Choose the folder. The card shows **chosen for this file**.
-
-To go back, click **Use the naming options' folder**.
+On the **Output** card, click **Choose folder…**. The card then shows **chosen for this file**. To
+go back, click **Use the naming options' folder**.
 
 ### For all files
 
-1. Open **Settings → Output**.
-2. Set **Output folder** to **Fixed folder**.
-3. Type the path in **Folder**, or click **Browse…** and choose the folder.
+In **Settings → Output**, set **Output folder** to **Fixed folder**. Then type the path in
+**Folder**, or click **Browse…**. To write next to each source again, choose **Same as source**.
 
-A folder that you chose for one file stays as it is. To write next to each source again, choose
-**Same as source**. A preset with its own output naming does not use this setting: change the folder
-in the [preset](presets.md).
-
-In a group, [Encode a season](batch.md) tells you how to set a folder.
+This does not change a folder you chose for one file. A preset with its own output naming does not
+use this setting: change the folder in the [preset](presets.md). For a group, see [Encode a
+season](batch.md).
 
 ### In the web app
 
-The folders are on the server, not on your computer. The output must be inside an output folder of
-the server. If it is not, the message says that the file "would be saved outside the output folders
-of this server". In the **Issues** card, click **Save it in …** to correct this file, or **Save
-outputs in …** to change **Settings → Output** for all files. **Save it in …** shows only when the
-server has one output folder.
+The folders are on the server. The output must be inside one of its output folders. If it is not,
+the message says that the file "would be saved outside the output folders of this server". In the
+**Issues** card, click **Save it in …** to correct this file, or **Save outputs in …** to change
+**Settings → Output** for all files. **Save it in …** shows only when the server has one output
+folder.
 
-In the standard Docker set-up, the media folder is read-only. **Same as source** then gives this
-message. [Run the web app on a server](deployment.md) tells you how the folders are set.
+In the standard Docker set-up, the media folder is read-only, so **Same as source** gives this
+message. To set the folders, see [Run the web app on a server](deployment.md).
 
 ## Type a name by hand
 
-In a group, first set **Apply edits to** to **This file only** (see [Encode a season](batch.md)).
-
-1. Open the **Summary** tab.
+1. In a group, set **Apply edits to** to **This file only** (see [Encode a season](batch.md)).
 2. On the **Output** card, click **Template and name source**.
-3. Set **Name from** to **Manual name**. **File name** contains the current name.
+3. Set **Name from** to **Manual name**.
 4. Change **File name**. Do not type the folder or the extension.
 
-Reframe uses the text as you type it and fills in no variables. To go back to the automatic name,
-click **Reset to template**.
+Reframe fills in no variables in this name. To go back to the automatic name, click **Reset to
+template**.
 
 ## Correct a wrong title or episode number
 
 Reframe reads the title, year, season, episode and other parts from the name of the file or folder.
-In a group, first set **Apply edits to** to **This file only**.
+To correct them for one file:
 
-1. Open the **Summary** tab.
-2. On the **Output** card, click **Template and name source**.
-3. Click **Parsed name**.
-4. Correct a field, for example **Title or show**, **Season**, **Episode** or **Year**.
+1. In a group, set **Apply edits to** to **This file only**.
+2. On the **Output** card, click **Template and name source**, then **Parsed name**.
+3. Correct a field, for example **Title or show**, **Season**, **Episode** or **Year**.
 
-The correction applies to this file only. To remove it, click the round arrow button next to the
-field. A season or an episode number makes Reframe use the episode template.
+To remove a correction, click the round arrow button next to the field. A season or an episode
+number makes Reframe use the episode template.
 
 ## Where the name comes from
 
-Reframe reads either the file name or the folder name. **Name source** has these choices:
+**Name source** in **Settings → Output** sets which name Reframe reads. For one job, change it under
+**Template and name source**. There, **As the naming options say** follows the setting.
 
-| Choice | Result |
+| Choice | Reframe reads |
 |---|---|
-| **Auto** (default) | Reframe chooses the file name or the folder name, as described below. |
-| **File name** | Reframe always reads the file name. |
-| **Folder name** | Reframe reads the folder name. If there is no usable folder, it reads the file name. |
-
-With **Auto**, Reframe reads the file name when the folder holds two or more episodes, or when only
-the file name has an episode number. In other cases, it reads the name with more recognised parts.
-It skips general folder names such as `Season 3`, `Extras` or `CD1`.
-
-You find **Name source** in **Settings → Output**. For one job, use the list under **Template and
-name source**. There, **As the naming options say** follows the setting.
+| **Auto** (default) | The file name, when the folder holds two or more episodes or when only the file name has an episode number. In other cases, the name with more recognised parts. General folder names such as `Season 3`, `Extras` or `CD1` are skipped. |
+| **File name** | Always the file name |
+| **Folder name** | The folder name, or the file name if there is no usable folder |
 
 ## Name templates
 
-A name template is a pattern for the name. It contains variables such as `{main_title}`, which
-Reframe replaces with text from the file. There are two templates:
-
-- **Movie template**
-- **Episode template**, for names with a season or episode number
-
-Both are `{main_title}` at first. You can change them in three places:
+A name template is a pattern for the name, with variables such as `{main_title}` that Reframe
+replaces with text from the file. There are two: **Movie template**, and **Episode template** for
+names with a season or episode number. Both are `{main_title}` at first.
 
 | Applies to | Where |
 |---|---|
@@ -125,19 +102,15 @@ Both are `{main_title}` at first. You can change them in three places:
 | One preset | **Presets**: in **Output naming**, turn off **Use the naming of Settings → Output**. See [Presets](presets.md) for built-in presets, which you cannot change. |
 | One job | **Summary** tab, **Output** card, **Template and name source**: the **Template** field |
 
-A template of a job replaces both templates for that job. A job comes before a preset, and a preset
-comes before the settings. To remove the template of a job, click **Use the preset's template**.
+A job's template replaces both templates for that job. A job comes before a preset, and a preset
+comes before the settings. To remove a job's template, click **Use the preset's template**.
 
 The **Output name** list in **Settings → Output** shows the result for each open file.
 
 ### Write a template
 
-1. Click in a template field.
-2. Type `{`. Reframe shows a list of variables.
-3. Use the arrow keys to move to a variable.
-4. Press Enter or Tab.
-
-You can also open **Variables** and click a variable to insert it.
+In a template field, type `{` to get a list of variables. Choose one with the arrow keys and press
+Enter or Tab. You can also click a variable under **Variables**.
 
 | Syntax | Meaning |
 |---|---|
@@ -146,7 +119,7 @@ You can also open **Variables** and click a variable to insert it.
 | `< … >` | An optional part. It disappears when a variable directly in it is empty. |
 | `/` | A subfolder under the output folder |
 
-To write a brace as text, type it two times:
+To write a brace as text, type it twice:
 
 ```text
 {{ gives {
@@ -208,7 +181,7 @@ of Hacksaw Ridge (2016). The second is
 
 ### HandBrake variables
 
-These names are the same as in the program HandBrake.
+These names are the same as in HandBrake.
 
 | Variable | Meaning |
 |---|---|
@@ -229,34 +202,31 @@ When the video is copied, `{encoder}`, `{quality_bitrate}` and `{quality_type}` 
 ### Clean up names
 
 These settings in **Settings → Output**, and in **Output naming** of a preset, change the text that
-Reframe reads from the name.
+Reframe reads from the name:
 
-| Setting | What it does |
-|---|---|
-| **Word separator** | **Keep the source's** (default), **Space**, **Dot** or **Underscore** |
-| **Replace underscores with spaces** | Changes `_` to a space. |
-| **Remove dashes, periods and commas** | Removes these characters. |
-| **Title case** | Starts each word with a capital and makes the other letters small. |
+- **Word separator**: **Keep the source's** (default), **Space**, **Dot** or **Underscore**
+- **Replace underscores with spaces**
+- **Remove dashes, periods and commas**
+- **Title case**, which starts each word with a capital and makes the other letters small
 
-With **MP4 extension**, you choose **.mp4** (default), **.m4v** or **Auto**. **Auto** uses `.m4v`
-when the output has AC-3 audio, chapters or 3GPP subtitles (the MP4 text format).
+**MP4 extension** is **.mp4** (default), **.m4v** or **Auto**. **Auto** uses `.m4v` when the output
+has AC-3 audio, chapters or 3GPP subtitles (the MP4 text format).
 
 ## When the file exists
 
-1. Open **Settings → Output**.
-2. Choose a value of **When the file exists**.
+Set **When the file exists** in **Settings → Output**:
 
 | Value | What happens |
 |---|---|
 | **Auto-rename** (default) | Reframe adds a number, for example `Name (1).mkv`. |
 | **Overwrite** | Reframe replaces the file. A warning tells you before you add the job. |
-| **Ask** | The job shows an error. No question opens. Click **Save as …** or **Always overwrite (Settings → Output)**. The second button changes the setting for all jobs. |
+| **Ask** | No question opens: the job shows an error. Click **Save as …**, or **Always overwrite (Settings → Output)**, which changes the setting for all jobs. |
 
-With **Ask**, a file with the same name can appear after you add the job. The job then fails.
-Reframe keeps the finished encode with `.part` before the extension.
+With **Ask**, a job fails if a file with the same name appears after you add it. Reframe then keeps
+the finished encode with `.part` before the extension.
 
 In a group, an output that exists is an error unless the setting is **Overwrite**. Reframe never
-writes over the source file. To change a source file itself, see
+writes over the source file. To change the source itself, see
 [Change a file without an encode](remux-and-edit.md#edit-in-place).
 
 ## Characters that Reframe replaces
@@ -273,22 +243,21 @@ change.
 | Leading spaces, final dots and spaces | Removed |
 | A name that Windows reserves, such as `CON` | The name with `_` added |
 
-A `/` in a template makes a folder. A `/` in a **Manual name** becomes `-`. A name that is too long
-gets shorter. Reframe cuts the episode title first.
+A `/` in a template makes a folder. In a **Manual name**, it becomes `-`. Reframe shortens a name
+that is too long, the episode title first.
 
 ## How big will the file be?
 
-The **Estimate** card on the **Summary** tab shows the **Size** and the **Range** (the part of the
-source that you encode).
+The **Estimate** card on the **Summary** tab shows the **Size** and the **Range** you encode.
 
 | **Size** shows | Reason |
 |---|---|
 | "About" and a size | The video has an average bitrate, or Reframe copies it. |
-| "Depends on content" | The video uses a quality value. For a size that you can plan, choose an average bitrate. See [Video](video.md). |
+| "Depends on content" | The video uses a quality value. To plan the size, choose an average bitrate. See [Video](video.md). |
 | "Cannot be estimated" | Reframe does not know the bitrate of the copied video or the length of the source. |
 
-The size does not include subtitles, chapters or the container itself. Some audio tracks have a
-bitrate that Reframe knows only after the encode. The card says how many tracks the size leaves out.
+The size does not include subtitles, chapters or the container itself, nor audio tracks whose
+bitrate is known only after the encode. The card says how many tracks the size leaves out.
 
 ## Messages about the output
 
@@ -297,9 +266,9 @@ bitrate that Reframe knows only after the encode. The card says how many tracks 
 | "The output file has no name yet." | Click **Save as …**. |
 | "… is the source file: it would be overwritten" | Click **Save as …**, or choose another folder or name. |
 | "… is a folder." | Change the name. |
-| "The output folder … cannot be created" or "Reframe cannot write to the folder …" | Connect the drive, or choose another folder. You can click **Save next to the source**. |
+| "The output folder … cannot be created" or "Reframe cannot write to the folder …" | Connect the drive, choose another folder, or click **Save next to the source**. |
 | "The output folder is set to a fixed folder, but no folder is chosen." | Choose a folder in **Settings → Output**, or in the preset. |
 | "The output needs about …, but only … is free" | Free some space, or choose a folder on another drive. |
 | "… does not have a … extension" | Click **Save as …**. |
 | "The naming now gives …" | The folder or name is out of date. Click **Use this path**. |
-| "The naming template has errors: the source file name is used." | Correct the template. The red message under the field says what is wrong. |
+| "The naming template has errors: the source file name is used." | Correct the template, as the red message under the field says. |

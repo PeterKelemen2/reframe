@@ -1,20 +1,17 @@
 # Run the web app on a server
 
-This page shows how to run the Reframe web app on a NAS or a home server. You then use Reframe from
-a web browser on your other computers. The videos stay on the server, and the server does the work.
-To run Reframe on your own computer instead, use the desktop app.
-
-You can run the web app in two ways:
+Run Reframe on a NAS or a home server, and use it from a browser on your other computers. The videos
+stay on the server, and the server does the work.
 
 | Way | Choose it when |
 |-----|----------------|
 | [Docker](#docker), with the published image | Almost always. |
-| [Bare metal](#bare-metal), directly on the computer, without Docker | You do not want to use Docker. |
+| [Bare metal](#bare-metal), directly on the computer | You do not want to use Docker. |
 
 The published image is `ghcr.io/peterkelemen2/reframe`, for `linux/amd64` and `linux/arm64`. You can
-also [build the image yourself](#build-the-image-yourself). The image does not contain FFmpeg, the
-program that reads and encodes video. You get it once, after the first start. The licence texts of
-the software in the image are in `/opt/reframe/notices/`.
+also [build the image yourself](#build-the-image-yourself). The image does not contain FFmpeg: you
+get it once, after the first start. The licence texts of the software in the image are in
+`/opt/reframe/notices/`.
 
 The web app sees only the files on the server. You cannot upload a file or drop a file on the page.
 
@@ -30,11 +27,11 @@ The web app sees only the files on the server. You cannot upload a file or drop 
 | `/output` | The encoded files | Write |
 
 Mount a folder of the host at all four. The data in a folder that you do not mount is lost with the
-container. Keep `/data`, or the next container must download FFmpeg again.
+container.
 
 ### Start Reframe
 
-This set-up is for an Intel or AMD GPU (graphics processor), or for no GPU. For an NVIDIA card, see
+This set-up is for an Intel or AMD GPU, or for no GPU. For an NVIDIA card, see
 [The published image on an NVIDIA host](#the-published-image-on-an-nvidia-host).
 
 1. Make the host folders, and give them to the user that must own the files.
@@ -73,30 +70,29 @@ This set-up is for an Intel or AMD GPU (graphics processor), or for no GPU. For 
 
 3. Change the four host paths to your folders. If you use other folders than in step 1, make them in
    the same way. Your user must be able to read the media folder.
-4. Set `PUID` and `PGID` to the numbers that `id -u` and `id -g` show for your user.
-5. Set `TZ` to your time zone.
-6. If the host has no Intel or AMD GPU, delete the two `devices` lines. Do this on `linux/arm64`
-   also.
-7. Start the server from the folder of `compose.yml`.
+4. Set `PUID` and `PGID` to the numbers that `id -u` and `id -g` show for your user, and `TZ` to
+   your time zone.
+5. If the host has no Intel or AMD GPU, or is `linux/arm64`, delete the two `devices` lines.
+6. Start the server from the folder of `compose.yml`.
 
    ```sh
    docker compose up -d
    ```
 
-8. Set the password. The command asks for it two times.
+7. Set the password. The command asks for it two times.
 
    ```sh
    docker compose exec -it reframe reframe-server --set-password
    ```
 
-9. Open `http://<host>:8765/` in a browser, where `<host>` is the address of the server.
-10. Sign in with the password.
-11. Get FFmpeg: the first-run screen offers the download. You can also use **Install from file**
-    with an archive that is in `/media`.
+8. Open `http://<host>:8765/` in a browser, where `<host>` is the address of the server, and sign
+   in.
+9. Get FFmpeg: the first-run screen offers the download. You can also use **Install from file**
+   with an archive that is in `/media`.
 
-See [Getting FFmpeg](ffmpeg.md#docker) for the other ways to get FFmpeg. To let the server download
-it at start, set `REFRAME_FFMPEG_BUILD: default` in the compose file. With an NVIDIA driver 570 to
-609, use `compat`.
+To let the server download FFmpeg at start, set `REFRAME_FFMPEG_BUILD: default` in the compose file.
+With an NVIDIA driver 570 to 609, use `compat`. See [Getting FFmpeg](ffmpeg.md#docker) for the other
+ways.
 
 Docker opens the port `8765` on every network of the host, even through a host firewall such as
 ufw. To limit this, publish the port on one address. Use `192.168.1.10:8765:8765` for one LAN
@@ -105,7 +101,7 @@ address, or `127.0.0.1:8765:8765` for a [reverse proxy](#reverse-proxy-in-docker
 ### What the user and group do
 
 The server runs as `PUID:PGID`. At start, it gives `/config` and `/data` to that user. It does not
-change `/media` and `/output`. That user must be able to read `/media` and write to `/output`.
+change `/media` and `/output`: that user must be able to read `/media` and write to `/output`.
 
 If you set `user:` in the compose file (or `docker run --user`), the server changes no owner.
 `/config` and `/data` must then be writable by that user. If `/data` is not writable, the server
@@ -121,8 +117,8 @@ says that the file "would be saved outside the output folders of this server". C
 ### Stop, logs and commands
 
 `docker compose stop` stops a running encode and removes its partial file. The job shows as
-interrupted at the next start. `docker compose logs reframe` shows the messages of the server. The
-`reframe` [command line](command-line.md) works in the container also:
+interrupted at the next start. `docker compose logs reframe` shows the server's messages. The
+`reframe` [command line](command-line.md) works in the container too:
 
 ```sh
 docker compose exec reframe reframe tools status
@@ -132,8 +128,7 @@ The server answers `GET /api/health` without a password, and Docker calls it eve
 
 ## GPU
 
-A GPU can encode much faster than the processor. After the start, **Settings → Encoders** shows
-which encoders work.
+After the start, **Settings → Encoders** shows which encoders work.
 
 ### Intel and AMD
 
@@ -152,7 +147,7 @@ Then use the set-up in
 [The published image on an NVIDIA host](#the-published-image-on-an-nvidia-host). With `docker run`,
 use `--gpus all` or `--device nvidia.com/gpu=all`.
 
-The FFmpeg build must fit the NVIDIA driver of the host. `nvidia-smi` shows the driver version.
+The FFmpeg build must fit the host's NVIDIA driver. `nvidia-smi` shows the driver version.
 
 | Host driver | Build | NVIDIA encoders (NVENC) |
 |-------------|-------|-------------------------|
@@ -161,16 +156,16 @@ The FFmpeg build must fit the NVIDIA driver of the host. `nvidia-smi` shows the 
 | Older than 570 | None | Update the driver, or mount your own FFmpeg. |
 
 Set `REFRAME_FFMPEG_BUILD` before the first start. To change the build later, install the other
-build in **Settings → Tools**. See [Which build to choose](ffmpeg.md#which-build-to-choose).
-
-You can also install a build with a command:
+build in **Settings → Tools** (see [Which build to choose](ffmpeg.md#which-build-to-choose)), or
+with a command:
 
 ```sh
 docker compose exec reframe reframe tools fetch --build compat
 ```
 
-Then click **Check again** in **Settings → Tools**, or restart the container. The console of the
-server does not report driver problems. **Settings → Encoders** shows them, and
+After the command, click **Check again** in **Settings → Tools**, or restart the container.
+
+The console of the server does not report driver problems. **Settings → Encoders** shows them, and
 `docker compose exec reframe reframe encoders` prints them with a `hint:` line.
 
 ### No GPU and ARM
@@ -203,7 +198,7 @@ goes into the folder of its source, and **Edit in place** can change your files.
    ```
 
 6. For a folder other than `/mnt`, write a line such as `MEDIA_DIR=/srv/disks` into a file with the
-   name `.env`, next to `compose.yml`. Docker Compose reads it each time.
+   name `.env`, next to `compose.yml`.
 7. Start the server.
 
    ```sh
@@ -216,8 +211,8 @@ goes into the folder of its source, and **Edit in place** can change your files.
    docker compose exec -it reframe reframe-server --set-password
    ```
 
-9. Open `http://<host>:8765/` in a browser and sign in with the password. The server downloads
-   FFmpeg by itself at its first start. `docker compose logs reframe` shows the progress.
+9. Open `http://<host>:8765/` in a browser and sign in. The server downloads FFmpeg by itself at its
+   first start. `docker compose logs reframe` shows the progress.
 
 Run `docker compose` commands from the folder of the file. Elsewhere, Docker says `no configuration
 file provided`. `docker exec -it reframe reframe-server --set-password` works from any folder.
@@ -237,20 +232,20 @@ there. Delete its two `devices` lines and add these lines to the `reframe` servi
 
 The set-up with one folder differs from the standard one:
 
-- **The folder is read and written.** It is `/media` in the container, and it is also the output
+- The folder is read and written. It is `/media` in the container, and it is also the output
   folder (`REFRAME_OUTPUT_ROOTS: '["/media"]'`). There is no `/output`. The server refuses to write
   outside its output folders. The file browser shows `/media` two times, as a media folder and as an
   output folder.
-- **Drives that are mounted later appear too.** The `bind:` lines with `rslave` do this, for example
-  when Docker starts before a drive is mounted at boot. Docker refuses this if the mount of the
-  folder is private. `findmnt -o TARGET,PROPAGATION /mnt` shows `shared` on a systemd host. If it
-  does not, delete the `bind:` lines and restart the container after you mount the drives.
-- **Permissions.** The server changes the owner of `/config` and `/data` only. For NTFS and exFAT
-  drives, set the owner with the mount options (`uid=1000,gid=1000` in `/etc/fstab`).
+- Drives that are mounted later appear too, for example when Docker starts before a drive is mounted
+  at boot. The `bind:` lines with `rslave` do this. Docker refuses them if the mount of the folder
+  is private. `findmnt -o TARGET,PROPAGATION /mnt` shows `shared` on a systemd host. If it does not,
+  delete the `bind:` lines and restart the container after you mount the drives.
+- The server changes the owner of `/config` and `/data` only. For NTFS and exFAT drives, set the
+  owner with the mount options (`uid=1000,gid=1000` in `/etc/fstab`).
 
 ## The password
 
-To set or change the password, run the command on the server:
+To set or change the password, run this on the server. You cannot change it in the web app.
 
 ```sh
 docker compose exec -it reframe reframe-server --set-password
@@ -264,15 +259,14 @@ printf '%s\n' "$PASSWORD" | docker compose exec -T reframe reframe-server --set-
 ```
 
 - The password needs 8 characters or more.
-- You cannot change the password in the web app.
 - A running server uses the new password at once. Sessions that are open stay open until the server
   restarts.
 - A login lasts 30 days. A restart of the server signs everyone out.
 - After 5 wrong passwords in one minute from one address, the server makes that address wait.
 - With a password, the **Sign out** button (an arrow icon) is near the bottom of the left bar.
 
-You can use a token in place of a password. Set `REFRAME_AUTH=token` and `REFRAME_TOKEN` to a secret
-of your own. The sign-in screen then asks for the **Access token**. The server does not print the
+To use a token instead of a password, set `REFRAME_AUTH=token`, and `REFRAME_TOKEN` to a secret of
+your own. The sign-in screen then asks for the **Access token**. The server does not print the
 token. Without `REFRAME_TOKEN`, the token is new at each start.
 
 ## Settings by environment variables
@@ -284,7 +278,7 @@ token. Without `REFRAME_TOKEN`, the token is new at each start.
 | `REFRAME_TOKEN` | The access token for `token` | Not set |
 | `REFRAME_MEDIA_ROOTS` | The folders that the web app can read | `["/media"]` |
 | `REFRAME_OUTPUT_ROOTS` | The folders that the web app can write to | `["/output"]` |
-| `REFRAME_ALLOWED_HOSTS` | The host names that the server accepts | Not set |
+| `REFRAME_ALLOWED_HOSTS` | The [host names](#host-names) that the server accepts | Not set |
 | `REFRAME_CONFIG_DIR`, `REFRAME_DATA_DIR`, `REFRAME_CACHE_DIR` | Where Reframe keeps its files | `/config`, `/data`, `/data/cache` |
 | `REFRAME_STATIC_DIR` | The folder of the web page | `/opt/reframe/frontend` |
 | `REFRAME_FFMPEG`, `REFRAME_FFPROBE` | Your own FFmpeg | Not set |
@@ -294,22 +288,21 @@ token. Without `REFRAME_TOKEN`, the token is new at each start.
 | `FORWARDED_ALLOW_IPS` | The address of a trusted [reverse proxy](#reverse-proxy) | `127.0.0.1,::1` |
 
 Write a list in JSON form, for example `REFRAME_MEDIA_ROOTS='["/media", "/mnt/archive"]'`. Mount
-each extra folder also.
+each extra folder too.
 
 To use another port on the host, change only the published port, for example `9000:8765`. To change
 the port in the container, set `REFRAME_PORT`. Do not add `--port` to the command, because Docker
 then shows the container as unhealthy.
 
-A server in a container cannot put the computer to sleep or shut it down. The web app therefore
-offers no **Sleep** and no **Shut down** under **When done**. Set `REFRAME_CONTAINER=1` in a
-container that you make yourself.
+In a container, the web app offers no **Sleep** and no **Shut down** under **When done**. Set
+`REFRAME_CONTAINER=1` in a container that you make yourself.
 
 ## Host names
 
 By default, the server accepts an IP address in the address bar of the browser, such as
-`http://192.168.1.10:8765/`. It does not accept a host name such as `nas.local`, as a protection
-against attacks from other websites. On bare metal, it also accepts the name of the computer. To use
-a name, or a reverse proxy, list every name and address that you use:
+`http://192.168.1.10:8765/`, but not a host name such as `nas.local`, as a protection against
+attacks from other websites. On bare metal, it also accepts the name of the computer. To use a name,
+or a reverse proxy, list every name and address that you use:
 
 ```yaml
 REFRAME_ALLOWED_HOSTS: '["nas.local", "192.168.1.10"]'
@@ -321,7 +314,8 @@ serve".
 
 ## Your own FFmpeg in Docker
 
-Mount your build and set `REFRAME_FFMPEG`. Reframe finds `ffprobe` next to it.
+Mount your build and set `REFRAME_FFMPEG`. Reframe finds `ffprobe` next to it. If yours is
+elsewhere, also set `REFRAME_FFPROBE`.
 
 ```sh
 docker run … -v /opt/my-ffmpeg:/opt/custom-ffmpeg:ro \
@@ -330,7 +324,7 @@ docker run … -v /opt/my-ffmpeg:/opt/custom-ffmpeg:ro \
 
 In a compose file, add the mount under `volumes` and the variable under `environment`.
 `reframe tools status` then shows the origin `env`. If your build is missing or broken, Reframe
-reports it. It does not use the downloaded build in its place.
+reports it and does not use the downloaded build instead.
 
 ## Rootless Docker and Podman
 
@@ -358,16 +352,15 @@ Your settings and your queue stay in `/config` and `/data`. The restart signs yo
 running encode, so update when the queue is idle.
 
 The tag `latest` follows the releases. A version number as the tag keeps that version. A new version
-can expect a newer FFmpeg build. **Settings → Tools** then offers the download. See
-[After an app update](ffmpeg.md#after-an-app-update).
+can expect a newer FFmpeg build. See [After an app update](ffmpeg.md#after-an-app-update).
 
 ## Build the image yourself
 
 You need the source code of Reframe, Docker, uv and Node.js. Run the commands in the top folder of
 the source code.
 
-1. Write the licence notices for your platform. Use `docker-linux-arm64` on an ARM64 host. Then
-   build the image.
+1. Write the licence notices for your platform, then build the image. On an ARM64 host, use
+   `docker-linux-arm64`.
 
    ```sh
    (cd frontend && npm ci)
@@ -399,12 +392,11 @@ compose stop` does not stop it, and `down` needs `--profile nvidia`.
 
 ## Bare metal
 
-Bare metal means that the server runs directly on the computer, without Docker.
+The server runs directly on the computer, without Docker.
 
 ### Install
 
-You need the source code of Reframe, uv and Node.js. The packages are not on PyPI (the Python
-package index) yet.
+You need the source code of Reframe, uv and Node.js. The packages are not on PyPI yet.
 
 1. In the top folder of the source code, install the two programs `reframe` and `reframe-server`.
 
@@ -454,7 +446,8 @@ The password goes into `~/.config/reframe/auth.json`.
 
 ### Run it as a service
 
-This set-up uses a systemd user unit on Linux.
+This set-up uses a systemd user unit on Linux. On Windows, run `reframe-server` from a terminal:
+there is no Windows service yet.
 
 1. Save this file as `~/.config/systemd/user/reframe.service`.
 
@@ -491,7 +484,7 @@ This set-up uses a systemd user unit on Linux.
    loginctl enable-linger "$USER"
    ```
 
-`journalctl --user -u reframe -f` shows the messages of the server. You can give `--media-root` and
+`journalctl --user -u reframe -f` shows the server's messages. You can give `--media-root` and
 `--output-root` more than once. Without `--media-root`, the web app can read no folder. A stop ends
 a running encode and removes its partial file.
 
@@ -499,29 +492,26 @@ For a reverse proxy on the same computer, use `--host 127.0.0.1` and keep `--aut
 `--host 0.0.0.0`, the server also accepts the name of this computer (`nas`, `nas.local`) without
 `REFRAME_ALLOWED_HOSTS`. The `reframe` command of the same user finds the running server by itself.
 
-On Windows, run `reframe-server` from a terminal. There is no Windows service yet.
-
 ## Reverse proxy
 
-A reverse proxy is a web server, such as nginx or Caddy, that receives the requests and passes them
-to Reframe. You can use it to add HTTPS. Set it up as follows:
+Use a reverse proxy, such as nginx or Caddy, to add HTTPS. It must meet these conditions:
 
-- **Use the root of a host name.** `https://reframe.example.org/` works. A path such as `/reframe/`
-  does not.
-- **Allow the host name.** Add the public name of the proxy to `REFRAME_ALLOWED_HOSTS`, and make the
-  proxy send the `Host` of the browser. Without it, every request gets the error "The Host header
-  names a host this server does not serve". On bare metal, add the line
+- Reframe has the root of a host name. `https://reframe.example.org/` works. A path such as
+  `/reframe/` does not.
+- The host name is allowed. Add the public name of the proxy to `REFRAME_ALLOWED_HOSTS`, and make
+  the proxy send the `Host` of the browser. Without it, every request gets the error "The Host
+  header names a host this server does not serve". On bare metal, add the line
   `Environment='REFRAME_ALLOWED_HOSTS=["reframe.example.org"]'` under `[Service]` in the service
   file. Then run `systemctl --user daemon-reload` and `systemctl --user restart reframe`.
-- **Pass the WebSocket.** The live progress uses a WebSocket at `/api/events`. The proxy must pass
-  `Upgrade` and `Connection`. The idle timeout must be longer than 15 seconds.
-- **Allow slow requests.** A preview of a 4K video can take some seconds. Allow a few minutes
+- The proxy passes the WebSocket at `/api/events`, which carries the live progress. It must pass
+  `Upgrade` and `Connection`, with an idle timeout longer than 15 seconds.
+- Slow requests are allowed. A preview of a 4K video can take some seconds. Allow a few minutes
   (`proxy_read_timeout 300s`).
-- **Allow large requests.** Many jobs added at once can pass the default limit of nginx (1 MB). Set
-  `client_max_body_size 16m`.
-- **Trust only the proxy.** The server limits wrong passwords for each client address, and it marks
-  the login cookie as secure only over HTTPS. It reads the real address and HTTPS from the proxy
-  (`X-Forwarded-For` and `X-Forwarded-Proto`) only for the addresses in `FORWARDED_ALLOW_IPS`.
+- Large requests are allowed. Many jobs added at once can pass the default limit of nginx (1 MB).
+  Set `client_max_body_size 16m`.
+- The server trusts only the proxy. The server limits wrong passwords for each client address, and
+  it marks the login cookie as secure only over HTTPS. It reads the real address and HTTPS from the
+  proxy (`X-Forwarded-For` and `X-Forwarded-Proto`) only for the addresses in `FORWARDED_ALLOW_IPS`.
 
 If the server does not trust the proxy, all users share one limit: 5 wrong passwords in one minute,
 from anyone, make everyone wait. The login cookie is also not marked as secure. If the server trusts
@@ -583,15 +573,15 @@ computer and container in the range can then fake its address.
 Use one of the two set-ups below. The YAML is for the compose file from [Build the image
 yourself](#build-the-image-yourself). In the file from [Start Reframe](#start-reframe) or in
 `compose.nvidia.yml`, put the `environment` lines under the `reframe` service, and add `networks` at
-the top level. For a proxy on the host, change `ports` also. For a proxy container, delete `ports`
+the top level. For a proxy on the host, change `ports` too. For a proxy container, delete `ports`
 and add the `proxy` service under `services`.
 
 The subnet `172.30.87.0/24` is an example. Use one that no other network of the host uses (check
 with `ip route` and `docker network inspect`). A fixed subnet keeps the trusted address the same
 when Compose makes the network again.
 
-**A proxy on the Docker host** (nginx or Caddy installed on the host, with
-`proxy_pass http://127.0.0.1:8765`). Publish the port on `127.0.0.1` only, and trust the gateway of
+For a proxy on the Docker host (nginx or Caddy installed on the host, with
+`proxy_pass http://127.0.0.1:8765`), publish the port on `127.0.0.1` only, and trust the gateway of
 the network. A connection from the host to a published port comes from the gateway.
 
 ```yaml
@@ -616,7 +606,7 @@ A client on the LAN cannot reach the port. Each program on the host can connect 
 fake a client address. Do not publish the port on another address while you trust the gateway.
 Connections that Docker forwards, for example over IPv6, also come from the gateway.
 
-**A proxy container in the same compose file.** Delete the `ports` lines of the Reframe services, so
+For a proxy container in the same compose file, delete the `ports` lines of the Reframe services, so
 that only the proxy publishes a port. Give the proxy a fixed address and trust that address.
 `ip_range` keeps the other containers away from the address of the proxy.
 

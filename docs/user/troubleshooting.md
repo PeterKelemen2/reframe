@@ -1,22 +1,18 @@
 # Troubleshooting
 
-This page helps when something does not work, or when an output is not what you wanted. Find what
-you see, then do what the right column says. For things that Reframe cannot do at all, see [Known
-limits](known-limits.md).
+For things that Reframe cannot do at all, see [Known limits](known-limits.md).
 
 ## The app does not start or does not connect
 
 | What you see | Why | What to do |
 |---|---|---|
-| "The Reframe server is not running" (desktop app) | The program in the background that does the work did not start, or stopped several times. | Click **Try again**. If the screen comes back, read the log file that the screen names. If files of the app are missing, install the app again. |
-| "Reconnecting…" (desktop app) | The background program stopped, or does not answer. If it stopped, a job that was running ends as interrupted. | Wait. Then click **Retry** on an interrupted job in [Queue](queue.md). |
-| "The Reframe server cannot be reached" (web app) | The server does not run, or the network is down. | Make sure that the server runs and that your network works. The web app tries again by itself. |
+| "The Reframe server is not running" (desktop app) | The background program that does the work did not start, or stopped several times. | Click **Try again**. If the screen comes back, read the log file that it names. If files of the app are missing, install the app again. |
+| "Reconnecting…" (desktop app) | The background program stopped, or does not answer. If it stopped, a running job ends as **Interrupted**. | Wait. Then click **Retry** on an interrupted job in [Queue](queue.md). |
+| "The Reframe server cannot be reached" (web app) | The server does not run, or the network is down. | Check the server and your network. The web app tries again by itself. |
 | "The queue of this window is not saved and not shared." (desktop app) | Another Reframe program uses the shared queue. | Read the reason under the message. Close the other program or server, then start the app again. |
-| Jobs stay **Waiting** | The queue is stopped. It is also stopped each time the app or server starts. | Open **Queue** and click **Start**. |
+| Jobs stay **Waiting** | The queue is stopped, as after each start of the app or server. | Open **Queue** and click **Start**. |
 
 ## FFmpeg and encoders
-
-FFmpeg is the program that reads and encodes your videos. See [Getting FFmpeg](ffmpeg.md).
 
 | What you see | Why | What to do |
 |---|---|---|
@@ -32,10 +28,10 @@ FFmpeg is the program that reads and encodes your videos. See [Getting FFmpeg](f
 |---|---|---|
 | "The folder has no media files." | The folder has no video file of a type that Reframe lists. The files can be in subfolders. | Use **Open a folder and its subfolders…**, or choose another folder. |
 | "The file does not exist." | The file was moved or deleted, or a drive is not connected. | Check the drive and the path. |
-| "ffprobe could not read the file" | The file is damaged, or it is not a video file. ffprobe is the part of FFmpeg that reads files. | Make sure that the file plays in a video player. |
+| "ffprobe could not read the file" | The file is damaged, or it is not a video file. ffprobe is the part of FFmpeg that reads files. | Check that the file plays in a video player. |
 | "ffprobe did not finish" | A slow network drive or a damaged file. | Copy the file to a local disk and open it again. |
 | "The path is outside the allowed folders" (web app) | The server can read only its media folders. | Move the file into a media folder, or ask the owner of the server to add the folder. |
-| Windows refuses the path, because it is too long | Long paths are turned off in Windows. | Turn on long paths in Windows, or use a shorter path. |
+| Windows refuses the path, because it is too long | Long paths are turned off in Windows. | Turn them on, or use a shorter path. |
 | "The file changed or is gone since it was read." | The file changed after you opened it. | Click **Read it again**, or remove the file from **Sources**. |
 
 For more on this, see [Open files and folders](sources.md).
@@ -49,20 +45,20 @@ files with errors. The **Summary** tab shows the errors. Most have a button that
 | What you see | Why | What to do |
 |---|---|---|
 | "… already exists." | **When the file exists** is **Ask**, and the name is taken. | Use a fix button, or choose another name. See [When the file exists](output-and-naming.md#when-the-file-exists). |
-| "In a batch an existing output is an error" | In a group, an output that exists is an error, unless **When the file exists** is **Overwrite**. | Remove the old file, choose another name, or choose **Overwrite**. |
+| "In a batch an existing output is an error" | In a group, this is an error unless **When the file exists** is **Overwrite**. | Remove the old file, choose another name, or choose **Overwrite**. |
 | "The output … is the source file" | The output would replace the file that Reframe reads. | Click the fix button, or choose another name or folder. |
 | "… would be saved outside the output folders of this server." (web app) | The server writes only to its output folders. In the standard Docker set-up, the media folder is read-only. | Click **Save it in …** for this file, or **Save outputs in …** for all files. See [In the web app](output-and-naming.md#in-the-web-app). |
 | "The file was not queued … already in the queue" | A job in the queue already writes this output. | Remove the old job from the queue, or choose another output name. |
-| "… cannot hold … video" (or audio, or subtitles) | The container, the file type of the output, does not take this format. | Use a fix button, or choose another container or encoder. |
-| "Subtitles cannot be burned in when the video is passed through." | Burned-in subtitles are part of the picture, so Reframe must encode the video. | Click **Copy the track** or **Encode the video**. |
+| "… cannot hold … video" (or audio, or subtitles) | The container does not take this format. | Use a fix button, or choose another container or encoder. |
+| "Subtitles cannot be burned in when the video is passed through." | To burn in subtitles, Reframe must encode the video. | Click **Copy the track** or **Encode the video**. |
 | "The custom preset of … needs its parameters." | A filter is set to **Custom** and its text field is empty. | Type the text, or use a fix button. |
 | "The character encoding of … was not detected" or "is UTF-16" | Reframe cannot read the text of the subtitle file safely. | Choose the encoding, or save the file as UTF-8. See [Add a subtitle file](audio-and-subtitles.md#add-a-subtitle-file). |
 | Red text under **Custom parameters** | FFmpeg refused your text on a test of one frame. **Add to queue** stays available. | Correct the text before you add the job. |
 
 ## A job fails
 
-A failed job shows the reason under its row. To read all messages, click **Log** on the job. After
-you remove the cause, click **Retry**. See [Queue](queue.md#job-states).
+The reason is under the job's row, and all messages are under **Log**. After you remove the cause,
+click **Retry**. See [Queue](queue.md#job-states).
 
 | What you see | What to do |
 |---|---|
@@ -71,7 +67,7 @@ you remove the cause, click **Retry**. See [Queue](queue.md#job-states).
 | "Not enough memory." | Close other programs, or lower **Parallel jobs**. |
 | "Every NVENC session of the GPU is in use" | Wait until the other programs finish their encodes, or lower **Parallel jobs**. |
 | "This GPU has no B-frames for this codec" | Set **B-frames** to 0. |
-| "The source … cannot be read" | Make sure that the file and its drive are still there. |
+| "The source … cannot be read" | Check that the file and its drive are still there. |
 | "… already exists … The finished encode is kept as …" | Rename or move the kept file yourself, or choose **Auto-rename** for **When the file exists**. **Retry** encodes the file again. |
 | "FFmpeg made no progress for 10 minutes" | Check the network drive or graphics driver, then click **Retry**. |
 | "ffmpeg crashed" on Windows with the **Detelecine** filter | This happens with the **Compatibility** FFmpeg build. Run the job again, or use the **Recommended** build. |
@@ -85,19 +81,19 @@ you remove the cause, click **Retry**. See [Queue](queue.md#job-states).
 |---|---|---|
 | Black bars are still there | Reframe detects them when it shows a file, and for each file of a group when you add the group. **Add all open files** does not detect them. | Show each file and add it on its own, or add a group. See [Remove black bars](picture.md#remove-black-bars). |
 | Part of the picture is cut off | The black bars differ between scenes. | Click **Use Conservative**, or **Check crop on all frames**. See [Remove black bars](picture.md#remove-black-bars). |
-| Colours look washed out | The HDR video was converted to SDR without tone mapping. HDR is video with a wider range of brightness. SDR is normal video. | See [Convert HDR to SDR](picture.md#convert-hdr-to-sdr). |
+| Colours look washed out | The HDR video was converted to SDR without tone mapping. | See [Convert HDR to SDR](picture.md#convert-hdr-to-sdr). |
 | All languages are in the output | No preferred language is set. Reframe then keeps every audio and subtitle track. | [Set your languages](track-defaults.md#set-your-languages). |
 | There are no subtitles in the output | With languages set, the built-in presets copy no subtitle track. Most of them burn in forced subtitles for foreign speech. | Add the tracks on the **Subtitles** tab, or [change the defaults](track-defaults.md#change-the-defaults) of the subtitles. |
 | The wrong language is in the output | The languages in **Settings → Languages** or in the preset do not match. | Set them, or change the tracks of the job. See [Audio and subtitles](audio-and-subtitles.md). |
-| The output is too large | A low quality value gives a bigger file. | Raise the number of the **Quality** slider, or use **Average bitrate**. See [Video](video.md). |
+| The output is too large | The quality value is low. | Raise the **Quality** slider, or use **Average bitrate**. See [Video](video.md). |
 | The name is wrong, or shows 1 as the title | The name template builds the name. `{title}` is always 1. | For the name of a film, use `{main_title}` or `{name}`. See [Name templates](output-and-naming.md#name-templates). |
-| The output starts some seconds early | With **Video passthrough**, the output starts at the last keyframe before your start. A keyframe is a full picture in the video. | Encode the video. See [Encode only a part](chapters-and-tags.md#encode-only-a-part). |
+| The output starts some seconds early | With **Video passthrough**, the output starts at the last keyframe before your start. | Encode the video. See [Encode only a part](chapters-and-tags.md#encode-only-a-part). |
 
 ## Preview and playback
 
 | What you see | Why | What to do |
 |---|---|---|
-| "The clip does not play here" | The app or browser cannot play the video codec (format). Reframe shows frames to compare instead. | Click **Open in external player** (desktop app) or **Open in a new tab** (web app). |
+| "The clip does not play here" | The app or browser cannot play the video codec. Reframe shows frames to compare instead. | Click **Open in external player** (desktop app) or **Open in a new tab** (web app). |
 | Burned-in subtitles are missing from the output frames | The frames do not show them. | Make a preview clip. See [Encode a preview clip](preview.md#encode-a-preview-clip). |
 | "The clip cannot be opened" | The stored clip was removed. | Click **Encode preview** again. |
 | "No frame at … s" | Often the time is after the last frame. The message gives the reason. | Choose an earlier time. |
@@ -127,7 +123,7 @@ you remove the cause, click **Retry**. See [Queue](queue.md#job-states).
 
 | What you see | Why | What to do |
 |---|---|---|
-| "The password is wrong." | The password does not match. | Type it again. To set a new one, run `reframe-server --set-password` on the server. |
+| "The password is wrong." | | Type it again. To set a new one, run `reframe-server --set-password` on the server. |
 | "Too many wrong passwords" | Five wrong passwords in one minute. | Wait for the time that the message shows. |
 | "No password is set" | The server has a password sign-in, but no password. | Run `reframe-server --set-password` on the server. See [Run the web app on a server](deployment.md). |
 | "The server does not accept this token." | The access token is wrong or old. | Set `REFRAME_TOKEN` on the server, start the server again, and type that value. |
