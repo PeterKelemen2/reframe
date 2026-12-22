@@ -20,6 +20,9 @@ frontend/dist/
 frontend/dist-desktop/
 *.tsbuildinfo
 
+# --- Hosted docs (dist/ is above)
+website/.vitepress/cache/
+
 # --- Desktop (Tauri)
 desktop/src-tauri/target/
 desktop/src-tauri/gen/

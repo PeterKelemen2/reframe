@@ -1,0 +1,47 @@
+/* The app's colours and fonts (frontend/src/styles/theme.ts and tokens.css). */
+:root {
+  --vp-font-family-base:
+    'Red Hat Text Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  --vp-font-family-mono:
+    'Red Hat Mono Variable', ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Menlo, monospace;
+
+  --vp-c-brand-1: #1b2330;
+  --vp-c-brand-2: #434b59;
+  --vp-c-brand-3: #1b2330;
+  --vp-c-brand-soft: #e8ecf2;
+
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f7f8fa;
+  --vp-c-bg-elv: #ffffff;
+  --vp-c-bg-soft: #f7f8fa;
+
+  --vp-c-border: #677080;
+  --vp-c-divider: #e3e6eb;
+  --vp-c-gutter: #e3e6eb;
+
+  --vp-c-text-1: #1b2330;
+  --vp-c-text-2: #5b6474;
+  --vp-c-text-3: #677080;
+
+  --vp-code-color: var(--vp-c-text-1);
+}
+
+.dark {
+  --vp-c-brand-1: #e4e7ec;
+  --vp-c-brand-2: #ffffff;
+  --vp-c-brand-3: #4e5664;
+  --vp-c-brand-soft: #252c38;
+
+  --vp-c-bg: #101318;
+  --vp-c-bg-alt: #171b22;
+  --vp-c-bg-elv: #171b22;
+  --vp-c-bg-soft: #171b22;
+
+  --vp-c-border: #6e7787;
+  --vp-c-divider: #343b47;
+  --vp-c-gutter: #343b47;
+
+  --vp-c-text-1: #e4e7ec;
+  --vp-c-text-2: #98a1b0;
+  --vp-c-text-3: #98a1b0;
+}

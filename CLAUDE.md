@@ -75,6 +75,14 @@ npm test              # vitest run
 npm run build:web     # production build (web); build:desktop for the Tauri build
 ```
 
+Hosted docs (from `website/`; `docs/user/` at `https://reframe.petidev.hu/docs/`):
+
+```sh
+npm ci
+npm run dev           # the site, reloaded when a page changes
+npm run build         # builds dist/ and fails on a dead link or anchor
+```
+
 All of these must be green before a step is done. CI (`.github/workflows/`) runs the same
 commands on Ubuntu and Windows.
 

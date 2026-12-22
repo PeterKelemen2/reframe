@@ -31,6 +31,14 @@ updates:
       - dependency-name: typescript # vue-tsc does not run on TypeScript 7
         versions: [">=7.0.0"]
 
+  - package-ecosystem: npm
+    directory: /website
+    schedule:
+      interval: weekly
+    groups:
+      website-minor-and-patch:
+        update-types: [minor, patch]
+
   # The actions are pinned to commit SHAs; Dependabot updates the SHA and the version comment.
   - package-ecosystem: github-actions
     directory: /

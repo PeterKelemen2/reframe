@@ -29,7 +29,8 @@ certificate without its password or timestamp server, and a release key that can
 is not the key in this file each stop the run there.
 
 The workflow needs no other token. `GITHUB_TOKEN` gets `contents: write` in the jobs that make
-releases and `packages: write` in the jobs that push the image; every other job reads only.
+releases, `packages: write` in the jobs that push the image, and `pages: write` and
+`id-token: write` in the job that deploys the hosted docs; every other job reads only.
 
 A certificate from a certification authority is necessary for a real release. A self-signed
 certificate is trusted only on a machine where its root was imported
@@ -108,6 +109,11 @@ GjI57qBMnKSI1mGTKoal/aocH2wrIg9LCg==
 =VCKE
 -----END PGP PUBLIC KEY BLOCK-----
 ```
+
+### The hosted docs
+
+*Settings → Environments → github-pages → Deployment branches and tags* must allow the tags `v*`,
+as well as the branch `main`. Otherwise the last job of a release is refused.
 
 ### Visibility
 
@@ -190,6 +196,7 @@ image tag `latest` only when its version is the highest `vX.Y.Z` tag. A patch of
 | Docker image | One build per platform, each on a runner of that architecture (`ubuntu-24.04`, `ubuntu-24.04-arm`) and with its own `docker/notices/THIRD_PARTY_NOTICES`. Each is pushed to GHCR by digest only, without a tag. |
 | Docker image tags | After the Linux and Windows jobs have passed: one multi-platform image tagged with the version, and with `latest` when the version is the latest. |
 | GitHub release | `latest.json` from `updater-manifest.py` (the NSIS installer only); the notes from `release-workflow.py notes` (the changelog section, a line when the installers are not signed, how to check a download, the sources release's URL and its `SHA256SUMS`); `SHA256SUMS` of every file and `SHA256SUMS.asc` (`release-workflow.py sums`); then `release-workflow.py publish`: a leftover draft of the tag is deleted, the files go to a draft, and the draft is published (as "Latest" only for the latest version) when GitHub has every file with its SHA-256. A release that is published already is never replaced. |
+| Hosted docs | Only for the latest version, after the release: `docs.yml` builds `website/` from `docs/user/` and deploys it to `https://reframe.petidev.hu/docs/`. |
 
 `latest.json` has only the Windows NSIS installer. The AppImage and `.deb` entries are added
 once their update path is verified (not done: [decision 0072](decisions/0072-m10-bundling-packaging-smoke-tests.md),
@@ -226,9 +233,19 @@ Fix the cause, then use *Re-run failed jobs*. What a failed run leaves:
   release is not changed. To replace a release, delete it first (only if nobody should have
   downloaded it).
 
+- **The hosted docs are not deployed**: the release is not affected. Re-run the job.
+
 If the commit itself is wrong, delete the tag (`git push origin :refs/tags/v1.1.0`,
 `git tag -d v1.1.0`), fix, commit, and tag again. Never move a tag that was published as a
 release.
+
+## Publish the docs without a release
+
+To correct a page between releases, when `main` describes nothing that is not released:
+
+```sh
+gh workflow run Docs --ref main
+```
 
 ## Check the release
 
@@ -257,6 +274,7 @@ The first release also checks the workflow itself: it has never run on GitHub (0
   runs on a developer machine, not in the workflow).
 - The Windows installers' signatures (signed releases): `Get-AuthenticodeSignature` says
   `Valid`; the SmartScreen prompt names the publisher.
+- `https://reframe.petidev.hu/docs/` opens and shows the release's pages.
 - The first runs only: the free disk space that the sources and Linux jobs print or need (the
   sources job holds the Linux build image, the fetch image and the archives;
   locally the Linux build image and its cache volumes take about 8 GB), and each job's time.

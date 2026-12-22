@@ -45,7 +45,8 @@ Version 0.11.0. Linux is the primary platform. Windows is tested, but less.
 
 ## Documentation
 
-The user docs are also in the app: **Help** in the left bar, or `F1`.
+The user docs are at [reframe.petidev.hu/docs](https://reframe.petidev.hu/docs/), and in the app:
+**Help** in the left bar, or `F1`.
 
 - Start: [what Reframe does](docs/user/index.md), [quick start](docs/user/quick-start.md),
   [getting FFmpeg](docs/user/ffmpeg.md), [open files and folders](docs/user/sources.md),

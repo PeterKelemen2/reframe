@@ -278,18 +278,19 @@ exactly as written; the owner has read the pages.
 
 `https://reframe.petidev.hu/docs/`, from the same files. M10b, after Q-8.
 
-- [ ] `website/`: VitePress over `docs/user/` with its local search, `base: '/docs/'`, its own
+- [x] `website/`: VitePress over `docs/user/` with its local search, `base: '/docs/'`, its own
       lock file, the page order from `pages.json`, GitHub's anchor rule and Reframe's colours. No
-      analytics and no file from another origin.
-- [ ] The published folder has the site in `docs/`, an `index.html` at the root that redirects to
+      analytics and no file from another origin. VitePress is pinned to `2.0.0-alpha.21`: 2 is
+      not stable yet. `finish.ts` fails the build on a dead link or anchor.
+- [x] The published folder has the site in `docs/`, an `index.html` at the root that redirects to
       it, and the 404 page at the root, where GitHub Pages looks for it.
-- [ ] `docs.yml` builds and deploys it. The release workflow calls it after *Publish the release*,
+- [x] `docs.yml` builds and deploys it. The release workflow calls it after *Publish the release*,
       only for the release that becomes "Latest"; the owner can also start it by hand on `main`.
-      A failed deployment does not undo the release.
-- [ ] CI builds the site on pull requests, without a deployment. `audit.yml` and Dependabot cover
+      A failed deployment does not undo the release. (Not run on GitHub yet.)
+- [x] CI builds the site on pull requests, without a deployment. `audit.yml` and Dependabot cover
       `website/`.
-- [ ] Owner: allow `v*` tags in the `github-pages` environment; turn on *Enforce HTTPS*.
-- [ ] The README and the repository's website field link to the site.
+- [ ] Owner: allow `v*` tags in the `github-pages` environment. (*Enforce HTTPS* is on.)
+- [ ] The README (done) and the repository's website field link to the site.
 
 Done when: after a deployment, `/`, `/docs/`, each page and a link to a section open over HTTPS,
 search finds a word of each page, an unknown address shows the 404 page, and the same section link
