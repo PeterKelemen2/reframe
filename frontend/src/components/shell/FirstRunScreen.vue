@@ -275,6 +275,7 @@ async function continueToWorkspace(): Promise<void> {
 <style scoped>
 .first-run {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--rf-space-4);
   max-width: 48rem;
@@ -383,5 +384,15 @@ async function continueToWorkspace(): Promise<void> {
 .first-run__progress {
   display: grid;
   gap: var(--rf-space-2);
+}
+
+/* The shell of the phone layout does not scroll the page: the screen scrolls itself. */
+:root[data-layout='phone'] .first-run {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--rf-space-4) var(--rf-space-3);
 }
 </style>

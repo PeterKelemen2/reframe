@@ -209,6 +209,8 @@ async function downloadPinned(name: string): Promise<void> {
 
 .tools-section__installed {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--rf-space-2);
 }
 

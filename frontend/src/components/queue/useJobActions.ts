@@ -12,7 +12,7 @@ import { SourceOpenError } from '@/stores/sources'
 import { TaskLostError } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
 
-import { type QueueQuestion, useQueueConfirm } from './confirm'
+import { useQueueConfirm } from './confirm'
 import {
   canMove,
   isHeld,
@@ -125,8 +125,7 @@ export function useJobActions(focus: JobFocus, openLog: (id: string, opener: HTM
     }
     asked = job.id
     focus.hold(job.id, 'cancel')
-    // `reject` and `onHide` (Escape and the X) are options of PrimeVue's own, which `ask` passes on.
-    const question: QueueQuestion & { reject: () => void; onHide: () => void } = {
+    ask({
       header: t('queue.cancelJob.title'),
       message: t('queue.cancelJob.message', { job: identityLine(job) }),
       acceptLabel: t('queue.cancelJob.accept'),
@@ -137,8 +136,7 @@ export function useJobActions(focus: JobFocus, openLog: (id: string, opener: HTM
       },
       reject: () => questionEnded(job.id),
       onHide: () => questionEnded(job.id),
-    }
-    ask(question)
+    })
   }
 
   // The job ended or left the queue by itself: there is nothing left to cancel.

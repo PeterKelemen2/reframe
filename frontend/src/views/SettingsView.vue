@@ -169,7 +169,7 @@ watch([() => route.hash, ready, menuEntry], focusHash)
 .settings-view {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -214,6 +214,7 @@ watch([() => route.hash, ready, menuEntry], focusHash)
 
 .settings-view__content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--rf-space-4);
   max-width: 64rem;
   margin-inline: auto;
@@ -236,5 +237,58 @@ watch([() => route.hash, ready, menuEntry], focusHash)
 .settings-view__loading {
   margin: 0;
   color: var(--rf-color-text-muted);
+}
+
+/* The background makes wrapped lines one block. */
+:root[data-layout='phone'] .settings-view__section :deep(.p-selectbutton) {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: var(--p-togglebutton-border-radius);
+  background: var(--p-togglebutton-background);
+}
+
+:root[data-layout='phone'] .settings-view__header {
+  gap: var(--rf-space-2) var(--rf-space-4);
+  padding-inline: var(--rf-space-3);
+}
+
+/* One row that scrolls: ten wrapped links would take the height that the sections need. */
+:root[data-layout='phone'] .settings-view__nav {
+  flex: 1 1 20rem;
+  flex-wrap: nowrap;
+  gap: var(--rf-space-1);
+  min-width: 0;
+  overflow-x: auto;
+}
+
+:root[data-layout='phone'] .settings-view__link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: max(2rem, var(--rf-touch-target));
+  /* Inside the link: the row's own box would cut a ring outside it. */
+  outline-offset: -2px;
+}
+
+:root[data-layout='phone'] .settings-view__content {
+  gap: var(--rf-space-3);
+  padding: var(--rf-space-3) var(--rf-space-3) var(--rf-space-5);
+}
+
+:root[data-layout='phone'] .settings-view__section {
+  padding: var(--rf-space-3) var(--rf-space-3) var(--rf-space-4);
+}
+
+/* Labels above their controls; a switch stays beside its label, at the edge. */
+:root[data-layout='phone'] .settings-view__section :deep(.rf-field--inline) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-layout='phone'] .settings-view__section :deep(.rf-field--inline:has(.p-toggleswitch)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+:root[data-layout='phone'] .settings-view__section :deep(.rf-field--inline .rf-field__issues) {
+  grid-column: 1 / -1;
 }
 </style>

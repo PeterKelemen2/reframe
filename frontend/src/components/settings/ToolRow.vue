@@ -296,6 +296,7 @@ async function remove(): Promise<void> {
 <style scoped>
 .tool-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--rf-space-2);
   padding-block: var(--rf-space-3);
   border-top: 1px solid var(--rf-color-border);
@@ -331,6 +332,7 @@ async function remove(): Promise<void> {
 .tool-row__reason {
   margin: 0;
   font-size: var(--rf-font-size-sm);
+  overflow-wrap: anywhere;
 }
 
 .tool-row__override {
@@ -341,6 +343,13 @@ async function remove(): Promise<void> {
 
 .tool-row__override > :first-child {
   flex: 1 1 18rem;
+  min-width: 0;
+}
+
+/* *Put back* carries a path. */
+.tool-row__outcome :deep(.p-button) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Read-only, not disabled: its text keeps the contrast of text (muted on this fill is 4:1 in dark). */

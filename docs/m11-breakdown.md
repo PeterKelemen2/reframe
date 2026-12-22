@@ -156,3 +156,14 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | Date | What |
 |------|------|
 | 2026-12-22 | **Wave 0**: the base above. 2609 unit tests. The 161 desktop shots match the baseline (Settings: only its *Last check* times). `phone/` passes in Chromium and in WebKit from the container (6 tests), flow 3 in Chromium. Known until C merges: Activity is wider than a phone |
+| 2026-12-22 | **Wave 1 launched**: A (ports 8800–8819), B (8820–8839), C (8840–8859) |
+| 2026-12-23 | **C merged**: queue controls, job log, Settings, Presets, Activity, first run, login, boot and error screens. `phone/` 14 passed in Chromium. Still queued for A's merge: `HIDE_JOBS` in `e2e/phone/views.spec.ts` goes once the cards are in |
+
+### For G: information only a pointer sees
+
+Found by the tasks; G shows each as text or through F's mechanism.
+
+- `QueueControls.vue`: the help of *Start all* and *Stop*.
+- `PresetDetails.vue`: why *Update* is disabled.
+- `VariableChips.vue`: what each variable is.
+- `ParsedNamePanel.vue`: the value that a reset returns to.

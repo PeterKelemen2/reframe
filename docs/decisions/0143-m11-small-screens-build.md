@@ -40,7 +40,7 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 10. **Touch targets come from one token**, `--rf-touch-target`: 44 px on a touch screen, else 0. It is
     in px, because the compact density shrinks `rem`.
 
-### Task A: the queue's cards
+## Task A: the queue's cards
 
 - **The table changes to cards when its box is narrower than 960 px.** Measured in Chromium, the
   table needs 1110 to 1200 px (comfortable) or 940 to 1010 px (compact) to show every column, and
@@ -59,6 +59,15 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **The question for one job closes when the job ends or leaves**, also when another client did it.
 - **On a card, the whole output name and what *edited in place* means are text.** The source's path
   and the output's folder are still tooltips: they get F-23's way to open one with a tap.
+
+## Task C: the other views
+
+- **Two more boxes scroll sideways**: the Settings section links, one row on a phone, and the job
+  log, whose lines are FFmpeg's and would not align if wrapped.
+- **A tapped preset scrolls its details into view** on a phone. The tree is above them there, and
+  without it a tap seems to do nothing. The arrow keys do not scroll.
+- **The login form is at the top** on a phone, not centred: the on-screen keyboard covers the lower
+  half (item 3).
 
 ## Consequences
 

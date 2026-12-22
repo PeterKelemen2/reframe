@@ -801,8 +801,8 @@ server browser (web) finishes and the screen goes away.
       ([decision 0142](../decisions/0142-phone-layout-choices.md)).
 - [x] *Cancel* asks first for a running or paused job, in the cards and in the desktop's table.
 - [x] The order can be changed without dragging (move up / move down).
-- [ ] The queue controls and *When done* wrap inside the page.
-- [ ] A failed job's error, issues and fixes, and the job log, fit the width.
+- [x] The queue controls and *When done* wrap inside the page.
+- [x] A failed job's error, issues and fixes, and the job log, fit the width.
 
 Done when: at 360, 412 and 820 px a running, a waiting, a failed and a done job show all of the
 above with no sideways scroll (Playwright), and the F-16 gate passes on the cards.

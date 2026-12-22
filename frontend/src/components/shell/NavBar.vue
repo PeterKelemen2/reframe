@@ -177,9 +177,12 @@ onBeforeUnmount(() => document.documentElement.style.removeProperty(NAV_BAR_HEIG
   }
 }
 
-.nav-bar__item:hover {
-  background: var(--rf-color-surface-hover);
-  color: var(--rf-color-text);
+/* Not on a touch screen: the last tapped item would stay marked beside the current one. */
+@media (hover: hover) {
+  .nav-bar__item:hover {
+    background: var(--rf-color-surface-hover);
+    color: var(--rf-color-text);
+  }
 }
 
 .nav-bar__item[aria-current] {

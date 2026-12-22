@@ -23,6 +23,8 @@ const emit = defineEmits<{
   select: [id: string]
   apply: [id: string]
   remove: [id: string]
+  /** A preset was tapped or clicked; `select` also follows the arrow keys. */
+  choose: []
 }>()
 
 const { t, n } = useI18n()
@@ -177,8 +179,10 @@ function clickCategory(name: string): void {
   setCollapsed(name, !collapsed.value.has(name))
 }
 
-function clickPreset(item: Item): void {
-  void focus(item)
+async function clickPreset(item: Item): Promise<void> {
+  // The tree scrolls a new selection into view first: a listener that scrolls elsewhere wins.
+  await focus(item)
+  emit('choose')
 }
 
 /** Moves the focus to a preset's item, once the tree shows it. */
@@ -358,5 +362,15 @@ defineExpose({ focusPreset })
 .preset-tree__mark--current,
 .preset-tree__mark--default {
   color: var(--rf-color-text);
+}
+
+/* A cut name cannot be read without a pointer's title: it wraps. */
+:root[data-layout='phone'] .preset-tree__row {
+  min-height: max(2rem, var(--rf-touch-target));
+}
+
+:root[data-layout='phone'] .preset-tree__name {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 </style>
