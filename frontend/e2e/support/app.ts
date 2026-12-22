@@ -44,8 +44,9 @@ export async function openFile(page: Page, name: string, root?: string): Promise
 }
 
 /**
- * Opens a fold by its `aria-expanded` toggle. A tab that has just opened can still grow above
- * the toggle as its data comes, and a click in that moment lands beside it: then it clicks again.
+ * Opens a fold or a drop-down by its `aria-expanded` toggle. A tab that has just opened can still
+ * grow above the toggle as its data comes, and a click in that moment lands beside it: then it
+ * clicks again.
  */
 export async function expand(toggle: Locator): Promise<void> {
   await expect(async () => {

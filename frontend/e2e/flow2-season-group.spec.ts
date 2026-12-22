@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test'
 import {
   CROP_DETECTION,
   changeSettings,
+  expand,
   openApp,
   openNaming,
   readQueue,
@@ -46,7 +47,8 @@ test.afterEach(async ({ request }) => {
 
 /** Picks `option` in the drop-down labelled `label` inside `scope`. */
 async function choose(page: Page, scope: Locator, label: string, option: string): Promise<void> {
-  await scope.getByRole('combobox', { name: label, exact: true }).click()
+  // A pick can take a warning away above the next drop-down, which then moves up.
+  await expand(scope.getByRole('combobox', { name: label, exact: true }))
   // Bitrates are written with a no-break space before the unit.
   const name = new RegExp(`^${option.replaceAll(' ', '\\s')}$`)
   await page.getByRole('option', { name }).click()

@@ -30,7 +30,7 @@ async function seasonWithError(page: Page): Promise<void> {
   await editSeason(page)
   await showTab(page, 'Audio')
   const row = page.locator('[data-list="audio"] [data-path="audio[1]"]')
-  await row.getByRole('combobox', { name: 'Encoder', exact: true }).click()
+  await expand(row.getByRole('combobox', { name: 'Encoder', exact: true }))
   await page.getByRole('option', { name: 'AC-3', exact: true }).click()
 }
 
