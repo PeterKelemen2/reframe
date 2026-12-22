@@ -5,7 +5,26 @@ name: Audit
 on:
   push:
     branches: [main]
+    # Not for documents alone. The re-included ones are read by the build, a test or a release.
+    paths:
+      - "**"
+      - "!docs/**"
+      - "docs/plan/06-web-app.md"
+      - "docs/release.md"
+      - "docs/user/**"
+      - "!*.md"
+      - "CHANGELOG.md"
+      - "!testdata/README.md"
   pull_request:
+    paths:
+      - "**"
+      - "!docs/**"
+      - "docs/plan/06-web-app.md"
+      - "docs/release.md"
+      - "docs/user/**"
+      - "!*.md"
+      - "CHANGELOG.md"
+      - "!testdata/README.md"
   schedule:
     - cron: "23 5 * * 1" # Mondays 05:23 UTC
   workflow_dispatch:

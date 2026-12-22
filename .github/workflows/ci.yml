@@ -5,7 +5,26 @@ name: CI
 on:
   push:
     branches: [main]
+    # Not for documents alone. The re-included ones are read by the build, a test or a release.
+    paths:
+      - "**"
+      - "!docs/**"
+      - "docs/plan/06-web-app.md"
+      - "docs/release.md"
+      - "docs/user/**"
+      - "!*.md"
+      - "CHANGELOG.md"
+      - "!testdata/README.md"
   pull_request:
+    paths:
+      - "**"
+      - "!docs/**"
+      - "docs/plan/06-web-app.md"
+      - "docs/release.md"
+      - "docs/user/**"
+      - "!*.md"
+      - "CHANGELOG.md"
+      - "!testdata/README.md"
   # A manual run can run one job (`gh workflow run CI --ref BRANCH -f job=desktop-smoke`);
   # a push or a pull request runs every job.
   workflow_dispatch:
