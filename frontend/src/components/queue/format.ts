@@ -85,6 +85,8 @@ export interface LiveColumns {
   speed: string | null
   eta: string | null
   size: string | null
+  /** The size of a done job's output as a share of its source's: `(46.25% of original)`. */
+  share: string | null
 }
 
 const NONE: LiveColumns = {
@@ -95,6 +97,7 @@ const NONE: LiveColumns = {
   speed: null,
   eta: null,
   size: null,
+  share: null,
 }
 
 function known(value: number | null | undefined): value is number {
@@ -105,12 +108,30 @@ function digits(count: number): Intl.NumberFormatOptions {
   return { minimumFractionDigits: count, maximumFractionDigits: count }
 }
 
+/**
+ * A done job's output size in percent of its source's; `null` where the two do not compare: a
+ * part of the source, or an edit of the source itself.
+ */
+function shareOfSource(job: QueueJob): number | null {
+  const { source, range, output } = job.settings
+  if ((range?.kind ?? 'full') !== 'full' || output?.edit_in_place) return null
+  const before = source.fingerprint?.size
+  return before && job.output_size ? (100 * job.output_size) / before : null
+}
+
 export function liveColumns(job: QueueJob, t: Translate, n: FormatNumber): LiveColumns {
   const percentText = (value: number) => t('queue.units.percent', { value: n(value, digits(1)) })
   const bytes = (value: number | null | undefined) =>
     known(value) ? formatBytes(value, t, n) : null
   if (job.state === 'done') {
-    return { ...NONE, percent: 100, percentText: percentText(100), size: bytes(job.output_size) }
+    const share = shareOfSource(job)
+    return {
+      ...NONE,
+      percent: 100,
+      percentText: percentText(100),
+      size: bytes(job.output_size),
+      share: share === null ? null : t('queue.units.ofOriginal', { value: n(share, digits(2)) }),
+    }
   }
   const progress = job.progress
   if ((job.state !== 'running' && job.state !== 'paused') || !progress) return NONE
@@ -125,6 +146,7 @@ export function liveColumns(job: QueueJob, t: Translate, n: FormatNumber): LiveC
       : null,
     eta: job.state === 'running' ? formatDuration(progress.eta) : null,
     size: bytes(progress.output_size),
+    share: null,
   }
 }
 
@@ -178,6 +200,26 @@ export function jobActions(job: QueueJob, canReveal: boolean, held = false): Job
   if (job.state !== 'running' && job.state !== 'paused') actions.push('remove')
   if (canReveal && job.state === 'done' && outputPath(job) !== null) actions.push('reveal')
   return actions
+}
+
+/**
+ * Whether the job's place in the queue matters: a done job never runs again, but Retry runs a
+ * failed, cancelled or interrupted one at the place it kept.
+ */
+export function canMove(job: QueueJob): boolean {
+  return job.state !== 'done'
+}
+
+/**
+ * The nearest job above (`step` -1) or below (1) that `jobs[index]` can swap places with, past
+ * the done ones; `null` for none.
+ */
+export function moveTarget(jobs: readonly QueueJob[], index: number, step: -1 | 1): number | null {
+  for (let at = index + step; at >= 0 && at < jobs.length; at += step) {
+    const other = jobs[at]
+    if (other !== undefined && canMove(other)) return at
+  }
+  return null
 }
 
 /**

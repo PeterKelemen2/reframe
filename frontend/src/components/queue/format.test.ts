@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createI18n } from 'vue-i18n'
 
-import type { JobProgress } from '@/api/types'
+import type { JobProgress, JobSettings, JobState, QueueJob } from '@/api/types'
 import { createAppI18n, en } from '@/i18n'
 
 import {
@@ -56,6 +56,8 @@ describe('the step of a running job', () => {
   })
 })
 
+const share = (made: QueueJob) => liveColumns(made, t, n).share
+
 describe('the live columns', () => {
   it('shows progress, fps, speed, time left and size of a running job', () => {
     const running = job('a', 'running', {
@@ -75,6 +77,7 @@ describe('the live columns', () => {
       speed: '0.67×',
       eta: '1:23',
       size: '3.0 MiB',
+      share: null,
     })
   })
 
@@ -117,6 +120,51 @@ describe('the live columns', () => {
     // A progress left on a job that is no longer running is not shown.
     expect(liveColumns(job('a', 'failed', { progress: progress() }), t, n).percent).toBeNull()
     expect(liveColumns(job('a', 'waiting'), t, n).percentText).toBeNull()
+  })
+
+  describe('the size as a share of the source', () => {
+    const MIB = 1024 ** 2
+    function sized(
+      state: JobState,
+      output: number | null,
+      settings: Partial<JobSettings> = {},
+    ): QueueJob {
+      const made = job('a', state, {
+        output_size: output,
+        progress: progress({ output_size: 10 * MIB }),
+      })
+      const source = { path: '/media/a.mkv', fingerprint: { size: 270 * MIB, mtime: 0 } }
+      return { ...made, settings: { ...made.settings, source, ...settings } as JobSettings }
+    }
+
+    it('compares the source with the finished file', () => {
+      expect(share(sized('done', 125 * MIB))).toBe('(46.30% of original)')
+      expect(share(sized('done', 125 * MIB, { range: { kind: 'full' } }))).toBe(
+        '(46.30% of original)',
+      )
+    })
+
+    it('goes above 100 % for an output larger than its source', () => {
+      expect(share(sized('done', 600 * MIB))).toBe('(222.22% of original)')
+    })
+
+    it('waits for the end of the encode', () => {
+      expect(share(sized('running', null))).toBeNull()
+      expect(share(sized('paused', null))).toBeNull()
+    })
+
+    it('is empty when a size is not known', () => {
+      expect(share(sized('done', null))).toBeNull()
+      expect(share(sized('done', 0))).toBeNull()
+      expect(share(job('a', 'done', { output_size: 5 * MIB }))).toBeNull()
+    })
+
+    it('is empty for a part of the source and for an edit in place', () => {
+      const range = { kind: 'time', start: 0, end: 10 } as JobSettings['range']
+      expect(share(sized('done', 5 * MIB, { range }))).toBeNull()
+      const output = { path: null, edit_in_place: true } as unknown as JobSettings['output']
+      expect(share(sized('done', 270 * MIB, { output }))).toBeNull()
+    })
   })
 })
 
