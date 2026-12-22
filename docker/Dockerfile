@@ -1,6 +1,6 @@
 # Reframe web server, for linux/amd64 and linux/arm64. It contains no FFmpeg: the first start
 # downloads it into /data/tools/ffmpeg (docs/user/ffmpeg.md). Write
-# docker/notices/THIRD_PARTY_NOTICES for the platform first (docs/deployment.md), then build from
+# docker/notices/THIRD_PARTY_NOTICES for the platform first (docs/user/deployment.md), then build from
 # the repository root:
 #   docker build -f docker/Dockerfile -t reframe:local .
 # It also builds with the classic builder (no BuildKit-only syntax). buildx sets TARGETARCH;
@@ -18,7 +18,7 @@ COPY docker/notices/ /notices/
 RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" \
     && file=docker/notices/THIRD_PARTY_NOTICES \
     && if [ ! -s /notices/THIRD_PARTY_NOTICES ]; then \
-        echo "$file is missing: write it with scripts/third-party-notices.py --platform docker-linux-<x64|arm64> (docs/deployment.md)" >&2; \
+        echo "$file is missing: write it with scripts/third-party-notices.py --platform docker-linux-<x64|arm64> (docs/user/deployment.md)" >&2; \
         exit 1; \
     fi \
     && case "$arch" in \

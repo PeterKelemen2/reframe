@@ -252,7 +252,7 @@ The first release also checks the workflow itself: it has never run on GitHub (0
   size (more than 1 GB was measured while it held FFmpeg's sources: 0079, task S). GitHub's
   limit is 2 GiB per file; the largest archive measured then was about 263 MB.
 - `docker pull ghcr.io/peterkelemen2/reframe:1.1.0` on amd64 and on arm64; the server starts and
-  answers (`docs/deployment.md`). arm64 has software encoders only.
+  answers (`docs/user/deployment.md`). arm64 has software encoders only.
 - The AppImage on a desktop: `desktop/packaging/linux/appimage-test.sh` (it needs KWin, so it
   runs on a developer machine, not in the workflow).
 - The Windows installers' signatures (signed releases): `Get-AuthenticodeSignature` says
