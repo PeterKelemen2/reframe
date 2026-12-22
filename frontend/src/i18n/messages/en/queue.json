@@ -23,7 +23,7 @@
     "fps": "{value} fps",
     "speed": "{value}×",
     "percent": "{value} %",
-    "ofOriginal": "({value}% of original)"
+    "ofOriginal": "({value}%)"
   },
   "table": {
     "label": "Jobs in the queue",

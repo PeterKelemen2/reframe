@@ -138,14 +138,12 @@ describe('the live columns', () => {
     }
 
     it('compares the source with the finished file', () => {
-      expect(share(sized('done', 125 * MIB))).toBe('(46.30% of original)')
-      expect(share(sized('done', 125 * MIB, { range: { kind: 'full' } }))).toBe(
-        '(46.30% of original)',
-      )
+      expect(share(sized('done', 125 * MIB))).toBe('(46.30%)')
+      expect(share(sized('done', 125 * MIB, { range: { kind: 'full' } }))).toBe('(46.30%)')
     })
 
     it('goes above 100 % for an output larger than its source', () => {
-      expect(share(sized('done', 600 * MIB))).toBe('(222.22% of original)')
+      expect(share(sized('done', 600 * MIB))).toBe('(222.22%)')
     })
 
     it('waits for the end of the encode', () => {
