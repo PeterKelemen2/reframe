@@ -289,8 +289,8 @@ exactly as written; the owner has read the pages.
       A failed deployment does not undo the release. (Not run on GitHub yet.)
 - [x] CI builds the site on pull requests, without a deployment. `audit.yml` and Dependabot cover
       `website/`.
-- [ ] Owner: allow `v*` tags in the `github-pages` environment. (*Enforce HTTPS* is on.)
-- [ ] The README (done) and the repository's website field link to the site.
+- [x] The `github-pages` environment allows `v*` tags; *Enforce HTTPS* is on.
+- [x] The README and the repository's website field link to the site.
 
 Done when: after a deployment, `/`, `/docs/`, each page and a link to a section open over HTTPS,
 search finds a word of each page, an unknown address shows the 404 page, and the same section link
