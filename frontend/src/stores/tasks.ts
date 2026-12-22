@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, toRaw } from 'vue'
 
 import { api, unwrap } from '@/api/client'
 import { createMirror } from '@/api/mirror'
@@ -95,7 +95,9 @@ export const useTasksStore = defineStore('tasks', () => {
    */
   async function wait(taskId: string): Promise<TaskInfo> {
     const known = tasks.value[taskId]
-    if (known !== undefined && taskEnded(known)) return known
+    // The plain task, as a waiter gets it: a result that a caller freezes cannot be read through
+    // the store's reactive proxy.
+    if (known !== undefined && taskEnded(known)) return toRaw(known)
     return new Promise<TaskInfo>((resolve, reject) => {
       const waiter: Waiter = { since: mirror.tick(), resolve, reject }
       waiters.set(taskId, [...(waiters.get(taskId) ?? []), waiter])
