@@ -40,6 +40,15 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 10. **Touch targets come from one token**, `--rf-touch-target`: 44 px on a touch screen, else 0. It is
     in px, because the compact density shrinks `rem`.
 
+## Task C: the other views
+
+- **Two more boxes scroll sideways**: the Settings section links, one row on a phone, and the job
+  log, whose lines are FFmpeg's and would not align if wrapped.
+- **A tapped preset scrolls its details into view** on a phone. The tree is above them there, and
+  without it a tap seems to do nothing. The arrow keys do not scroll.
+- **The login form is at the top** on a phone, not centred: the on-screen keyboard covers the lower
+  half (item 3).
+
 ## Consequences
 
 - A small desktop browser window, or one zoomed in, gets the phone layout too (0132 item 4).

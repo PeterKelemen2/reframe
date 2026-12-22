@@ -46,6 +46,7 @@ const { t } = useI18n()
 
 .private-queue__text {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .private-queue__title,
@@ -59,6 +60,5 @@ const { t } = useI18n()
 
 .private-queue__detail {
   font-size: var(--rf-font-size-sm);
-  overflow-wrap: anywhere;
 }
 </style>

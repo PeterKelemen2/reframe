@@ -356,7 +356,9 @@ const subtitles = computed(() => {
 }
 
 .preset-details__name {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--rf-text-title);
   line-height: var(--rf-line-height-tight);
 }
@@ -380,6 +382,7 @@ const subtitles = computed(() => {
 
 .preset-details__description {
   max-width: 72ch;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--rf-color-text-muted);
 }

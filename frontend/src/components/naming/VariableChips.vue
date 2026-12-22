@@ -162,4 +162,19 @@ function label(variable: NamingVariable): string {
   color: var(--rf-color-text-muted);
   font-style: italic;
 }
+
+/* No pointer rests on a phone's chip to read a cut value: it wraps. */
+:root[data-layout='phone'] .naming-chip {
+  flex-wrap: wrap;
+  align-content: center;
+  min-height: max(1.75rem, var(--rf-touch-target));
+  border-radius: var(--rf-radius-md);
+  text-align: start;
+}
+
+:root[data-layout='phone'] .naming-chip__value {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 </style>
