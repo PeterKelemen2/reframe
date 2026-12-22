@@ -30,6 +30,8 @@ M0 Foundations
                      ├─► M8 Picture: preview, crop, filters
                      └─► M9 Advanced encoder options
                                    all ──► M10 Windows testing phase, hardening & v1.0 release
+
+M4 (web frontend) ──► M11 Small screens (0.12.0)
 ```
 
 M6, M8 and M9 do not depend on each other. The order below puts your biggest pain points
@@ -242,8 +244,26 @@ pre-release tag cannot be released: [decision 0105](../decisions/0105-release-re
       `compat` build for older NVIDIA drivers, Docker's `/data` and `REFRAME_FFMPEG_BUILD`, what
       the server log says; [decision 0094](../decisions/0094-docker-image-without-ffmpeg.md)).
 
+## M11 — Small screens (0.12.0)
+
+| Steps | `F-21` (the queue), `F-22` (navigation, workspace and the other views), `F-23` (touch) |
+|-------|---|
+
+The web app works on a phone and a tablet
+([decision 0132](../decisions/0132-small-screens-in-m11.md)). On a phone the goal is to follow and
+control the queue and to queue a file with a preset; detailed editing stays designed for a
+desktop. Released as 0.12.0, after 0.11.0; it does not wait for the release checklist of M10.
+The desktop app keeps its minimum window of 1100×700.
+
+**Demo:** on a phone, in the browser:
+1. Open a file, choose a preset, add it to the queue and start it.
+2. The queue shows the job's progress, time left and size without a sideways scroll. Pause it,
+   resume it, then cancel it.
+3. The finished job shows its size; its log opens and closes.
+4. Every view opens from the navigation, and no page scrolls sideways.
+
 ## After v1
 
 In rough priority order: Blu-ray/DVD folder input · HandBrake preset import · HDR10+/Dolby
 Vision tooling · VMAF/SSIM after encode · watch folders (web) · subtitle OCR · chunked encoding
-· macOS build · a layout for windows below 1100×700 ([decision 0103](../decisions/0103-owner-decisions-before-v1.md) item 15). See [01-scope.md §Later](01-scope.md#later-post-v1).
+· macOS build. See [01-scope.md §Later](01-scope.md#later-post-v1).

@@ -772,3 +772,39 @@ Done when: with a fake status (`hevc_nvenc` unavailable, `build_mismatch` true) 
 the first-run screen lists `default` and `compat`; a fetch that fails offline shows the
 offline message with **Install from file** and **Choose path**; a file install from the
 server browser (web) finishes and the screen goes away.
+
+### F-21 Queue on small screens
+- [ ] Below a width where the table no longer fits, each job is a card: state, name, preset and
+      encoder, progress with its step, time left, size, and the job's actions. The same data and
+      actions as the table's row, with the same focus rules after a state change.
+- [ ] The order can be changed without dragging (move up / move down).
+- [ ] The queue controls and *When done* wrap inside the page.
+- [ ] A failed job's error, issues and fixes, and the job log, fit the width.
+
+Done when: at 360, 412 and 820 px a running, a waiting, a failed and a done job show all of the
+above with no sideways scroll (Playwright), and the F-16 gate passes on the cards.
+
+### F-22 Navigation, workspace and other views on small screens
+- [ ] On a phone the navigation is a bar at the bottom instead of the rail.
+- [ ] A compact workspace header: the file, the preset and the editor tabs leave most of the
+      height to the open tab. The status bar keeps the issues and *Add to queue*.
+- [ ] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
+      A wide table (tracks, the season matrix) may scroll inside its own box, never the page.
+- [ ] Every editor tab can be opened and read; none loses an edit when the width changes, for
+      example when the phone is turned.
+
+Done when: a Playwright project at phone size runs flow 3 and opens every view, tab and dialog
+that the F-16 gate knows; at 320 px (WCAG 1.4.10) no page scrolls sideways.
+
+### F-23 Touch
+- [ ] Buttons and fields are at least 44×44 px on a touch screen.
+- [ ] Nothing needs a hover: what only a tooltip says today can also be reached by touch.
+- [ ] The crop handles, the range and the before/after split work with a finger, and a drag on
+      them does not scroll the page.
+- [ ] Focusing a field does not zoom the page (iOS Safari).
+
+Done when: the phone-size project runs with touch input and passes, and the M11 demo works by hand
+on one Android phone (Chrome) and one iPhone (Safari); what could not be checked is listed in
+[Not verified](../status.md#not-verified).
+
+(F-21 to F-23 are M11, [decision 0132](../decisions/0132-small-screens-in-m11.md).)
