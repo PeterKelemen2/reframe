@@ -296,6 +296,8 @@ async function openLink(link: string): Promise<void> {
 .build-picker__builds {
   display: grid;
   gap: var(--rf-space-3);
+  /* A fieldset is as wide as its content unless told otherwise. */
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -316,6 +318,8 @@ async function openLink(link: string): Promise<void> {
 
 .build-picker__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--rf-space-1);
 }
 
@@ -418,5 +422,10 @@ async function openLink(link: string): Promise<void> {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* The labels above their values: beside them, an address is a few letters wide. */
+:root[data-layout='phone'] .build-picker__archive {
+  grid-template-columns: minmax(0, 1fr);
 }
 </style>

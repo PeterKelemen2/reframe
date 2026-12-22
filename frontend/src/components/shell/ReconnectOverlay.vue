@@ -95,4 +95,9 @@ onBeforeUnmount(() => {
     transform: rotate(360deg);
   }
 }
+
+:root[data-layout='phone'] .reconnect-overlay {
+  padding: max(var(--rf-space-4), var(--rf-safe-top)) max(var(--rf-space-4), var(--rf-safe-right))
+    max(var(--rf-space-4), var(--rf-safe-bottom)) max(var(--rf-space-4), var(--rf-safe-left));
+}
 </style>

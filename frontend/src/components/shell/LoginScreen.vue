@@ -98,7 +98,7 @@ async function submit(): Promise<void> {
 <style scoped>
 .login-screen {
   display: grid;
-  min-height: 100vh;
+  min-height: 100dvh;
   place-items: center;
   padding: var(--rf-space-4);
 }
@@ -125,5 +125,12 @@ async function submit(): Promise<void> {
 .login-screen__intro {
   margin: 0;
   color: var(--rf-color-text-muted);
+}
+
+:root[data-layout='phone'] .login-screen {
+  /* At the top: the on-screen keyboard covers the lower half of a centred form. */
+  place-items: start center;
+  padding: max(var(--rf-space-3), var(--rf-safe-top)) max(var(--rf-space-3), var(--rf-safe-right))
+    max(var(--rf-space-3), var(--rf-safe-bottom)) max(var(--rf-space-3), var(--rf-safe-left));
 }
 </style>

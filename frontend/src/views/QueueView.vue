@@ -70,6 +70,16 @@ async function closeLog(): Promise<void> {
   margin-inline-start: auto;
 }
 
+:root[data-layout='phone'] .queue-view__header {
+  gap: var(--rf-space-3);
+  padding-block: var(--rf-space-3);
+}
+
+:root[data-layout='phone'] .queue-view__when-done {
+  width: 100%;
+  margin-inline-start: 0;
+}
+
 .queue-view__body {
   flex: 1;
   min-height: 0;

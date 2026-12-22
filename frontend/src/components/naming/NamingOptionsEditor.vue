@@ -441,16 +441,30 @@ function fileOf(result: NameResult): string {
 
 .naming-options__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: var(--rf-space-3) var(--rf-space-5);
+}
+
+/* The background makes wrapped lines one block. */
+:root[data-layout='phone'] .naming-options :deep(.p-selectbutton) {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: var(--p-togglebutton-border-radius);
+  background: var(--p-togglebutton-background);
 }
 
 .naming-options__folder {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--rf-space-2);
 }
 
 /* The fluid path field would squeeze the button, and the button its icon to a sliver. */
+.naming-options__folder > :first-child {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
 .naming-options__folder > .p-button,
 .naming-options__folder svg {
   flex: none;
