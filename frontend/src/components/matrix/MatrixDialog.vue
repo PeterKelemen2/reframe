@@ -116,10 +116,20 @@ function close(): void {
 
 const FIRST_FOCUS_WAIT = 3000
 
+/** The user has pressed a key or a button in the dialog since it opened. */
+let touched = false
+function touch(): void {
+  touched = true
+}
+watch(
+  () => ui.matrixOpen,
+  () => (touched = false),
+)
+
 /**
  * The dialog gives its first focus as it finishes opening, often before the table has drawn its
- * rows, and then picks its Maximize button: the row's button takes the focus once it is drawn,
- * unless the user has moved it.
+ * rows, and then picks its Maximize button, or *Problems only* while there is no matrix yet: the
+ * row's button takes the focus once it is drawn, unless the user has moved it.
  */
 function focusFirstRow(): void {
   const started = performance.now()
@@ -127,11 +137,12 @@ function focusFirstRow(): void {
     const root = document.querySelector('.matrix-dialog')
     if (!ui.matrixOpen || root === null) return
     const active = document.activeElement
-    const untouched =
+    const given =
       active === null ||
       !root.contains(active) ||
-      active.closest('.matrix-dialog .p-dialog-header') !== null
-    if (!untouched) return
+      active.closest('.matrix-dialog .p-dialog-header') !== null ||
+      active.id === 'matrix-problems-only'
+    if (touched || !given) return
     const row = root.querySelector<HTMLElement>('.matrix [autofocus]')
     if (row !== null) row.focus({ focusVisible: true })
     else if (performance.now() - started < FIRST_FOCUS_WAIT) requestAnimationFrame(look)
@@ -172,7 +183,10 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
       rounded: true,
       'aria-label': maximized ? t('matrix.restore') : t('matrix.maximize'),
     }"
-    :pt="{ root: { onKeydown: onKey }, content: { class: 'matrix-dialog__content' } }"
+    :pt="{
+      root: { onKeydown: onKey, onKeydownCapture: touch, onPointerdownCapture: touch },
+      content: { class: 'matrix-dialog__content' },
+    }"
     @update:visible="close"
     @show="focusFirstRow"
     @after-hide="afterHide"

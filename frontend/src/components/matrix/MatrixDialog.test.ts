@@ -198,6 +198,30 @@ describe('the matrix dialog for a screen reader and the keyboard', () => {
     await mountDialog()
     expect(document.activeElement?.id).toBe('matrix-problems-only')
   })
+
+  it('moves that first focus to the first row when the matrix comes', async () => {
+    editor.resolution = null
+    editor.resolving = true
+    await mountDialog()
+    editor.resolution = animeResolution()
+    editor.resolving = false
+    await vi.waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-row-mark')).toBe(sourceIdOf(1)),
+    )
+  })
+
+  it('leaves the focus on the problems-only box once the user has pressed a key there', async () => {
+    editor.resolution = null
+    editor.resolving = true
+    await mountDialog()
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    editor.resolution = animeResolution()
+    editor.resolving = false
+    await settle()
+    await settle()
+    expect(rows()).toBe(12)
+    expect(document.activeElement?.id).toBe('matrix-problems-only')
+  })
 })
 
 function queueButton(): HTMLButtonElement {
