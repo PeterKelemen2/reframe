@@ -8,6 +8,7 @@ import type {
   QueueJob,
   TaskInfo,
 } from '../../src/api/types'
+import { showPart } from './phone'
 import { TOKEN } from './servers'
 
 const AUTH = { Authorization: `Bearer ${TOKEN}` }
@@ -41,6 +42,7 @@ export async function openFile(page: Page, name: string, root?: string): Promise
   await expect(dialog).toBeHidden()
   // The picker is enabled once the editor has the source's job.
   await expect(page.locator('.preset-picker__trigger')).toBeEnabled()
+  await showPart(page, 'edit')
 }
 
 /**

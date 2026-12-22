@@ -59,4 +59,13 @@ const redoTip = computed(() =>
   display: flex;
   gap: var(--rf-space-1);
 }
+
+:root[data-layout='phone'] .undo-buttons {
+  gap: 0;
+}
+
+:root[data-layout='phone'] .undo-buttons .p-button {
+  min-width: max(2.25rem, var(--rf-touch-target));
+  min-height: max(2.25rem, var(--rf-touch-target));
+}
 </style>

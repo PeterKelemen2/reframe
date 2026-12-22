@@ -259,7 +259,7 @@ function toggleMenu(event: Event): void {
 </script>
 
 <template>
-  <div ref="root" class="preset-picker">
+  <div ref="root" class="preset-picker" :class="{ 'preset-picker--modified': modified }">
     <span :id="labelId" class="preset-picker__label">{{ t('presets.picker.label') }}</span>
     <Button
       class="preset-picker__trigger"
@@ -427,6 +427,42 @@ function toggleMenu(event: Event): void {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The phone's header has one row for the range and the preset. */
+:root[data-layout='phone'] .preset-picker {
+  position: relative;
+  flex-wrap: nowrap;
+  gap: var(--rf-space-1);
+}
+
+:root[data-layout='phone'] .preset-picker__label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+:root[data-layout='phone'] .preset-picker > .p-button {
+  min-width: max(2.25rem, var(--rf-touch-target));
+  min-height: max(2.25rem, var(--rf-touch-target));
+  padding-inline: var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .preset-picker > .preset-picker__trigger {
+  flex: 1 1 0;
+  gap: var(--rf-space-1);
+  min-width: 0;
+}
+
+:root[data-layout='phone'] .preset-picker__modified {
+  flex: none;
+}
+
+/* The changes that *Modified* opens have the same actions as this menu. */
+:root[data-layout='phone'] .preset-picker--modified > .preset-picker__actions {
+  display: none;
 }
 
 .preset-picker__list {

@@ -93,7 +93,13 @@
     "tabs": "Settings of the job",
     "undo": "Undo",
     "redo": "Redo",
-    "shortcut": "{action} ({key})"
+    "shortcut": "{action} ({key})",
+    "parts": {
+      "label": "Part of the workspace",
+      "sources": "Sources",
+      "edit": "Edit",
+      "preview": "Preview"
+    }
   },
   "preview": {
     "title": "Preview",

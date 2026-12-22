@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ListVideo, TriangleAlert, X } from '@lucide/vue'
+import { Ellipsis, ListVideo, TriangleAlert, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -26,7 +26,7 @@ const props = defineProps<{
   idBase: string
 }>()
 
-const emit = defineEmits<{ remove: []; reprobe: [] }>()
+const emit = defineEmits<{ remove: []; reprobe: []; menu: [event: MouseEvent] }>()
 
 const { t } = useI18n()
 const queue = useQueueStore()
@@ -85,6 +85,21 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
         @click.stop="emit('remove')"
       >
         <template #icon><X :size="14" aria-hidden="true" /></template>
+      </Button>
+      <!-- For touch, which has no hover for the remove button and no right click. -->
+      <Button
+        class="source-item__more"
+        severity="secondary"
+        text
+        rounded
+        size="small"
+        tabindex="-1"
+        :aria-label="t('sources.panel.menu')"
+        aria-haspopup="menu"
+        data-action="source-menu"
+        @click.stop="emit('menu', $event)"
+      >
+        <template #icon><Ellipsis :size="18" aria-hidden="true" /></template>
       </Button>
     </div>
     <!-- Keeps the title and the details apart as words in the row's visible text. -->
@@ -224,6 +239,32 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
 :focus-within > .source-item .source-item__remove,
 :focus > .source-item .source-item__remove {
   opacity: 1;
+}
+
+.source-item__more {
+  display: none;
+  flex: none;
+  min-width: max(2rem, var(--rf-touch-target));
+  min-height: max(2rem, var(--rf-touch-target));
+  margin-inline-start: auto;
+}
+
+@media (hover: none) {
+  .source-item__remove {
+    display: none;
+  }
+
+  .source-item__more {
+    display: inline-flex;
+  }
+}
+
+:root[data-layout='phone'] .source-item__remove {
+  display: none;
+}
+
+:root[data-layout='phone'] .source-item__more {
+  display: inline-flex;
 }
 
 .source-item__summary {

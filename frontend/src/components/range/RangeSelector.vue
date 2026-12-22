@@ -485,6 +485,18 @@ function reset(): void {
   font-variant-numeric: tabular-nums;
 }
 
+/* The row has no room for the length: the button's name has it, and the title's row the file's. */
+:root[data-layout='phone'] .range-selector__trigger {
+  gap: var(--rf-space-1);
+  max-width: 100%;
+  min-height: max(2.25rem, var(--rf-touch-target));
+  padding-inline: var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .range-selector__length {
+  display: none;
+}
+
 .range-selector__override {
   flex: none;
   width: 0.5rem;
