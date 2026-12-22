@@ -38,7 +38,7 @@ For each offered build, the script runs:
 | detection | `reframe encoders`, compared with what the GPU and the driver should give |
 | tests | the `needs_gpu` tests without the AMF, QSV and VAAPI ones, one at a time |
 | presets | the built-in NVENC presets through the queue; the output must decode, and keep HDR10 |
-| quality | three CQ values on a grainy 1080p picture: the sizes must differ, and the picture must match the source |
+| quality | three CQ values on a grainy 1080p picture: the sizes must differ, and the picture must match the source. The sizes at CQ 1, 2, 3 and 5 are information only |
 | features | which options of newer GPUs this GPU takes (information only) |
 | sessions | how many encodes run at once, and that the next one is reported as "busy" |
 

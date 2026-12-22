@@ -390,7 +390,7 @@ def test_offered_builds_text_lists_only_the_offered_builds() -> None:
     assert cli.offered_builds_text().split("\n\n") == [
         "Builds to choose:",
         "default (Recommended): The build Reframe is tested with. NVIDIA NVENC needs driver 610 "
-        "or newer and is not tested yet.",
+        "or newer.",
         "compat (Compatibility): FFmpeg 8.1, for NVIDIA drivers 570 to 609, such as a GeForce "
         "10 series card with driver 580. Checked with drivers 582.78 and 580.159.",
     ]

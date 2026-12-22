@@ -18,6 +18,7 @@ from typing import Any, cast
 import pytest
 
 from reframe.capabilities.parse import parse_encoder_help
+from reframe.capabilities.reasons import informative_line
 from reframe.command.video import nvenc_quality_rate_limit
 from reframe.definitions import (
     ChoiceSetting,
@@ -1964,7 +1965,7 @@ def test_hardware_choices_rate_control_and_options_encode(encoder_id: str) -> No
             return None
         if (encoder_id, label) in _NVENC_GPU_FEATURES and _GPU_LACKS.search(result.stderr):
             return None
-        return f"{label}: {_fail_text(result)}"
+        return f"{label}: {informative_line(result.stderr, encoder_id)}"
 
     problems: list[str] = []
     for job in jobs:  # one at a time: the GPU sessions are limited

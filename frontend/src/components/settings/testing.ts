@@ -58,8 +58,7 @@ export function toolBuilds(extra: Partial<Schemas['ToolBuilds']> = {}): Schemas[
       {
         name: 'default',
         label: 'Recommended',
-        summary:
-          'The build Reframe is tested with. NVIDIA NVENC needs driver 610 or newer and is not tested yet.',
+        summary: 'The build Reframe is tested with. NVIDIA NVENC needs driver 610 or newer.',
         version: 'n9.0.2-17-g2a571b6068-20260930',
         release_version: '9.0.2',
         license: 'GPL-3.0-or-later',

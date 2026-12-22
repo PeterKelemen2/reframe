@@ -1027,8 +1027,8 @@ the grainy source at 1080p and 2160p (25 fps), CQ 20 and 27 are not capped, and 
 does not bind at CQ 10 either. It still binds at 2160p CQ 10 (201 MB of 559 MB), on the heavy
 source at 2160p25 and 1080p60 (H.265), and at 2160p60: the grainy 2160p CQ 10 needs about
 480M, which makes every output level 6.1. Larger buffers are not monotonic: H.265 1080p25 at CQ
-10 is 141 MB at 160M–200M, 130 MB at 300M and 108 MB at 800M. NVENC AV1 was not measured (no
-AV1 encoder on Pascal) and gets no buffer. A level in the custom parameters gets no buffer
+10 is 141 MB at 160M–200M, 130 MB at 300M and 108 MB at 800M. NVENC AV1 gets no buffer (no
+AV1 encoder on Pascal; the RTX 4060 below does not need one at 1080p). A level in the custom parameters gets no buffer
 either: `-maxrate 200M -bufsize 400M -level 4.1` (H.264 CQ 20, 1080p25) and `-maxrate 160M
 -bufsize 320M -level 4` (H.265) end in `Invalid Level.` (exit 234); without the buffer the
 output has level 4.1 and 4.0 (GTX 1050 Ti, compat build n8.1.3, 2026-11-21).
@@ -1040,6 +1040,27 @@ the same file each run) H.265 CQ 1 and 2 give the same file without the buffer (
 level 2.0) and differ with it (305 582 and 280 116 bytes); H.264 likewise.
 `test_hardware_quality_range_ends_are_honoured` runs NVENC on that grainy picture with the
 buffer.
+
+**A GeForce 40 series GPU.** `scripts/nvenc-report.py` on 2026-12-22, CachyOS, GeForce RTX 4060
+(Ada), driver 620.85.02. The `default` (n9.1) and `compat` (n8.1.3) builds gave the same results:
+
+- Encoders: H.264 in 8-bit only, H.265 and AV1 in 8-bit and 10-bit. 12 encodes ran at once; the
+  next one was refused as busy (`OpenEncodeSessionEx failed: incompatible client key (21)`).
+- It takes what Pascal refuses in the table above, except 10-bit H.264: `-refs 2`, B-frames and
+  `-b_ref_mode middle` in H.265, temporal AQ, `-lookahead_level 3`, `-unidir_b 1`, and
+  `-tune uhq` (H.265 and AV1).
+- `-tf_level 4` fails in every codec without `-bf`, and works with `-bf 4`. FFmpeg only warns
+  (`libavcodec/nvenc.c`: "Temporal filtering needs at least 4 B-Frames (-bf 4)."); the encoder then
+  does not open.
+- AV1 refuses `-tune lossless`.
+- AV1 levels: 23 choices failed in the AV1 test, and the log names only the first. Lossless (8 and
+  10-bit) and `tf_level` are 3; the other 20 match the 10 levels that AV1 reserves without limits
+  (2.2, 2.3, 3.2, 3.3, 4.2, 4.3, 7.0 to 7.3; missing in FFmpeg's `av1_levels.c` too) at both bit
+  depths. This is inferred, not read from the log.
+- AV1 constant quality without a rate buffer, grainy 1080p25, 50 frames: CQ 10 / 20 / 33 give
+  27.0 / 7.1 / 1.5 MB. The level does not cap it there; 2160p was not measured.
+- H.265 CQ 1 and 2 give the same file on the grainy 320x240 test picture, unlike on Pascal. The
+  reason is not known; `test_hardware_quality_range_ends_are_honoured[hevc_nvenc]` fails there.
 
 **Docker.** With the NVIDIA Container Toolkit 1.20.2 in CDI mode, `--gpus all`, `--device
 nvidia.com/gpu=all`, `--runtime nvidia` and the compose `deploy` reservation all mount the same 63

@@ -120,7 +120,7 @@ def test_an_nvenc_constant_quality_without_a_level_gets_a_high_rate_buffer() -> 
         {"encoder": "h264_nvenc", "custom_params": "level=4.1"},
         {"encoder": "hevc_nvenc", "custom_params": "-level=5"},
         {"encoder": "hevc_nvenc", "rate_control": AverageBitrate(kbps=5000)},
-        {"encoder": "av1_nvenc"},  # not measured: no NVENC AV1 on the GPU at hand
+        {"encoder": "av1_nvenc"},
         {"encoder": "hevc_qsv"},
         {"encoder": "libx265"},
     ],

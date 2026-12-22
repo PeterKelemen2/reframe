@@ -46,6 +46,8 @@ PRESETS = (("h265-nvenc-1080p", "multitrack", False), ("h265-nvenc-2160p-4k", "h
 GRAIN = "testsrc2=size=1920x1080:rate=25,noise=alls=8:allf=t,format=yuv420p"
 GRAIN_FRAMES = 50
 MIN_SSIM = 0.85
+#: The lowest quality values: an encoder may give two of them the same file.
+LOW_CQ = (1.0, 2.0, 3.0, 5.0)
 MAX_SESSIONS = 20
 UNUSED_OPTION = "has not been used for any stream"
 #: The options that a GeForce 10 series GPU refuses (testdata/README.md, "NVENC on Linux").
@@ -300,8 +302,9 @@ async def check_detection(report: Report, build: Build, gpu: Gpu) -> None:
 async def check_tests(report: Report, build: Build) -> None:
     junit = build.work / "junit.xml"
     others = " and ".join(f"not {family}" for family in OTHER_FAMILIES)
-    # One process: parallel tests would use up the GPU's encoding sessions.
-    argv = [sys.executable, "-m", "pytest", "-n", "0", "-v", "-m", "needs_gpu", "-k", others]
+    # One process: parallel tests would use up the GPU's encoding sessions. -vv: pytest cuts
+    # the list of a failed comparison without it.
+    argv = [sys.executable, "-m", "pytest", "-n", "0", "-vv", "-m", "needs_gpu", "-k", others]
     argv += ["-p", "no:cacheprovider", f"--junitxml={junit}"]
     env = {**build.tools_env, "REFRAME_REQUIRE_FFMPEG": "1"}
     await command(report, argv, seconds=3600, env=env)
@@ -369,7 +372,7 @@ async def check_quality(report: Report, build: Build) -> None:
         quality = definition.rate_control.quality
         assert quality is not None
         sizes: dict[float, int] = {}
-        for cq in (10.0, 20.0, quality.default):
+        for cq in (*LOW_CQ, 10.0, 20.0, quality.default):
             values = {"value": f"{cq:g}"}
             values |= {name: f"{d.compute(cq):g}" for name, d in quality.derived.items()}
             args = [arg.format_map(values) for arg in quality.args]
@@ -383,9 +386,11 @@ async def check_quality(report: Report, build: Build) -> None:
             argv += ["-c:v", encoder, *args, str(out)]
             if (await command(report, argv, seconds=300)).ok:
                 sizes[cq] = out.stat().st_size
-        if len(sizes) < 3:
+        if len(sizes) < len(LOW_CQ) + 3:
             report.add("FAIL", where, "an encode failed")
             continue
+        low = ", ".join(f"CQ {cq:g}: {sizes.pop(cq)}" for cq in LOW_CQ)
+        report.add("INFO", where, f"bytes at the lowest values: {low}")
         report.extend([judge_quality(where, sizes)])
         # The best quality: a higher CQ value smooths the grain, which lowers the SSIM too.
         best = str(build.work / f"{encoder}-10.mkv")
