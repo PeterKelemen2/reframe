@@ -11,7 +11,7 @@ import {
   Trash2,
   UserRound,
 } from '@lucide/vue'
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Preset, Schemas } from '@/api/types'
@@ -45,6 +45,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, n, locale } = useI18n()
+const updateNoteId = useId()
 const system = useSystemStore()
 const defaultsDialog = useDefaultsStore()
 
@@ -229,6 +230,7 @@ const subtitles = computed(() => {
           </FocusSafeButton>
           <FocusSafeButton
             v-tooltip.bottom="canUpdate ? undefined : t('presets.details.updateNoJob')"
+            :aria-describedby="canUpdate ? undefined : updateNoteId"
             size="small"
             severity="secondary"
             class="preset-details__update"
@@ -275,6 +277,9 @@ const subtitles = computed(() => {
       </div>
       <p v-if="preset.built_in" class="preset-details__hint">
         {{ t('presets.details.lockedHint') }}
+      </p>
+      <p v-else-if="!canUpdate" :id="updateNoteId" class="preset-details__update-note">
+        {{ t('presets.details.updateNoJob') }}
       </p>
     </header>
 
@@ -356,7 +361,9 @@ const subtitles = computed(() => {
 }
 
 .preset-details__name {
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--rf-text-title);
   line-height: var(--rf-line-height-tight);
 }
@@ -380,6 +387,7 @@ const subtitles = computed(() => {
 
 .preset-details__description {
   max-width: 72ch;
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--rf-color-text-muted);
 }
@@ -395,5 +403,19 @@ const subtitles = computed(() => {
   flex-wrap: wrap;
   gap: var(--rf-space-2);
   margin-top: var(--rf-space-2);
+}
+
+/* The disabled button's tooltip, for a finger that does not think of tapping it. */
+.preset-details__update-note {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .preset-details__update-note {
+    display: block;
+    margin: var(--rf-space-2) 0 0;
+    color: var(--rf-color-text-muted);
+    font-size: var(--rf-font-size-sm);
+  }
 }
 </style>

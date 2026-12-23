@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { FrameLink, Geometry } from '@/api/types'
+
+import { pointerOn, shareOf } from './turned'
+import { capturePointer } from './zoom'
 
 const props = withDefaults(
   defineProps<{
@@ -16,6 +19,8 @@ const props = withDefaults(
     /** What the labels call `before` and `after`; the source and the output when left out. */
     beforeLabel?: string
     afterLabel?: string
+    /** The picture can be larger than its stage: a finger pans it, and moves only the line. */
+    zoomed?: boolean
   }>(),
   { layout: 'split', beforeLabel: undefined, afterLabel: undefined },
 )
@@ -29,6 +34,42 @@ const emit = defineEmits<{
 const { t } = useI18n()
 /** How much of the width shows `before`, in per cent. */
 const position = ref(50)
+const range = useTemplateRef<HTMLInputElement>('range')
+
+// A range input is of no use to a finger: Safari on iOS moves it by its thumb only, which cannot
+// be seen here.
+let drag: { pointer: number; x: number; y: number; moving: boolean } | null = null
+
+function splitAt(event: MouseEvent): void {
+  const share = range.value ? shareOf(range.value, event) : null
+  if (share === null) return
+  const percent = share.x * 100
+  position.value = Math.round(Math.min(100, Math.max(0, percent)))
+  range.value?.focus({ preventScroll: true })
+}
+
+function onPointerDown(event: PointerEvent): void {
+  if (event.button !== 0 || drag !== null) return
+  const grip = event.currentTarget as HTMLElement
+  capturePointer(grip, event)
+  drag = { pointer: event.pointerId, ...pointerOn(grip, event), moving: false }
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (drag === null || event.pointerId !== drag.pointer) return
+  if (!drag.moving) {
+    // A finger that goes up or down is about to scroll the page.
+    const { x, y } = pointerOn(event.currentTarget as HTMLElement, event)
+    const across = Math.abs(x - drag.x)
+    if (across === 0 || across < Math.abs(y - drag.y)) return
+    drag.moving = true
+  }
+  splitAt(event)
+}
+
+function onPointerEnd(event: PointerEvent): void {
+  if (event.pointerId === drag?.pointer) drag = null
+}
 
 /**
  * `before` drawn in an SVG whose view box is the cropped and turned source picture, stretched
@@ -67,6 +108,7 @@ const afterName = computed(() => props.afterLabel ?? t('preview.compare.after'))
           :src="after.url"
           :alt="afterName"
           draggable="false"
+          decoding="sync"
           @load="emit('loaded', after)"
           @error="emit('failed', after)"
         />
@@ -99,6 +141,7 @@ const afterName = computed(() => props.afterLabel ?? t('preview.compare.after'))
             {{ afterName }}
           </span>
           <input
+            ref="range"
             v-model.number="position"
             class="split-compare__range"
             type="range"
@@ -113,6 +156,20 @@ const afterName = computed(() => props.afterLabel ?? t('preview.compare.after'))
             :style="{ left: `${position}%` }"
             aria-hidden="true"
           />
+          <!-- A tap anywhere puts the line there. -->
+          <div class="split-compare__touch" aria-hidden="true" @click="splitAt">
+            <div
+              class="split-compare__grip"
+              :style="zoomed ? { left: `${position}%` } : undefined"
+              :class="{ 'split-compare__grip--line': zoomed }"
+              data-part="grip"
+              @pointerdown="onPointerDown"
+              @pointermove="onPointerMove"
+              @pointerup="onPointerEnd"
+              @pointercancel="onPointerEnd"
+              @lostpointercapture="onPointerEnd"
+            />
+          </div>
         </template>
       </div>
       <figcaption v-if="layout === 'side'">{{ beforeName }}</figcaption>
@@ -123,6 +180,7 @@ const afterName = computed(() => props.afterLabel ?? t('preview.compare.after'))
           class="split-compare__after"
           :src="after.url"
           :alt="afterName"
+          decoding="sync"
           @load="emit('loaded', after)"
           @error="emit('failed', after)"
         />
@@ -201,6 +259,35 @@ const afterName = computed(() => props.afterLabel ?? t('preview.compare.after'))
   margin: 0;
   opacity: 0;
   cursor: ew-resize;
+}
+
+.split-compare__touch {
+  display: none;
+}
+
+/* The page scrolls up and down under a finger, and two fingers zoom it. */
+@media (pointer: coarse) {
+  .split-compare__touch,
+  .split-compare__grip {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .split-compare__grip {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  /* Nothing scrolls under it there, and the browser means the window's axes. */
+  [data-turned] .split-compare__grip {
+    touch-action: none;
+  }
+
+  .split-compare__grip--line {
+    right: auto;
+    width: var(--rf-touch-target);
+    transform: translateX(-50%);
+  }
 }
 
 /* Inside the frame, over the pictures: its `overflow: hidden` cuts a ring drawn outside.

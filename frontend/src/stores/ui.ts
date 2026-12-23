@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
 import { EDITOR_TABS, type EditorTabId } from '@/components/editor/tabs/registry'
+
+import { useEditorStore } from './editor'
+import { useSourcesStore } from './sources'
 
 /** Which tab shows the field at a validation path (`video.encoder`, `audio[2].bitrate`). */
 const TAB_OF_SECTION: Record<string, EditorTabId> = {
@@ -19,6 +22,10 @@ export function tabForPath(path: string): EditorTabId {
   const tab = TAB_OF_SECTION[section] ?? 'summary'
   return EDITOR_TABS.some((built) => built.id === tab) ? tab : 'summary'
 }
+
+/** The parts of the workspace; the phone layout shows one at a time. */
+export const WORKSPACE_PARTS = ['sources', 'edit', 'preview'] as const
+export type WorkspacePart = (typeof WORKSPACE_PARTS)[number]
 
 export interface RevealRequest {
   /** A validation path: `video.encoder`, `audio[2]`, `output.path`. */
@@ -48,8 +55,53 @@ export const useUiStore = defineStore('ui', () => {
   /** The Video tab's advanced options panel is open (for the page, across tabs and jobs). */
   const advancedOpen = ref(false)
 
+  /** Kept in every layout, so that a window that becomes narrow shows the part in use. */
+  const part = ref<WorkspacePart>('sources')
+  const editor = useEditorStore()
+  const sources = useSourcesStore()
+  /** +1 for each part that the user chooses. */
+  let choices = 0
+  /** The last thing the user asked to open, while it is on its way: `choices` at that moment. */
+  let opening: { choices: number } | null = null
+
+  watch([() => editor.session, () => editor.target?.sourceId], ([session, now], [last, before]) => {
+    if (session === last) return
+    if (now === undefined) {
+      part.value = 'sources'
+      return
+    }
+    // A group whose shown file was removed goes on with another one: the user opened nothing.
+    const removed =
+      editor.target?.kind === 'group' &&
+      before !== undefined &&
+      !sources.entries.some((entry) => entry.id === before)
+    if (!removed && (opening === null || opening.choices === choices)) part.value = 'edit'
+  })
+
+  function choosePart(chosen: WorkspacePart): void {
+    choices += 1
+    part.value = chosen
+  }
+
+  /**
+   * Runs `open` and shows the editor when it resolves to `true`, or once it gave a new target:
+   * not when the user has chosen a part in the meantime.
+   */
+  async function openInEditor(open: () => Promise<boolean>): Promise<void> {
+    const mine = { choices }
+    opening = mine
+    try {
+      if ((await open()) && mine.choices === choices) part.value = 'edit'
+      // The new target's watch comes first.
+      await nextTick()
+    } finally {
+      if (opening === mine) opening = null
+    }
+  }
+
   /** Switches to the tab of `path`; the element registered for `path` then shows itself. */
   function reveal(path: string): void {
+    part.value = 'edit'
     activeTab.value = tabForPath(path)
     if (inAdvancedPanel(path)) advancedOpen.value = true
     revealed.value = { path, at: performance.now() }
@@ -82,6 +134,9 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     activeTab,
+    part,
+    choosePart,
+    openInEditor,
     revealed,
     lastRevealed,
     reveal,

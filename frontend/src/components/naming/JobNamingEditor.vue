@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import type { JobNaming, JobSettings, JsonPatchOp, NameResult } from '@/api/types'
 import Field from '@/components/base/Field.vue'
 import KeyValue from '@/components/base/KeyValue.vue'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { latestRequest } from '@/editor/latest'
 import { sameJson } from '@/editor/patch'
 import { platform } from '@/platform'
@@ -48,6 +49,7 @@ const props = defineProps<{
 defineSlots<{ default?(): unknown }>()
 
 const { t } = useI18n()
+const phone = usePhoneLayout()
 const editor = useEditorStore()
 const system = useSystemStore()
 const toasts = useToastStore()
@@ -565,7 +567,8 @@ function useDefaultFolder(): void {
       >
         <div class="job-naming__section job-naming__fields">
           <p v-if="groupScope" class="job-naming__per-file" data-role="per-file">
-            {{ t('naming.job.perFileInGroup') }}
+            <!-- The phone's banner shows no label on the scope. -->
+            {{ phone ? t('naming.job.perFileInGroupPhone') : t('naming.job.perFileInGroup') }}
           </p>
           <Field v-else :label="t('naming.job.mode')" path="output.naming.mode" stacked>
             <template #default="{ labelId }">
@@ -851,5 +854,33 @@ function useDefaultFolder(): void {
   padding-left: var(--rf-space-4);
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
+}
+
+/* A phone: the field takes the line, and the whole path is read: no pointer rests on it. */
+:root[data-layout='phone'] .job-naming__row {
+  flex-wrap: wrap;
+}
+
+:root[data-layout='phone'] .job-naming__grow {
+  flex-basis: 100%;
+}
+
+:root[data-layout='phone'] .job-naming__origin {
+  white-space: normal;
+}
+
+:root[data-layout='phone'] .job-naming__path {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  direction: ltr;
+}
+
+/* A finger has no title to read a cut path. */
+@media (pointer: coarse) {
+  .job-naming__path {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    direction: ltr;
+  }
 }
 </style>

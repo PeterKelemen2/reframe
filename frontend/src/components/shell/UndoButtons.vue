@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Redo2, Undo2 } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { vTooltip } from '@/components/base/tooltip'
 import { useUndo } from '@/composables/useUndo'
 
 /** The editor's undo and redo, for the pointer: the keys are `Ctrl+Z` and `Ctrl+Y`. */
@@ -58,5 +58,14 @@ const redoTip = computed(() =>
 .undo-buttons {
   display: flex;
   gap: var(--rf-space-1);
+}
+
+:root[data-layout='phone'] .undo-buttons {
+  gap: 0;
+}
+
+:root[data-layout='phone'] .undo-buttons .p-button {
+  min-width: max(2.25rem, var(--rf-touch-target));
+  min-height: max(2.25rem, var(--rf-touch-target));
 }
 </style>

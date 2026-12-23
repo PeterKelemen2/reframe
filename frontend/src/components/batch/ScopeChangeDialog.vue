@@ -136,4 +136,8 @@ function afterHide(): void {
 .scope-change .scope-change__cancel {
   margin-inline-end: auto;
 }
+
+:root[data-layout='phone'] .scope-change .scope-change__cancel {
+  margin-inline-end: 0;
+}
 </style>

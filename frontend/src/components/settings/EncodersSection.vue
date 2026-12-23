@@ -226,7 +226,10 @@ async function useTyped(): Promise<void> {
                 show-label
               />
             </td>
-            <td data-field="checked">
+            <td
+              data-field="checked"
+              :data-label="row.checkedAt ? t('settings.encoders.column.checked') : undefined"
+            >
               {{ formatTime(row.checkedAt) ?? t('settings.encoders.notChecked') }}
             </td>
           </tr>
@@ -301,5 +304,62 @@ async function useTyped(): Promise<void> {
 
 .encoders-section__node {
   display: block;
+}
+
+/* Four columns do not fit a phone: each encoder is a block, and the headers stay for screen
+   readers. */
+:root[data-layout='phone'] .encoders-section__table,
+:root[data-layout='phone'] .encoders-section__table tbody,
+:root[data-layout='phone'] .encoders-section__table tbody th {
+  display: block;
+}
+
+:root[data-layout='phone'] .encoders-section__table thead {
+  position: absolute;
+  /* In a corner of its containing block: left at its place, it would make the page scroll. */
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:root[data-layout='phone'] .encoders-section__table tbody tr {
+  display: grid;
+  /* One width in every row, so that the states stand in line. */
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  gap: var(--rf-space-1) var(--rf-space-3);
+  padding-block: var(--rf-space-2);
+  border-bottom: 1px solid var(--rf-color-border);
+}
+
+:root[data-layout='phone'] .encoders-section__table tbody th,
+:root[data-layout='phone'] .encoders-section__table tbody td {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-layout='phone'] .encoders-section__table tbody th,
+:root[data-layout='phone'] .encoders-section__table td[data-field='checked'] {
+  grid-column: 1 / -1;
+}
+
+:root[data-layout='phone'] .encoders-section__table td[data-field='checked'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rf-space-1);
+  color: var(--rf-color-text-muted);
+  white-space: normal;
+}
+
+/* The header cell names the column for a screen reader: the empty text after the slash keeps
+   this copy silent, where the browser knows that form. */
+:root[data-layout='phone'] .encoders-section__table td[data-label]::before {
+  content: attr(data-label);
+  content: attr(data-label) / '';
 }
 </style>

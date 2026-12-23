@@ -134,7 +134,8 @@ a `\udcXX` escape, which `model_dump_json()` cannot write and `model_validate_js
 | | `POST /api/system/tools/rescan` · `POST /api/system/tools/fetch` `{build?}` → 202 | Tool discovery again; download an offered FFmpeg build (`tools.fetch`; S-8 adds the build list, the install from a file and `tools.fetch_offline`). `GET /api/system` also returns the start-up problems of the settings and preset stores |
 | Tasks | `GET /api/tasks?kind=` · `GET /api/tasks/{id}` · `POST /api/tasks/{id}/cancel` | Running and finished tasks (optionally of one kind), one task's state and result, cancel (`{cancelled}`). An unknown id is 404 `tasks.unknown`. The server's config, data and cache folders show as `<config>`, `<data>`, `<cache>` ([0048](../decisions/0048-queue-power-and-task-routes.md)) |
 | Files (web) | `GET /api/fs/roots` · `GET /api/fs/list?path=&extensions=` | Server-side file browser (media files and folders only; with `extensions` (repeatable: `.srt`), the files with those extensions instead of the media files, [0065](../decisions/0065-m6-tracks-and-metadata.md#task-s6--s-2-additions)). Web mode: below the media and the output roots (the output folder picker); desktop: the whole file system |
-| Subtitles | `POST /api/subtitles/inspect` `{path}` | An external subtitle file before it is added: FFmpeg's format, text or bitmap, the character encoding (byte order mark or valid UTF-8, else `null`), the event count, issues; a file a job cannot take is `422 subtitles.unsupported` ([0065](../decisions/0065-m6-tracks-and-metadata.md#task-s6--s-2-additions)) |
+| Subtitles | `POST /api/subtitles/upload?name=` (the file as the body) | A subtitle file from the client's own device, up to 64 MB, kept in `<data>/uploads/subtitles`; answers as `inspect`. An upload that no queued job uses is removed after 30 days ([0144](../decisions/0144-m11-changes-after-the-phone-test.md)) |
+| | `POST /api/subtitles/inspect` `{path}` | An external subtitle file before it is added: FFmpeg's format, text or bitmap, the character encoding (byte order mark or valid UTF-8, else `null`), the event count, issues; a file a job cannot take is `422 subtitles.unsupported` ([0065](../decisions/0065-m6-tracks-and-metadata.md#task-s6--s-2-additions)) |
 | Chapters | `POST /api/chapters/import` `{path, format?}` | Names (and times where the format has them) of a HandBrake CSV, OGM text or Matroska XML chapter file; the format from the content when not given; `422 chapters.unreadable` / `chapters.invalid` (with the line) ([0065](../decisions/0065-m6-tracks-and-metadata.md#task-s6--s-2-additions)) |
 | Sources | `POST /api/sources` `{paths, recursive?}` → 202 | Probe files/folders (task; its result names each `source_id` and each error). Every file found in a folder passes the read jail too: a link out of the roots is an error, never probed ([0049](../decisions/0049-s2-system-fs-settings-sources-preview.md#follow-up-review-2026-10-22)) |
 | | `GET /api/sources` · `GET /api/sources/{id}` · `DELETE /api/sources/{id}` | Probed sources |
@@ -761,7 +762,8 @@ F-18, built before F-16. Built on 2026-11-13: 0074 "Built"; in a group the shown
   0074](../decisions/0074-range-selector-in-m10.md), "Built".)
 - [x] Each flow comes with its screens: the Playwright set-up and flow 3 in M4, flow 1 in M6,
       flow 2 in M7, flow 4 in M8, flow 5 with F-19 in M10. M10 runs all five in Chromium and WebKit
-      ([decision 0043](../decisions/0043-plan-review-before-m3.md) item 8).
+      ([decision 0043](../decisions/0043-plan-review-before-m3.md) item 8). M11 adds two projects at
+      phone size ([decision 0143](../decisions/0143-m11-small-screens-build.md) item 8).
 
 ### F-18 Naming editor
 - [x] Template field with `{` autocomplete and variable chips (current values, click to insert).
@@ -793,51 +795,52 @@ offline message with **Install from file** and **Choose path**; a file install f
 server browser (web) finishes and the screen goes away.
 
 ### F-21 Queue on small screens
-- [ ] Below a width where the table no longer fits, each job is a card: state, name, preset and
+- [x] Below a width where the table no longer fits, each job is a card: state, name, preset and
       encoder, progress with its step, time left, size, and the job's actions. The same data and
       actions as the table's row, with the same focus rules after a state change.
       The state's main actions and *Log* are buttons, the others are in a *⋯* menu
       ([decision 0142](../decisions/0142-phone-layout-choices.md)).
-- [ ] *Cancel* asks first for a running or paused job, in the cards and in the desktop's table.
-- [ ] The order can be changed without dragging (move up / move down).
-- [ ] The queue controls and *When done* wrap inside the page.
-- [ ] A failed job's error, issues and fixes, and the job log, fit the width.
+- [x] *Cancel* asks first for a running or paused job, in the cards and in the desktop's table.
+- [x] The order can be changed without dragging (move up / move down).
+- [x] The queue controls and *When done* wrap inside the page.
+- [x] A failed job's error, issues and fixes, and the job log, fit the width.
 
 Done when: at 360, 412 and 820 px a running, a waiting, a failed and a done job show all of the
 above with no sideways scroll (Playwright), and the F-16 gate passes on the cards.
 
 ### F-22 Navigation, workspace and other views on small screens
-- [ ] On a phone the navigation is a bar at the bottom instead of the rail: *Workspace*, *Queue*
+- [x] On a phone the navigation is a bar at the bottom instead of the rail: *Workspace*, *Queue*
       and *More*, a sheet with the other views, *Help* (F-24), *Appearance* and *Log out*
       ([decision 0142](../decisions/0142-phone-layout-choices.md)).
-- [ ] On a phone the Workspace has a switch *Sources* / *Edit* / *Preview* and shows one part at a
+- [x] On a phone the Workspace has a switch *Sources* / *Edit* / *Preview* and shows one part at a
       time.
-- [ ] In the phone layout, *Help* covers the whole screen, the navigation bar too, also when the
+- [x] In the phone layout, *Help* covers the whole screen, the navigation bar too, also when the
       phone is on its side. An X in the top right corner closes it and stays in sight while a page
       scrolls.
-- [ ] A compact workspace header: the file, the preset and the editor tabs leave most of the
+- [x] A compact workspace header: the file, the preset and the editor tabs leave most of the
       height to the open tab. The status bar keeps the issues and *Add to queue*.
-- [ ] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
+- [x] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
       A wide table (tracks, the season matrix) may scroll inside its own box, never the page.
-- [ ] Every editor tab can be opened and read; none loses an edit when the width changes, for
+- [x] Every editor tab can be opened and read; none loses an edit when the width changes, for
       example when the phone is turned.
 
 Done when: a Playwright project at phone size runs flow 3 and opens every view, tab and dialog
 that the F-16 gate knows; at 320 px (WCAG 1.4.10) no page scrolls sideways.
 
 ### F-23 Touch
-- [ ] Buttons and fields are at least 44×44 px on a touch screen.
-- [ ] Nothing needs a hover: what only a tooltip says today can also be reached by touch.
-- [ ] The crop handles, the range and the before/after split work with a finger, and a drag on
+- [x] Buttons and fields are at least 44×44 px on a touch screen.
+- [x] Nothing needs a hover: what only a tooltip says today can also be reached by touch.
+- [x] The crop handles, the range and the before/after split work with a finger, and a drag on
       them does not scroll the page.
-- [ ] Focusing a field does not zoom the page (iOS Safari).
+- [x] Focusing a field does not zoom the page (iOS Safari).
 
 Done when: the phone-size project runs with touch input and passes, and the M11 demo works by hand
 on one Android phone (Chrome) and one iPhone (Safari); what could not be checked is listed in
 [Not verified](../status.md#not-verified).
 
 (F-21 to F-23 are M11, [decision 0132](../decisions/0132-small-screens-in-m11.md); the layout, and
-which real phones are checked: [decision 0142](../decisions/0142-phone-layout-choices.md).)
+which real phones are checked: [decision 0142](../decisions/0142-phone-layout-choices.md); how it is
+built: [decision 0143](../decisions/0143-m11-small-screens-build.md).)
 
 ### F-24 Help panel
 What the user sees: [03 §Help](03-features.md#help).

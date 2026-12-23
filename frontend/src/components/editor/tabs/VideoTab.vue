@@ -3,7 +3,7 @@ import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { JsonPatchOp } from '@/api/types'
@@ -28,6 +28,7 @@ import { FRAME_RATES, rateKey, SAME_RATE } from '@/components/video/frameRates'
 import QualitySlider from '@/components/video/QualitySlider.vue'
 import SpeedPresetSlider from '@/components/video/SpeedPresetSlider.vue'
 import { useOutputLines } from '@/components/video/useOutputLines'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
@@ -41,12 +42,24 @@ const toasts = useToastStore()
 const ui = useUiStore()
 const picker = useTemplateRef<InstanceType<typeof EncoderPicker>>('picker')
 const { lines } = useOutputLines()
+const phone = usePhoneLayout()
+const content = useTemplateRef<HTMLElement>('content')
 const advancedSection = useTemplateRef<InstanceType<typeof Section>>('advancedSection')
 
 // The panel's own toggle, not its first option: it says what the panel holds and whether it is open.
 useReveal(
   'video.advanced',
   computed(() => (advancedSection.value?.$el as HTMLElement | undefined)?.querySelector('button')),
+)
+
+/** The options stay in the page until their section has folded over them. */
+const advancedShown = ref(ui.advancedOpen)
+watch(
+  () => ui.advancedOpen,
+  (open) => {
+    if (open) advancedShown.value = true
+  },
+  { flush: 'sync' },
 )
 
 const video = computed(() => editor.job?.video ?? null)
@@ -218,7 +231,7 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
 
 <template>
   <section class="editor-tab video-tab" data-tab="video">
-    <div v-if="video !== null" class="video-tab__content">
+    <div v-if="video !== null" ref="content" class="video-tab__content">
       <EncoderBanner @choose="picker?.open()" />
 
       <Section :title="t('video.sections.encoder')">
@@ -518,15 +531,20 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
         :collapsed="!ui.advancedOpen"
         data-section="advanced"
         @update:collapsed="ui.advancedOpen = !$event"
+        @folded="advancedShown = false"
       >
-        <AdvancedOptions v-if="ui.advancedOpen" />
+        <AdvancedOptions v-if="advancedShown" />
       </Section>
 
       <Section :title="t('video.sections.metadata')">
         <TrackMetadataEditor list="video" />
       </Section>
     </div>
-    <CommandPreview v-if="video !== null" />
+    <!-- On a phone the command ends the options, so that it takes no height from them. Moved,
+         not mounted a second time: a turn of the window keeps it. -->
+    <Teleport v-if="video !== null" :to="content ?? 'body'" :disabled="!phone || content === null">
+      <CommandPreview />
+    </Teleport>
   </section>
 </template>
 
@@ -563,9 +581,13 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
   padding: var(--rf-space-4);
 }
 
-.video-tab > :last-child {
+.video-tab > .command-preview {
   flex: none;
   margin-inline: var(--rf-space-4);
+}
+
+.video-tab__content > .command-preview {
+  flex: none;
 }
 
 .video-tab__inline {
@@ -587,5 +609,9 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
   border-radius: var(--rf-radius-md);
   background: var(--p-status-info-background);
   color: var(--rf-color-text);
+}
+
+:root[data-layout='phone'] .video-tab__content {
+  padding: var(--rf-space-1) 0 var(--rf-space-4);
 }
 </style>

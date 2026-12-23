@@ -1,7 +1,7 @@
 # Preview
 
-The preview is the column on the right of the **Workspace**. It shows single frames of the source
-and the output, and can encode a short clip.
+**Preview** in the **Workspace** shows single frames of the source and the output, and can encode a
+short clip.
 
 ## Look at a frame
 
@@ -76,7 +76,9 @@ play it in a video player.
 
 - In the desktop app, click **Open the preview in its own window**. The window follows the main
   window, and the crop handles work there. Close it to bring the preview back.
-- In the web app, click **Show the preview large**.
+- In the web app, click **Show the preview large**. On a phone, this preview is on its side: turn the
+  phone to the left. The picture is on the left, the frames are below it, and the controls are on the
+  right.
 
 ## Hide the preview
 

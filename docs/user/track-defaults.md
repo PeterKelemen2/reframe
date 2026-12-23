@@ -48,7 +48,7 @@ preset, the button is **Save as new preset…**. Saving does not change the open
 
 From a preset:
 
-1. Open **Presets** in the left bar and choose a preset.
+1. Open **Presets** and choose a preset.
 2. Click **Audio defaults…** or **Subtitle defaults…**.
 3. Change the settings and click **Save**.
 

@@ -13,6 +13,8 @@ import packageJson from '../../../package.json'
 import DiagnosticsSection from './DiagnosticsSection.vue'
 import { comboboxName, SettingsServer, systemInfo } from './testing'
 
+Element.prototype.scrollIntoView ??= () => undefined
+
 globalThis.matchMedia ??= (query: string) =>
   ({
     matches: false,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ListVideo, TriangleAlert, X } from '@lucide/vue'
+import { Ellipsis, ListVideo, TriangleAlert, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -24,9 +24,11 @@ const props = defineProps<{
    * remove button.
    */
   idBase: string
+  /** The id of the menu that this row's ⋯ button has open. */
+  menuId?: string
 }>()
 
-const emit = defineEmits<{ remove: []; reprobe: [] }>()
+const emit = defineEmits<{ remove: []; reprobe: []; menu: [event: MouseEvent] }>()
 
 const { t } = useI18n()
 const queue = useQueueStore()
@@ -85,6 +87,23 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
         @click.stop="emit('remove')"
       >
         <template #icon><X :size="14" aria-hidden="true" /></template>
+      </Button>
+      <!-- For touch, which has no hover for the remove button and no right click. -->
+      <Button
+        class="source-item__more"
+        severity="secondary"
+        text
+        rounded
+        size="small"
+        tabindex="-1"
+        :aria-label="t('sources.panel.menuOf', { name })"
+        aria-haspopup="menu"
+        :aria-expanded="menuId !== undefined"
+        :aria-controls="menuId"
+        data-action="source-menu"
+        @click.stop="emit('menu', $event)"
+      >
+        <template #icon><Ellipsis :size="18" aria-hidden="true" /></template>
       </Button>
     </div>
     <!-- Keeps the title and the details apart as words in the row's visible text. -->
@@ -226,6 +245,32 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
   opacity: 1;
 }
 
+.source-item__more {
+  display: none;
+  flex: none;
+  min-width: max(2rem, var(--rf-touch-target));
+  min-height: max(2rem, var(--rf-touch-target));
+  margin-inline-start: auto;
+}
+
+@media (hover: none) {
+  .source-item__remove {
+    display: none;
+  }
+
+  .source-item__more {
+    display: inline-flex;
+  }
+}
+
+:root[data-layout='phone'] .source-item__remove {
+  display: none;
+}
+
+:root[data-layout='phone'] .source-item__more {
+  display: inline-flex;
+}
+
 .source-item__summary {
   overflow: hidden;
   margin: 0;
@@ -270,7 +315,8 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
 
 /* In the 13rem column a difference with its track's full name took four lines under every near
    member: two are kept, the rest is in its title and in the matrix. */
-@media (60rem <= width < 75rem) {
+/* A finger has no title to read: the whole difference shows. */
+@media (60rem <= width < 75rem) and (pointer: fine) {
   .source-item__difference {
     display: -webkit-box;
     overflow: hidden;

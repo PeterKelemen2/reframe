@@ -14,6 +14,9 @@ from typing import Any
 import pytest
 
 from reframe.models import JobDraft
+from reframe_server import security, uploads
+from reframe_server.errors import ProblemError
+from reframe_server.uploads import subtitle_folder
 from reframe_testing.server import Api
 
 pytestmark = [pytest.mark.anyio, pytest.mark.needs_ffmpeg]
@@ -202,3 +205,94 @@ async def test_a_chosen_encoding_writes_the_text_right(
     argv = [ffmpeg, "-v", "error", "-i", job["output"]["path"], "-map", last, "-f", "srt", "-"]
     done = await asyncio.to_thread(subprocess.run, argv, capture_output=True, timeout=60)
     assert "Árvíztűrő tükörfúrógép." in done.stdout.decode()
+
+
+async def send(api: Api, name: str, data: bytes) -> Any:
+    return await api.client.post(
+        "/api/subtitles/upload",
+        params={"name": name},
+        content=data,
+        headers={"Content-Type": "application/octet-stream"},
+    )
+
+
+def uploaded(api: Api) -> list[Path]:
+    return [file for file in subtitle_folder(api.config).rglob("*") if file.is_file()]
+
+
+async def test_a_file_from_the_client_is_kept_and_can_be_in_a_job(api: Api) -> None:
+    api.use_real_tools()
+    response = await send(api, "Film.hu.forced.srt", SRT.encode())
+    assert response.status_code == 200, response.text
+    answer = response.json()
+    file = Path(answer["path"])
+    assert (file.name, answer["format"], answer["events"]) == ("Film.hu.forced.srt", "subrip", 3)
+    assert await asyncio.to_thread(file.read_bytes) == SRT.encode()
+    assert not file.is_relative_to(api.media)
+    # The same file again is the same path, and the client may ask about it by that path.
+    assert (await send(api, "Film.hu.forced.srt", SRT.encode())).json()["path"] == str(file)
+    assert await inspect(api, file) == answer
+
+    movie = api.media / "movie.mkv"
+    movie.write_bytes(b"x")
+    job = {
+        "source": {"path": str(movie)},
+        "output": {"path": str(api.output / "a.mkv")},
+        "subtitles": [{"source": {"path": str(file)}}],
+    }
+    checked = await api.client.post("/api/jobs/validate", json={"job": job})
+    assert checked.status_code == 200, checked.text
+
+
+async def test_only_uploaded_subtitles_leave_the_media_roots(api: Api) -> None:
+    api.use_real_tools()
+    file = Path((await send(api, "a.srt", SRT.encode())).json()["path"])
+    config = api.config
+    assert security.jail_subtitle(config, file) == file
+    for refused, path in [
+        (security.jail_read, file),
+        (security.jail_subtitle, subtitle_folder(config).parent / "a.srt"),
+        (security.jail_subtitle, api.outside / "a.srt"),
+    ]:
+        with pytest.raises(ProblemError) as caught:
+            refused(config, path)
+        assert caught.value.problem.code == "path.outside_roots"
+
+
+@pytest.mark.parametrize(
+    ("name", "data", "code"),
+    [
+        ("Film.srt", b"no subtitles", "subtitles.unsupported"),
+        ("Film.exe", b"MZ", "subtitles.unsupported"),
+        ("../Film.srt", SRT.encode(), "subtitles.bad_name"),
+        ("..\\Film.srt", SRT.encode(), "subtitles.bad_name"),
+        (".srt", SRT.encode(), "subtitles.bad_name"),
+        ("CON.srt", SRT.encode(), "subtitles.bad_name"),
+        ("", SRT.encode(), "subtitles.bad_name"),
+        ("é" * 101 + ".srt", SRT.encode(), "subtitles.bad_name"),
+    ],
+)
+async def test_an_upload_a_job_cannot_take_is_not_kept(
+    api: Api, name: str, data: bytes, code: str
+) -> None:
+    api.use_real_tools()
+    response = await send(api, name, data)
+    assert (response.status_code, response.json()["code"]) == (422, code)
+    assert uploaded(api) == []
+
+
+async def test_a_too_large_upload_is_refused(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(uploads, "MAX_SUBTITLE_BYTES", 100)
+    response = await send(api, "Film.srt", SRT.encode())
+    assert (response.status_code, response.json()["code"]) == (413, "subtitles.too_large")
+    assert uploaded(api) == []
+
+
+def test_old_uploads_go_unless_a_job_uses_them(tmp_path: Path) -> None:
+    folder = tmp_path / "subtitles"
+    old, used, new = (uploads.save(folder, "a.srt", data) for data in (b"old", b"used", b"new"))
+    now = old.stat().st_mtime
+    for file in (old, used):
+        os.utime(file.parent, (now - uploads.KEEP_SECONDS - 60,) * 2)
+    uploads.prune(folder, [used], now=now)
+    assert [file.exists() for file in (old, used, new)] == [False, True, True]

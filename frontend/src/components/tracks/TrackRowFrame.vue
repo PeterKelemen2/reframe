@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Trash2 } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
 import { computed, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ValidationIssue } from '@/api/types'
 import IssueList from '@/components/base/IssueList.vue'
 import { SEVERITY_ICON, useSeverityLabel } from '@/components/base/severity'
+import { vTooltip } from '@/components/base/tooltip'
 import { useTrackGaps } from '@/components/strip/useTrackGaps'
 import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'
@@ -135,8 +135,15 @@ const unplaced = computed<ValidationIssue[]>(() =>
 <style scoped>
 /* Ink at rest, like the move buttons beside it: red on every row would read as trouble. It turns
    red only when the pointer or the focus is on it. A removal can be undone. */
-.track-row__remove:not(:disabled):is(:hover, :focus-visible) {
+.track-row__remove:not(:disabled):focus-visible {
   color: var(--p-status-error-color);
+}
+
+/* A tapped button would keep its hover colour. */
+@media (hover: hover) {
+  .track-row__remove:not(:disabled):hover {
+    color: var(--p-status-error-color);
+  }
 }
 
 /* Size containment: the row wraps its fields to the tab's width instead of widening the table. */
@@ -213,5 +220,23 @@ const unplaced = computed<ValidationIssue[]>(() =>
   flex: none;
   gap: var(--rf-space-1);
   margin-inline-start: auto;
+}
+
+/* A phone: the number and the buttons are one line, the source takes the whole next one. */
+:root[data-layout='phone'] .track-row__badge,
+:root[data-layout='phone'] .track-row__gaps,
+:root[data-layout='phone'] .track-row__buttons {
+  height: auto;
+  min-height: max(var(--rf-control-height), var(--rf-touch-target));
+  margin-top: 0;
+}
+
+:root[data-layout='phone'] .track-row__badge {
+  margin-inline-start: var(--output-tracks-lead, 0rem);
+}
+
+:root[data-layout='phone'] .track-row__lead {
+  order: 1;
+  flex-basis: 100%;
 }
 </style>

@@ -485,6 +485,18 @@ function reset(): void {
   font-variant-numeric: tabular-nums;
 }
 
+/* The row has no room for the length: the button's name has it, and the title's row the file's. */
+:root[data-layout='phone'] .range-selector__trigger {
+  gap: var(--rf-space-1);
+  max-width: 100%;
+  min-height: max(2.25rem, var(--rf-touch-target));
+  padding-inline: var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .range-selector__length {
+  display: none;
+}
+
 .range-selector__override {
   flex: none;
   width: 0.5rem;
@@ -553,6 +565,21 @@ function reset(): void {
   column-gap: var(--rf-space-2);
 }
 
+.range-popover__body :deep(:is(.p-inputtext, .p-select, .p-button)) {
+  min-height: var(--rf-touch-target);
+}
+
+.range-popover__body :deep(.p-select) {
+  align-items: center;
+}
+
+/* The words are as good a target as the button. */
+.range-popover__mode > label {
+  display: flex;
+  align-items: center;
+  min-height: var(--rf-touch-target);
+}
+
 .range-popover__reason {
   grid-column: 2;
   color: var(--rf-color-text-muted);
@@ -560,5 +587,14 @@ function reset(): void {
 
 .range-popover__reset {
   justify-self: start;
+}
+
+:root[data-layout='phone'] .range-popover__body {
+  width: auto;
+}
+
+/* The base label column is 8rem at least: too much for *Start* and *End* beside a timecode. */
+:root[data-layout='phone'] .range-popover__body :deep(.rf-field--inline) {
+  grid-template-columns: minmax(3rem, max-content) minmax(0, 1fr);
 }
 </style>

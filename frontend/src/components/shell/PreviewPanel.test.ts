@@ -1,7 +1,8 @@
 import { flushPromises } from '@vue/test-utils'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { previewServer } from '@/components/preview/testing'
+import { setPhoneLayout } from '@/composables/usePhoneLayout'
 import { platform } from '@/platform'
 import type { DesktopShell } from '@/platform/types'
 import { useEditorStore } from '@/stores/editor'
@@ -17,16 +18,17 @@ const mounted: { unmount(): void }[] = []
 
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  setPhoneLayout(false)
   document.body.replaceChildren()
 })
 
 async function panel(collapsed = false) {
-  previewServer()
+  const server = previewServer()
   const { wrapper } = await mountShell(PreviewPanel, { props: { collapsed } })
   mounted.push(wrapper)
   await useEditorStore().open('movie')
   await flushPromises()
-  return { wrapper, preview: usePreviewStore(), ui: useUiStore() }
+  return { wrapper, server, preview: usePreviewStore(), ui: useUiStore() }
 }
 
 function press(target: Element, key: string, options: KeyboardEventInit = {}): void {
@@ -56,6 +58,46 @@ describe('the preview panel', () => {
     expect(preview.panelOpen).toBe(true)
     wrapper.unmount()
     mounted.pop()
+    expect(preview.panelOpen).toBe(false)
+  })
+
+  it('on a phone renders nothing until its part shows, and nothing new while it is hidden', async () => {
+    setPhoneLayout(true)
+    const { server, preview, ui } = await panel(true)
+    const editor = useEditorStore()
+    const renders = () => server.requests.filter((sent) => sent.path === '/api/preview/render')
+    preview.viewMode = 'output'
+    await flushPromises()
+    expect(preview.panelOpen).toBe(false)
+
+    ui.part = 'preview'
+    await vi.waitFor(() => expect(preview.output).not.toBeNull())
+    ui.part = 'edit'
+    await flushPromises()
+    // Another part shows: the frame stays, also with an edit that does not change the picture.
+    editor.set('/audio', [])
+    await flushPromises()
+    expect(preview.output).not.toBeNull()
+
+    editor.set('/video/encoder', 'libx264')
+    await flushPromises()
+    expect(preview.panelOpen).toBe(false)
+    expect(renders()).toHaveLength(1)
+    ui.part = 'preview'
+    await vi.waitFor(() => expect(renders()).toHaveLength(2))
+  })
+
+  it('keeps a frame when a phone turns into a window that folds the preview', async () => {
+    setPhoneLayout(true)
+    const { wrapper, preview, ui } = await panel(true)
+    ui.part = 'preview'
+    await flushPromises()
+    setPhoneLayout(false)
+    await flushPromises()
+    expect(preview.panelOpen).toBe(true)
+    // The user's own fold ends it, as always.
+    await wrapper.setProps({ collapsed: false })
+    await wrapper.setProps({ collapsed: true })
     expect(preview.panelOpen).toBe(false)
   })
 
@@ -126,6 +168,24 @@ describe('the preview panel', () => {
     await flushPromises()
     expect(wrapper.find('[data-state="enlarged"]').exists()).toBe(false)
     expect(wrapper.find('.preview-panel__content [data-field="frame"]').exists()).toBe(true)
+  })
+
+  it('on an upright phone draws the large preview a quarter turn clockwise', async () => {
+    setPhoneLayout(true)
+    vi.stubGlobal('matchMedia', (media: string) =>
+      Object.assign(new EventTarget(), { media, matches: media.includes('portrait') }),
+    )
+    const { wrapper } = await panel()
+    await wrapper.get('[data-action="enlarge"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector<HTMLElement>('.preview-dialog')!
+    expect(dialog.hasAttribute('data-turned')).toBe(true)
+    expect([dialog.style.width, dialog.style.height]).toEqual(['100dvh', '100vw'])
+    expect(dialog.querySelector('.frame-viewer--beside .preview-clip')).not.toBeNull()
+    // The picture needs the height: the strip has the time and the frames only.
+    expect(dialog.querySelector('[data-row="frames"]')).not.toBeNull()
+    expect(dialog.querySelector('[data-field="lane"]')).toBeNull()
+    vi.unstubAllGlobals()
   })
 
   it('puts the programme strip directly under the frame, and keeps it while the preview is large', async () => {

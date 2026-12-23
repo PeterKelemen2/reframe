@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { addJobs, openApp, openFile, readQueue } from '../../support/app'
 import { openFirstRun, withBuildMismatch, withoutFfmpeg } from '../../support/ffmpeg'
 import { expect } from '../../support/test'
-import { choosePreset, goTo, openSeason, openTab, showTab } from '../steps'
+import { choosePreset, goTo, openHelp, openSeason, openTab, showTab } from '../steps'
 import type { Screen } from '../types'
 
 // Its encoder is unavailable under the fake FFmpeg, so the job has errors with fixes.
@@ -187,7 +187,7 @@ export const screens: Screen[] = [
     region: '.help-panel',
     async setup(page) {
       await openApp(page)
-      await page.locator('.nav-rail [data-action="help"]').click()
+      await openHelp(page)
       await page.getByRole('searchbox', { name: 'Search the help' }).fill('internet')
       await expect(page.locator('.help-panel__result').first()).toBeVisible()
     },
@@ -220,6 +220,7 @@ export const screens: Screen[] = [
       await page.getByRole('button', { name: 'Preset actions', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Save as new preset…' }).click()
       await expect(page.locator('.preset-name-dialog')).toBeVisible()
+      await expect(page.locator('.preset-picker__menu')).toHaveCount(0)
     },
   },
   {

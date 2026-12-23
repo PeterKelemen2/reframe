@@ -2,8 +2,10 @@ import { reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { api, ApiError, apiQuiet, unwrap } from '@/api/client'
+import { text } from '@/api/text'
 import type { SubtitleFileInfo } from '@/api/types'
 import { platform } from '@/platform'
+import { useToastStore } from '@/stores/toasts'
 
 /** The subtitle files a job can take. */
 export const SUBTITLE_FILE_FILTERS = ['.srt', '.ass', '.ssa', '.vtt', '.sup']
@@ -50,6 +52,46 @@ export function inspect(path: string, options: { quiet?: boolean } = {}): Promis
 export async function pickSubtitleFiles(): Promise<SubtitleFileInfo[]> {
   const paths = await platform.pickFiles({ multiple: true, filters: SUBTITLE_FILE_FILTERS })
   const infos = await Promise.all(paths.map((path) => inspect(path)))
+  return infos.filter((info): info is SubtitleFileInfo => info !== null)
+}
+
+/**
+ * Sends files of this device to the server (`POST /api/subtitles/upload`), which inspects them; the
+ * ones that were refused are left out, each with a toast.
+ */
+export async function uploadSubtitleFiles(files: readonly File[]): Promise<SubtitleFileInfo[]> {
+  const infos = await Promise.all(
+    files.map(async (file) => {
+      let data: ArrayBuffer
+      try {
+        data = await file.arrayBuffer()
+      } catch {
+        // A phone also offers files that are only in its cloud.
+        useToastStore().push({
+          severity: 'error',
+          summary: text('tracks.external.notOnDevice'),
+          detail: file.name,
+        })
+        return null
+      }
+      try {
+        const info = unwrap(
+          await api.POST('/api/subtitles/upload', {
+            params: { query: { name: file.name } },
+            // The schema calls a binary body a string.
+            body: data as unknown as string,
+            bodySerializer: (body) => body as unknown as ArrayBuffer,
+            headers: { 'Content-Type': 'application/octet-stream' },
+          }),
+        )
+        answers.set(info.path, info)
+        return info
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error
+        return null
+      }
+    }),
+  )
   return infos.filter((info): info is SubtitleFileInfo => info !== null)
 }
 

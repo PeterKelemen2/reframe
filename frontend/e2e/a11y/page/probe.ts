@@ -1327,6 +1327,8 @@ export function installProbe(): void {
       for (const pseudo of ['::before', '::after']) {
         const own = getComputedStyle(element, pseudo)
         if (own.content === 'none' || own.content === 'normal') continue
+        // A mask cuts an icon out of the background: it does not lie behind the text.
+        if (own.maskImage !== 'none') continue
         const tint = rgba(own.backgroundColor)
         if (tint[3] > 0) colors.push(...behind.colors.map((under) => over(tint, under)))
       }

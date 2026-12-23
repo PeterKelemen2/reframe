@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { FolderOpen } from '@lucide/vue'
 import { useLocalStorage } from '@vueuse/core'
-import { computed, watch } from 'vue'
+import { computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { vTooltip } from '@/components/base/tooltip'
 import FileOnlyNote from '@/components/batch/FileOnlyNote.vue'
 import GroupBanner from '@/components/batch/GroupBanner.vue'
 import ScopeChangeDialog from '@/components/batch/ScopeChangeDialog.vue'
@@ -19,20 +20,24 @@ import { fileName, formatDuration } from '@/components/shell/format'
 import { episodeIdentity } from '@/components/shell/identity'
 import PreviewPanel from '@/components/shell/PreviewPanel.vue'
 import StatusBar from '@/components/shell/StatusBar.vue'
+import WorkspaceParts from '@/components/shell/WorkspaceParts.vue'
 import UndoButtons from '@/components/shell/UndoButtons.vue'
 import SourcesPanel from '@/components/sources/SourcesPanel.vue'
 import ProgrammeStrip from '@/components/strip/ProgrammeStrip.vue'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useValidation } from '@/composables/useValidation'
+import { isTextField } from '@/editor/focus'
 import { platform } from '@/platform'
 import { useCropStore } from '@/stores/crop'
 import { useEditorStore } from '@/stores/editor'
 import { useSourcesStore } from '@/stores/sources'
-import { useUiStore } from '@/stores/ui'
+import { useUiStore, WORKSPACE_PARTS, type WorkspacePart } from '@/stores/ui'
 
 const { t } = useI18n()
 const sources = useSourcesStore()
 const editor = useEditorStore()
 const ui = useUiStore()
+const phone = usePhoneLayout()
 const { shown: firstRunShown } = useFirstRun()
 
 useValidation()
@@ -51,7 +56,9 @@ const pictureTab = computed(
   () => EDITOR_TABS.find((tab) => tab.id === ui.activeTab)?.picture ?? true,
 )
 const previewCollapsed = computed({
-  get: () => (pictureTab.value ? previewHiddenOnPicture : previewHiddenElsewhere).value,
+  // A phone shows the whole preview in its own part.
+  get: () =>
+    !phone.value && (pictureTab.value ? previewHiddenOnPicture : previewHiddenElsewhere).value,
   set: (hidden: boolean) => {
     if (pictureTab.value) previewHiddenOnPicture.value = hidden
     else previewHiddenElsewhere.value = hidden
@@ -82,8 +89,35 @@ const title = computed(() => identity.value ?? name.value)
  */
 const duration = computed(() => {
   const ranged = sources.active !== null && editor.job !== null
-  if (ranged && editor.range.kind === 'full') return null
+  // The phone's range button has no room for a length.
+  if (ranged && editor.range.kind === 'full' && !phone.value) return null
   return formatDuration(sources.active?.source?.container?.duration)
+})
+
+/** Whether the phone's layout hides this part: it stays mounted, and keeps its state. */
+function hides(part: WorkspacePart): boolean {
+  return phone.value && ui.part !== part
+}
+
+function boxOf(part: WorkspacePart): Record<string, unknown> {
+  return { 'data-workspace-part': part, inert: hides(part) || undefined }
+}
+
+function partOf(element: Element | null): WorkspacePart | null {
+  const box = element?.closest<HTMLElement>('[data-workspace-part]')
+  return WORKSPACE_PARTS.find((part) => part === box?.dataset.workspacePart) ?? null
+}
+
+// Before the page changes: a part that hides takes the focus away.
+watch([() => ui.part, phone], async (_now, [, wasPhone]) => {
+  const focused = document.activeElement
+  const part = partOf(focused)
+  if (part === null) return
+  // A window that becomes narrow shows the field that is being typed in.
+  if (phone.value && !wasPhone && isTextField(focused)) ui.part = part
+  if (!hides(part)) return
+  await nextTick()
+  if (focusLost() || document.activeElement === focused) focusWorkspace()
 })
 
 // Removing the last source takes the tabs, and the focused tab with them.
@@ -100,14 +134,21 @@ watch(
   <main class="workspace" :data-platform="platform.kind">
     <FirstRunScreen v-if="firstRunShown" />
     <template v-else>
-      <header class="workspace__header">
+      <header
+        class="workspace__header"
+        :class="{ 'workspace__header--empty': sources.active === null }"
+      >
+        <WorkspaceParts v-if="phone" class="workspace__parts" />
         <div class="workspace__source">
           <!-- Without a source the empty state below is the title the eye reads. -->
           <h1
+            v-tooltip.bottom.touch="identity !== null ? (name ?? undefined) : (title ?? undefined)"
             class="workspace__title"
             :class="{ 'rf-sr-only': title === null }"
             data-field="title"
-            :title="identity !== null ? (name ?? undefined) : undefined"
+            :title="
+              identity !== null ? (name ?? undefined) : phone ? (title ?? undefined) : undefined
+            "
           >
             {{ title ?? t('shell.workspace.noSource') }}
           </h1>
@@ -125,9 +166,13 @@ watch(
         class="workspace__columns"
         :class="{ 'workspace__columns--preview-collapsed': previewCollapsed }"
       >
-        <SourcesPanel />
-        <GroupBanner class="workspace__banner" />
-        <section class="workspace__editor" :aria-label="t('shell.workspace.tabs')">
+        <SourcesPanel v-bind="boxOf('sources')" />
+        <GroupBanner class="workspace__banner" v-bind="boxOf('edit')" />
+        <section
+          class="workspace__editor"
+          :aria-label="t('shell.workspace.tabs')"
+          v-bind="boxOf('edit')"
+        >
           <EditorTabs v-if="sources.active !== null">
             <template #above-panels>
               <FileOnlyNote />
@@ -153,7 +198,7 @@ watch(
             </p>
           </div>
         </section>
-        <PreviewPanel v-model:collapsed="previewCollapsed" />
+        <PreviewPanel v-model:collapsed="previewCollapsed" v-bind="boxOf('preview')" />
       </div>
       <StatusBar />
       <MatrixDialog />
@@ -229,7 +274,7 @@ watch(
 .workspace__columns--preview-collapsed {
   --workspace-preview-gain: 23rem;
 
-  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr) 3rem;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr) max(3rem, var(--rf-touch-target));
 }
 
 /* Below 1440 px the side columns give way, so that all eight tabs fit beside the open preview. */
@@ -241,7 +286,7 @@ watch(
   .workspace__columns--preview-collapsed {
     --workspace-preview-gain: 18rem;
 
-    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr) 3rem;
+    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr) max(3rem, var(--rf-touch-target));
   }
 }
 
@@ -256,7 +301,7 @@ watch(
   .workspace__columns--preview-collapsed {
     --workspace-preview-gain: 17rem;
 
-    grid-template-columns: 13rem minmax(0, 1fr) 3rem;
+    grid-template-columns: 13rem minmax(0, 1fr) max(3rem, var(--rf-touch-target));
   }
 }
 
@@ -357,6 +402,138 @@ kbd {
      the editor needs a height of its own, about the room between the header and the status bar. */
   .workspace__editor {
     block-size: max(28rem, 100dvh - 12rem);
+  }
+}
+
+:root[data-layout='phone'] .workspace {
+  container: workspace / inline-size;
+}
+
+/* The switch with undo and redo, the title, then the range and the preset. */
+:root[data-layout='phone'] .workspace__header {
+  display: grid;
+  grid-template-columns: fit-content(42%) minmax(0, 1fr) auto;
+  gap: var(--rf-space-1) var(--rf-space-2);
+  min-height: 0;
+  padding: var(--rf-space-1) var(--rf-space-3);
+}
+
+:root[data-layout='phone'] .workspace__source,
+:root[data-layout='phone'] .workspace__tools {
+  display: contents;
+}
+
+:root[data-layout='phone'] .workspace__parts {
+  grid-area: 1 / 1 / auto / span 2;
+}
+
+:root[data-layout='phone'] .workspace__header--empty .workspace__parts {
+  grid-column-end: span 3;
+}
+
+/* What the header says is about the open file. */
+:root[data-layout='phone'] .workspace__header--empty .preset-picker {
+  display: none;
+}
+
+:root[data-layout='phone'] .undo-buttons {
+  grid-area: 1 / 3;
+}
+
+:root[data-layout='phone'] .workspace__title {
+  grid-area: 2 / 1 / auto / span 2;
+  font-size: var(--rf-text-subheading);
+}
+
+:root[data-layout='phone'] .workspace__duration {
+  grid-area: 2 / 3;
+  align-self: center;
+  justify-self: end;
+}
+
+:root[data-layout='phone'] .range-selector {
+  grid-area: 3 / 1;
+}
+
+:root[data-layout='phone'] .preset-picker {
+  grid-area: 3 / 2 / auto / span 2;
+}
+
+/* The parts lie on each other, each with the whole height. Hidden, not taken out: a part without
+   a box loses its scroll position and its measured sizes. */
+:root[data-layout='phone'] .workspace__columns {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+:root[data-layout='phone'] .workspace__columns > [inert] {
+  visibility: hidden;
+}
+
+:root[data-layout='phone'] .workspace__columns > :deep(:is(.sources-panel, .preview-panel)) {
+  grid-area: 1 / 1 / -1 / auto;
+  max-block-size: none;
+  border: 0;
+}
+
+:root[data-layout='phone'] .workspace__columns > .workspace__banner {
+  grid-area: 1 / 1;
+}
+
+:root[data-layout='phone'] .workspace__editor {
+  grid-area: 2 / 1;
+  block-size: auto;
+}
+
+/* A phone on its side has no height for a second row: the header is one. */
+@media (height < 30rem) {
+  @container workspace (width >= 40rem) {
+    :root[data-layout='phone'] .workspace__header {
+      display: flex;
+      flex-wrap: nowrap;
+      column-gap: var(--rf-space-1);
+    }
+
+    :root[data-layout='phone'] .workspace__header--empty {
+      justify-content: center;
+    }
+
+    :root[data-layout='phone'] .workspace__parts {
+      flex: none;
+    }
+
+    /* The title gives way: the selects keep their value's first word. */
+    :root[data-layout='phone'] .workspace__title {
+      flex: 1 1 0;
+      min-width: 3rem;
+    }
+
+    :root[data-layout='phone'] .undo-buttons {
+      flex: none;
+    }
+
+    :root[data-layout='phone'] .range-selector {
+      flex: 0 1 auto;
+      min-width: 7rem;
+    }
+
+    /* A grid, so that the picker is never narrower than its trigger's 7rem and its buttons,
+       however long the preset's name is. */
+    :root[data-layout='phone'] .preset-picker {
+      display: grid;
+      flex: 0 1 auto;
+      grid-auto-flow: column;
+      grid-template-columns: minmax(7rem, 1fr);
+      min-width: min-content;
+    }
+  }
+
+  /* No room for the duration too; the range says it. */
+  @container workspace (40rem <= width < 46rem) {
+    :root[data-layout='phone'] .workspace__duration {
+      display: none;
+    }
   }
 }
 </style>

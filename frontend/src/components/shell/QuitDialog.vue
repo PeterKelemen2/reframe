@@ -4,7 +4,7 @@ import Dialog from 'primevue/dialog'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { focusLost } from '@/components/shell/focus'
+import { focusLost, focusNavigation } from '@/components/shell/focus'
 import type { QuitAnswer, QuitQuestion } from '@/composables/useQuitFlow'
 
 /** The desktop app's question when its window closes while jobs run. */
@@ -16,7 +16,7 @@ const textId = useId()
 
 // PrimeVue gives the focus back to where it was; with none there, it would be on no control.
 function afterHide(): void {
-  if (focusLost()) document.querySelector<HTMLElement>('.nav-rail [aria-current="page"]')?.focus()
+  if (focusLost()) focusNavigation()
 }
 
 const visible = computed({

@@ -2,10 +2,10 @@
 import { X } from '@lucide/vue'
 import Button from 'primevue/button'
 import ProgressBar from 'primevue/progressbar'
-import vTooltip from 'primevue/tooltip'
 import { nextTick, onBeforeUnmount, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { vTooltip } from '@/components/base/tooltip'
 import type { ScanRun } from '@/stores/scans'
 
 /**

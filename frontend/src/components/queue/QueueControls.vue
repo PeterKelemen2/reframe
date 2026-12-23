@@ -1,24 +1,23 @@
 <script setup lang="ts">
 import { Ban, Pause, Play, Square, StepForward } from '@lucide/vue'
-import ConfirmDialog from 'primevue/confirmdialog'
-import { useConfirm } from 'primevue/useconfirm'
-import vTooltip from 'primevue/tooltip'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
+import { vTooltip } from '@/components/base/tooltip'
+import HelpButton from '@/components/base/HelpButton.vue'
 import type { StatusTone } from '@/components/base/types'
 import StatusDot from '@/components/base/StatusDot.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { useQueueStore } from '@/stores/queue'
 
+import { useQueueConfirm } from './confirm'
 import { runState } from './format'
 
 /** The run state in words and the global controls: start, stop, pause, resume, cancel all. */
 const { t } = useI18n()
 const queue = useQueueStore()
-const confirm = useConfirm()
-const CONFIRM_GROUP = 'queue-cancel-all'
+const { ask } = useQueueConfirm()
 
 const state = computed(() => runState(queue.processing, queue.only, queue.jobs))
 const busy = ref(false)
@@ -42,6 +41,13 @@ const canStart = computed(
   () => state.value.mode === 'only' || (state.value.mode === 'stopped' && queue.counts.waiting > 0),
 )
 const open = computed(() => queue.counts.waiting + queue.counts.running + queue.counts.paused)
+/** The tooltips of *Start all* and *Stop*, for a finger: a tap on a button runs it. */
+const terms = computed(() => [
+  ...(state.value.mode === 'only'
+    ? [{ term: t('queue.controls.startAll'), text: t('queue.controls.startAllHelp') }]
+    : []),
+  { term: t('queue.controls.stop'), text: t('queue.controls.stopHelp') },
+])
 
 async function run(action: () => Promise<unknown>): Promise<void> {
   busy.value = true
@@ -56,15 +62,11 @@ async function run(action: () => Promise<unknown>): Promise<void> {
 }
 
 function cancelAll(): void {
-  confirm.require({
-    group: CONFIRM_GROUP,
+  ask({
     header: t('queue.cancelAll.title'),
     message: t('queue.cancelAll.message', open.value),
     acceptLabel: t('queue.cancelAll.accept'),
     rejectLabel: t('queue.cancelAll.reject'),
-    acceptProps: { severity: 'danger' },
-    rejectProps: { severity: 'secondary', outlined: true },
-    defaultFocus: 'reject',
     accept: () => void run(() => queue.cancelAll()),
   })
 }
@@ -131,8 +133,8 @@ function cancelAll(): void {
       >
         <template #icon><Ban :size="16" aria-hidden="true" /></template>
       </FocusSafeButton>
+      <HelpButton class="queue-controls__help" :label="t('queue.controls.label')" :terms="terms" />
     </div>
-    <ConfirmDialog :group="CONFIRM_GROUP" />
   </div>
 </template>
 
@@ -153,5 +155,20 @@ function cancelAll(): void {
   display: flex;
   flex-wrap: wrap;
   gap: var(--rf-space-2);
+}
+
+:deep(.queue-controls__help) {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  :deep(.queue-controls__help) {
+    display: inline-flex;
+    align-self: center;
+  }
+}
+
+:root[data-layout='phone'] .queue-controls__buttons > * {
+  min-height: max(2rem, var(--rf-touch-target));
 }
 </style>

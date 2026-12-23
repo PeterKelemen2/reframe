@@ -9,13 +9,20 @@ export function focusLost(): boolean {
   return active === null || active === document.body
 }
 
-/** Focuses the workspace's selected editor tab, else *Open files…*; `false` when neither shows. */
+/**
+ * Focuses the workspace's selected editor tab, else *Open files…*, else the phone's switch, the
+ * first that is in a part on screen; `false` when none is.
+ */
 export function focusWorkspace(): boolean {
-  const target =
-    document.querySelector<HTMLElement>('.editor-tabs [role="tab"][aria-selected="true"]') ??
-    document.querySelector<HTMLElement>('.sources-panel__open-files')
+  const target = [
+    '.editor-tabs [role="tab"][aria-selected="true"]',
+    '.sources-panel__open-files',
+    '.workspace-parts [aria-pressed="true"]',
+  ]
+    .map((selector) => document.querySelector<HTMLElement>(selector))
+    .find((element) => element !== null && element.closest('[inert]') === null)
   target?.focus()
-  return target !== null
+  return target !== undefined
 }
 
 /** Focuses the heading of the view on screen (not the workspace); `false` when none shows. */
@@ -25,6 +32,12 @@ export function focusView(): boolean {
   heading.tabIndex = -1
   heading.focus()
   return true
+}
+
+/** Focuses the navigation's current item: the rail's, or the one in the phone's bar. */
+export function focusNavigation(): void {
+  const current = '.nav-rail [aria-current="page"], .nav-bar [aria-current]'
+  document.querySelector<HTMLElement>(current)?.focus()
 }
 
 /**

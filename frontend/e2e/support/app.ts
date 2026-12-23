@@ -8,6 +8,7 @@ import type {
   QueueJob,
   TaskInfo,
 } from '../../src/api/types'
+import { showPart } from './phone'
 import { TOKEN } from './servers'
 
 const AUTH = { Authorization: `Bearer ${TOKEN}` }
@@ -21,7 +22,8 @@ export const CROP_DETECTION = 120_000
 /** Opens the app with the run's token in the address fragment and waits for the workspace. */
 export async function openApp(page: Page): Promise<void> {
   await page.goto(`/#token=${TOKEN}`)
-  await expect(page.locator('.sources-panel')).toBeVisible()
+  // Not the sources: a phone shows one part of the workspace, and a second call keeps the part.
+  await expect(page.locator('.workspace__header')).toBeVisible()
 }
 
 /**
@@ -41,6 +43,7 @@ export async function openFile(page: Page, name: string, root?: string): Promise
   await expect(dialog).toBeHidden()
   // The picker is enabled once the editor has the source's job.
   await expect(page.locator('.preset-picker__trigger')).toBeEnabled()
+  await showPart(page, 'edit')
 }
 
 /**

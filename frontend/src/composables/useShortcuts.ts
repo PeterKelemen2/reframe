@@ -1,4 +1,5 @@
 import { useEventListener } from '@vueuse/core'
+import { nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
@@ -101,11 +102,17 @@ export function useShortcuts(): void {
       event.preventDefault()
       const tab = EDITOR_TABS.find((candidate) => candidate.shortcut === digit)
       if (tab) {
+        const focusTab = (): void =>
+          document
+            .querySelector<HTMLElement>(`[role="tab"][data-tab="${tab.id}"]`)
+            ?.focus({ focusVisible: true })
+        const hidden = ui.part !== 'edit'
         ui.activeTab = tab.id
+        ui.part = 'edit'
         // The old tab's panel goes, and the focus in it with it: the new tab's button takes it.
-        document
-          .querySelector<HTMLElement>(`[role="tab"][data-tab="${tab.id}"]`)
-          ?.focus({ focusVisible: true })
+        focusTab()
+        // On a phone it can take the focus only once its part shows.
+        if (hidden) void nextTick(focusTab)
       }
       return
     }

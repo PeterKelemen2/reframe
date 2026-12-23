@@ -228,4 +228,13 @@ const asking = computed(() => report.value === null && failure.value === null &&
   justify-content: flex-end;
   gap: var(--rf-space-2);
 }
+
+:root[data-layout='phone'] .preset-import__body {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+:root[data-layout='phone'] .preset-import__actions > .p-button {
+  flex: 1 1 auto;
+}
 </style>

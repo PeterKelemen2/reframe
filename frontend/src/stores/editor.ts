@@ -142,6 +142,8 @@ interface GroupState {
   representative: string
   members: string[]
   document: GroupDocument
+  /** The document as the preset gave it, or as it went into the queue last. */
+  saved: GroupDocument
   sourceId: string
   scope: GroupScope
   /** The document when the scope was entered: what the edits since then are compared with. */
@@ -556,6 +558,8 @@ export const useEditorStore = defineStore('editor', () => {
           // The preset was just saved from this template: only its name changes, no undo step.
           if (sameJson(template, state.document.template)) {
             state.document = deepFreeze({ ...state.document, presetId: preset })
+            state.saved = { ...state.saved, template: state.document.template, presetId: preset }
+            noteSaved(state)
             target.value = groupTarget(state, (target.value as GroupTarget).job)
             return
           }
@@ -815,7 +819,7 @@ export const useEditorStore = defineStore('editor', () => {
     }
     history.value = moved.history
     state.document = document
-    state.version += 1
+    documentChanged(state)
     show(state)
   }
 
@@ -939,6 +943,13 @@ export const useEditorStore = defineStore('editor', () => {
 
   /** The group states of this page, by group id. */
   const groups = new Map<string, GroupState>()
+  /** The states whose document is not the `saved` one. */
+  const unsaved = shallowRef<readonly GroupState[]>([])
+  /** The document that each matrix was resolved from. */
+  const resolvedFrom = new WeakMap<
+    BatchResolution,
+    { state: GroupState; document: GroupDocument }
+  >()
   // Set at the first group action: the sources store imports this one, a static import is a cycle.
   const sourcesStore = shallowRef<SourcesStore | null>(null)
 
@@ -973,6 +984,30 @@ export const useEditorStore = defineStore('editor', () => {
    * after an answer and while no group is edited. `resolution` is then the last answer.
    */
   const matrixError = ref<string | null>(null)
+
+  function noteSaved(state: GroupState): void {
+    const others = unsaved.value.filter((other) => other !== state)
+    unsaved.value = sameJson(state.document, state.saved) ? others : [...others, state]
+  }
+
+  function documentChanged(state: GroupState): void {
+    state.version += 1
+    noteSaved(state)
+  }
+
+  /** A group whose files are open has edits that no `groupQueued` took. */
+  const groupChanged = computed(() => {
+    const found = sourcesStore.value?.grouping?.groups ?? []
+    return unsaved.value.some((state) => found.some((candidate) => candidate.id === state.groupId))
+  })
+
+  /** Every file of `matrix` is in the queue, so the edits it was resolved with are too. */
+  function groupQueued(matrix: BatchResolution): void {
+    const from = resolvedFrom.get(matrix)
+    if (from === undefined) return
+    from.state.saved = from.document
+    noteSaved(from.state)
+  }
 
   function editedState(): GroupState | null {
     const current = target.value
@@ -1072,6 +1107,7 @@ export const useEditorStore = defineStore('editor', () => {
     }
     clearTimeout(matrixTimer)
     matrixTimer = undefined
+    const { document } = state
     const body = runRequest(state, members.value)
     const mine = ++matrixAsks
     resolving.value = true
@@ -1080,6 +1116,7 @@ export const useEditorStore = defineStore('editor', () => {
         ? await detectedRun(body, options.onTask)
         : unwrap(await apiQuiet.POST('/api/batch/resolve-run', { body }))
       const answer = deepFreeze(mergedResolutions(run))
+      resolvedFrom.set(answer, { state, document })
       if (mine === matrixAsks) {
         resolution.value = answer
         matrixError.value = null
@@ -1154,7 +1191,7 @@ export const useEditorStore = defineStore('editor', () => {
     const edited = editedState() === state
     const recorded = record(edited ? history.value : state.history, state.document, next, key)
     state.document = deepFreeze(next)
-    state.version += 1
+    documentChanged(state)
     if (!edited) {
       state.history = recorded
       return
@@ -1390,6 +1427,7 @@ export const useEditorStore = defineStore('editor', () => {
       representative: found.representative,
       members: memberPaths(found),
       document,
+      saved: document,
       sourceId: representativeOf(found, sources),
       scope: 'group',
       base: document,
@@ -1433,7 +1471,7 @@ export const useEditorStore = defineStore('editor', () => {
 
   function setDocument(state: GroupState, document: GroupDocument): void {
     state.document = document
-    state.version += 1
+    documentChanged(state)
   }
 
   function captureView(kept: History): View {
@@ -1794,11 +1832,14 @@ export const useEditorStore = defineStore('editor', () => {
     if (found === undefined) throw new Error(`editor.resolveGroup: no group ${groupId}`)
     const state = await stateOf(found, sources, presetId.value)
     await settled()
+    const { document } = state
     const body = runRequest(state, memberIdsOf(found, sources), found.level)
     const run = options.detectCrop
       ? await detectedRun(body, options.onTask)
       : unwrap(await apiQuiet.POST('/api/batch/resolve-run', { body }))
-    return deepFreeze(mergedResolutions(run))
+    const answer = deepFreeze(mergedResolutions(run))
+    resolvedFrom.set(answer, { state, document })
+    return answer
   }
 
   /**
@@ -2219,6 +2260,8 @@ export const useEditorStore = defineStore('editor', () => {
     canUndo,
     canRedo,
     jobChanged,
+    groupChanged,
+    groupQueued,
     editing,
     editFailure,
     open,

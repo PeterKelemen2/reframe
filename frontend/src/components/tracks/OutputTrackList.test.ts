@@ -84,7 +84,7 @@ describe('the output track list in a group', () => {
     const defaults = document.querySelector('[role="menuitem"][data-action="defaults"]')
     expect(defaults?.getAttribute('aria-label')).toBe('Defaults…')
     expect(document.querySelector('.output-tracks [data-role="group"]')).toBeNull()
-    expect(description(button('add-external'))).toContain('belongs to one file')
+    expect(description(button('add-external'))).toContain('belongs to one video')
   })
 
   it('puts Select all in the header row, beside the list actions', async () => {

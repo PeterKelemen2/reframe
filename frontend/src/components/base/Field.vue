@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, useId, useTemplateRef, watchPostEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ValidationIssue } from '@/api/types'
+import { vTooltip } from '@/components/base/tooltip'
 import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'
 import { useValidationStore } from '@/stores/validation'
@@ -142,6 +142,10 @@ const overrideItems = computed(() => {
         role="img"
         :aria-label="t('base.field.overridden')"
       />
+      <!-- What the dot means, for a finger. -->
+      <span v-if="overridden" class="rf-field__override-text" aria-hidden="true">
+        {{ t('base.field.overridden') }}
+      </span>
       <template v-else-if="overrideMenuShown">
         <Button
           v-tooltip.top="t('base.field.overridden')"
@@ -192,6 +196,18 @@ const overrideItems = computed(() => {
 </template>
 
 <style scoped>
+.rf-field__override-text {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .rf-field__override-text {
+    display: inline;
+    color: var(--rf-color-text-muted);
+    font-size: var(--rf-font-size-xs);
+  }
+}
+
 .rf-field {
   position: relative;
   display: grid;
@@ -349,5 +365,50 @@ const overrideItems = computed(() => {
 .rf-field--warning .rf-field__control :deep(.p-selectbutton) {
   outline: 1px solid var(--rf-field-tone);
   outline-offset: 0;
+}
+
+/* A phone's editor. A switch stays beside its label: under it, each one takes a row more.
+   `.editor-tabs` keeps this from Settings and the dialogs. */
+:root[data-layout='phone'] .editor-tabs .rf-field:has(.rf-field__control > .p-toggleswitch) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: var(--rf-touch-target);
+}
+
+:root[data-layout='phone']
+  .editor-tabs
+  .rf-field:has(.rf-field__control > .p-toggleswitch)
+  .rf-field__issues {
+  grid-column: 1 / -1;
+}
+
+/* The switch is an inline block: on the text's baseline it stands below the label's middle. */
+.rf-field__control:has(> .p-toggleswitch) {
+  display: flex;
+  align-items: center;
+}
+
+/* Nothing is cut: choices wrap. Each line is filled, and all lines are on one tray. */
+:root[data-layout='phone'] .editor-tabs .rf-field__control :deep(.p-selectbutton) {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: var(--p-togglebutton-border-radius);
+  background: var(--p-togglebutton-background);
+}
+
+:root[data-layout='phone']
+  .editor-tabs
+  .rf-field__control
+  :deep(.p-selectbutton > .p-togglebutton) {
+  flex: 1 0 auto;
+  border-color: transparent;
+  border-radius: var(--p-togglebutton-border-radius);
+  background: none;
+}
+
+:root[data-layout='phone'] .editor-tabs .rf-field__control :deep(.p-select-label) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>

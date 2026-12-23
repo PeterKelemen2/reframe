@@ -1,50 +1,19 @@
 <script setup lang="ts">
-import {
-  Activity,
-  CircleQuestionMark,
-  Columns3,
-  ListVideo,
-  LogOut,
-  Settings,
-  SlidersHorizontal,
-} from '@lucide/vue'
+import { CircleQuestionMark, LogOut } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
-import { ApiError } from '@/api/client'
+import { vTooltip } from '@/components/base/tooltip'
 import { useHelpStore } from '@/stores/help'
-import { useSystemStore } from '@/stores/system'
 
 import ConnectionStatus from './ConnectionStatus.vue'
+import { useNavigation } from './navigation'
 import ThemeSwitch from './ThemeSwitch.vue'
 
 const { t } = useI18n()
-const system = useSystemStore()
 const help = useHelpStore()
-
-const items = computed(() => [
-  { to: '/', name: 'workspace', label: t('app.views.workspace'), icon: Columns3 },
-  { to: '/queue', name: 'queue', label: t('app.views.queue'), icon: ListVideo },
-  { to: '/presets', name: 'presets', label: t('app.views.presets'), icon: SlidersHorizontal },
-  { to: '/activity', name: 'activity', label: t('app.views.activity'), icon: Activity },
-])
-const settings = computed(() => ({
-  to: '/settings',
-  name: 'settings',
-  label: t('app.views.settings'),
-  icon: Settings,
-}))
-
-async function logout(): Promise<void> {
-  try {
-    await system.logout()
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error
-  }
-}
+const { items, settings, canLogout, logout } = useNavigation()
 </script>
 
 <template>
@@ -61,7 +30,7 @@ async function logout(): Promise<void> {
       <ConnectionStatus compact />
       <ThemeSwitch />
       <Button
-        v-if="system.auth?.mode === 'password'"
+        v-if="canLogout"
         v-tooltip.right="t('shell.nav.logout')"
         class="nav-rail__button"
         text
@@ -109,7 +78,7 @@ async function logout(): Promise<void> {
   position: sticky;
   top: 0;
   width: 5rem;
-  height: 100vh;
+  height: 100dvh;
   overflow-y: auto;
   padding: var(--rf-space-2) 0.3125rem;
   border-right: 1px solid var(--rf-color-border);
@@ -149,9 +118,11 @@ button.nav-rail__link {
   cursor: pointer;
 }
 
-.nav-rail__link:hover {
-  background: var(--rf-color-surface-hover);
-  color: var(--rf-color-text);
+@media (hover: hover) {
+  .nav-rail__link:hover {
+    background: var(--rf-color-surface-hover);
+    color: var(--rf-color-text);
+  }
 }
 
 /* The view shown: the whole item tinted, in ink on paper or paper on ink. */

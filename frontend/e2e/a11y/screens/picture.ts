@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { openCommand } from '../../support/app'
+import { showPart } from '../../support/phone'
 import { expect } from '../../support/test'
 import { openAdvanced, openTab } from '../steps'
 import type { Screen } from '../types'
@@ -11,6 +12,7 @@ const PREVIEW = '.preview-panel'
 /** multitrack.mkv open, its frames in the preview panel. */
 async function framesShown(page: Page): Promise<void> {
   await openTab(page, 'multitrack.mkv', 'Summary')
+  await showPart(page, 'preview')
   await expect(page.locator(`${PREVIEW} [data-field="frame-dot"]`).first()).toBeVisible()
   await expect(page.locator(`${PREVIEW} img[data-field="frame"]`)).toBeVisible()
 }

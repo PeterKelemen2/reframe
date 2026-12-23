@@ -171,8 +171,10 @@ function reset(): void {
   cursor: pointer;
 }
 
-.candidate-picker__option:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .candidate-picker__option:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .candidate-picker__tag {
@@ -181,5 +183,15 @@ function reset(): void {
   border-radius: var(--rf-radius-pill);
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
+}
+
+:root[data-layout='phone'] .candidate-picker__option {
+  flex-wrap: wrap;
+}
+
+@media (pointer: coarse) {
+  .candidate-picker__option {
+    min-height: var(--rf-touch-target);
+  }
 }
 </style>

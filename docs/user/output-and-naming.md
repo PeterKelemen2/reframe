@@ -5,9 +5,10 @@ container, folder and name.
 
 ## See where the file goes
 
-**Output** in the status bar, at the bottom of the Workspace, shows the full path of the output for
-the file you see. The **Issues** card on the **Summary** tab shows problems with the name or the
-folder. Many of them have a button that corrects the problem.
+The **Output** card shows the name and the **Folder** of the output for the file you see. In a wide
+window, **Output** in the status bar, at the bottom of the Workspace, also shows its full path. The
+**Issues** card on the **Summary** tab shows problems with the name or the folder. Many of them have
+a button that corrects the problem.
 
 ## Choose the container
 

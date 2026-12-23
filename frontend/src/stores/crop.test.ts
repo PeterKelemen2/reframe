@@ -669,4 +669,18 @@ describe('frames that disagree on the black bars', () => {
     expect(setup.crop.disagreement).toBeNull()
     expect(issuesOf()).toEqual([])
   })
+
+  it.each([
+    [4, 0],
+    [5, 1],
+  ])('that differ by %i pixels give %i warnings', async (pixels, warnings) => {
+    const setup = await opened()
+    const near = letterboxDetection()
+    near.conservative = { ...near.auto, bottom: near.auto.bottom - pixels }
+    setup.outcome.task.result = near as never
+    setup.detections[0]!.resolve()
+    await settle()
+    expect(issuesOf()).toHaveLength(warnings)
+    expect(setup.crop.disagreement === null).toBe(warnings === 0)
+  })
 })

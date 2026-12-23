@@ -46,6 +46,14 @@ interface FileDetection {
   running: Promise<CropDetection> | null
 }
 
+/** The pixels by which sample frames with the same bars differ (the core's `CROP_TOLERANCE`). */
+const CROP_TOLERANCE = 4
+
+/** `larger` removes no edge by more than the tolerance beyond `smaller`. */
+function sameBars(larger: CropRect, smaller: CropRect): boolean {
+  return EDGES.every((edge) => larger[edge] - smaller[edge] <= CROP_TOLERANCE)
+}
+
 function detected(mode: CropMode | null): mode is 'auto' | 'conservative' {
   return mode === 'auto' || mode === 'conservative'
 }
@@ -181,18 +189,18 @@ export const useCropStore = defineStore('crop', () => {
 
   /**
    * The sample frames disagree on the black bars: what the most common bars are, on how many
-   * frames; `null` when every frame has the same.
+   * frames; `null` when every frame has the same, or nearly.
    */
   const disagreement = computed<{ rect: CropRect; frames: number; total: number } | null>(() => {
     const found = detection.value
-    if (found === null || EDGES.every((edge) => found.auto[edge] === found.conservative[edge])) {
+    if (found === null || sameBars(found.auto, found.conservative)) {
       return null
     }
     return { rect: found.auto, frames: found.auto_frames, total: found.samples.length }
   })
 
   /**
-   * The crop removes more than is black on every sample frame: on the other frames it can remove
+   * The crop removes clearly more than is black on every sample frame: on the other frames it can remove
    * picture. Only automatic mode applies such a crop by itself.
    */
   const issues = computed<ValidationIssue[]>(() => {
@@ -205,7 +213,7 @@ export const useCropStore = defineStore('crop', () => {
       !pictureEditable.value ||
       found === null ||
       applied === null ||
-      EDGES.every((edge) => applied[edge] <= found.conservative[edge])
+      sameBars(applied, found.conservative)
     ) {
       return []
     }

@@ -5,6 +5,7 @@ import Button from 'primevue/button'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import Fold from '@/components/base/Fold.vue'
 import IssueList from '@/components/base/IssueList.vue'
 
 import { stepLines, tokenize } from './commandLine'
@@ -63,35 +64,37 @@ async function copyCommand(): Promise<void> {
         copied ? t('video.command.copied') : ''
       }}</span>
     </div>
-    <div v-if="open" :id="bodyId" class="command-preview__body">
-      <template v-if="plan !== null">
-        <pre
-          class="command-preview__code"
-          :class="{ 'command-preview__code--stale': pending }"
-          tabindex="0"
-          :aria-label="t('video.command.code')"
-        ><code><span
-          v-for="(line, row) in lines"
-          :key="row"
-          class="command-preview__line"
-        ><span
-          v-for="(token, column) in line"
-          :key="column"
-          :class="`cmd-${token.kind}`"
-        >{{ token.text }}</span></span></code></pre>
-        <p v-if="editsHeader" class="command-preview__note" data-note="header-edit">
-          {{ t('video.command.headerEdit') }}
+    <Fold>
+      <div v-if="open" :id="bodyId" class="command-preview__body">
+        <template v-if="plan !== null">
+          <pre
+            class="command-preview__code"
+            :class="{ 'command-preview__code--stale': pending }"
+            tabindex="0"
+            :aria-label="t('video.command.code')"
+          ><code><span
+            v-for="(line, row) in lines"
+            :key="row"
+            class="command-preview__line"
+          ><span
+            v-for="(token, column) in line"
+            :key="column"
+            :class="`cmd-${token.kind}`"
+          >{{ token.text }}</span></span></code></pre>
+          <p v-if="editsHeader" class="command-preview__note" data-note="header-edit">
+            {{ t('video.command.headerEdit') }}
+          </p>
+        </template>
+        <div v-else-if="problem?.kind === 'invalid'" class="command-preview__problem">
+          <p>{{ t('video.command.invalid') }}</p>
+          <IssueList :issues="problem.issues" />
+        </div>
+        <p v-else-if="problem?.kind === 'failed'" class="command-preview__problem">
+          {{ t('video.command.failed', { reason: problem.message }) }}
         </p>
-      </template>
-      <div v-else-if="problem?.kind === 'invalid'" class="command-preview__problem">
-        <p>{{ t('video.command.invalid') }}</p>
-        <IssueList :issues="problem.issues" />
+        <p v-else class="command-preview__problem">{{ t('video.command.loading') }}</p>
       </div>
-      <p v-else-if="problem?.kind === 'failed'" class="command-preview__problem">
-        {{ t('video.command.failed', { reason: problem.message }) }}
-      </p>
-      <p v-else class="command-preview__problem">{{ t('video.command.loading') }}</p>
-    </div>
+    </Fold>
   </aside>
 </template>
 
@@ -226,5 +229,20 @@ async function copyCommand(): Promise<void> {
 .cmd-operator {
   color: var(--rf-color-text-muted);
   font-weight: var(--rf-font-weight-bold);
+}
+
+/* A phone: it ends the options (VideoTab), so it is as long as its command. */
+:root[data-layout='phone'] .command-preview {
+  max-height: none;
+  border-radius: var(--rf-radius-md);
+  box-shadow: none;
+}
+
+:root[data-layout='phone'] .command-preview__body {
+  max-height: none;
+}
+
+:root[data-layout='phone'] .command-preview__toggle {
+  min-height: var(--rf-touch-target);
 }
 </style>

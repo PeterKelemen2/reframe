@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Info } from '@lucide/vue'
+import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import ToggleSwitch from 'primevue/toggleswitch'
@@ -7,6 +9,8 @@ import { useI18n } from 'vue-i18n'
 
 import type { FilterConfig, FilterDef, ValidationIssue } from '@/api/types'
 import Field from '@/components/base/Field.vue'
+import Fold from '@/components/base/Fold.vue'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
 import { useValidationStore } from '@/stores/validation'
@@ -31,12 +35,18 @@ const props = defineProps<{
   /** The one-frame test of this filter's text; `null` when it was not checked. */
   check: CustomCheck | null
 }>()
-const emit = defineEmits<{ select: []; typed: [text: string] }>()
+const emit = defineEmits<{
+  select: []
+  /** The ⓘ of a phone's row: its help has no place beside the list. */
+  help: []
+  typed: [text: string]
+}>()
 
 const { t } = useI18n()
 const editor = useEditorStore()
 const system = useSystemStore()
 const validation = useValidationStore()
+const phone = usePhoneLayout()
 
 const base = computed(() => `filters.${props.filter.id}`)
 const config = computed<FilterConfig | null>(() => editor.job?.filters?.[props.filter.id] ?? null)
@@ -136,123 +146,142 @@ function setCustom(value: string | undefined): void {
 <template>
   <div
     class="filter-row"
-    :class="{ 'filter-row--selected': selected }"
+    :class="{ 'filter-row--selected': selected && !phone }"
     :data-filter="filter.id"
     :data-on="config !== null"
-    :tabindex="disabled ? 0 : undefined"
+    :tabindex="disabled && !phone ? 0 : undefined"
     :role="disabled ? 'group' : undefined"
     :aria-label="disabled ? filter.label : undefined"
     @focusin="emit('select')"
     @click="emit('select')"
   >
-    <Field :label="filter.label" :path="base" :issues="toggleIssues">
-      <template #default="{ id, labelId }">
-        <ToggleSwitch
-          :input-id="id"
-          :model-value="config !== null"
-          :ariaLabelledby="labelId"
-          :disabled="disabled"
-          @update:model-value="toggle"
-        />
-      </template>
-    </Field>
-    <div v-if="config !== null" class="filter-row__settings">
-      <Field
-        v-if="filter.implementations.length > 1"
-        :label="t('filters.field.implementation')"
-        :path="`${base}.implementation`"
-        stacked
+    <div class="filter-row__head">
+      <Button
+        v-if="phone"
+        class="filter-row__help"
+        text
+        rounded
+        size="small"
+        :aria-label="t('base.field.help', { label: filter.label })"
+        aria-haspopup="dialog"
+        data-action="filter-help"
+        @click="emit('help')"
       >
-        <template #default="{ id, labelId, invalid }">
-          <Select
+        <template #icon><Info :size="18" aria-hidden="true" /></template>
+      </Button>
+      <Field class="filter-row__switch" :label="filter.label" :path="base" :issues="toggleIssues">
+        <template #default="{ id, labelId }">
+          <ToggleSwitch
             :input-id="id"
-            :model-value="implementation.id"
-            :options="implementationOptions"
-            option-label="text"
-            option-value="id"
-            option-disabled="disabled"
+            :model-value="config !== null"
             :ariaLabelledby="labelId"
-            :invalid="invalid"
             :disabled="disabled"
-            fluid
-            :pt="{ option: { class: 'filter-row__option' } }"
-            @update:model-value="chooseImplementation"
+            @update:model-value="toggle"
           />
-        </template>
-      </Field>
-      <Field
-        v-if="implementation.presets.length > 1"
-        :label="t('filters.field.preset')"
-        :path="`${base}.preset`"
-        stacked
-      >
-        <template #default="{ id, labelId, invalid }">
-          <Select
-            :input-id="id"
-            :model-value="config.preset"
-            :options="implementation.presets"
-            option-label="label"
-            option-value="id"
-            :ariaLabelledby="labelId"
-            :invalid="invalid"
-            :disabled="disabled"
-            fluid
-            @update:model-value="choosePreset"
-          />
-        </template>
-      </Field>
-      <Field
-        v-if="tunes.length > 0"
-        :label="t('filters.field.tune')"
-        :path="`${base}.tune`"
-        stacked
-      >
-        <template #default="{ id, labelId, invalid }">
-          <Select
-            :input-id="id"
-            :model-value="config.tune ?? NO_TUNE"
-            :options="tuneOptions"
-            option-label="label"
-            option-value="id"
-            :ariaLabelledby="labelId"
-            :invalid="invalid"
-            :disabled="disabled"
-            fluid
-            @update:model-value="chooseTune"
-          />
-        </template>
-      </Field>
-      <Field
-        v-if="preset?.custom"
-        :label="filter.id === 'custom' ? t('filters.field.chain') : t('filters.field.custom')"
-        :path="`${base}.custom`"
-        :issues="customIssues"
-        stacked
-      >
-        <template #default="{ id, invalid }">
-          <InputText
-            :id="id"
-            class="filter-row__custom"
-            :model-value="customText"
-            :invalid="invalid"
-            :disabled="disabled"
-            spellcheck="false"
-            autocomplete="off"
-            fluid
-            @update:model-value="setCustom"
-            @blur="editor.endCoalescing()"
-          />
-          <p
-            v-if="check !== null && (check.errors === null || check.errors.length === 0)"
-            class="filter-row__check"
-            role="status"
-            :data-check="check.errors === null ? 'checking' : 'accepted'"
-          >
-            {{ check.errors === null ? t('filters.check.checking') : t('filters.check.accepted') }}
-          </p>
         </template>
       </Field>
     </div>
+    <Fold>
+      <div v-if="config !== null" class="filter-row__settings">
+        <Field
+          v-if="filter.implementations.length > 1"
+          :label="t('filters.field.implementation')"
+          :path="`${base}.implementation`"
+          stacked
+        >
+          <template #default="{ id, labelId, invalid }">
+            <Select
+              :input-id="id"
+              :model-value="implementation.id"
+              :options="implementationOptions"
+              option-label="text"
+              option-value="id"
+              option-disabled="disabled"
+              :ariaLabelledby="labelId"
+              :invalid="invalid"
+              :disabled="disabled"
+              fluid
+              :pt="{ option: { class: 'filter-row__option' } }"
+              @update:model-value="chooseImplementation"
+            />
+          </template>
+        </Field>
+        <Field
+          v-if="implementation.presets.length > 1"
+          :label="t('filters.field.preset')"
+          :path="`${base}.preset`"
+          stacked
+        >
+          <template #default="{ id, labelId, invalid }">
+            <Select
+              :input-id="id"
+              :model-value="config.preset"
+              :options="implementation.presets"
+              option-label="label"
+              option-value="id"
+              :ariaLabelledby="labelId"
+              :invalid="invalid"
+              :disabled="disabled"
+              fluid
+              @update:model-value="choosePreset"
+            />
+          </template>
+        </Field>
+        <Field
+          v-if="tunes.length > 0"
+          :label="t('filters.field.tune')"
+          :path="`${base}.tune`"
+          stacked
+        >
+          <template #default="{ id, labelId, invalid }">
+            <Select
+              :input-id="id"
+              :model-value="config.tune ?? NO_TUNE"
+              :options="tuneOptions"
+              option-label="label"
+              option-value="id"
+              :ariaLabelledby="labelId"
+              :invalid="invalid"
+              :disabled="disabled"
+              fluid
+              @update:model-value="chooseTune"
+            />
+          </template>
+        </Field>
+        <Field
+          v-if="preset?.custom"
+          :label="filter.id === 'custom' ? t('filters.field.chain') : t('filters.field.custom')"
+          :path="`${base}.custom`"
+          :issues="customIssues"
+          stacked
+        >
+          <template #default="{ id, invalid }">
+            <InputText
+              :id="id"
+              class="filter-row__custom"
+              :model-value="customText"
+              :invalid="invalid"
+              :disabled="disabled"
+              spellcheck="false"
+              autocomplete="off"
+              fluid
+              @update:model-value="setCustom"
+              @blur="editor.endCoalescing()"
+            />
+            <p
+              v-if="check !== null && (check.errors === null || check.errors.length === 0)"
+              class="filter-row__check"
+              role="status"
+              :data-check="check.errors === null ? 'checking' : 'accepted'"
+            >
+              {{
+                check.errors === null ? t('filters.check.checking') : t('filters.check.accepted')
+              }}
+            </p>
+          </template>
+        </Field>
+      </div>
+    </Fold>
     <slot />
   </div>
 </template>
@@ -275,6 +304,25 @@ function setCustom(value: string | undefined): void {
 .filter-row:focus-visible {
   outline: 2px solid var(--rf-color-primary);
   outline-offset: 2px;
+}
+
+.filter-row__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--rf-space-1);
+}
+
+.filter-row__help {
+  flex: none;
+  width: var(--rf-touch-target);
+  height: var(--rf-touch-target);
+  margin-inline-start: calc(-1 * var(--rf-space-2));
+  padding: 0;
+  color: var(--rf-color-text-muted);
+}
+
+.filter-row__switch {
+  flex: 1;
 }
 
 .filter-row__settings {

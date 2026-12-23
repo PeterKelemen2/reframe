@@ -49,6 +49,17 @@ function update(value: number | number[]): void {
   }
 }
 
+// A touch that the browser takes puts the slider back, and it knows no `null`.
+let beforeTouch: string | null = null
+
+function onTouchStart(event: TouchEvent): void {
+  if (event.touches.length === 1) beforeTouch = props.modelValue
+}
+
+function onTouchCancel(): void {
+  if (props.modelValue !== beforeTouch) emit('update:modelValue', beforeTouch)
+}
+
 function reset(): void {
   emit('update:modelValue', null)
   emit('commit')
@@ -57,7 +68,12 @@ function reset(): void {
 
 <template>
   <div class="speed-preset">
-    <div class="speed-preset__row" @keyup="emit('commit')">
+    <div
+      class="speed-preset__row"
+      @keyup="emit('commit')"
+      @touchstart.passive="onTouchStart"
+      @touchcancel="onTouchCancel"
+    >
       <Slider
         class="speed-preset__slider"
         :model-value="index"
@@ -73,8 +89,8 @@ function reset(): void {
       <output class="speed-preset__value" data-speed-value>{{ shown }}</output>
     </div>
     <div class="speed-preset__ends" aria-hidden="true">
-      <span>{{ t('video.speed.faster') }}</span>
-      <span>{{ t('video.speed.slowerShort') }}</span>
+      <span>{{ t('video.speed.speedEnd') }}</span>
+      <span>{{ t('video.speed.compressionEnd') }}</span>
     </div>
     <span :id="endsId" hidden>{{
       t('video.slider.ends', { start: t('video.speed.faster'), end: t('video.speed.slower') })
@@ -126,5 +142,25 @@ function reset(): void {
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
   white-space: nowrap;
+}
+
+/* A phone: the chosen preset goes above the slider, which gets the whole width. */
+@container editor-panels (width < 30rem) {
+  :root[data-layout='phone'] .speed-preset__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--rf-space-2);
+  }
+
+  :root[data-layout='phone'] .speed-preset__value {
+    order: -1;
+  }
+
+  :root[data-layout='phone'] .speed-preset__slider {
+    margin-block: 0.5rem;
+  }
+
+  :root[data-layout='phone'] .speed-preset__ends {
+    padding-inline: var(--rf-space-2);
+  }
 }
 </style>

@@ -2,6 +2,8 @@
 import { ChevronRight } from '@lucide/vue'
 import { useId } from 'vue'
 
+import Fold from '@/components/base/Fold.vue'
+
 /** A titled part that can be folded away: the naming chips, the parsed name, a card's reasons. */
 defineProps<{
   /** Already translated. */
@@ -27,9 +29,11 @@ const bodyId = `${useId()}-body`
       <ChevronRight class="naming-disclosure__chevron" :size="16" aria-hidden="true" />
       <span>{{ title }}</span>
     </button>
-    <div v-show="open" :id="bodyId" class="naming-disclosure__body">
-      <slot />
-    </div>
+    <Fold>
+      <div v-show="open" :id="bodyId" class="naming-disclosure__body">
+        <slot />
+      </div>
+    </Fold>
   </div>
 </template>
 
@@ -71,5 +75,10 @@ const bodyId = `${useId()}-body`
 
 .naming-disclosure__body {
   min-width: 0;
+}
+
+:root[data-layout='phone'] .naming-disclosure__toggle {
+  min-height: var(--rf-touch-target);
+  text-align: start;
 }
 </style>

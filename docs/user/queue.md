@@ -77,7 +77,7 @@ After Reframe or the server restarts, the queue is stopped. Click **Start**.
 |---|---|
 | **Pause** on a row, or **Pause all** | Halts the encode. |
 | **Resume** on a row, or **Resume all** | Continues it. |
-| **Cancel** on a row | Ends the job and deletes its unfinished output, without asking. |
+| **Cancel** on a row | Ends the job and deletes its unfinished output. Asks **Cancel this job?** first if the job is running or paused: click **Cancel job** or **Keep it**. |
 | **Cancel all** | Ends every waiting, running and paused job, also those that the [command line](command-line.md) added. Asks **Cancel all jobs?** first: click **Cancel all jobs** or **Keep them**. |
 
 A cancelled job cannot continue where it stopped. **Retry** starts it from the beginning.
@@ -133,7 +133,9 @@ memory, and graphics cards limit how many encodes they run at once.
 | **Size** | The size of the output so far. A finished job can also show its share of the source size. |
 
 The buttons at the end of a row are icons: point at one to read its name. In the desktop app, a
-finished job also has **Show in folder**.
+finished job also has **Show in folder**. In a narrow window each job is a card instead: **Start
+this job only** reads **Start**, and **Move up**, **Move down**, **Edit in the workspace**,
+**Duplicate** and **Remove** are in the card's **⋯** menu.
 
 The **Activity** page lists what happened in this session. See [Settings](settings.md).
 

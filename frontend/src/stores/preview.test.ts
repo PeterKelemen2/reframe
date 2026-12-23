@@ -376,6 +376,29 @@ describe('the preview store', () => {
       expect((sent('/api/preview/render')[1]!.body as RenderBody).timestamp).toBeCloseTo(1)
     })
 
+    it('shows a frame made before at once, without another render', async () => {
+      const { editor, preview } = await rendering()
+      const answer = async (at: number, notes: string[]) => {
+        renders[at]!.resolve(renderAnswer(signals.at(-1)!.body as RenderBody, notes))
+        await vi.advanceTimersByTimeAsync(0)
+      }
+      await answer(0, ['first'])
+      const first = preview.output
+      preview.select(1)
+      await vi.advanceTimersByTimeAsync(0)
+      expect([preview.output, preview.rendering]).toEqual([null, true])
+      await answer(1, ['second'])
+      preview.select(0)
+      await vi.advanceTimersByTimeAsync(0)
+      expect([preview.output, preview.rendering]).toEqual([first, false])
+      expect(preview.renderNotes).toEqual(['first'])
+      expect(renders).toHaveLength(2)
+      // Another job is another picture.
+      editor.set('/dimensions/size/width', 640)
+      await vi.advanceTimersByTimeAsync(EDIT_DEBOUNCE)
+      expect(renders).toHaveLength(3)
+    })
+
     it('follows an edit 250 ms after the last one, and shows only the newest answer', async () => {
       const { editor, preview } = await rendering()
       const first = sent('/api/preview/render')[0]!.body as RenderBody

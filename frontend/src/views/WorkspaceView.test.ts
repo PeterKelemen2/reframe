@@ -10,6 +10,7 @@ import { FIRST_RUN_KEY } from '@/components/shell/firstRun'
 import { focusWorkspace } from '@/components/shell/focus'
 import { sampleJob } from '@/editor/testing/samples'
 import { mountShell } from '@/components/shell/testing'
+import { setPhoneLayout } from '@/composables/usePhoneLayout'
 import { platform } from '@/platform'
 import { useSystemStore } from '@/stores/system'
 import { useUiStore } from '@/stores/ui'
@@ -94,6 +95,7 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   document.body.replaceChildren()
   Object.assign(platform, { kind: 'web' })
+  setPhoneLayout(false)
 })
 
 function bundledTool(name: string) {
@@ -396,6 +398,91 @@ describe('the workspace', () => {
     useSystemStore().info = null
     await flushPromises()
     expect(wrapper.find('.workspace__columns').exists()).toBe(true)
+  })
+
+  describe('on a phone', () => {
+    const PART_BOXES = {
+      sources: '.sources-panel',
+      edit: '.workspace__editor',
+      preview: '.preview-panel',
+    }
+
+    it('shows one part and keeps the others mounted, out of reach', async () => {
+      setPhoneLayout(true)
+      const wrapper = await mountWorkspace(openSource)
+      const reachable = () =>
+        Object.entries(PART_BOXES)
+          .filter(([, selector]) => wrapper.get(selector).attributes('inert') === undefined)
+          .map(([part]) => part)
+      expect(reachable()).toEqual(['sources'])
+      const before = Object.values(PART_BOXES).map((selector) => wrapper.get(selector).element)
+      await wrapper.get('[data-part="preview"]').trigger('click')
+      expect(reachable()).toEqual(['preview'])
+      expect(wrapper.get('[data-part="preview"]').attributes('aria-pressed')).toBe('true')
+      await wrapper.get('[data-part="edit"]').trigger('click')
+      expect(reachable()).toEqual(['edit'])
+      expect(wrapper.get('.workspace__banner').attributes('inert')).toBeUndefined()
+
+      setPhoneLayout(false)
+      await flushPromises()
+      expect(reachable()).toEqual(['sources', 'edit', 'preview'])
+      expect(wrapper.find('.workspace-parts').exists()).toBe(false)
+      expect(Object.values(PART_BOXES).map((selector) => wrapper.get(selector).element)).toEqual(
+        before,
+      )
+    })
+
+    it('has no way to an empty editor or preview', async () => {
+      setPhoneLayout(true)
+      const wrapper = await mountWorkspace()
+      const disabled = () =>
+        wrapper.findAll('[data-part]').map((button) => 'disabled' in button.attributes())
+      expect(disabled()).toEqual([false, true, true])
+      openSource()
+      await flushPromises()
+      expect(disabled()).toEqual([false, false, false])
+    })
+
+    it('has the whole preview with the strip, whatever the desktop folds', async () => {
+      const wrapper = await mountWorkspace(() => {
+        openSource()
+        editor.job = sampleJob() as never
+        editor.target = { sourceId: 's1' } as never
+      })
+      const ui = useUiStore()
+      ui.activeTab = 'audio'
+      await flushPromises()
+      expect(wrapper.find('.preview-panel [data-component="programme-strip"]').exists()).toBe(false)
+      setPhoneLayout(true)
+      await flushPromises()
+      expect(wrapper.find('.preview-panel [data-component="programme-strip"]').exists()).toBe(true)
+      expect(wrapper.findAll('[data-component="programme-strip"]')).toHaveLength(1)
+    })
+
+    it('moves a focus that a hidden part had to the part that shows', async () => {
+      setPhoneLayout(true)
+      const wrapper = await mountWorkspace(openSource)
+      const ui = useUiStore()
+      wrapper.get<HTMLElement>('.sources-panel__open-files').element.focus()
+      ui.part = 'edit'
+      await flushPromises()
+      expect(document.activeElement?.getAttribute('data-tab')).toBe('summary')
+      ui.part = 'preview'
+      await flushPromises()
+      expect(document.activeElement?.getAttribute('data-part')).toBe('preview')
+    })
+
+    it('shows the part with the field that is typed in when the window becomes narrow', async () => {
+      const wrapper = await mountWorkspace(openSource)
+      const field = document.createElement('input')
+      wrapper.get('.workspace__editor').element.append(field)
+      field.focus()
+      expect(useUiStore().part).toBe('sources')
+      setPhoneLayout(true)
+      await flushPromises()
+      expect(useUiStore().part).toBe('edit')
+      expect(document.activeElement).toBe(field)
+    })
   })
 
   describe('the first start', () => {

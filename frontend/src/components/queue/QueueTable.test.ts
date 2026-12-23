@@ -10,7 +10,7 @@ import { SourceOpenError } from '@/stores/sources'
 import { useSystemStore } from '@/stores/system'
 import { useUiStore } from '@/stores/ui'
 
-import QueueTable from './QueueTable.vue'
+import QueueJobs from './QueueJobs.vue'
 import { job, mountQueue, queueDouble, resetQueue } from './testing'
 
 const queue = queueDouble()
@@ -39,7 +39,7 @@ afterEach(() => {
 })
 
 async function mountTable() {
-  const result = await mountQueue(QueueTable)
+  const result = await mountQueue(QueueJobs)
   mounted.push(result.wrapper)
   return result
 }
@@ -185,7 +185,7 @@ describe('the queue table', () => {
   it.each([
     ['running', 'pause', 'pause'],
     ['paused', 'resume', 'resume'],
-    ['running', 'cancel', 'cancel'],
+    ['waiting', 'cancel', 'cancel'],
     ['failed', 'retry', 'retry'],
     ['done', 'duplicate', 'duplicate'],
     ['cancelled', 'remove', 'remove'],
@@ -338,7 +338,6 @@ describe('the queue table', () => {
     ['paused', 'resume', 'running', 'pause'],
     ['failed', 'retry', 'waiting', 'start'],
     ['waiting', 'cancel', 'cancelled', 'retry'],
-    ['running', 'cancel', 'cancelled', 'retry'],
   ] as const)(
     'after a %s job’s %s, the focus goes to the action that took its place',
     async (state, action, next, replacement) => {

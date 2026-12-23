@@ -29,7 +29,7 @@ Both look the same and do the same work.
 
 ## The parts of the window
 
-The bar on the left opens the views:
+The views of the app:
 
 | View | What it is for |
 |---|---|
@@ -45,11 +45,11 @@ The Workspace has these parts:
 
 - At the top: the name of the open file, the part of it that you encode
   ([Range](chapters-and-tags.md#encode-only-a-part)), **Undo**, **Redo** and the **Preset**.
-- On the left: **Sources**, the open files ([Open files and folders](sources.md)).
+- **Sources**, the open files ([Open files and folders](sources.md)).
 - In the middle: eight tabs with the settings of the shown file.
-- On the right: the **Preview** of the picture ([Preview](preview.md)).
-- At the bottom: the status bar, with the output path, the errors and warnings, **Add to queue** and
-  **Start**.
+- The **Preview** of the picture ([Preview](preview.md)).
+- At the bottom: the status bar, with the errors and warnings, **Add to queue**, **Start** and, in a
+  wide window, the output path.
 
 | Tab | What you do there |
 |---|---|

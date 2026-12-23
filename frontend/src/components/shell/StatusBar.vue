@@ -10,7 +10,6 @@ import Button from 'primevue/button'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Popover from 'primevue/popover'
-import vTooltip from 'primevue/tooltip'
 import {
   computed,
   nextTick,
@@ -24,8 +23,10 @@ import {
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 
+import { vTooltip } from '@/components/base/tooltip'
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
 import { type ChangesQuestion, useQueueActions } from '@/composables/useQueueActions'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useEditorStore } from '@/stores/editor'
 import { useQueueStore } from '@/stores/queue'
 import { useSourcesStore } from '@/stores/sources'
@@ -42,6 +43,7 @@ const queue = useQueueStore()
 const sources = useSourcesStore()
 const actions = useQueueActions()
 const id = useId()
+const phone = usePhoneLayout()
 const router = useRouter()
 const {
   canAdd,
@@ -330,7 +332,8 @@ const queueSummary = computed(() => {
       </span>
     </div>
     <ValidationSummary v-if="editor.job !== null" />
-    <ConnectionStatus />
+    <!-- On a phone the bar below has it. -->
+    <ConnectionStatus v-if="!phone" />
     <RouterLink to="/queue" class="status-bar__queue" data-field="queue">
       <ListVideo :size="16" aria-hidden="true" />
       {{ queueSummary }}
@@ -562,6 +565,14 @@ const queueSummary = computed(() => {
   gap: var(--rf-space-2);
 }
 
+:root[data-layout='phone'] .status-bar__changes {
+  max-width: none;
+}
+
+:root[data-layout='phone'] .status-bar__changes-actions > .p-button {
+  flex: 1 1 auto;
+}
+
 /* The primary add and the menu of its other ways read as one button. */
 .status-bar__split {
   display: inline-flex;
@@ -629,5 +640,85 @@ const queueSummary = computed(() => {
   border-radius: var(--rf-radius-sm);
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
+}
+
+/* One row on a phone: the issues and the queue's actions. The Output card shows the whole path,
+   and the bar below leads to the queue. */
+:root[data-layout='phone'] .status-bar {
+  flex-wrap: nowrap;
+  gap: var(--rf-space-2);
+  min-height: 0;
+  padding: var(--rf-space-1) var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .status-bar__output,
+:root[data-layout='phone'] .status-bar__queue {
+  display: none;
+}
+
+:root[data-layout='phone'] .status-bar__actions {
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+:root[data-layout='phone'] .status-bar__split {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+:root[data-layout='phone'] .status-bar__actions .p-button {
+  min-width: var(--rf-touch-target);
+  min-height: max(2.25rem, var(--rf-touch-target));
+}
+
+/* The button takes the width that is left, and a long label a second line. */
+:root[data-layout='phone'] .status-bar__add {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 var(--rf-space-1);
+  line-height: var(--rf-line-height-tight);
+}
+
+:root[data-layout='phone'] .status-bar__add-face {
+  text-align: start;
+  text-wrap: balance;
+}
+
+:root[data-layout='phone'] .status-bar__add-face--other {
+  display: none;
+}
+
+:root[data-layout='phone'] .status-bar__add-faces,
+:root[data-layout='phone'] .status-bar__add-face {
+  gap: var(--rf-space-1);
+}
+
+:root[data-layout='phone'] .status-bar__start {
+  flex: none;
+}
+
+:root[data-layout='phone'] .status-bar__start svg {
+  display: none;
+}
+
+@container workspace (width >= 40rem) {
+  :root[data-layout='phone'] .status-bar__queue {
+    display: inline-flex;
+  }
+
+  :root[data-layout='phone'] .status-bar__actions {
+    flex: none;
+  }
+
+  :root[data-layout='phone'] .status-bar__add {
+    padding-inline: var(--rf-space-3);
+  }
+}
+
+@media (pointer: coarse) {
+  .status-bar__queue {
+    min-height: var(--rf-touch-target);
+  }
 }
 </style>

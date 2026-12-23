@@ -76,4 +76,8 @@ const sourceFolded = computed({
   margin: 0;
   color: var(--rf-color-text-muted);
 }
+
+:root[data-layout='phone'] .tracks-tab {
+  padding: var(--rf-space-1) 0 0;
+}
 </style>

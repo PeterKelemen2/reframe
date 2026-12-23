@@ -73,6 +73,15 @@ watch(mode, (now, before) => {
   min-width: 0;
 }
 
+/* One line on a phone: the sources have the other files. */
+:root[data-layout='phone'] .file-only-note {
+  padding-inline: var(--rf-space-3);
+}
+
+:root[data-layout='phone'] .file-only-note__others {
+  display: none;
+}
+
 .file-only-note__text strong {
   font-weight: var(--rf-font-weight-medium);
 }

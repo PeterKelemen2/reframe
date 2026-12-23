@@ -267,7 +267,7 @@ function onOffset(value: number | null): void {
 
 /* A label with a help button is taller: every label gets its height, so the controls line up. */
 .external-fields__row :deep(.rf-field__label) {
-  min-height: 1.75rem;
+  min-height: var(--rf-field-label-height);
 }
 
 .external-fields__fixes {

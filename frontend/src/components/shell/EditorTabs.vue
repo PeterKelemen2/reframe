@@ -5,14 +5,26 @@ import TabPanel from 'primevue/tabpanel'
 import TabPanels from 'primevue/tabpanels'
 import Tabs from 'primevue/tabs'
 import { useResizeObserver } from '@vueuse/core'
-import { type Component, computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import {
+  type Component,
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { EDITOR_TABS, type EditorTabId } from '@/components/editor/tabs/registry'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useUiStore } from '@/stores/ui'
+
+import { useKeptScroll } from './keptScroll'
 
 const { t } = useI18n()
 const ui = useUiStore()
+const phone = usePhoneLayout()
 
 /** Each tab's code loads the first time the tab is shown. */
 const components = Object.fromEntries(
@@ -42,13 +54,34 @@ function previewGain(element: HTMLElement): number {
  * about 1024 px): a tab behind the scroll arrow is a tab nobody finds. The choice is made for the
  * width beside the open preview, also on a tab that folds it, so the panels do not move up and
  * down between tabs. The tabs' widths do not change when they wrap, so it cannot flip back and
- * forth.
+ * forth. A phone has no height for a second row: the one row scrolls, with the open tab in sight.
  */
 const wrapped = ref(false)
+
+/**
+ * Puts the open tab in the middle of the row, as far as the row goes: PrimeVue's scroll buttons
+ * and their wide shadows lie over both ends. Not `scrollIntoView`: that would scroll the boxes
+ * around the row too.
+ */
+function showActive(): void {
+  void nextTick(() => {
+    const tab = tabs.value?.$el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    const viewport = tab?.closest<HTMLElement>('[role="tablist"]')?.parentElement
+    if (!tab || !viewport) return
+    const box = tab.getBoundingClientRect()
+    const view = viewport.getBoundingClientRect()
+    viewport.scrollLeft += box.left + box.width / 2 - (view.left + view.width / 2)
+  })
+}
 
 useResizeObserver(
   () => tabs.value?.$el,
   () => {
+    if (phone.value) {
+      wrapped.value = false
+      showActive()
+      return
+    }
     const list = tabs.value?.$el.querySelector<HTMLElement>('[role="tablist"]')
     const viewport = list?.parentElement
     if (!list || !viewport) return
@@ -64,7 +97,9 @@ useResizeObserver(
 // The panels are the one scroller of every tab: a new tab would open at the old tab's offset.
 watch(active, () => {
   if (panels.value) panels.value.$el.scrollTop = 0
+  if (phone.value) showActive()
 })
+useKeptScroll(computed(() => panels.value?.$el))
 </script>
 
 <template>
@@ -153,6 +188,13 @@ watch(active, () => {
   padding-inline-start: 0.625rem;
 }
 
+/* The text of a tab keeps its padding; the row gets the height of a finger. */
+:root[data-layout='phone'] .editor-tabs :deep([role='tab']) {
+  min-width: var(--rf-touch-target);
+  min-height: max(2.5rem, var(--rf-touch-target));
+  padding-block: 0.375rem;
+}
+
 /* A size container: a tab can size itself by the panels' height. */
 .editor-tabs__panels {
   container: editor-panels / size;
@@ -160,6 +202,11 @@ watch(active, () => {
   min-height: 0;
   padding-bottom: 0;
   overflow: auto;
+}
+
+/* The side margin of the phone's other views. */
+:root[data-layout='phone'] .editor-tabs__panels {
+  padding-inline: var(--rf-space-3);
 }
 
 /* Firefox gives the scroller a Tab stop of its own; PrimeVue's panels have no outline. Inside, as

@@ -11,7 +11,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError, apiQuiet, unwrap } from '@/api/client'
 import type { FsListing, FsRoot, Problem } from '@/api/types'
-import { focusLost, focusWorkspace } from '@/components/shell/focus'
+import { focusLost, focusNavigation, focusWorkspace } from '@/components/shell/focus'
 import { fileName, formatList } from '@/components/shell/format'
 import { createTypeahead } from '@/components/shell/typeahead'
 import { formatBytes } from '@/components/summary/format'
@@ -193,7 +193,7 @@ function onVisible(value: boolean): void {
 // Ctrl+O opens it with the focus on no control: PrimeVue then has nowhere to give it back to.
 function afterHide(): void {
   if (focusLost() && !focusWorkspace()) {
-    document.querySelector<HTMLElement>('.nav-rail [aria-current="page"]')?.focus()
+    focusNavigation()
   }
 }
 
@@ -338,7 +338,7 @@ const summary = computed(() => {
     :visible="request !== null"
     modal
     :header="title"
-    class="file-browser-dialog"
+    class="file-browser-dialog rf-dialog-full"
     :style="{ width: 'min(56rem, calc(100vw - 2rem))' }"
     :breakpoints="{ '40rem': 'calc(100vw - 1rem)' }"
     :draggable="false"
@@ -574,8 +574,10 @@ const summary = computed(() => {
   cursor: pointer;
 }
 
-.file-browser__root:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .file-browser__root:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .file-browser__root[aria-current] {
@@ -635,9 +637,11 @@ const summary = computed(() => {
   font-weight: var(--rf-font-weight-medium);
 }
 
-.file-browser__crumb:hover {
-  background: var(--rf-color-surface-hover);
-  color: var(--rf-color-text);
+@media (hover: hover) {
+  .file-browser__crumb:hover {
+    background: var(--rf-color-surface-hover);
+    color: var(--rf-color-text);
+  }
 }
 
 .file-browser__location {
@@ -668,7 +672,7 @@ const summary = computed(() => {
 .file-browser__list {
   flex: 1;
   /* One height for every folder: the dialog does not jump as a folder opens. */
-  height: 50vh;
+  height: 50dvh;
   min-height: 14rem;
   overflow: auto;
   border: 1px solid var(--rf-color-border);
@@ -691,8 +695,10 @@ const summary = computed(() => {
   user-select: none;
 }
 
-.file-browser__entry:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .file-browser__entry:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .file-browser__entry--selected,
@@ -780,9 +786,88 @@ const summary = computed(() => {
   white-space: nowrap;
 }
 
+/* On a phone the list takes the height that is left; on a short screen the dialog scrolls. */
+:root[data-layout='phone'] .file-browser {
+  flex: 1 0 auto;
+  min-height: 0;
+}
+
+:root[data-layout='phone'] .file-browser__list-area {
+  min-height: min(10rem, 30dvh);
+}
+
+:root[data-layout='phone'] .file-browser__list {
+  flex: 1 1 auto;
+  height: 0;
+  min-height: min(10rem, 30dvh);
+}
+
+:root[data-layout='phone'] .file-browser__name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* A line of its own where the buttons leave it too little. */
+:root[data-layout='phone'] .file-browser__footer {
+  justify-content: flex-end;
+}
+
+:root[data-layout='phone'] .file-browser__footer-info {
+  flex: 1 1 9rem;
+}
+
+:root[data-layout='phone'] .file-browser__summary {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:root[data-layout='phone'] .file-browser__save {
+  flex: 1 1 100%;
+}
+
+:root[data-layout='phone'] .file-browser__save input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (pointer: coarse) {
+  .file-browser__entry,
+  .file-browser__root,
+  .file-browser__crumb {
+    min-height: var(--rf-touch-target);
+  }
+
+  .file-browser__crumb {
+    min-width: var(--rf-touch-target);
+  }
+}
+
 @media (width < 40rem) {
   .file-browser {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  :root[data-layout='phone'] .file-browser {
+    grid-template-rows: auto minmax(min-content, 1fr);
+    gap: var(--rf-space-2);
+  }
+
+  :root[data-layout='phone'] .file-browser__roots ul {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  :root[data-layout='phone'] .file-browser__root {
+    width: auto;
+  }
+}
+</style>
+
+<!-- Not scoped: the dialog's content and footer are PrimeVue's. -->
+<style>
+:root[data-layout='phone'] .file-browser-dialog .p-dialog-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
 }
 </style>

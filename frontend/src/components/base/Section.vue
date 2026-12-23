@@ -2,6 +2,8 @@
 import { ChevronRight } from '@lucide/vue'
 import { useId } from 'vue'
 
+import Fold from './Fold.vue'
+
 defineProps<{
   /** Already translated. */
   title: string
@@ -11,6 +13,9 @@ defineProps<{
 }>()
 
 const collapsed = defineModel<boolean>('collapsed', { default: false })
+
+/** The body is out of sight, after its animation. */
+const emit = defineEmits<{ folded: [] }>()
 
 defineSlots<{ default(): unknown; actions?(): unknown }>()
 
@@ -52,9 +57,11 @@ const bodyId = `${id}-body`
         <slot name="actions" />
       </div>
     </header>
-    <div v-show="!collapsible || !collapsed" :id="bodyId" class="rf-section__body">
-      <slot />
-    </div>
+    <Fold @folded="emit('folded')">
+      <div v-show="!collapsible || !collapsed" :id="bodyId" class="rf-section__body">
+        <slot />
+      </div>
+    </Fold>
   </section>
 </template>
 
@@ -112,16 +119,7 @@ const bodyId = `${id}-body`
   transition: transform var(--rf-duration) ease;
 }
 
-.rf-section--collapsed .rf-section__count {
-  margin-inline-start: var(--rf-space-1);
-  color: var(--rf-color-text-muted);
-  font-family: var(--rf-font-mono);
-  font-size: var(--rf-font-size-sm);
-  font-weight: var(--rf-font-weight-normal);
-  font-variant-numeric: tabular-nums;
-}
-
-.rf-section__chevron {
+.rf-section--collapsed .rf-section__chevron {
   transform: none;
 }
 
@@ -135,5 +133,10 @@ const bodyId = `${id}-body`
 .rf-section__body {
   display: grid;
   gap: var(--rf-space-3);
+}
+
+:root[data-layout='phone'] .rf-section__toggle {
+  min-height: var(--rf-touch-target);
+  text-align: start;
 }
 </style>

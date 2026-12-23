@@ -2288,11 +2288,14 @@
     'properties': dict({
       'auto': dict({
         '$ref': '#/$defs/CropRect',
-        'description': 'The most common result (the ``auto`` mode of :class:`CropSettings`).',
+        'description': '''
+          The most common result, on each edge the largest of the samples within 4 pixels of it (the
+          ``auto`` mode of :class:`CropSettings`).
+        ''',
       }),
       'auto_frames': dict({
         'default': 0,
-        'description': 'Samples that gave the automatic result: ``Detected … on 9 of 10 frames``.',
+        'description': 'Samples within 4 pixels of the automatic result: ``Detected … on 9 of 10 frames``.',
         'minimum': 0,
         'title': 'Auto Frames',
         'type': 'integer',

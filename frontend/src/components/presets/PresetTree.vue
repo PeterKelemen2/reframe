@@ -4,7 +4,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Preset } from '@/api/types'
+import { useRowFold } from '@/components/base/fold'
 import { createTypeahead } from '@/components/shell/typeahead'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import type { PresetCategory } from '@/stores/presets'
 
 /**
@@ -23,9 +25,12 @@ const emit = defineEmits<{
   select: [id: string]
   apply: [id: string]
   remove: [id: string]
+  /** A preset was tapped or clicked; `select` also follows the arrow keys. */
+  choose: []
 }>()
 
 const { t, n } = useI18n()
+const phone = usePhoneLayout()
 
 /** `position` and `size`: the item's place among its siblings; the tree is not nested. */
 type Item =
@@ -83,7 +88,7 @@ const tabKey = computed(() => {
 // A preset chosen elsewhere (the details, a duplicate, an import) is shown.
 watch(
   () => props.selectedId,
-  (selected) => {
+  (selected, previous) => {
     if (selected === null) return
     const category = categoryOf(selected)
     if (category !== undefined && collapsed.value.has(category.name)) {
@@ -92,16 +97,31 @@ watch(
       collapsed.value = next
     }
     focusKey.value = presetKey(selected)
+    // A phone's tree is part of the page: a scroll to it as the view opens cuts the heading.
+    if (phone.value && previous === undefined) return
     void nextTick(() => elements.get(presetKey(selected))?.scrollIntoView?.({ block: 'nearest' }))
   },
   { immediate: true },
 )
 
+const { folding, shut, open } = useRowFold((name) =>
+  (props.categories.find((category) => category.name === name)?.presets ?? []).flatMap(
+    (preset) => elements.get(presetKey(preset.id)) ?? [],
+  ),
+)
+
+const isCollapsed = (name: string) => collapsed.value.has(name) || folding.value === name
+
 function setCollapsed(name: string, value: boolean): void {
+  if (value === isCollapsed(name)) return
+  if (value) {
+    shut(name, () => (collapsed.value = new Set([...collapsed.value, name])))
+    return
+  }
   const next = new Set(collapsed.value)
-  if (value) next.add(name)
-  else next.delete(name)
+  next.delete(name)
   collapsed.value = next
+  void nextTick(() => open(name))
 }
 
 async function focus(item: Item): Promise<void> {
@@ -138,7 +158,7 @@ function onKeydown(event: KeyboardEvent): void {
     case 'ArrowRight':
       if (item.kind !== 'category') return
       event.preventDefault()
-      if (collapsed.value.has(item.name)) setCollapsed(item.name, false)
+      if (isCollapsed(item.name)) setCollapsed(item.name, false)
       else void focus(items[index + 1] ?? item)
       return
     case 'ArrowLeft':
@@ -148,7 +168,7 @@ function onKeydown(event: KeyboardEvent): void {
       return
     case 'Enter':
       event.preventDefault()
-      if (item.kind === 'category') setCollapsed(item.name, !collapsed.value.has(item.name))
+      if (item.kind === 'category') setCollapsed(item.name, !isCollapsed(item.name))
       else emit('apply', item.preset.id)
       return
     case ' ':
@@ -174,11 +194,13 @@ function register(key: string, element: unknown): void {
 
 function clickCategory(name: string): void {
   focusKey.value = categoryKey(name)
-  setCollapsed(name, !collapsed.value.has(name))
+  setCollapsed(name, !isCollapsed(name))
 }
 
-function clickPreset(item: Item): void {
-  void focus(item)
+async function clickPreset(item: Item): Promise<void> {
+  // The tree scrolls a new selection into view first: a listener that scrolls elsewhere wins.
+  await focus(item)
+  emit('choose')
 }
 
 /** Moves the focus to a preset's item, once the tree shows it. */
@@ -205,7 +227,7 @@ defineExpose({ focusPreset })
         aria-level="1"
         :aria-setsize="item.size"
         :aria-posinset="item.position"
-        :aria-expanded="!collapsed.has(item.name)"
+        :aria-expanded="!isCollapsed(item.name)"
         :tabindex="tabKey === item.key ? 0 : -1"
         :data-category="item.name"
         @focus="focusKey = item.key"
@@ -325,8 +347,10 @@ defineExpose({ focusPreset })
   padding-left: calc(var(--rf-space-2) + 16px + var(--rf-space-2));
 }
 
-.preset-tree__row:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .preset-tree__row:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 /* The chosen preset: the whole row is tinted. */
@@ -358,5 +382,21 @@ defineExpose({ focusPreset })
 .preset-tree__mark--current,
 .preset-tree__mark--default {
   color: var(--rf-color-text);
+}
+
+/* A cut name cannot be read without a pointer's title: it wraps. */
+:root[data-layout='phone'] .preset-tree__row {
+  min-height: max(2rem, var(--rf-touch-target));
+}
+
+:root[data-layout='phone'] .preset-tree__name {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+@media (pointer: coarse) {
+  .preset-tree__row {
+    min-height: var(--rf-touch-target);
+  }
 }
 </style>

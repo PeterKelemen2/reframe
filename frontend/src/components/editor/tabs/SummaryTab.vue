@@ -65,6 +65,14 @@ const leads = computed(() =>
   margin: 0;
   color: var(--rf-color-text-muted);
 }
+
+:root[data-layout='phone'] .summary-tab {
+  padding: var(--rf-space-1) 0 0;
+}
+
+:root[data-layout='phone'] .summary-tab__grid {
+  gap: var(--rf-space-3);
+}
 </style>
 
 <style>

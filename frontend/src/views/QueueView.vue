@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import JobLog from '@/components/queue/JobLog.vue'
+import QueueConfirm from '@/components/queue/QueueConfirm.vue'
 import QueueControls from '@/components/queue/QueueControls.vue'
-import QueueTable from '@/components/queue/QueueTable.vue'
+import QueueJobs from '@/components/queue/QueueJobs.vue'
 import WhenDoneSelect from '@/components/queue/WhenDoneSelect.vue'
+import { focusView } from '@/components/shell/focus'
 import { useSettingsStore } from '@/stores/settings'
 
 const { t } = useI18n()
 const settings = useSettingsStore()
 
 const logJob = ref<string | null>(null)
+const jobs = useTemplateRef<InstanceType<typeof QueueJobs>>('jobs')
 let opener: HTMLElement | null = null
 
 function openLog(jobId: string, from: HTMLElement): void {
@@ -20,10 +23,12 @@ function openLog(jobId: string, from: HTMLElement): void {
 }
 
 async function closeLog(): Promise<void> {
+  const jobId = logJob.value
   logJob.value = null
   await nextTick()
-  // The button can be gone (the job was removed): then the focus stays where the drawer left it.
+  // The button can be gone: the queue shows cards instead of the table, or the job was removed.
   if (opener?.isConnected) opener.focus()
+  else if (jobId !== null && jobs.value?.focusLog(jobId) === false) focusView()
   opener = null
 }
 </script>
@@ -37,8 +42,9 @@ async function closeLog(): Promise<void> {
       <WhenDoneSelect v-if="settings.loaded" class="queue-view__when-done" />
     </header>
     <div class="queue-view__body">
-      <QueueTable @open-log="openLog" />
+      <QueueJobs ref="jobs" @open-log="openLog" />
     </div>
+    <QueueConfirm />
     <JobLog :job-id="logJob" @close="closeLog" />
   </main>
 </template>
@@ -68,10 +74,32 @@ async function closeLog(): Promise<void> {
   margin-inline-start: auto;
 }
 
+:root[data-layout='phone'] .queue-view__header {
+  gap: var(--rf-space-3);
+  padding-block: var(--rf-space-3);
+}
+
+:root[data-layout='phone'] .queue-view__when-done {
+  width: 100%;
+  margin-inline-start: 0;
+}
+
 .queue-view__body {
   flex: 1;
   min-height: 0;
   overflow: auto;
   padding: 0 var(--rf-space-4) var(--rf-space-4);
+}
+
+/* A phone has no height for a header that stays: the view is the one scroller. Positioned, so
+   that screen-reader-only text stays in the scrolled box. */
+:root[data-layout='phone'] .queue-view {
+  position: relative;
+  overflow-y: auto;
+}
+
+:root[data-layout='phone'] .queue-view__body {
+  flex: none;
+  overflow: visible;
 }
 </style>

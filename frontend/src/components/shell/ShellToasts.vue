@@ -18,6 +18,7 @@ import {
   useToastStore,
 } from '@/stores/toasts'
 
+import { NAV_BAR_HEIGHT } from './NavBar.vue'
 import { STATUS_BAR_HEIGHT } from './StatusBar.vue'
 
 const { t } = useI18n()
@@ -71,8 +72,11 @@ const position = computed(() => ({
   root: {
     class: { 'shell-toasts--aside': aside.value },
     style: atTop.value
-      ? { top: 'var(--rf-space-3)', bottom: 'auto' }
-      : { top: 'auto', bottom: `calc(var(${STATUS_BAR_HEIGHT}, 0px) + var(--rf-space-3))` },
+      ? { top: 'calc(var(--rf-safe-top) + var(--rf-space-3))', bottom: 'auto' }
+      : {
+          top: 'auto',
+          bottom: `calc(var(${STATUS_BAR_HEIGHT}, 0px) + var(${NAV_BAR_HEIGHT}, 0px) + var(--rf-space-3))`,
+        },
   },
 }))
 
@@ -222,6 +226,17 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
   overflow-wrap: anywhere;
 }
 
+:root[data-layout='phone'] .shell-toasts {
+  right: calc(var(--rf-safe-right) + var(--rf-space-3)) !important;
+  width: min(25rem, 100vw - var(--rf-safe-left) - var(--rf-safe-right) - 2 * var(--rf-space-3));
+  /* A stack that is higher than the room above its place scrolls instead of leaving the screen. */
+  max-height: calc(
+    100dvh - var(--rf-safe-top) - var(--shell-status-bar-height, 0px) -
+      var(--shell-nav-bar-height, 0px) - 2 * var(--rf-space-3)
+  );
+  overflow-y: auto;
+}
+
 .shell-toasts--aside {
   visibility: hidden;
 }
@@ -289,5 +304,12 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
 .shell-toasts .p-toast-message .p-toast-close-button:hover {
   background: var(--rf-color-surface-hover);
   color: var(--rf-color-text);
+}
+
+/* PrimeVue pulls the button past the toast's edge, which clips that part of its target. */
+@media (pointer: coarse) {
+  .shell-toasts .p-toast-message .p-toast-close-button {
+    margin: 0;
+  }
 }
 </style>

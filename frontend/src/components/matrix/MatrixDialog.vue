@@ -170,10 +170,10 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
     modal
     maximizable
     :header="title"
-    class="matrix-dialog"
+    class="matrix-dialog rf-dialog-full"
     :style="{
       width: 'min(96rem, calc(100vw - 2rem))',
-      height: 'min(56rem, calc(100vh - 2rem))',
+      height: 'min(56rem, calc(100dvh - 2rem))',
     }"
     :draggable="false"
     :close-on-escape="false"
@@ -427,7 +427,7 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
 <style>
 /* Every row it can show counts: the height it asks for, not PrimeVue's 90 %. */
 .p-dialog.matrix-dialog {
-  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
 }
 
 .matrix-dialog__content {
@@ -435,5 +435,23 @@ useEventListener(document, 'keydown', (event: KeyboardEvent) => {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
+}
+
+/* The phone's dialog has the whole screen already. */
+:root[data-layout='phone'] .matrix-dialog .p-dialog-maximize-button {
+  display: none;
+}
+
+/* On a short screen the content scrolls, rather than the table being left without rows. */
+:root[data-layout='phone'] .matrix-dialog__content {
+  overflow-y: auto;
+}
+
+:root[data-layout='phone'] .matrix-dialog__matrix {
+  flex: 1 0 auto;
+}
+
+:root[data-layout='phone'] .matrix-dialog__queue {
+  flex: 1 1 auto;
 }
 </style>

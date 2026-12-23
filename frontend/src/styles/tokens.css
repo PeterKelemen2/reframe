@@ -44,6 +44,23 @@
      start their controls on one line. */
   --rf-field-label-height: 1.75rem;
 
+  /* The parts of the screen under a notch, a rounded corner or the home bar: 0 on a desktop. */
+  --rf-safe-top: env(safe-area-inset-top, 0px);
+  --rf-safe-right: env(safe-area-inset-right, 0px);
+  --rf-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --rf-safe-left: env(safe-area-inset-left, 0px);
+  /* What a bar of buttons at the bottom leaves free: 16 px less than the inset under a thin
+     gesture or home line, which needs only a part of it; all of it under Android's three
+     buttons, whose inset is over 40 px. */
+  --rf-safe-bar: max(
+    0px,
+    var(--rf-safe-bottom) - 16px,
+    min(var(--rf-safe-bottom), (var(--rf-safe-bottom) - 40px) * 100)
+  );
+
+  /* The least size of a control on a touch screen. In px: the compact density shrinks rem. */
+  --rf-touch-target: 0px;
+
   --rf-radius-sm: var(--p-border-radius-sm);
   --rf-radius-md: var(--p-border-radius-md);
   --rf-radius-lg: var(--p-border-radius-lg);
@@ -74,6 +91,20 @@
 
   --rf-duration: 0.15s;
   --rf-reveal-duration: 2.4s;
+}
+
+/* Firefox on Android reports the height of the system's buttons as the bottom inset, though its
+   page ends above them (https://bugzilla.mozilla.org/show_bug.cgi?id=2057232). */
+@supports (-moz-appearance: none) {
+  :root {
+    --rf-safe-bottom: 0px;
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --rf-touch-target: 44px;
+  }
 }
 
 /*

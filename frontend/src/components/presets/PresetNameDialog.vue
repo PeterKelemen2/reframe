@@ -198,4 +198,12 @@ function useOffered(): void {
   justify-content: flex-end;
   gap: var(--rf-space-2);
 }
+
+:root[data-layout='phone'] .preset-name-dialog__form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-layout='phone'] .preset-name-dialog__actions > .p-button {
+  flex: 1 1 auto;
+}
 </style>

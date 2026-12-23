@@ -8,6 +8,7 @@ import type { SystemInfo, WhenDone } from '@/api/types'
 import Field from '@/components/base/Field.vue'
 
 import PowerBanner from './PowerBanner.vue'
+import QueueConfirm from './QueueConfirm.vue'
 import QueueControls from './QueueControls.vue'
 import { job, mountQueue, queueDouble, resetQueue } from './testing'
 import WhenDoneSelect from './WhenDoneSelect.vue'
@@ -127,6 +128,7 @@ describe('the run state and the global controls', () => {
   it('cancels all only after the confirmation', async () => {
     queue.jobs = [job('a', 'running'), job('b'), job('c', 'done')]
     await mountIt(QueueControls)
+    mounted.push((await mountQueue(QueueConfirm)).wrapper)
     el('[data-action="cancel-all"]').click()
     await flushPromises()
     expect(text('.p-confirmdialog')).toContain('This cancels all 2 jobs')

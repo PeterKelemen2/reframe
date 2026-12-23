@@ -21,6 +21,7 @@
   "empty": "Open a file to see its frames.",
   "noVideo": "This file has no video stream: there are no frames to show.",
   "loading": "Making the frames…",
+  "loadingFrame": "Loading the frame…",
   "failed": "The frames could not be made: {reason}",
   "noFrames": "The file gave no frames.",
   "retry": "Try again",

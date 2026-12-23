@@ -43,6 +43,7 @@ const editor = reactive({
   editGroup: vi.fn<(groupId: string) => Promise<boolean>>(async () => true),
   resolveNow: vi.fn<(options?: MatrixOptions) => Promise<BatchResolution>>(),
   resolveGroup: vi.fn<(groupId: string, options?: MatrixOptions) => Promise<BatchResolution>>(),
+  groupQueued: vi.fn<(matrix: BatchResolution) => void>(),
 })
 const sources = reactive({ entries: [] as SourceEntry[] })
 vi.mock('@/stores/editor', () => ({
@@ -125,6 +126,7 @@ beforeEach(() => {
   editor.target = editing('g1')
   editor.group = animeResolution().group ?? null
   editor.editGroup.mockClear()
+  editor.groupQueued.mockClear()
   editor.resolveGroup.mockReset()
   editor.resolveNow.mockReset()
   editor.resolveNow.mockImplementation(async () => withRow(animeResolution(), fixedE11()))
@@ -178,6 +180,7 @@ describe('queueGroup without errors', () => {
       actions: ['start', 'openQueue', 'undo'],
     })
     expect(group.busy.value).toBe(false)
+    expect(editor.groupQueued).toHaveBeenCalledOnce()
   })
 
   it('resolves a group that is not edited without editing it', async () => {
@@ -542,6 +545,8 @@ describe('queueGroup with errors', () => {
     expect(outputs(bodies[0])).not.toContain('Anime.Show.S01E11.Static.mkv')
     expect(outputs(bodies[0])[10]).toBe('Anime.Show.S01E12.Homecoming.mkv')
     expect(group.question.value).toBeNull()
+    // The edits of the file with errors are only on the page.
+    expect(editor.groupQueued).not.toHaveBeenCalled()
   })
 
   it('opens the matrix at the first file with errors and queues nothing', async () => {

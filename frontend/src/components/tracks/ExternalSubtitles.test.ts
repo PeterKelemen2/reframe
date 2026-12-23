@@ -144,6 +144,38 @@ describe('Add external subtitle…', () => {
   })
 })
 
+async function choose(wrapper: VueWrapper, names: string[]): Promise<void> {
+  const input = wrapper.get<HTMLInputElement>('[data-field="device-files"]')
+  // The fake server reads each body as JSON.
+  const data = new TextEncoder().encode('"text"').buffer
+  const files = names.map((name) => ({ name, arrayBuffer: async () => data }))
+  Object.defineProperty(input.element, 'files', { value: files, configurable: true })
+  Object.defineProperty(input.element, 'value', { value: '', writable: true })
+  await input.trigger('change')
+}
+
+describe('Upload subtitle…', () => {
+  it("sends this device's files under their names, and adds what the server took", async () => {
+    const { wrapper, editor, server } = await mountEditor(SubtitlesTab, {
+      server: (fake) =>
+        fake.on('POST /api/subtitles/upload', (request: { search: string }) => {
+          const name = new URLSearchParams(request.search).get('name')
+          return name === 'Film.hu.srt'
+            ? { ...FILES['/media/Film.hu.srt'], path: '/data/uploads/Film.hu.srt' }
+            : problem(422, 'subtitles.unsupported', 'Not a subtitle file')
+        }),
+    })
+    await choose(wrapper, ['Film.hu.srt', 'notes.txt'])
+    await flushPromises()
+    expect(server.count('POST /api/subtitles/upload')).toBe(2)
+    expect(sources(editor)?.slice(1)).toEqual([
+      expect.objectContaining({ path: '/data/uploads/Film.hu.srt', language: 'hu' }),
+    ])
+    // The row knows the file already.
+    expect(server.count('POST /api/subtitles/inspect')).toBe(0)
+  })
+})
+
 describe('the row of an external subtitle file', () => {
   it('shows the file, its format, events (grouped digits) and detected encoding', async () => {
     const { wrapper } = await mountEditor(SubtitlesTab, {

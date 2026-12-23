@@ -1093,6 +1093,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/subtitles/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload
+         * @description Keeps a subtitle file from the client's own device (the body is the file) and answers as
+         *     ``subtitles/inspect``; its ``path`` can be a track's source. A file that a job cannot take is
+         *     not kept. Over 64 MB is a 413 ``subtitles.too_large`` problem.
+         */
+        post: operations["subtitles_upload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/naming/preview": {
         parameters: {
             query?: never;
@@ -10019,6 +10041,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SubtitleInspectRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubtitleFileInfo"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    subtitles_upload: {
+        parameters: {
+            query: {
+                /** @description The file's own name, with its extension. */
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
             };
         };
         responses: {

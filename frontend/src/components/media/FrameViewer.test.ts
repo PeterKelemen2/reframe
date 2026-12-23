@@ -128,7 +128,7 @@ describe('the frame viewer', () => {
   it('sizes the picture box for each zoom', async () => {
     const { wrapper, preview } = await viewer()
     const box = () => wrapper.find('.frame-viewer__picture').attributes('style')
-    expect(box()).toContain('width: min(100%, 106.66')
+    expect(box()).toContain('width: min(100%, calc(var(--picture-height, 60vh) * 1.777')
     preview.zoom = 1
     await flushPromises()
     expect(box()).toContain('width: 320px')

@@ -1,7 +1,7 @@
 /**
  * `E2E_SHARD=k/n` (CI): a run takes every n-th spec file and every n-th screen of the
- * accessibility gate, in every browser. Playwright's own `--shard` splits browser by browser,
- * and each browser runs its tests one at a time on its own server.
+ * accessibility gate and of the phone's widths, in every browser. Playwright's own `--shard`
+ * splits browser by browser, and each browser runs its tests one at a time on its own server.
  */
 import { readdirSync } from 'node:fs'
 
@@ -27,18 +27,25 @@ export function inShard(position: number, shard: Shard | null = shardOf()): bool
   return shard === null || position % shard.count === shard.index
 }
 
-/** It splits its screens itself, so every shard runs it. */
-const SPLIT_INSIDE = 'a11y/gate.spec.ts'
+/** These split their screens themselves, so every shard runs them. */
+const SPLIT_INSIDE = new Set(['a11y/gate.spec.ts', 'phone/widths.spec.ts'])
 
-/** The spec files under `dir` that `shard` runs, as paths relative to `dir`. */
-export function specFiles(dir: string, shard: Shard | null = shardOf()): string[] {
+/**
+ * The spec files under `dir` that `shard` runs, as paths relative to `dir`; `wanted` picks a
+ * browser project's files before they are split.
+ */
+export function specFiles(
+  dir: string,
+  wanted: (path: string) => boolean = () => true,
+  shard: Shard | null = shardOf(),
+): string[] {
   const files = readdirSync(dir, { recursive: true })
     .map((path) => String(path).replaceAll('\\', '/'))
-    .filter((path) => path.endsWith('.spec.ts'))
+    .filter((path) => path.endsWith('.spec.ts') && wanted(path))
     .toSorted()
-  const others = files.filter((path) => path !== SPLIT_INSIDE)
+  const others = files.filter((path) => !SPLIT_INSIDE.has(path))
   return [
-    ...files.filter((path) => path === SPLIT_INSIDE),
+    ...files.filter((path) => SPLIT_INSIDE.has(path)),
     ...others.filter((_, position) => inShard(position, shard)),
   ]
 }

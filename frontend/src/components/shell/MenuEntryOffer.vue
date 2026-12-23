@@ -7,7 +7,7 @@ import { computed, onMounted, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { useFirstRun } from '@/components/shell/firstRun'
-import { focusLost } from '@/components/shell/focus'
+import { focusLost, focusNavigation } from '@/components/shell/focus'
 import type { DesktopMenuEntry, DesktopShell } from '@/platform/types'
 
 /** The AppImage's one question at its first start: add Reframe to the application menu? */
@@ -62,7 +62,7 @@ async function add(): Promise<void> {
 
 // PrimeVue gives the focus back to where it was; with none there, it would be on no control.
 function afterHide(): void {
-  if (focusLost()) document.querySelector<HTMLElement>('.nav-rail [aria-current="page"]')?.focus()
+  if (focusLost()) focusNavigation()
 }
 </script>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The workspace's sources column: open, probe progress, warnings, groups. Takes no props.
-import { ChevronDown, ChevronRight, TriangleAlert } from '@lucide/vue'
+import { ChevronDown, ChevronRight, Ellipsis, TriangleAlert } from '@lucide/vue'
 import Button from 'primevue/button'
 import ContextMenu from 'primevue/contextmenu'
 import Menu from 'primevue/menu'
@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { SourceEntry } from '@/api/types'
+import { useRowFold } from '@/components/base/fold'
 import HelpButton from '@/components/base/HelpButton.vue'
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
 import {
@@ -22,7 +23,9 @@ import {
 } from '@/components/batch/clipboard'
 import { focusLost } from '@/components/shell/focus'
 import { fileName } from '@/components/shell/format'
+import { useKeptScroll } from '@/components/shell/keptScroll'
 import { createTypeahead } from '@/components/shell/typeahead'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useQueueGroup } from '@/composables/useQueueGroup'
 import { platform } from '@/platform'
 import { useEditorStore } from '@/stores/editor'
@@ -34,6 +37,7 @@ import { type PanelItem, panelItems } from './panel'
 import SourceItem from './SourceItem.vue'
 
 const { t } = useI18n()
+const phone = usePhoneLayout()
 const sources = useSourcesStore()
 const editor = useEditorStore()
 const ui = useUiStore()
@@ -47,6 +51,7 @@ function itemId(entryId: string): string {
 
 const root = useTemplateRef<HTMLElement>('root')
 const tree = useTemplateRef<HTMLElement>('tree')
+useKeptScroll(root)
 const collapsed = ref(new Set<string>())
 /** The tree item that takes the Tab focus (roving tabindex). */
 const focusKey = ref<string | null>(null)
@@ -101,7 +106,22 @@ function groupKey(groupId: string): string {
 }
 
 function isCollapsed(item: PanelItem): boolean {
-  return item.kind === 'group' && collapsed.value.has(item.group.id)
+  return item.kind === 'group' && isShut(item.group.id)
+}
+
+const {
+  folding,
+  shut,
+  open: unfoldRows,
+} = useRowFold((groupId) => {
+  const group = items.value.find((item) => item.kind === 'group' && item.group.id === groupId)
+  if (group?.kind !== 'group') return []
+  return group.rows.flatMap((row) => element(sourceKey(row.entry.id)) ?? [])
+})
+
+/** Its rows are out, or on their way out. */
+function isShut(groupId: string): boolean {
+  return collapsed.value.has(groupId) || folding.value === groupId
 }
 
 /** The items a keyboard reaches, in screen order (members of a collapsed group are hidden). */
@@ -172,7 +192,10 @@ function groupHelp(item: GroupItem): { term: string; text: string }[] {
   const { level } = item.group
   return [
     { term: t(`sources.group.level.${level}`), text: t(`sources.group.levelHelp.${level}`) },
-    { term: t('sources.group.editing'), text: t('sources.group.help.editingText') },
+    {
+      term: t('sources.group.editing'),
+      text: t(`sources.group.help.editingText${phone.value ? 'Phone' : ''}`),
+    },
     ...(nearCount(item) > 0
       ? [{ term: t('sources.group.help.nearTerm'), text: t('sources.group.help.nearText') }]
       : []),
@@ -208,12 +231,21 @@ async function quietly(action: () => Promise<unknown>): Promise<void> {
   }
 }
 
+/** Shows the editor also for a file that is the open one already: it gets no new session. */
+function openWith(pick: () => Promise<void>): Promise<void> {
+  return ui.openInEditor(async () => {
+    const before = sources.entries
+    await pick()
+    return sources.entries !== before && sources.active !== null
+  })
+}
+
 function openFiles(): Promise<void> {
-  return quietly(() => sources.pick())
+  return quietly(() => openWith(() => sources.pick()))
 }
 
 function openFolder(recursive: boolean): Promise<void> {
-  return quietly(() => sources.pickFolder({ recursive }))
+  return quietly(() => openWith(() => sources.pickFolder({ recursive })))
 }
 
 const folderMenu = useTemplateRef<InstanceType<typeof Menu>>('folderMenu')
@@ -259,18 +291,28 @@ function editedGroup(groupId: string | null): boolean {
 /** A member of the edited group is shown in the group; any other source opens as one job. */
 function choose(entryId: string, groupId: string | null): Promise<void> {
   focusKey.value = sourceKey(entryId)
-  if (editedGroup(groupId)) return quietly(() => editor.showFile(entryId))
-  return quietly(() => sources.select(entryId))
+  return quietly(() =>
+    ui.openInEditor(async () => {
+      if (editedGroup(groupId)) await editor.showFile(entryId)
+      else await sources.select(entryId)
+      return true
+    }),
+  )
 }
 
 function editGroup(groupId: string): Promise<void> {
-  return quietly(() => editor.editGroup(groupId))
+  return quietly(() => ui.openInEditor(() => editor.editGroup(groupId)))
 }
 
 function toggle(groupId: string): void {
+  if (!isShut(groupId)) {
+    shut(groupId, () => (collapsed.value = new Set([...collapsed.value, groupId])))
+    return
+  }
   const next = new Set(collapsed.value)
-  if (!next.delete(groupId)) next.add(groupId)
+  next.delete(groupId)
   collapsed.value = next
+  void nextTick(() => unfoldRows(groupId))
 }
 
 function names(ids: string[]): SourceEntry[] {
@@ -336,7 +378,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (node === undefined) return
   const shown = nodes.value
   const index = shown.indexOf(node)
-  const open = node.kind === 'group' && node.groupId !== null && !collapsed.value.has(node.groupId)
+  const open = node.kind === 'group' && node.groupId !== null && !isShut(node.groupId)
   switch (event.key) {
     case 'ArrowDown':
       focusNode(shown[index + 1]?.key)
@@ -397,6 +439,13 @@ function onFocusin(event: FocusEvent): void {
 const menu = useTemplateRef<InstanceType<typeof ContextMenu>>('menu')
 /** The tree item whose context menu is open. */
 const menuNode = ref<Node | null>(null)
+/** Opened with its button, the menu has *Remove* too: that button takes the remove button's place. */
+const menuFromButton = ref(false)
+const menuOpen = ref(false)
+/** The row whose ⋯ button has its menu open. */
+const openedByButton = computed(() =>
+  menuOpen.value && menuFromButton.value ? (menuNode.value?.key ?? null) : null,
+)
 const apply = ref<{ groupId: string; name: string; key: string } | null>(null)
 const applyOpen = ref(false)
 
@@ -497,15 +546,39 @@ function sourceMenu(node: Node, entryId: string): MenuItem[] {
 const menuItems = computed<MenuItem[]>(() => {
   const node = menuNode.value
   if (node === null) return []
-  if (node.kind === 'group' && node.groupId !== null) return groupMenu(node.groupId)
   const [entryId] = node.ids
-  return entryId === undefined ? [] : sourceMenu(node, entryId)
+  let found: MenuItem[] = []
+  if (node.kind === 'group' && node.groupId !== null) found = groupMenu(node.groupId)
+  else if (entryId !== undefined) found = sourceMenu(node, entryId)
+  if (!menuFromButton.value) return found
+  // The row's `title`, for a finger: a tap on the row chooses it.
+  const path = sources.entries.find((other) => other.id === entryId)?.path
+  const where: MenuItem[] =
+    node.kind === 'group' || path === undefined
+      ? []
+      : [{ label: path, disabled: true, class: 'sources-menu__path' }, { separator: true }]
+  return [
+    ...where,
+    ...found,
+    { separator: true },
+    { label: t('sources.panel.confirmRemove'), command: () => askRemove(node.key) },
+  ]
 })
 
 function onContextmenu(event: MouseEvent): void {
   const node = nodeOf(event)
   if (node === undefined) return
   menuNode.value = node
+  menuFromButton.value = false
+  focusKey.value = node.key
+  menu.value?.show(event)
+}
+
+function openMenuFromButton(event: MouseEvent): void {
+  const node = nodeOf(event)
+  if (node === undefined) return
+  menuNode.value = node
+  menuFromButton.value = true
   focusKey.value = node.key
   menu.value?.show(event)
 }
@@ -514,6 +587,7 @@ function onContextmenu(event: MouseEvent): void {
 function openMenuAt(node: Node): void {
   const box = element(node.key)?.getBoundingClientRect()
   menuNode.value = node
+  menuFromButton.value = false
   menu.value?.show(
     new MouseEvent('contextmenu', {
       clientX: (box?.left ?? 0) + 16,
@@ -534,6 +608,7 @@ function menuShown(): void {
 }
 
 function menuHidden(): void {
+  menuOpen.value = false
   const node = menuNode.value
   setTimeout(() => {
     const active = document.activeElement
@@ -701,6 +776,8 @@ onBeforeUnmount(() => stopDrops?.())
             :id-base="itemId(item.entry.id)"
             @remove="askRemove(sourceKey(item.entry.id))"
             @reprobe="reprobe(item.entry)"
+            @menu="openMenuFromButton"
+            :menu-id="openedByButton === sourceKey(item.entry.id) ? `${id}-menu` : undefined"
           />
         </li>
         <li
@@ -719,14 +796,29 @@ onBeforeUnmount(() => stopDrops?.())
           @click.self="toggle(item.group.id)"
         >
           <div class="sources-panel__group-head" @click="toggle(item.group.id)">
-            <ChevronRight v-if="isCollapsed(item)" :size="16" aria-hidden="true" />
-            <ChevronDown v-else :size="16" aria-hidden="true" />
+            <ChevronRight class="sources-panel__chevron" :size="16" aria-hidden="true" />
             <span class="sources-panel__group-name" :title="item.group.name">{{
               item.group.name
             }}</span>
             <span class="sources-panel__group-count" data-field="count">{{
               t('sources.group.files', item.rows.length)
             }}</span>
+            <Button
+              class="sources-panel__group-menu"
+              severity="secondary"
+              text
+              rounded
+              size="small"
+              tabindex="-1"
+              :aria-label="t('sources.panel.menuOf', { name: item.group.name })"
+              aria-haspopup="menu"
+              :aria-expanded="openedByButton === groupKey(item.group.id)"
+              :aria-controls="openedByButton === groupKey(item.group.id) ? `${id}-menu` : undefined"
+              data-action="group-menu"
+              @click.stop="openMenuFromButton"
+            >
+              <template #icon><Ellipsis :size="18" aria-hidden="true" /></template>
+            </Button>
           </div>
           <div class="sources-panel__group-meta" @click="toggle(item.group.id)">
             <span class="sources-panel__group-level">
@@ -780,7 +872,7 @@ onBeforeUnmount(() => stopDrops?.())
             </span>
           </div>
         </li>
-        <template v-if="item.kind === 'group' && !isCollapsed(item)">
+        <template v-if="item.kind === 'group' && !collapsed.has(item.group.id)">
           <li
             v-for="(row, position) in item.rows"
             :key="row.entry.id"
@@ -808,6 +900,8 @@ onBeforeUnmount(() => stopDrops?.())
               :sub-title="row.subTitle"
               @remove="askRemove(sourceKey(row.entry.id))"
               @reprobe="reprobe(row.entry)"
+              @menu="openMenuFromButton"
+              :menu-id="openedByButton === sourceKey(row.entry.id) ? `${id}-menu` : undefined"
             />
           </li>
         </template>
@@ -824,9 +918,12 @@ onBeforeUnmount(() => stopDrops?.())
 
     <ContextMenu
       ref="menu"
+      class="sources-menu"
       :model="menuItems"
       :ariaLabel="t('sources.panel.menu')"
+      :pt="{ root: { id: `${id}-menu` }, item: { 'aria-level': undefined } }"
       data-menu="sources"
+      @before-show="menuOpen = true"
       @show="menuShown"
       @hide="menuHidden"
     />
@@ -857,6 +954,14 @@ onBeforeUnmount(() => stopDrops?.())
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.sources-panel__chevron {
+  transition: transform var(--rf-duration) ease;
+}
+
+[aria-expanded='true'] .sources-panel__chevron {
+  transform: rotate(90deg);
 }
 
 .sources-panel__actions {
@@ -952,8 +1057,10 @@ onBeforeUnmount(() => stopDrops?.())
   transition: background-color var(--rf-duration);
 }
 
-.sources-panel__source:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .sources-panel__source:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 /* The open file: the whole row tinted. */
@@ -992,6 +1099,14 @@ onBeforeUnmount(() => stopDrops?.())
   font-weight: var(--rf-font-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A tap on the row folds it, so a finger cannot ask for a cut name. */
+@media (pointer: coarse) {
+  .sources-panel__group-name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
 
 .sources-panel__group-count {
@@ -1051,6 +1166,13 @@ onBeforeUnmount(() => stopDrops?.())
   margin-inline-start: auto;
 }
 
+/* The help's button must not lie on *Edit group* under it. */
+@media (pointer: coarse) {
+  .sources-panel__group-meta .sources-panel__group-help {
+    margin: 0;
+  }
+}
+
 /* In the 13rem column the badge cannot share the level's line: it starts the next one, under
    the level, instead of hanging at the far end of it. */
 @media (60rem <= width < 75rem) {
@@ -1104,11 +1226,58 @@ onBeforeUnmount(() => stopDrops?.())
   margin: 0;
 }
 
+.sources-panel__group-menu {
+  display: none;
+  flex: none;
+  min-width: max(2rem, var(--rf-touch-target));
+  min-height: max(2rem, var(--rf-touch-target));
+  margin-inline-start: auto;
+}
+
+@media (hover: none) {
+  .sources-panel__group-menu {
+    display: inline-flex;
+  }
+}
+
+:root[data-layout='phone'] .sources-panel__group-menu {
+  display: inline-flex;
+}
+
+:root[data-layout='phone'] .sources-panel__actions .p-button {
+  min-height: max(2.25rem, var(--rf-touch-target));
+}
+
+:root[data-layout='phone'] .sources-panel__open-more {
+  min-width: max(2.25rem, var(--rf-touch-target));
+}
+
 /* Forced colours drop the row's tint: a ring in the system's selection colour marks it. */
 @media (forced-colors: active) {
   .sources-panel__source--active {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+}
+</style>
+
+<!-- Not scoped: PrimeVue puts the menu at the end of the page. A phone on its side is lower than it. -->
+<style>
+.sources-menu.p-contextmenu {
+  overflow-y: auto;
+  max-height: calc(100dvh - 1rem);
+}
+
+/* A note, not a choice: as readable as the rest, and whole. */
+.sources-menu .sources-menu__path.p-disabled {
+  max-width: 24rem;
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
+  opacity: 1;
+  overflow-wrap: anywhere;
+}
+
+.sources-menu__path .p-contextmenu-item-label {
+  white-space: normal;
 }
 </style>

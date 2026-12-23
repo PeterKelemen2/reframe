@@ -33,6 +33,7 @@ from reframe.models import (
 
 __all__ = [
     "ASSUMED_CHROMA_STEPS",
+    "CROP_TOLERANCE",
     "MAX_ASPECT_ERROR",
     "MAX_PIXEL_ERROR",
     "TIMES",
@@ -59,6 +60,10 @@ MAX_PIXEL_ERROR = Fraction(1)
 #: consumer video. For 4:2:2 and 4:4:4 it crops a little less than possible; it is wrong only
 #: for the rare 4:1:1 / 4:1:0 formats.
 ASSUMED_CHROMA_STEPS = (2, 2)
+
+#: Samples whose edges differ by no more than these pixels show the same bars: a soft or noisy
+#: edge of a bar gives another value on each frame.
+CROP_TOLERANCE = 4
 
 #: Upper bound on the short-side steps the modulus search tries. The search normally stops
 #: after a few steps; this is reached only for absurd inputs.
@@ -186,6 +191,8 @@ def detect_crop_consensus(
 
     - ``auto``: the most common result. A tie goes to the result that removes the fewest
       pixels from the edges, then to the smallest edges in the order top, bottom, left, right.
+      Each edge that has a bar is then the largest of the samples within
+      :data:`CROP_TOLERANCE` of that result.
     - ``conservative``: per edge the smallest crop of all samples, so only what is black on
       every sample is removed (safe for films whose aspect ratio changes).
 
@@ -202,14 +209,24 @@ def detect_crop_consensus(
             right=min(s.right for s in samples),
         )
     counts = Counter(_edges(s) for s in samples)
-    top, bottom, left, right = min(counts, key=lambda e: (-counts[e], sum(e), e))
+    common = min(counts, key=lambda e: (-counts[e], sum(e), e))
+    close = [edges for edges in counts if _close(edges, common)]
+    # An edge without a bar stays: a dark frame must not cut into a full picture.
+    top, bottom, left, right = (
+        max(values) if edge > 0 else 0
+        for edge, values in zip(common, zip(*close, strict=True), strict=True)
+    )
     return CropRect(top=top, bottom=bottom, left=left, right=right)
 
 
+def _close(a: tuple[int, ...], b: tuple[int, ...]) -> bool:
+    return all(abs(x - y) <= CROP_TOLERANCE for x, y in zip(a, b, strict=True))
+
+
 def crop_agreement(samples: Sequence[CropRect], rect: CropRect) -> int:
-    """How many samples detected exactly ``rect``."""
+    """How many samples detected ``rect``, each edge within :data:`CROP_TOLERANCE`."""
     wanted = _edges(rect)
-    return sum(1 for s in samples if _edges(s) == wanted)
+    return sum(1 for s in samples if _close(_edges(s), wanted))
 
 
 def rotate_crop(rect: CropRect, rotation: Rotation, *, flip_horizontal: bool = False) -> CropRect:

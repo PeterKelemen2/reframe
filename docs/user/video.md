@@ -64,8 +64,8 @@ The Intel QSV, AMD AMF and VAAPI encoders have no 2-pass mode.
 
 ## Choose the speed preset
 
-A slower **Speed preset** gives a smaller file at the same quality. **Faster** is at the left end of
-the slider, **Better compression** at the right end.
+A slower **Speed preset** gives a smaller file at the same quality. Move the slider to **Speed** for
+a faster encode, or to **Compression** for a smaller file.
 
 - Keep the default if you are not sure. **Use the encoder's default** brings it back.
 - With x264, **Placebo** is much slower than **Very slow** for almost no gain.

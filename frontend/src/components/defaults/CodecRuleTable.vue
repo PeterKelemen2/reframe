@@ -12,11 +12,12 @@ import {
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AudioCodecRule, ValidationIssue } from '@/api/types'
+import Fold from '@/components/base/Fold.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import { describeTag } from '@/components/language/catalog'
 import LanguagePicker from '@/components/language/LanguagePicker.vue'
 import { useDefaultsStore } from '@/stores/defaults'
@@ -434,21 +435,23 @@ function dropSide(index: number): 'before' | 'after' | null {
               <IssueLines :id="issuesId(row.key)" :issues="row.issues" fixes />
             </td>
           </tr>
-          <tr
-            v-if="expanded.has(row.key)"
-            :id="`${id}-extras-${row.key}`"
-            class="rule-table__extras"
-          >
-            <td />
-            <td colspan="8">
-              <CodecRuleExtras
-                :rule="row.rule"
-                :index="row.index"
-                :rule-key="row.key"
-                :catch-all="row.catchAll"
-              />
-            </td>
-          </tr>
+          <Fold>
+            <tr
+              v-if="expanded.has(row.key)"
+              :id="`${id}-extras-${row.key}`"
+              class="rule-table__extras"
+            >
+              <td />
+              <td colspan="8">
+                <CodecRuleExtras
+                  :rule="row.rule"
+                  :index="row.index"
+                  :rule-key="row.key"
+                  :catch-all="row.catchAll"
+                />
+              </td>
+            </tr>
+          </Fold>
         </tbody>
       </table>
     </div>
@@ -560,5 +563,36 @@ function dropSide(index: number): 'before' | 'after' | null {
 .rule-table__extras td {
   padding-top: 0;
   padding-bottom: var(--rf-space-2);
+}
+
+/* The table scrolls sideways on a phone; what spans it (a rule's other fields, its issues) keeps
+   to the width that shows. */
+:root[data-layout='phone'] .rule-table__scroll {
+  container-type: inline-size;
+}
+
+:root[data-layout='phone'] :is(.rule-table__issues, .rule-table__extras) td[colspan] > * {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  max-width: calc(100cqi - 2 * var(--rf-space-2));
+}
+
+:root[data-layout='phone'] :is(.rule-table__issues, .rule-table__extras) td:first-child {
+  display: none;
+}
+
+:root[data-layout='phone'] :is(.rule-table__issues, .rule-table__extras) td[colspan] {
+  padding-inline: var(--rf-space-2);
+}
+
+@media (pointer: coarse) {
+  .rule-table__handle,
+  .rule-table__lock {
+    justify-content: center;
+    align-items: center;
+    min-width: var(--rf-touch-target);
+    min-height: var(--rf-touch-target);
+  }
 }
 </style>

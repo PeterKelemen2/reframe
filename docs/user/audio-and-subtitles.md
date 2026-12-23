@@ -111,7 +111,8 @@ You can add SRT, ASS, SSA, WebVTT and PGS (`.sup`) files. Reframe does not find 
 video by itself.
 
 1. On the **Subtitles** tab, click **Add external subtitle…** and choose one or more files. The web
-   app shows only the server's folders.
+   app shows only the server's folders. For files on your phone or computer, click **Upload
+   subtitle…** (web app only, up to 64 MB for each file).
 2. If **Character encoding** says **Not detected: choose one**, choose the file's encoding. Reframe
    cannot read UTF-16: save such a file as UTF-8 first.
 3. If the subtitles show too early or too late, set a **Time offset** in milliseconds. A positive
@@ -122,7 +123,9 @@ A new file is set to **Copy** and is not the default track. Reframe reads the la
 from the file name: `Film.en.forced.srt` gives English and **Forced**, and `sdh` or `cc` gives
 **Hearing impaired**.
 
-**Add external subtitle…** is not available in a group. Close the group and open the one video.
+You cannot add a subtitle file in a group. Close the group and open the one video.
+
+The server keeps an uploaded file for 30 days, and longer while a job in the queue uses it.
 
 ## What each container can hold
 

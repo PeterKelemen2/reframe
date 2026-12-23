@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import vTooltip from 'primevue/tooltip'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { TrackRoleInfo } from '@/api/types'
+import { vTooltip } from '@/components/base/tooltip'
 
 import type { TrackKind } from './types'
 

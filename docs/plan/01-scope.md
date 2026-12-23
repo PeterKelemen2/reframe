@@ -100,7 +100,8 @@ Reframe v1 must cover these HandBrake features, unless "Changed" or "Dropped" sa
 - **Distributed encoding** across machines.
 - **AviSynth / VapourSynth scripting.** The filter set is FFmpeg-native.
 - **Uploading media through the browser.** The web app works on files that are already on
-  the server.
+  the server. Only a subtitle file can come from the client's device
+  ([decision 0144](../decisions/0144-m11-changes-after-the-phone-test.md)).
 
 ## Constraints
 

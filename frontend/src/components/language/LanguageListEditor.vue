@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import LanguageChip from '@/components/base/LanguageChip.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import { useSystemStore } from '@/stores/system'
 
 import { type Container, describeTag, writtenAs } from './catalog'
@@ -345,5 +345,23 @@ function dropSide(index: number): 'before' | 'after' | null {
 .language-list__buttons {
   display: flex;
   gap: var(--rf-space-1);
+}
+
+/* The buttons go below a name that would be left a few letters wide beside them. */
+:root[data-layout='phone'] .language-list__item {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+:root[data-layout='phone'] .language-list__number {
+  width: 1.5rem;
+}
+
+:root[data-layout='phone'] .language-list__text {
+  flex: 1 1 8rem;
+}
+
+:root[data-layout='phone'] .language-list__buttons {
+  margin-inline-start: auto;
 }
 </style>

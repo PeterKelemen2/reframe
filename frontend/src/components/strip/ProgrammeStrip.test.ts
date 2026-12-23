@@ -238,6 +238,43 @@ describe('the programme strip', () => {
     expect(preview.index).toBe(0)
   })
 
+  it.each([
+    ['at its time', 5.021, 5],
+    ['in order without a length', null, 4],
+  ])('moves to the frame next to a finger: %s', async (_name, duration, nearest) => {
+    const source = chaptersSource()
+    source.container = { ...source.container, duration }
+    const { wrapper, preview } = await strip(source)
+    const row = wrapper.get('[data-row="frames"] [role="group"]').element
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 200, 40))
+    const send = (type: string, clientX: number, clientY: number, pointerType = 'touch') => {
+      const event = new MouseEvent(type, { clientX, clientY, bubbles: true })
+      Object.defineProperties(event, {
+        pointerId: { value: 1 },
+        pointerType: { value: pointerType },
+      })
+      row.dispatchEvent(event)
+    }
+    const tap = (pointerType: string) => {
+      send('pointerdown', 190, 10, pointerType)
+      send('pointerup', 190, 10, pointerType)
+      // WebKit calls every click a mouse's.
+      send('click', 190, 10, 'mouse')
+    }
+    tap('mouse')
+    expect(preview.index).toBe(0)
+    tap('touch')
+    expect(preview.index).toBe(nearest)
+    // Up and down is the page's.
+    send('pointerdown', 190, 10)
+    send('pointermove', 200, 60)
+    send('pointercancel', 200, 60)
+    expect(preview.index).toBe(nearest)
+    send('pointerdown', 190, 10)
+    send('pointermove', 100, 20)
+    expect(preview.index).toBe(0)
+  })
+
   it('makes the lanes thinner and lets them scroll when there are many', async () => {
     const { wrapper, editor } = await strip()
     const track = editor.job!.audio![0]!

@@ -5,15 +5,25 @@ import { useI18n } from 'vue-i18n'
 import type { FilterDef } from '@/api/types'
 
 /** The help panel of a filter: the definitions' text, each implementation's presets and tunes. */
-defineProps<{ filter: FilterDef }>()
+defineProps<{
+  filter: FilterDef
+  /** The panel around it has the title. */
+  untitled?: boolean
+}>()
 
 const { t } = useI18n()
 const headingId = useId()
 </script>
 
 <template>
-  <aside class="filter-help" :aria-labelledby="headingId" :data-help="filter.id">
-    <h3 :id="headingId" class="filter-help__title">{{ filter.label }}</h3>
+  <aside
+    class="filter-help"
+    :class="{ 'filter-help--plain': untitled }"
+    :aria-labelledby="untitled ? undefined : headingId"
+    :aria-label="untitled ? filter.label : undefined"
+    :data-help="filter.id"
+  >
+    <h3 v-if="!untitled" :id="headingId" class="filter-help__title">{{ filter.label }}</h3>
     <dl class="filter-help__text">
       <dt>{{ t('filters.help.what') }}</dt>
       <dd data-help-part="what">{{ filter.help.what }}</dd>
@@ -72,6 +82,12 @@ const headingId = useId()
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-md);
   background: var(--rf-color-surface);
+}
+
+.filter-help--plain {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .filter-help__title,

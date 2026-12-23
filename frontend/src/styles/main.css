@@ -40,6 +40,14 @@ html {
   scrollbar-color: var(--p-surface-400) transparent;
 }
 
+/* A pull at the top of a view would reload the page, and the edits with it. */
+@media (pointer: coarse) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+}
+
 html.reframe-dark {
   scrollbar-color: var(--p-surface-600) transparent;
 }
@@ -297,4 +305,303 @@ details[open] > summary::before {
 /* PrimeVue's tooltip keeps the line breaks of a multi-line text. */
 .p-tooltip-text {
   white-space: pre-line;
+}
+
+/*
+ * The phone's overlays. PrimeVue sizes and places them with inline styles and its own
+ * stylesheet, hence the `!important`.
+ */
+
+/* A dialog keeps a margin at the edges, clear of a notch and the home bar, and only its content
+   scrolls. `rf-dialog-full` has the whole screen instead. The large preview lays itself out. */
+:root[data-layout='phone'] .p-dialog:not(.p-dialog-maximized, .preview-dialog) {
+  max-width: calc(100% - 2rem - var(--rf-safe-left) - var(--rf-safe-right));
+  max-height: calc(100dvh - 2rem - var(--rf-safe-top) - var(--rf-safe-bottom)) !important;
+  margin: 0;
+}
+
+:root[data-layout='phone'] :where(.p-dialog:not(.preview-dialog)) > .p-dialog-header {
+  gap: var(--rf-space-2);
+  padding: var(--rf-space-3) var(--rf-space-4);
+}
+
+:root[data-layout='phone'] .p-dialog-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-layout='phone'] :where(.p-dialog:not(.preview-dialog)) > .p-dialog-content {
+  min-height: 0;
+  padding: 0 var(--rf-space-4) var(--rf-space-3);
+  overflow-wrap: break-word;
+}
+
+:root[data-layout='phone'] .p-dialog-footer {
+  flex-wrap: wrap;
+  padding: var(--rf-space-3) var(--rf-space-4);
+}
+
+:root[data-layout='phone'] .p-dialog-footer > .p-button {
+  flex: 1 1 auto;
+}
+
+:root[data-layout='phone'] .p-dialog.rf-dialog-full {
+  width: 100% !important;
+  max-width: 100%;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border: 0;
+  border-radius: 0;
+}
+
+:root[data-layout='phone'] .rf-dialog-full > .p-dialog-header {
+  padding-top: calc(var(--rf-space-3) + var(--rf-safe-top));
+  padding-inline: calc(var(--rf-space-3) + var(--rf-safe-left))
+    calc(var(--rf-space-3) + var(--rf-safe-right));
+}
+
+:root[data-layout='phone'] .rf-dialog-full > .p-dialog-content {
+  padding-inline: calc(var(--rf-space-3) + var(--rf-safe-left))
+    calc(var(--rf-space-3) + var(--rf-safe-right));
+}
+
+:root[data-layout='phone'] .rf-dialog-full > .p-dialog-content:last-child {
+  padding-bottom: calc(var(--rf-space-3) + var(--rf-safe-bottom));
+}
+
+:root[data-layout='phone'] .rf-dialog-full > .p-dialog-footer {
+  padding: var(--rf-space-3) calc(var(--rf-space-3) + var(--rf-safe-right))
+    calc(var(--rf-space-3) + var(--rf-safe-bottom)) calc(var(--rf-space-3) + var(--rf-safe-left));
+  border-top: 1px solid var(--rf-color-border);
+}
+
+/* A popover and a menu are a sheet at an edge of the screen. PrimeVue places them once, beside
+   their button, and leaves them there when a touch screen is turned. */
+:root[data-layout='phone'] :is(.p-popover, .p-menu-overlay, .p-contextmenu) {
+  position: fixed;
+  top: auto !important;
+  bottom: calc(var(--rf-safe-bottom) + 0.5rem);
+  inset-inline: calc(var(--rf-safe-left) + 0.5rem) calc(var(--rf-safe-right) + 0.5rem) !important;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 34rem;
+  max-height: calc(100dvh - 1rem - var(--rf-safe-top) - var(--rf-safe-bottom));
+  margin: 0 auto !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:root[data-layout='phone'] .p-popover::before,
+:root[data-layout='phone'] .p-popover::after {
+  display: none;
+}
+
+/* One with a search or a name to type: at the top, where the on-screen keyboard does not cover
+   it. */
+:root[data-layout='phone'] .p-popover.rf-sheet-top {
+  top: calc(var(--rf-safe-top) + 0.5rem) !important;
+  bottom: auto;
+}
+
+/* A finger that goes up or down from the handle scrolls the page (`sliderTouch.ts`). Two classes:
+   PrimeVue adds its own rule after this one. */
+.p-slider-horizontal .p-slider-handle {
+  touch-action: pan-y pinch-zoom;
+}
+
+/*
+ * The safe areas beside a bar take its colour: a copy of the bar, moved into the shell's padding
+ * as a shadow. A box around a bar that clips reaches into that padding, so that the shadow shows.
+ */
+:root[data-layout='phone'] :is(.workspace__columns, .workspace__editor, .settings-view) {
+  margin-inline: calc(-1 * var(--rf-safe-left)) calc(-1 * var(--rf-safe-right));
+  padding-inline: var(--rf-safe-left) var(--rf-safe-right);
+}
+
+:root[data-layout='phone']
+  :is(.workspace__header, .settings-view__header, .status-bar, .editor-tabs .p-tablist) {
+  --rf-bar-color: var(--rf-color-surface);
+}
+
+:root[data-layout='phone'] .group-banner {
+  --rf-bar-color: var(--p-highlight-focus-background);
+}
+
+:root[data-layout='phone'] .group-banner[data-scope='file'] {
+  --rf-bar-color: var(--p-status-busy-background);
+}
+
+:root[data-layout='phone'] .group-banner--slim {
+  --rf-bar-color: var(--rf-color-surface);
+}
+
+:root[data-layout='phone']
+  :is(
+    .workspace__header,
+    .settings-view__header,
+    .status-bar,
+    .editor-tabs .p-tablist,
+    .group-banner
+  ) {
+  box-shadow:
+    calc(-1 * var(--rf-safe-left)) 0 0 var(--rf-bar-color),
+    var(--rf-safe-right) 0 0 var(--rf-bar-color);
+}
+
+/* The first bar of the window colours the strip above it too. */
+:root[data-layout='phone'] main:first-child.settings-view {
+  margin-top: calc(-1 * var(--rf-safe-top));
+  padding-top: var(--rf-safe-top);
+}
+
+:root[data-layout='phone'] main:first-child :is(.workspace__header, .settings-view__header) {
+  box-shadow:
+    calc(-1 * var(--rf-safe-left)) 0 0 var(--rf-bar-color),
+    var(--rf-safe-right) 0 0 var(--rf-bar-color),
+    0 calc(-1 * var(--rf-safe-top)) 0 var(--rf-bar-color),
+    calc(-1 * var(--rf-safe-left)) calc(-1 * var(--rf-safe-top)) 0 var(--rf-bar-color),
+    var(--rf-safe-right) calc(-1 * var(--rf-safe-top)) 0 var(--rf-bar-color);
+}
+
+/*
+ * Touch: every control is a target of 44 px or more. The room is taken in the layout, so that no
+ * two targets lie on each other. A desktop keeps its sizes.
+ */
+@media (pointer: coarse) {
+  /* Not the frame dots of the programme strip, which act as one slider. */
+  button:not(.programme-strip__dot),
+  summary,
+  .p-button,
+  .p-togglebutton,
+  .p-inputtext,
+  .p-textarea,
+  .p-select,
+  .p-multiselect,
+  .p-tab {
+    min-width: var(--rf-touch-target);
+    min-height: var(--rf-touch-target);
+  }
+
+  .p-select-label,
+  .p-multiselect-label-container {
+    align-self: center;
+  }
+
+  /* A check box, a radio and a switch keep their look: the input around them is the target. A
+     check box or radio needs no room towards its label, which is a target of the same control. */
+  .p-checkbox {
+    margin-block: calc((var(--rf-touch-target) - var(--p-checkbox-height)) / 2);
+    margin-inline-start: calc((var(--rf-touch-target) - var(--p-checkbox-width)) / 2);
+  }
+
+  .p-radiobutton {
+    margin-block: calc((var(--rf-touch-target) - var(--p-radiobutton-height)) / 2);
+    margin-inline-start: calc((var(--rf-touch-target) - var(--p-radiobutton-width)) / 2);
+  }
+
+  /* One that starts its row stays in line with the text above it: its target grows towards its
+     label, not into the edge, which may clip it. */
+  .p-checkbox:first-child,
+  .p-radiobutton:first-child {
+    margin-inline-start: 0;
+  }
+
+  .p-toggleswitch {
+    margin-block: calc((var(--rf-touch-target) - var(--p-toggleswitch-height)) / 2);
+    margin-inline: max(0px, (var(--rf-touch-target) - var(--p-toggleswitch-width)) / 2);
+  }
+
+  .p-checkbox .p-checkbox-input,
+  .p-radiobutton .p-radiobutton-input,
+  .p-toggleswitch .p-toggleswitch-input {
+    inset: 50% auto auto 50%;
+    width: max(100%, var(--rf-touch-target));
+    height: var(--rf-touch-target);
+    border-radius: 0;
+    transform: translate(-50%, -50%);
+  }
+
+  .p-checkbox:first-child .p-checkbox-input,
+  .p-radiobutton:first-child .p-radiobutton-input {
+    left: 0;
+    transform: translateY(-50%);
+  }
+
+  /* At the ends of the track the handle's target reaches half past it. */
+  .p-slider-horizontal {
+    margin: calc(var(--rf-touch-target) / 2);
+  }
+
+  .p-slider-handle::after {
+    position: absolute;
+    width: var(--rf-touch-target);
+    height: var(--rf-touch-target);
+    content: '';
+  }
+
+  /* The stacked arrows would be two 44 px targets in one field's height: side by side. */
+  .p-inputnumber.p-inputnumber-stacked .p-inputnumber-button-group {
+    position: static;
+    flex: none;
+    flex-direction: row-reverse;
+    height: auto;
+  }
+
+  .p-inputnumber.p-inputnumber-stacked .p-inputnumber-button {
+    width: var(--rf-touch-target);
+    border: 1px solid var(--p-inputtext-border-color);
+    border-inline-start: 0;
+    border-radius: 0;
+  }
+
+  .p-inputnumber.p-inputnumber-stacked .p-inputnumber-increment-button {
+    border-start-end-radius: var(--p-inputtext-border-radius);
+    border-end-end-radius: var(--p-inputtext-border-radius);
+  }
+
+  .p-inputnumber.p-inputnumber-stacked .p-inputnumber-input {
+    flex: 1 1 auto;
+    width: 1%;
+    min-width: 0;
+    padding-inline-end: var(--p-inputtext-padding-x);
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  /* It lies over the lower edge of the selected tab. */
+  .p-tablist-active-bar {
+    pointer-events: none;
+  }
+
+  .p-menu-item-link,
+  .p-contextmenu-item-link {
+    box-sizing: border-box;
+    min-height: var(--rf-touch-target);
+  }
+
+  .p-select-option,
+  .p-listbox-option {
+    min-height: var(--rf-touch-target);
+  }
+
+  .p-datatable-sortable-column {
+    height: var(--rf-touch-target);
+  }
+
+  /* A help or override button makes its label row higher: the rows beside it follow, so that
+     the fields stay in line. */
+  :root[data-layout='desktop'] .rf-field--inline,
+  :has(> .rf-field > .rf-field__label > button) {
+    --rf-field-label-height: var(--rf-touch-target);
+  }
+
+  /* iOS Safari zooms the page into a focused field with smaller text than this. Over each
+     component's own size, the compact density's too. */
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select,
+  .p-select-label,
+  .p-multiselect-label {
+    font-size: max(16px, 1rem) !important;
+  }
 }

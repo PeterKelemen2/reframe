@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import Select from 'primevue/select'
-import { computed, useId } from 'vue'
+import { computed, inject, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Zoom } from '@/stores/preview'
+
+import { TURNED } from './turned'
 
 const zoom = defineModel<Zoom>({ required: true })
 
 const { t } = useI18n()
 const labelId = useId()
+const turned = inject(TURNED, ref(false))
 const options = computed(() =>
   (['fit', 1, 2] as const).map((value) => ({
     value,
@@ -26,6 +29,7 @@ const options = computed(() =>
       option-label="label"
       option-value="value"
       size="small"
+      :append-to="turned ? 'self' : 'body'"
       :ariaLabelledby="labelId"
     />
   </span>
@@ -36,6 +40,11 @@ const options = computed(() =>
   display: inline-flex;
   align-items: center;
   gap: var(--rf-space-2);
+}
+
+.zoom-select .p-select {
+  align-items: center;
+  min-height: var(--rf-touch-target);
 }
 
 .zoom-select__label {

@@ -6,6 +6,7 @@ import { computed, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import IssueList from '@/components/base/IssueList.vue'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useUiStore } from '@/stores/ui'
 import { useValidationStore } from '@/stores/validation'
 
@@ -14,6 +15,7 @@ import { focusFirstIn } from './focus'
 const { t } = useI18n()
 const validation = useValidationStore()
 const ui = useUiStore()
+const phone = usePhoneLayout()
 
 const id = useId()
 const popover = useTemplateRef<InstanceType<typeof Popover>>('popover')
@@ -63,7 +65,11 @@ watch(
         data-severity="error"
       >
         <CircleX :size="16" aria-hidden="true" />
-        {{ t('shell.status.issues.errors', counts.error) }}
+        <span v-if="phone" aria-hidden="true">{{ counts.error }}</span>
+        <span class="validation-summary__text">{{
+          t('shell.status.issues.errors', counts.error)
+        }}</span>
+        {{ ' ' }}
       </span>
       <span
         v-if="counts.warning > 0"
@@ -71,7 +77,11 @@ watch(
         data-severity="warning"
       >
         <TriangleAlert :size="16" aria-hidden="true" />
-        {{ t('shell.status.issues.warnings', counts.warning) }}
+        <span v-if="phone" aria-hidden="true">{{ counts.warning }}</span>
+        <span class="validation-summary__text">{{
+          t('shell.status.issues.warnings', counts.warning)
+        }}</span>
+        {{ ' ' }}
       </span>
       <span
         v-if="counts.info > 0"
@@ -79,7 +89,11 @@ watch(
         data-severity="info"
       >
         <Info :size="16" aria-hidden="true" />
-        {{ t('shell.status.issues.infos', counts.info) }}
+        <span v-if="phone" aria-hidden="true">{{ counts.info }}</span>
+        <span class="validation-summary__text">{{
+          t('shell.status.issues.infos', counts.info)
+        }}</span>
+        {{ ' ' }}
       </span>
     </template>
   </Button>
@@ -108,6 +122,24 @@ watch(
   color: var(--rf-color-text);
 }
 
+/* The phone's status bar is one row: the icon and its number, and the words for a screen reader. */
+:root[data-layout='phone'] .validation-summary {
+  position: relative;
+  gap: var(--rf-space-2);
+  min-width: var(--rf-touch-target);
+  min-height: max(2.25rem, var(--rf-touch-target));
+  padding-inline: var(--rf-space-1);
+}
+
+:root[data-layout='phone'] .validation-summary__text {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .validation-summary__part--ok {
   color: var(--p-status-ok-color);
 }
@@ -132,13 +164,19 @@ watch(
   display: grid;
   gap: var(--rf-space-2);
   width: min(32rem, 90vw);
-  max-height: 60vh;
+  max-height: 60dvh;
   overflow: auto;
 }
 
 .validation-summary__title {
   margin: 0;
   font-size: var(--rf-font-size-md);
+}
+
+/* The phone's popover is a sheet, which scrolls by itself. */
+:root[data-layout='phone'] .validation-summary__list {
+  width: auto;
+  max-height: none;
 }
 
 @keyframes summary-spin {

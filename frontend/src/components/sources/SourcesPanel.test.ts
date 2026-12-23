@@ -314,6 +314,56 @@ describe('the sources panel', () => {
     expect(select).toHaveBeenCalledExactlyOnceWith('Show.S01E05.mkv')
   })
 
+  it('goes to the editor on a phone also for the file that is open already', async () => {
+    const { sources } = await mountPanel(withShow)
+    const ui = useUiStore()
+    ui.part = 'sources'
+    item('movie.mkv').click()
+    await flushPromises()
+    expect(ui.part).toBe('edit')
+
+    // The same file again from the file browser, which the store answers without a new session.
+    ui.part = 'sources'
+    const pick = vi.spyOn(sources, 'pick').mockResolvedValue()
+    $('[data-action="open-files"]')?.click()
+    await flushPromises()
+    expect(ui.part).toBe('sources')
+    pick.mockImplementation(async () => {
+      sources.activeId = 'movie.mkv'
+      sources.entries = [...sources.entries]
+    })
+    $('[data-action="open-files"]')?.click()
+    await flushPromises()
+    expect(ui.part).toBe('edit')
+  })
+
+  it('names each row’s ⋯ button by its file or group, and says whether its menu is open', async () => {
+    await mountPanel(withShow)
+    const source = $('[data-key="source:movie.mkv"] [data-action="source-menu"]') as HTMLElement
+    const group = $('[data-action="group-menu"]') as HTMLElement
+    expect(source.getAttribute('aria-label')).toBe('Actions for movie.mkv')
+    expect(group.getAttribute('aria-label')).toBe('Actions for Show S01')
+    for (const button of [source, group]) {
+      expect(button.getAttribute('aria-haspopup')).toBe('menu')
+      expect(button.getAttribute('aria-expanded')).toBe('false')
+    }
+
+    source.click()
+    await flushPromises()
+    expect(source.getAttribute('aria-expanded')).toBe('true')
+    expect(group.getAttribute('aria-expanded')).toBe('false')
+    const menu = source.getAttribute('aria-controls')
+    expect(menu).not.toBeNull()
+    expect(document.getElementById(menu!)).not.toBeNull()
+
+    $('[data-menu="sources"] [role="menubar"]')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    )
+    await flushPromises()
+    expect(source.getAttribute('aria-expanded')).toBe('false')
+    expect(source.hasAttribute('aria-controls')).toBe(false)
+  })
+
   it('moves with the arrow keys, Home and End, and chooses with Enter', async () => {
     const { select } = await mountPanel(withShow)
     expect(item('movie.mkv').tabIndex).toBe(0)
@@ -390,6 +440,24 @@ describe('the sources panel', () => {
     $('[data-action="confirm-remove"]')?.click()
     await flushPromises()
     expect(removeMany).toHaveBeenCalledExactlyOnceWith(['movie.mkv'])
+  })
+
+  it('has every action of a row, and its removal, in the menu of the row’s button', async () => {
+    const { removeMany, select } = await mountPanel(withShow)
+    item('movie.mkv').querySelector<HTMLElement>('[data-action="source-menu"]')?.click()
+    await flushPromises()
+    expect(select).not.toHaveBeenCalled()
+    expect(menuItem('Copy audio settings')).toBeDefined()
+    menuItem('Remove')?.querySelector<HTMLElement>('.p-contextmenu-item-content')?.click()
+    await flushPromises()
+    $('[data-action="confirm-remove"]')?.click()
+    await flushPromises()
+    expect(removeMany).toHaveBeenCalledExactlyOnceWith(['movie.mkv'])
+
+    $('[data-action="group-menu"]')?.click()
+    await flushPromises()
+    expect(menuItem('Add group to queue')).toBeDefined()
+    expect(menuItem('Remove')).toBeDefined()
   })
 
   it('shows each probe run with its progress; the count once the task gives one', async () => {

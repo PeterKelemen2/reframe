@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { Ellipsis, FilePlus2, PencilLine, Plus, X } from '@lucide/vue'
+import { Ellipsis, FilePlus2, PencilLine, Plus, Upload, X } from '@lucide/vue'
 import Button from 'primevue/button'
 import Checkbox from 'primevue/checkbox'
 import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -15,19 +14,23 @@ import type {
   AudioOutputTrack,
   AudioStream,
   JsonPatchOp,
+  SubtitleFileInfo,
   SubtitleOutputTrack,
   SubtitleStream,
 } from '@/api/types'
 import Section from '@/components/base/Section.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import { type SourceStream, streamLabel } from '@/components/media/streams'
 import { useJobSource } from '@/components/summary/useJobSource'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
+import { platform } from '@/platform'
 import { type DefaultsTarget, useDefaultsStore } from '@/stores/defaults'
 import { useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
 
 import AudioTrackRow from './AudioTrackRow.vue'
 import BulkEditDialog from './BulkEditDialog.vue'
-import { pickSubtitleFiles } from './external'
+import { pickSubtitleFiles, SUBTITLE_FILE_FILTERS, uploadSubtitleFiles } from './external'
 import { externalTrack } from './metadata'
 import {
   addOps,
@@ -46,6 +49,7 @@ import SubtitleTrackRow from './SubtitleTrackRow.vue'
 const props = defineProps<{ list: TrackList }>()
 
 const { t } = useI18n()
+const phone = usePhoneLayout()
 const editor = useEditorStore()
 const system = useSystemStore()
 const { source } = useJobSource()
@@ -131,15 +135,18 @@ function selectAll(on: boolean): void {
   selected.value = on ? rows.value.map((row) => row.index) : []
 }
 
-/** Picked subtitle files become copied tracks at the end of the list: one undo step. */
-const addingExternal = ref(false)
+const addingExternal = ref<'server' | 'device' | null>(null)
 
-async function addExternal(): Promise<void> {
-  if (addingExternal.value || inGroup.value) return
+/** Picked subtitle files become copied tracks at the end of the list: one undo step. */
+async function addExternal(
+  from: 'server' | 'device',
+  pick: () => Promise<SubtitleFileInfo[]>,
+): Promise<void> {
+  if (addingExternal.value !== null || inGroup.value) return
   const session = editor.session
-  addingExternal.value = true
+  addingExternal.value = from
   try {
-    const infos = await pickSubtitleFiles()
+    const infos = await pick()
     if (infos.length === 0 || editor.session !== session || editor.job === null) return
     editor.patch(
       infos.map(
@@ -152,8 +159,28 @@ async function addExternal(): Promise<void> {
       ),
     )
   } finally {
-    addingExternal.value = false
+    addingExternal.value = null
   }
+}
+
+/** The app's window can be on another device than its server: a phone sends its own files. */
+const canUpload = platform.kind === 'web'
+const deviceFiles = useTemplateRef<HTMLInputElement>('deviceFiles')
+// Android has no type for most subtitle files, and would grey them out.
+const deviceTypes = window.matchMedia?.('(pointer: coarse)').matches
+  ? undefined
+  : SUBTITLE_FILE_FILTERS.join(',')
+
+function chooseDeviceFiles(): void {
+  if (addingExternal.value === null && !inGroup.value) deviceFiles.value?.click()
+}
+
+function sendDeviceFiles(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const files = [...(input.files ?? [])]
+  // The same file can be chosen again.
+  input.value = ''
+  if (files.length > 0) void addExternal('device', () => uploadSubtitleFiles(files))
 }
 
 function context(): NewTrackContext {
@@ -330,7 +357,15 @@ const MORE_PT = {
           </template>
         </div>
         <!-- Not every browser sends pointer events to a disabled button: the wrapper has the tooltip. -->
-        <span v-tooltip.top="fixedList ? t('tracks.output.fileScopeHelp') : undefined">
+        <span
+          v-tooltip.top="
+            fixedList
+              ? phone
+                ? t('tracks.output.fileScopeHelpPhone')
+                : t('tracks.output.fileScopeHelp')
+              : undefined
+          "
+        >
           <Button
             size="small"
             severity="secondary"
@@ -359,16 +394,44 @@ const MORE_PT = {
             aria-haspopup="dialog"
             :label="t('tracks.external.add')"
             class="output-tracks__external"
-            :loading="addingExternal"
+            :loading="addingExternal === 'server'"
             :aria-disabled="inGroup || undefined"
             :aria-describedby="inGroup ? `${id}-external` : undefined"
-            @click="addExternal"
+            @click="addExternal('server', pickSubtitleFiles)"
           >
             <template #icon><FilePlus2 :size="16" aria-hidden="true" /></template>
           </Button>
           <span v-if="inGroup" :id="`${id}-external`" hidden>{{
             t('tracks.external.addGroup')
           }}</span>
+        </span>
+        <span
+          v-if="list === 'subtitles' && canUpload"
+          v-tooltip.top="inGroup ? t('tracks.external.addGroup') : t('tracks.external.uploadHelp')"
+        >
+          <Button
+            size="small"
+            severity="secondary"
+            outlined
+            data-action="upload-external"
+            :label="t('tracks.external.upload')"
+            class="output-tracks__external"
+            :loading="addingExternal === 'device'"
+            :aria-disabled="inGroup || undefined"
+            :aria-describedby="inGroup ? `${id}-external` : undefined"
+            @click="chooseDeviceFiles"
+          >
+            <template #icon><Upload :size="16" aria-hidden="true" /></template>
+          </Button>
+          <input
+            ref="deviceFiles"
+            type="file"
+            multiple
+            hidden
+            :accept="deviceTypes"
+            data-field="device-files"
+            @change="sendDeviceFiles"
+          />
         </span>
         <Button
           size="small"
@@ -406,6 +469,13 @@ const MORE_PT = {
         data-role="file-scope"
       >
         {{ t('tracks.output.fileScope') }}
+      </p>
+      <!-- The add buttons' tooltip, for a finger: a tap on one opens its file browser. -->
+      <p v-if="list === 'subtitles' && !inGroup" class="output-tracks__external-help">
+        {{ t('tracks.external.addHelp') }}
+      </p>
+      <p v-if="list === 'subtitles' && !inGroup && canUpload" class="output-tracks__external-help">
+        {{ t('tracks.external.uploadHelp') }}
       </p>
       <BulkEditDialog
         v-model:visible="bulkVisible"
@@ -499,6 +569,19 @@ const MORE_PT = {
 
 .output-tracks__external[aria-disabled='true'] > * {
   opacity: var(--p-disabled-opacity);
+}
+
+.output-tracks__external-help {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .output-tracks__external-help {
+    display: block;
+    margin: 0;
+    color: var(--rf-color-text-muted);
+    font-size: var(--rf-font-size-xs);
+  }
 }
 
 /* The actions do not fit beside the title in a narrow panel: they go below it and wrap. */
@@ -610,5 +693,59 @@ const MORE_PT = {
   width: 2rem;
   padding-inline: var(--rf-space-1);
   cursor: grab;
+}
+
+/* A phone: a row is a block of the whole width. The handle and the check box lie on its first
+   line, before the track's number. */
+:root[data-layout='phone']
+  .output-tracks__table
+  :deep(:is(table, tbody, tr, .output-tracks__editor)) {
+  display: block;
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(tr) {
+  --output-tracks-lead: calc(var(--output-tracks-handle, 0rem) + var(--output-tracks-check, 0rem));
+
+  position: relative;
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(tr:has(> .output-tracks__handle)) {
+  --output-tracks-handle: 2rem;
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(tr:has(> .output-tracks__select)) {
+  --output-tracks-check: 2rem;
+}
+
+:root[data-layout='phone']
+  .output-tracks__table
+  :deep(td:is(.output-tracks__handle, .output-tracks__select)) {
+  position: absolute;
+  top: var(--rf-space-2);
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: max(var(--rf-control-height), var(--rf-touch-target));
+  padding-block: 0;
+  border: 0;
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(td.output-tracks__select) {
+  left: var(--output-tracks-handle, 0rem);
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(td.output-tracks__editor) {
+  padding: 0 var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .output-tracks__check {
+  margin-top: 0;
+}
+
+:root[data-layout='phone']
+  .output-tracks__table
+  :deep(.output-tracks__handle .p-datatable-reorderable-row-handle) {
+  margin-top: 0;
 }
 </style>

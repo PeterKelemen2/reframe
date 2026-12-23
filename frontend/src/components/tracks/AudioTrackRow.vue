@@ -508,7 +508,7 @@ function onLoudness(value: AudioOutputTrack['loudness']): void {
 
 /* A label with a help button is taller: every label gets its height, so the controls line up. */
 .track-fields :deep(.rf-field__label) {
-  min-height: 1.75rem;
+  min-height: var(--rf-field-label-height);
 }
 
 .track-fields__note {

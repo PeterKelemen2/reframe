@@ -78,3 +78,21 @@ async function choose(value: WhenDone): Promise<void> {
     </template>
   </Field>
 </template>
+
+<style scoped>
+/* The label takes its own width: the choice gets the rest of a narrow screen, or a line of its
+   own where a large font leaves it too little. */
+:root[data-layout='phone'] .when-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+:root[data-layout='phone'] .when-done :deep(.rf-field__control) {
+  flex: 1 1 10rem;
+}
+
+:root[data-layout='phone'] .when-done :deep(.p-select) {
+  max-width: 100%;
+}
+</style>

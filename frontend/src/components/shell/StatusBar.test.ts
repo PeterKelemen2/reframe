@@ -6,6 +6,7 @@ import { deferred } from '@/api/testing/fakes'
 import type { JobDraft, JobSettings, QueueJob, Severity, ValidationIssue } from '@/api/types'
 import type { ActiveGroup, ChangesQuestion } from '@/composables/useQueueActions'
 import type { EditorTarget } from '@/stores/editor'
+import { setPhoneLayout } from '@/composables/usePhoneLayout'
 import { useQueueStore } from '@/stores/queue'
 import { useSourcesStore } from '@/stores/sources'
 import { useSystemStore } from '@/stores/system'
@@ -88,6 +89,7 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  setPhoneLayout(false)
   document.body.replaceChildren()
 })
 
@@ -195,6 +197,23 @@ describe('the status bar', () => {
     validation.pending = true
     await flushPromises()
     expect(summary()).toBe('Checking…')
+  })
+
+  it('on a phone shows the number of each kind of issue, and names it for a screen reader', async () => {
+    setPhoneLayout(true)
+    validation.issues = [issue('error', 'a'), issue('warning', 'b'), issue('warning', 'c')]
+    const wrapper = await mountBar()
+    const parts = wrapper.findAll('.validation-summary [data-severity]')
+    expect(parts.map((part) => part.find('[aria-hidden="true"]:not(svg)').text())).toEqual([
+      '1',
+      '2',
+    ])
+    expect(parts.map((part) => part.find('.validation-summary__text').text())).toEqual([
+      '1 error',
+      '2 warnings',
+    ])
+    // The bar at the bottom says it.
+    expect(wrapper.find('.connection-status').exists()).toBe(false)
   })
 
   it('opens the list of issues on a click and closes it when an issue shows its field', async () => {

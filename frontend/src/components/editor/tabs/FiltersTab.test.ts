@@ -12,6 +12,7 @@ import FilterHelp from '@/components/filters/FilterHelp.vue'
 import { filterCaps, filterDefinitions, openFilters } from '@/components/filters/testing'
 import { mountShell } from '@/components/shell/testing'
 import { hdr10Source, multitrackSource } from '@/components/summary/testing'
+import { setPhoneLayout } from '@/composables/usePhoneLayout'
 import { issue } from '@/editor/testing/samples'
 import { useValidationStore } from '@/stores/validation'
 
@@ -22,6 +23,7 @@ const mounted: { unmount(): void }[] = []
 afterEach(() => {
   vi.useRealTimers()
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  setPhoneLayout(false)
   document.body.replaceChildren()
 })
 
@@ -112,6 +114,21 @@ describe('the Filters tab', () => {
     expect(wrapper.find('[data-help]').attributes('data-help')).toBe('denoise')
     await wrapper.find('[data-filter="sharpen"] input').trigger('focusin')
     expect(wrapper.find('[data-help]').attributes('data-help')).toBe('sharpen')
+  })
+
+  it('on a phone shows the help of the filter whose ⓘ was tapped, in a panel', async () => {
+    setPhoneLayout(true)
+    const { wrapper } = await mountTab()
+    expect(document.querySelector('[data-help]')).toBeNull()
+    await wrapper.find('[data-filter="denoise"]').trigger('click')
+    expect(document.querySelector('[data-help]')).toBeNull()
+    const info = wrapper.get('[data-filter="denoise"] [data-action="filter-help"]')
+    expect(info.attributes('aria-label')).toBe('About Denoise')
+    await info.trigger('click')
+    await flushPromises()
+    const panel = document.querySelector('.filter-help-panel')
+    expect(panel?.querySelector('h2')?.textContent).toBe('Denoise')
+    expect(panel?.querySelector('[data-help]')?.getAttribute('data-help')).toBe('denoise')
   })
 
   it('turns a filter on with its default preset and off again, one undo step each', async () => {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import vTooltip from 'primevue/tooltip'
+import { vTooltip } from '@/components/base/tooltip'
 
 import type { StatusTone } from './types'
 

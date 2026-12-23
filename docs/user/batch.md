@@ -49,7 +49,7 @@ settings, [save them as a preset](#use-the-settings-for-the-next-season).
 | Control | What it does |
 |---|---|
 | **showing** | Chooses the episode that the tabs and the preview show. It changes no setting. |
-| **Apply edits to** | **Group** changes all files. **This file only** changes the shown episode. |
+| **Apply edits to** | **Group** changes all files. **This file only** changes the shown episode. A phone shows only these two choices, without the label. |
 | **Check group** | Opens a table of all files, their tracks and their problems. |
 | **More** | Has **Save as preset** and **Close group**. |
 
@@ -207,9 +207,9 @@ Reframe never writes over a file that is open in the group.
 
 ## Add the group to the queue
 
-Click **Add 12 episodes to queue**, or right-click the group row and choose **Add group to queue**.
-Reframe first detects the crop, if necessary. **Cancel** stops this, and nothing goes into the
-queue.
+Click **Add 12 episodes to queue**, or choose **Add group to queue** in the group row's menu
+(right-click, or its **…** button). Reframe first detects the crop, if necessary. **Cancel** stops
+this, and nothing goes into the queue.
 
 If some files have errors or get other tracks than the shown episode, Reframe asks you what to do:
 
