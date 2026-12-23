@@ -29,7 +29,8 @@ editor shows now keeps its crop. The others get none, even if you showed them be
 ### When the frames do not agree
 
 Some films have scenes that fill more of the screen than others. **Automatic** can then cut into the
-picture, and this warning appears:
+picture, and this warning appears. A difference of 4 pixels or less gives no warning: Reframe then
+uses the larger bar.
 
 **Automatic removes …, but only … is black on every sample frame.**
 
@@ -138,7 +139,7 @@ clean source, some filters make the picture softer.
 This **Preset** is not the job's [preset](presets.md). **Tune** has no effect with the preset
 **Custom**.
 
-Click a filter to read its help: **What it does**, **Use it when**, **Avoid when**, **Speed cost**
+Click a filter (on a phone, the ⓘ before its name) to read its help: **What it does**, **Use it when**, **Avoid when**, **Speed cost**
 and the settings. Reframe applies the filters in the order of the list.
 
 ## Which filter for which problem

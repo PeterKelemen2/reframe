@@ -66,9 +66,10 @@ class CropDetection(ReframeModel):
     path: Path
     samples: list[CropSample] = Field(default_factory=list)
     auto: CropRect
-    """The most common result (the ``auto`` mode of :class:`CropSettings`)."""
+    """The most common result, on each edge the largest of the samples within 4 pixels of it (the
+    ``auto`` mode of :class:`CropSettings`)."""
     auto_frames: NonNegativeInt = 0
-    """Samples that gave the automatic result: ``Detected … on 9 of 10 frames``."""
+    """Samples within 4 pixels of the automatic result: ``Detected … on 9 of 10 frames``."""
     conservative: CropRect
     """Only what is black on every sample (the ``conservative`` mode)."""
     notes: list[DisplayText] = Field(default_factory=list)

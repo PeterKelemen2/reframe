@@ -37,7 +37,8 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
   change of where edits go never drops an edit: with edits not yet placed, it asks *Apply to
   the group*, *Keep for E01 only* or *Discard*, and it is one undo step
   ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
-- **Preview panel**: can be collapsed or detached (desktop: separate window; web: a large modal). It follows the
+- **Preview panel**: can be collapsed or detached (desktop: separate window; web: a large modal,
+  on a phone on its side, with the picture left and the controls right). It follows the
   active tab. On Dimensions it shows crop overlays. On Filters it shows before/after. It starts open on the
   tabs that work on the picture (Summary, Dimensions, Filters, Video) and collapsed to a strip on Audio,
   Subtitles, Chapters and Tags. The user's choice is kept for each of the two kinds of tab
@@ -144,9 +145,11 @@ clockwise, and the flip mirrors the picture after the rotation.
 Mode (segmented control): **Automatic** · **Conservative** · **None** · **Manual**.
 
 - **Automatic**: runs FFmpeg `cropdetect` on N sample frames (default 10, same frames as the
-  preview strip) and picks the most common result. Shows
-  `Detected T 0 · B 0 · L 140 · R 140 on 9 of 10 frames`. When it removes more than is black
-  on every sample (the frames disagree), that is a warning issue with *Use Conservative* and
+  preview strip) and picks the most common result. Frames whose bars differ by 4 px or less
+  count as the same, and each edge takes the larger bar
+  ([decision 0144](../decisions/0144-m11-changes-after-the-phone-test.md)). Shows
+  `Detected T 0 · B 0 · L 140 · R 140 on 9 of 10 frames`. When it removes over 4 px more than is
+  black on every sample (the frames disagree), that is a warning issue with *Use Conservative* and
   *Check crop on all frames* ([decision 0110](../decisions/0110-crop-review-in-every-crop-mode.md)).
 - **Conservative**: crops only the area that is black on *all* samples. This is safe for
   films with changing aspect ratios (IMAX scenes).
@@ -215,7 +218,8 @@ Manual crop show the magnifier and the check; only Manual changes the crop. The 
 
 **HandBrake:** a good set of filters. Without explanations, they are hard to use.
 
-**Reframe:** the same filter set. Each filter has a help panel and a before/after preview.
+**Reframe:** the same filter set. Each filter has a help panel (on a phone behind an ⓘ
+before its name) and a before/after preview.
 
 Layout: a filter list on the left (toggle + preset per filter). The selected filter's
 **help panel** is on the right. The preview panel shows a split before/after of the current
