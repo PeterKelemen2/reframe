@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { SourceEntry } from '@/api/types'
+import { useRowFold } from '@/components/base/fold'
 import HelpButton from '@/components/base/HelpButton.vue'
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
 import {
@@ -105,7 +106,22 @@ function groupKey(groupId: string): string {
 }
 
 function isCollapsed(item: PanelItem): boolean {
-  return item.kind === 'group' && collapsed.value.has(item.group.id)
+  return item.kind === 'group' && isShut(item.group.id)
+}
+
+const {
+  folding,
+  shut,
+  open: unfoldRows,
+} = useRowFold((groupId) => {
+  const group = items.value.find((item) => item.kind === 'group' && item.group.id === groupId)
+  if (group?.kind !== 'group') return []
+  return group.rows.flatMap((row) => element(sourceKey(row.entry.id)) ?? [])
+})
+
+/** Its rows are out, or on their way out. */
+function isShut(groupId: string): boolean {
+  return collapsed.value.has(groupId) || folding.value === groupId
 }
 
 /** The items a keyboard reaches, in screen order (members of a collapsed group are hidden). */
@@ -289,9 +305,14 @@ function editGroup(groupId: string): Promise<void> {
 }
 
 function toggle(groupId: string): void {
+  if (!isShut(groupId)) {
+    shut(groupId, () => (collapsed.value = new Set([...collapsed.value, groupId])))
+    return
+  }
   const next = new Set(collapsed.value)
-  if (!next.delete(groupId)) next.add(groupId)
+  next.delete(groupId)
   collapsed.value = next
+  void nextTick(() => unfoldRows(groupId))
 }
 
 function names(ids: string[]): SourceEntry[] {
@@ -357,7 +378,7 @@ function onKeydown(event: KeyboardEvent): void {
   if (node === undefined) return
   const shown = nodes.value
   const index = shown.indexOf(node)
-  const open = node.kind === 'group' && node.groupId !== null && !collapsed.value.has(node.groupId)
+  const open = node.kind === 'group' && node.groupId !== null && !isShut(node.groupId)
   switch (event.key) {
     case 'ArrowDown':
       focusNode(shown[index + 1]?.key)
@@ -775,8 +796,7 @@ onBeforeUnmount(() => stopDrops?.())
           @click.self="toggle(item.group.id)"
         >
           <div class="sources-panel__group-head" @click="toggle(item.group.id)">
-            <ChevronRight v-if="isCollapsed(item)" :size="16" aria-hidden="true" />
-            <ChevronDown v-else :size="16" aria-hidden="true" />
+            <ChevronRight class="sources-panel__chevron" :size="16" aria-hidden="true" />
             <span class="sources-panel__group-name" :title="item.group.name">{{
               item.group.name
             }}</span>
@@ -852,7 +872,7 @@ onBeforeUnmount(() => stopDrops?.())
             </span>
           </div>
         </li>
-        <template v-if="item.kind === 'group' && !isCollapsed(item)">
+        <template v-if="item.kind === 'group' && !collapsed.has(item.group.id)">
           <li
             v-for="(row, position) in item.rows"
             :key="row.entry.id"
@@ -934,6 +954,14 @@ onBeforeUnmount(() => stopDrops?.())
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.sources-panel__chevron {
+  transition: transform var(--rf-duration) ease;
+}
+
+[aria-expanded='true'] .sources-panel__chevron {
+  transform: rotate(90deg);
 }
 
 .sources-panel__actions {

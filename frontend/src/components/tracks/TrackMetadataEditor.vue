@@ -15,6 +15,7 @@ import type {
   ValidationIssue,
 } from '@/api/types'
 import Field from '@/components/base/Field.vue'
+import Fold from '@/components/base/Fold.vue'
 import { useLanguageColor } from '@/components/base/languageColor'
 import { findLanguage } from '@/components/base/languages'
 import type { Container } from '@/components/language/catalog'
@@ -294,104 +295,106 @@ const summary = computed(() => {
       />
       <span class="track-metadata__summary" data-role="summary">{{ summary }}</span>
     </button>
-    <div v-show="open" :id="bodyId" class="track-metadata__body">
-      <div class="track-metadata__text">
-        <Field :label="t('tracks.metadata.language')" :path="`${place.path}.language`" stacked>
-          <template #default="{ id: inputId, labelId, invalid }">
-            <LanguagePicker
-              :model-value="metadata?.language ?? null"
-              :input-id="inputId"
-              :labelledby="labelId"
-              :invalid="invalid"
-              :disabled="disabled"
-              :container="container"
-              :none-label="noneLabel"
-              clearable
-              @update:model-value="onLanguage"
-            />
-          </template>
-        </Field>
-        <Field
-          :label="t('tracks.metadata.name')"
-          :path="`${place.path}.name`"
-          :help="nameHelp"
-          stacked
-        >
-          <template #default="{ id: inputId, invalid, labelId }">
-            <div class="track-metadata__name">
-              <InputText
-                :id="inputId"
-                class="track-metadata__name-input"
-                :model-value="metadata?.name ?? ''"
-                :placeholder="namePlaceholder"
+    <Fold>
+      <div v-show="open" :id="bodyId" class="track-metadata__body">
+        <div class="track-metadata__text">
+          <Field :label="t('tracks.metadata.language')" :path="`${place.path}.language`" stacked>
+            <template #default="{ id: inputId, labelId, invalid }">
+              <LanguagePicker
+                :model-value="metadata?.language ?? null"
+                :input-id="inputId"
+                :labelledby="labelId"
                 :invalid="invalid"
                 :disabled="disabled"
-                data-role="name"
-                @update:model-value="onName"
-                @blur="editor.endCoalescing()"
+                :container="container"
+                :none-label="noneLabel"
+                clearable
+                @update:model-value="onLanguage"
               />
-              <Button
-                severity="secondary"
-                outlined
-                data-action="name-menu"
+            </template>
+          </Field>
+          <Field
+            :label="t('tracks.metadata.name')"
+            :path="`${place.path}.name`"
+            :help="nameHelp"
+            stacked
+          >
+            <template #default="{ id: inputId, invalid, labelId }">
+              <div class="track-metadata__name">
+                <InputText
+                  :id="inputId"
+                  class="track-metadata__name-input"
+                  :model-value="metadata?.name ?? ''"
+                  :placeholder="namePlaceholder"
+                  :invalid="invalid"
+                  :disabled="disabled"
+                  data-role="name"
+                  @update:model-value="onName"
+                  @blur="editor.endCoalescing()"
+                />
+                <Button
+                  severity="secondary"
+                  outlined
+                  data-action="name-menu"
+                  :disabled="disabled"
+                  :aria-label="t('tracks.metadata.nameMenu')"
+                  :aria-describedby="labelId"
+                  aria-haspopup="menu"
+                  :aria-controls="`${id}-names`"
+                  @click="nameMenu?.toggle($event)"
+                >
+                  <template #icon><Wand2 :size="16" aria-hidden="true" /></template>
+                </Button>
+                <Menu ref="nameMenu" :pt="{ root: { id: `${id}-names` } }" :model="nameItems" popup>
+                  <template #item="{ item, props: itemProps }">
+                    <a v-bind="itemProps.action" class="track-metadata__name-item">
+                      <span>{{ item.label }}</span>
+                      <code v-if="item.template" class="track-metadata__template">
+                        {{ item.template }}
+                      </code>
+                    </a>
+                  </template>
+                </Menu>
+              </div>
+            </template>
+          </Field>
+        </div>
+        <fieldset class="track-metadata__flags" :disabled="disabled">
+          <legend class="track-metadata__legend">{{ t('tracks.metadata.flags') }}</legend>
+          <Field
+            v-for="flag in FLAGS"
+            :key="flag"
+            class="track-metadata__flag"
+            :label="t(`tracks.metadata.flag.${flag}`)"
+            :path="`${place.path}.${flag}`"
+            stacked
+          >
+            <template #default="{ id: inputId, invalid }">
+              <ToggleSwitch
+                :input-id="inputId"
+                :model-value="metadata?.[flag] === true"
+                :invalid="invalid"
                 :disabled="disabled"
-                :aria-label="t('tracks.metadata.nameMenu')"
-                :aria-describedby="labelId"
-                aria-haspopup="menu"
-                :aria-controls="`${id}-names`"
-                @click="nameMenu?.toggle($event)"
-              >
-                <template #icon><Wand2 :size="16" aria-hidden="true" /></template>
-              </Button>
-              <Menu ref="nameMenu" :pt="{ root: { id: `${id}-names` } }" :model="nameItems" popup>
-                <template #item="{ item, props: itemProps }">
-                  <a v-bind="itemProps.action" class="track-metadata__name-item">
-                    <span>{{ item.label }}</span>
-                    <code v-if="item.template" class="track-metadata__template">
-                      {{ item.template }}
-                    </code>
-                  </a>
-                </template>
-              </Menu>
-            </div>
-          </template>
-        </Field>
+                :data-flag="flag"
+                @update:model-value="(value: boolean) => onFlag(flag, value)"
+              />
+            </template>
+          </Field>
+        </fieldset>
+        <div v-if="fixes.length > 0" class="track-metadata__fixes" data-role="fixes">
+          <Button
+            v-for="fix in fixes"
+            :key="fix.label"
+            size="small"
+            severity="secondary"
+            outlined
+            :label="fix.label"
+            :disabled="applying || disabled"
+            @click="applyFix(fix)"
+          />
+        </div>
       </div>
-      <fieldset class="track-metadata__flags" :disabled="disabled">
-        <legend class="track-metadata__legend">{{ t('tracks.metadata.flags') }}</legend>
-        <Field
-          v-for="flag in FLAGS"
-          :key="flag"
-          class="track-metadata__flag"
-          :label="t(`tracks.metadata.flag.${flag}`)"
-          :path="`${place.path}.${flag}`"
-          stacked
-        >
-          <template #default="{ id: inputId, invalid }">
-            <ToggleSwitch
-              :input-id="inputId"
-              :model-value="metadata?.[flag] === true"
-              :invalid="invalid"
-              :disabled="disabled"
-              :data-flag="flag"
-              @update:model-value="(value: boolean) => onFlag(flag, value)"
-            />
-          </template>
-        </Field>
-      </fieldset>
-      <div v-if="fixes.length > 0" class="track-metadata__fixes" data-role="fixes">
-        <Button
-          v-for="fix in fixes"
-          :key="fix.label"
-          size="small"
-          severity="secondary"
-          outlined
-          :label="fix.label"
-          :disabled="applying || disabled"
-          @click="applyFix(fix)"
-        />
-      </div>
-    </div>
+    </Fold>
   </div>
 </template>
 

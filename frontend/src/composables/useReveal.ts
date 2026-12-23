@@ -1,5 +1,6 @@
 import { nextTick, type MaybeRefOrGetter, type Ref, toValue, watch } from 'vue'
 
+import { foldsAround } from '@/components/base/fold'
 import { useUiStore } from '@/stores/ui'
 
 /** CSS class that a revealed element gets for a moment (the design system styles it). */
@@ -69,6 +70,7 @@ export function useReveal(
       if (performance.now() - request.at > REQUEST_TTL_MS) return
       ui.revealDone(request)
       await nextTick()
+      await foldsAround(node)
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
       // Centred, a target taller than its scroller would start above it, under what stays at
       // the top (the docked strip): a tall one comes in from its start.

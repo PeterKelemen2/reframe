@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { AudioStream, Schemas, SubtitleStream } from '@/api/types'
 import CodecLabel from '@/components/base/CodecLabel.vue'
+import Fold from '@/components/base/Fold.vue'
 import HelpButton from '@/components/base/HelpButton.vue'
 import KeyValue from '@/components/base/KeyValue.vue'
 import LanguageChip from '@/components/base/LanguageChip.vue'
@@ -507,199 +508,210 @@ function tagsOf(stream: SourceStream): [string, string][] {
               </td>
             </template>
           </tr>
-          <tr
-            v-if="expanded.has(stream.index)"
-            :id="`${id}-${stream.index}`"
-            class="track-table__details"
-          >
-            <td :colspan="columns">
-              <dl class="rf-kv-list">
-                <KeyValue :label="t('tracks.details.stream')" :value="`0:${stream.index}`" />
-                <KeyValue :label="t('tracks.details.codec')">
-                  {{
-                    [stream.codec, stream.codec_long, stream.profile].filter(Boolean).join(' · ') ||
-                    '—'
-                  }}
-                </KeyValue>
-                <KeyValue
-                  :label="t('tracks.details.language')"
-                  :value="[stream.language, stream.language_ietf].filter(Boolean).join(' · ')"
-                />
-                <template v-if="stream.kind === 'audio'">
+          <Fold>
+            <tr
+              v-if="expanded.has(stream.index)"
+              :id="`${id}-${stream.index}`"
+              class="track-table__details"
+            >
+              <td :colspan="columns">
+                <dl class="rf-kv-list">
+                  <KeyValue :label="t('tracks.details.stream')" :value="`0:${stream.index}`" />
+                  <KeyValue :label="t('tracks.details.codec')">
+                    {{
+                      [stream.codec, stream.codec_long, stream.profile]
+                        .filter(Boolean)
+                        .join(' · ') || '—'
+                    }}
+                  </KeyValue>
                   <KeyValue
-                    :label="t('tracks.details.layout')"
+                    :label="t('tracks.details.language')"
+                    :value="[stream.language, stream.language_ietf].filter(Boolean).join(' · ')"
+                  />
+                  <template v-if="stream.kind === 'audio'">
+                    <KeyValue
+                      :label="t('tracks.details.layout')"
+                      :value="
+                        t('tracks.details.layoutValue', {
+                          layout: stream.channel_layout ?? '—',
+                          channels: stream.channels,
+                        })
+                      "
+                    />
+                    <KeyValue :label="t('tracks.source.rateDepth')" :value="rateDepth(stream)" />
+                    <KeyValue
+                      :label="t('tracks.details.sampleFormat')"
+                      :value="stream.sample_fmt"
+                    />
+                    <KeyValue
+                      :label="t('tracks.details.lossless')"
+                      :value="stream.lossless ? t('tracks.details.yes') : t('tracks.details.no')"
+                    />
+                    <KeyValue :label="t('tracks.details.bitrate')">
+                      <template v-if="stream.bitrate?.value">
+                        {{ kbps(stream.bitrate!) }}
+                        ·
+                      </template>
+                      {{ bitrateHelp(stream.bitrate?.source) }}
+                      <!-- The row's own control is in a column that a narrow table leaves out. -->
+                      <ScanControl
+                        v-if="scanSource !== null && measurable(stream)"
+                        class="track-table__detail-scan track-table__narrow-only"
+                        :run="runOf('bitrate', stream)"
+                        :label="t('media.scan.measure')"
+                        :start-label="t('media.scan.measureBitrate', { n: trackNumber(stream) })"
+                        :progress-label="
+                          t('media.scan.measuringBitrate', { n: trackNumber(stream) })
+                        "
+                        :cancel-label="t('media.scan.cancelBitrate', { n: trackNumber(stream) })"
+                        :help="t('media.scan.measureHelp')"
+                        data-scan="bitrate-detail"
+                        @start="measureBitrate(stream)"
+                        @cancel="cancel"
+                        @leave="focusRow(stream)"
+                      />
+                    </KeyValue>
+                    <KeyValue :label="t('media.loudness.title')">
+                      <dl
+                        v-if="loudnessOf(stream)"
+                        class="rf-kv-list track-table__loudness"
+                        data-loudness
+                      >
+                        <KeyValue
+                          :label="t('media.loudness.integrated')"
+                          :value="measured(loudnessOf(stream)!.integrated, 'lufs')"
+                        />
+                        <KeyValue
+                          :label="t('media.loudness.truePeak')"
+                          :value="measured(loudnessOf(stream)!.true_peak, 'dbtp')"
+                        />
+                        <KeyValue
+                          :label="t('media.loudness.range')"
+                          :value="measured(loudnessOf(stream)!.lra, 'lu')"
+                        />
+                      </dl>
+                      <template v-else-if="scanSource === null">—</template>
+                      <ScanControl
+                        v-if="scanSource !== null"
+                        :run="runOf('loudness', stream)"
+                        :label="
+                          loudnessOf(stream)
+                            ? t('media.scan.measureLoudnessAgain')
+                            : t('media.scan.measureLoudness')
+                        "
+                        :start-label="
+                          loudnessOf(stream)
+                            ? t('media.scan.measureLoudnessAgainLabel', { n: trackNumber(stream) })
+                            : t('media.scan.measureLoudnessLabel', { n: trackNumber(stream) })
+                        "
+                        :progress-label="
+                          t('media.scan.measuringLoudness', { n: trackNumber(stream) })
+                        "
+                        :cancel-label="t('media.scan.cancelLoudness', { n: trackNumber(stream) })"
+                        :help="t('media.loudness.help')"
+                        data-scan="loudness"
+                        @start="measureLoudness(stream)"
+                        @cancel="cancel"
+                        @leave="focusRow(stream)"
+                      />
+                      <!-- The button's tooltip, for a finger: a tap on the button measures. -->
+                      <HelpButton
+                        v-if="scanSource !== null"
+                        class="track-table__loudness-help"
+                        :label="t('media.loudness.title')"
+                        :text="t('media.loudness.help')"
+                      />
+                    </KeyValue>
+                  </template>
+                  <template v-else>
+                    <KeyValue
+                      v-if="stream.width && stream.height"
+                      :label="t('tracks.details.canvas')"
+                      :value="`${stream.width}×${stream.height}`"
+                    />
+                    <KeyValue :label="t('tracks.details.events')">
+                      {{ count(stream.event_count) ?? '—' }}
+                      <template v-if="eventsHelp(stream)"> · {{ eventsHelp(stream) }} </template>
+                      <!-- Counts again, forced events too. While the count is unknown the row has a
+                           control too, in a column that a narrow table leaves out. -->
+                      <ScanControl
+                        v-if="scanSource !== null"
+                        class="track-table__detail-scan"
+                        :class="{
+                          'track-table__narrow-only':
+                            stream.event_count === null || stream.event_count === undefined,
+                        }"
+                        :run="runOf('subtitle', stream)"
+                        :label="t('media.scan.count')"
+                        :start-label="t('media.scan.countTrack', { n: trackNumber(stream) })"
+                        :progress-label="t('media.scan.countingTrack', { n: trackNumber(stream) })"
+                        :cancel-label="t('media.scan.cancelCountTrack', { n: trackNumber(stream) })"
+                        :help="t('media.scan.countHelp')"
+                        :disabled="countingAll"
+                        data-scan="events"
+                        @start="countEvents(stream)"
+                        @cancel="cancel"
+                        @leave="focusRow(stream)"
+                      />
+                    </KeyValue>
+                    <KeyValue
+                      v-if="
+                        (stream.forced_event_count !== null &&
+                          stream.forced_event_count !== undefined) ||
+                        hasForcedEvents(stream)
+                      "
+                      :label="t('tracks.details.forcedEvents')"
+                      :value="count(stream.forced_event_count) ?? t('media.events.forcedUnknown')"
+                    />
+                  </template>
+                  <KeyValue
+                    :label="t('tracks.details.delay')"
                     :value="
-                      t('tracks.details.layoutValue', {
-                        layout: stream.channel_layout ?? '—',
-                        channels: stream.channels,
-                      })
+                      stream.delay === null || stream.delay === undefined
+                        ? null
+                        : delayText(stream.delay, t, format)
                     "
                   />
-                  <KeyValue :label="t('tracks.source.rateDepth')" :value="rateDepth(stream)" />
-                  <KeyValue :label="t('tracks.details.sampleFormat')" :value="stream.sample_fmt" />
                   <KeyValue
-                    :label="t('tracks.details.lossless')"
-                    :value="stream.lossless ? t('tracks.details.yes') : t('tracks.details.no')"
+                    :label="t('tracks.details.startTime')"
+                    :value="seconds(stream.start_time)"
                   />
-                  <KeyValue :label="t('tracks.details.bitrate')">
-                    <template v-if="stream.bitrate?.value">
-                      {{ kbps(stream.bitrate!) }}
-                      ·
-                    </template>
-                    {{ bitrateHelp(stream.bitrate?.source) }}
-                    <!-- The row's own control is in a column that a narrow table leaves out. -->
-                    <ScanControl
-                      v-if="scanSource !== null && measurable(stream)"
-                      class="track-table__detail-scan track-table__narrow-only"
-                      :run="runOf('bitrate', stream)"
-                      :label="t('media.scan.measure')"
-                      :start-label="t('media.scan.measureBitrate', { n: trackNumber(stream) })"
-                      :progress-label="t('media.scan.measuringBitrate', { n: trackNumber(stream) })"
-                      :cancel-label="t('media.scan.cancelBitrate', { n: trackNumber(stream) })"
-                      :help="t('media.scan.measureHelp')"
-                      data-scan="bitrate-detail"
-                      @start="measureBitrate(stream)"
-                      @cancel="cancel"
-                      @leave="focusRow(stream)"
-                    />
+                  <KeyValue
+                    :label="t('tracks.details.duration')"
+                    :value="seconds(stream.duration)"
+                  />
+                  <KeyValue
+                    :label="t('tracks.details.frameCount')"
+                    :value="count(stream.frame_count)"
+                  />
+                  <KeyValue :label="t('tracks.details.roles')">
+                    <ul v-if="(stream.roles ?? []).length > 0" class="track-table__list">
+                      <li v-for="role in stream.roles" :key="role.role">
+                        <RoleBadge :role="role" :kind="kind" />
+                        <span v-if="role.detail" class="track-table__muted">{{ role.detail }}</span>
+                      </li>
+                    </ul>
+                    <template v-else>—</template>
                   </KeyValue>
-                  <KeyValue :label="t('media.loudness.title')">
-                    <dl
-                      v-if="loudnessOf(stream)"
-                      class="rf-kv-list track-table__loudness"
-                      data-loudness
-                    >
+                  <KeyValue
+                    :label="t('tracks.details.dispositions')"
+                    :value="listOf(setDispositions(stream))"
+                  />
+                  <KeyValue :label="t('tracks.details.tags')">
+                    <dl v-if="tagsOf(stream).length > 0" class="rf-kv-list track-table__tags">
                       <KeyValue
-                        :label="t('media.loudness.integrated')"
-                        :value="measured(loudnessOf(stream)!.integrated, 'lufs')"
-                      />
-                      <KeyValue
-                        :label="t('media.loudness.truePeak')"
-                        :value="measured(loudnessOf(stream)!.true_peak, 'dbtp')"
-                      />
-                      <KeyValue
-                        :label="t('media.loudness.range')"
-                        :value="measured(loudnessOf(stream)!.lra, 'lu')"
+                        v-for="[key, value] in tagsOf(stream)"
+                        :key="key"
+                        :label="key"
+                        :value="value"
                       />
                     </dl>
-                    <template v-else-if="scanSource === null">—</template>
-                    <ScanControl
-                      v-if="scanSource !== null"
-                      :run="runOf('loudness', stream)"
-                      :label="
-                        loudnessOf(stream)
-                          ? t('media.scan.measureLoudnessAgain')
-                          : t('media.scan.measureLoudness')
-                      "
-                      :start-label="
-                        loudnessOf(stream)
-                          ? t('media.scan.measureLoudnessAgainLabel', { n: trackNumber(stream) })
-                          : t('media.scan.measureLoudnessLabel', { n: trackNumber(stream) })
-                      "
-                      :progress-label="
-                        t('media.scan.measuringLoudness', { n: trackNumber(stream) })
-                      "
-                      :cancel-label="t('media.scan.cancelLoudness', { n: trackNumber(stream) })"
-                      :help="t('media.loudness.help')"
-                      data-scan="loudness"
-                      @start="measureLoudness(stream)"
-                      @cancel="cancel"
-                      @leave="focusRow(stream)"
-                    />
-                    <!-- The button's tooltip, for a finger: a tap on the button measures. -->
-                    <HelpButton
-                      v-if="scanSource !== null"
-                      class="track-table__loudness-help"
-                      :label="t('media.loudness.title')"
-                      :text="t('media.loudness.help')"
-                    />
+                    <template v-else>—</template>
                   </KeyValue>
-                </template>
-                <template v-else>
-                  <KeyValue
-                    v-if="stream.width && stream.height"
-                    :label="t('tracks.details.canvas')"
-                    :value="`${stream.width}×${stream.height}`"
-                  />
-                  <KeyValue :label="t('tracks.details.events')">
-                    {{ count(stream.event_count) ?? '—' }}
-                    <template v-if="eventsHelp(stream)"> · {{ eventsHelp(stream) }} </template>
-                    <!-- Counts again, forced events too. While the count is unknown the row has a
-                         control too, in a column that a narrow table leaves out. -->
-                    <ScanControl
-                      v-if="scanSource !== null"
-                      class="track-table__detail-scan"
-                      :class="{
-                        'track-table__narrow-only':
-                          stream.event_count === null || stream.event_count === undefined,
-                      }"
-                      :run="runOf('subtitle', stream)"
-                      :label="t('media.scan.count')"
-                      :start-label="t('media.scan.countTrack', { n: trackNumber(stream) })"
-                      :progress-label="t('media.scan.countingTrack', { n: trackNumber(stream) })"
-                      :cancel-label="t('media.scan.cancelCountTrack', { n: trackNumber(stream) })"
-                      :help="t('media.scan.countHelp')"
-                      :disabled="countingAll"
-                      data-scan="events"
-                      @start="countEvents(stream)"
-                      @cancel="cancel"
-                      @leave="focusRow(stream)"
-                    />
-                  </KeyValue>
-                  <KeyValue
-                    v-if="
-                      (stream.forced_event_count !== null &&
-                        stream.forced_event_count !== undefined) ||
-                      hasForcedEvents(stream)
-                    "
-                    :label="t('tracks.details.forcedEvents')"
-                    :value="count(stream.forced_event_count) ?? t('media.events.forcedUnknown')"
-                  />
-                </template>
-                <KeyValue
-                  :label="t('tracks.details.delay')"
-                  :value="
-                    stream.delay === null || stream.delay === undefined
-                      ? null
-                      : delayText(stream.delay, t, format)
-                  "
-                />
-                <KeyValue
-                  :label="t('tracks.details.startTime')"
-                  :value="seconds(stream.start_time)"
-                />
-                <KeyValue :label="t('tracks.details.duration')" :value="seconds(stream.duration)" />
-                <KeyValue
-                  :label="t('tracks.details.frameCount')"
-                  :value="count(stream.frame_count)"
-                />
-                <KeyValue :label="t('tracks.details.roles')">
-                  <ul v-if="(stream.roles ?? []).length > 0" class="track-table__list">
-                    <li v-for="role in stream.roles" :key="role.role">
-                      <RoleBadge :role="role" :kind="kind" />
-                      <span v-if="role.detail" class="track-table__muted">{{ role.detail }}</span>
-                    </li>
-                  </ul>
-                  <template v-else>—</template>
-                </KeyValue>
-                <KeyValue
-                  :label="t('tracks.details.dispositions')"
-                  :value="listOf(setDispositions(stream))"
-                />
-                <KeyValue :label="t('tracks.details.tags')">
-                  <dl v-if="tagsOf(stream).length > 0" class="rf-kv-list track-table__tags">
-                    <KeyValue
-                      v-for="[key, value] in tagsOf(stream)"
-                      :key="key"
-                      :label="key"
-                      :value="value"
-                    />
-                  </dl>
-                  <template v-else>—</template>
-                </KeyValue>
-              </dl>
-            </td>
-          </tr>
+                </dl>
+              </td>
+            </tr>
+          </Fold>
         </tbody>
       </table>
     </div>

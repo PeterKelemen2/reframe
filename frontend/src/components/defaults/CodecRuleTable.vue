@@ -16,6 +16,7 @@ import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AudioCodecRule, ValidationIssue } from '@/api/types'
+import Fold from '@/components/base/Fold.vue'
 import { vTooltip } from '@/components/base/tooltip'
 import { describeTag } from '@/components/language/catalog'
 import LanguagePicker from '@/components/language/LanguagePicker.vue'
@@ -434,21 +435,23 @@ function dropSide(index: number): 'before' | 'after' | null {
               <IssueLines :id="issuesId(row.key)" :issues="row.issues" fixes />
             </td>
           </tr>
-          <tr
-            v-if="expanded.has(row.key)"
-            :id="`${id}-extras-${row.key}`"
-            class="rule-table__extras"
-          >
-            <td />
-            <td colspan="8">
-              <CodecRuleExtras
-                :rule="row.rule"
-                :index="row.index"
-                :rule-key="row.key"
-                :catch-all="row.catchAll"
-              />
-            </td>
-          </tr>
+          <Fold>
+            <tr
+              v-if="expanded.has(row.key)"
+              :id="`${id}-extras-${row.key}`"
+              class="rule-table__extras"
+            >
+              <td />
+              <td colspan="8">
+                <CodecRuleExtras
+                  :rule="row.rule"
+                  :index="row.index"
+                  :rule-key="row.key"
+                  :catch-all="row.catchAll"
+                />
+              </td>
+            </tr>
+          </Fold>
         </tbody>
       </table>
     </div>

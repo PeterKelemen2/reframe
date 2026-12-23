@@ -4,6 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Preset } from '@/api/types'
+import { useRowFold } from '@/components/base/fold'
 import { createTypeahead } from '@/components/shell/typeahead'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import type { PresetCategory } from '@/stores/presets'
@@ -103,11 +104,24 @@ watch(
   { immediate: true },
 )
 
+const { folding, shut, open } = useRowFold((name) =>
+  (props.categories.find((category) => category.name === name)?.presets ?? []).flatMap(
+    (preset) => elements.get(presetKey(preset.id)) ?? [],
+  ),
+)
+
+const isCollapsed = (name: string) => collapsed.value.has(name) || folding.value === name
+
 function setCollapsed(name: string, value: boolean): void {
+  if (value === isCollapsed(name)) return
+  if (value) {
+    shut(name, () => (collapsed.value = new Set([...collapsed.value, name])))
+    return
+  }
   const next = new Set(collapsed.value)
-  if (value) next.add(name)
-  else next.delete(name)
+  next.delete(name)
   collapsed.value = next
+  void nextTick(() => open(name))
 }
 
 async function focus(item: Item): Promise<void> {
@@ -144,7 +158,7 @@ function onKeydown(event: KeyboardEvent): void {
     case 'ArrowRight':
       if (item.kind !== 'category') return
       event.preventDefault()
-      if (collapsed.value.has(item.name)) setCollapsed(item.name, false)
+      if (isCollapsed(item.name)) setCollapsed(item.name, false)
       else void focus(items[index + 1] ?? item)
       return
     case 'ArrowLeft':
@@ -154,7 +168,7 @@ function onKeydown(event: KeyboardEvent): void {
       return
     case 'Enter':
       event.preventDefault()
-      if (item.kind === 'category') setCollapsed(item.name, !collapsed.value.has(item.name))
+      if (item.kind === 'category') setCollapsed(item.name, !isCollapsed(item.name))
       else emit('apply', item.preset.id)
       return
     case ' ':
@@ -180,7 +194,7 @@ function register(key: string, element: unknown): void {
 
 function clickCategory(name: string): void {
   focusKey.value = categoryKey(name)
-  setCollapsed(name, !collapsed.value.has(name))
+  setCollapsed(name, !isCollapsed(name))
 }
 
 async function clickPreset(item: Item): Promise<void> {
@@ -213,7 +227,7 @@ defineExpose({ focusPreset })
         aria-level="1"
         :aria-setsize="item.size"
         :aria-posinset="item.position"
-        :aria-expanded="!collapsed.has(item.name)"
+        :aria-expanded="!isCollapsed(item.name)"
         :tabindex="tabKey === item.key ? 0 : -1"
         :data-category="item.name"
         @focus="focusKey = item.key"

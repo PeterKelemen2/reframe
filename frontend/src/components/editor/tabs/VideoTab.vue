@@ -3,7 +3,7 @@ import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
 import SelectButton from 'primevue/selectbutton'
 import ToggleSwitch from 'primevue/toggleswitch'
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { JsonPatchOp } from '@/api/types'
@@ -50,6 +50,16 @@ const advancedSection = useTemplateRef<InstanceType<typeof Section>>('advancedSe
 useReveal(
   'video.advanced',
   computed(() => (advancedSection.value?.$el as HTMLElement | undefined)?.querySelector('button')),
+)
+
+/** The options stay in the page until their section has folded over them. */
+const advancedShown = ref(ui.advancedOpen)
+watch(
+  () => ui.advancedOpen,
+  (open) => {
+    if (open) advancedShown.value = true
+  },
+  { flush: 'sync' },
 )
 
 const video = computed(() => editor.job?.video ?? null)
@@ -521,8 +531,9 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
         :collapsed="!ui.advancedOpen"
         data-section="advanced"
         @update:collapsed="ui.advancedOpen = !$event"
+        @folded="advancedShown = false"
       >
-        <AdvancedOptions v-if="ui.advancedOpen" />
+        <AdvancedOptions v-if="advancedShown" />
       </Section>
 
       <Section :title="t('video.sections.metadata')">
