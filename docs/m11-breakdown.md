@@ -186,6 +186,8 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 ### Known, for a later task
 
 - At 780×360 the job's menu can be cut off by 2 px at the top.
+- When the phone is turned, the job's open menu goes off the screen in WebKit, and in both engines it is
+  gone a second later: decide with R1's findings (closing it on a turn is the simple way).
 - **R1**: the focus is lost when a fix button of a failed job makes the job go away (before M11 too).
 - **R2**: the encoders' table in Settings is `display: block` on a phone: does a screen reader still
   read it as a table? The same for the output tracks and the chapters.

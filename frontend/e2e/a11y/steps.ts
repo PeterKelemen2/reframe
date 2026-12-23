@@ -61,9 +61,11 @@ export async function openSeason(page: Page): Promise<void> {
   await showPart(page, 'sources')
   // A finger taps: a click would leave the pointer on what comes up after the dialog, and its
   // tooltip fading in is motion to the gate.
-  const touch = await page.evaluate(
-    () => Reflect.get(Reflect.get(globalThis, 'navigator') as object, 'maxTouchPoints') !== 0,
-  )
+  const touch = await page.evaluate(() => {
+    const media = Reflect.get(globalThis, 'matchMedia') as (query: string) => { matches: boolean }
+    // Not `maxTouchPoints`: Playwright's WebKit says 0 for an iPhone.
+    return media('(pointer: coarse)').matches
+  })
   const press = (target: Locator) => (touch ? target.tap() : target.click())
   await press(page.getByRole('button', { name: 'Open folder…' }))
   const browser = page.locator('.file-browser-dialog')

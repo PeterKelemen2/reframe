@@ -220,6 +220,7 @@ export const screens: Screen[] = [
       await page.getByRole('button', { name: 'Preset actions', exact: true }).click()
       await page.getByRole('menuitem', { name: 'Save as new preset…' }).click()
       await expect(page.locator('.preset-name-dialog')).toBeVisible()
+      await expect(page.locator('.preset-picker__menu')).toHaveCount(0)
     },
   },
   {
