@@ -2917,6 +2917,38 @@
         ''',
         'title': 'Expected Frames',
       }),
+      'ffmpeg_build_id': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': '''
+          The installed build of that FFmpeg (:attr:`InstalledToolBuild.id`); ``None`` for any
+          other FFmpeg.
+        ''',
+        'title': 'Ffmpeg Build Id',
+      }),
+      'ffmpeg_version': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': '''
+          The version of the FFmpeg that the plan was made for, as it prints it; ``None`` when it
+          is not known.
+        ''',
+        'title': 'Ffmpeg Version',
+      }),
       'files': dict({
         'description': 'Files to write before the first step and remove after the job.',
         'items': dict({

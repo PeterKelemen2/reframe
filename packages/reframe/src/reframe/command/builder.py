@@ -458,6 +458,8 @@ def build_plan(
         display=_display(steps, tools, tmp, final, shell or default_shell()),
         files=files,
         temp_files=temp_files,
+        ffmpeg_version=tools.ffmpeg.version,
+        ffmpeg_build_id=tools.ffmpeg.build_id,
     )
 
 
@@ -551,6 +553,8 @@ def _in_place_plan(
         display=_display(steps, tools, target, target, shell),
         files=[],
         temp_files=[],
+        ffmpeg_version=tools.ffmpeg.version,
+        ffmpeg_build_id=tools.ffmpeg.build_id,
     )
 
 

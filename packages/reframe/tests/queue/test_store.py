@@ -98,6 +98,31 @@ def test_round_trip_keeps_unknown_fields(tmp_path: Path) -> None:
     again.close()
 
 
+def test_a_stored_plan_without_an_ffmpeg_version_loads_and_shows_none(tmp_path: Path) -> None:
+    path = tmp_path / "queue.sqlite3"
+    plan = EncodePlan(
+        job_type="encode",
+        steps=[],
+        output_tmp=Path("/o/a.part.mkv"),
+        output_final=Path("/o/a.mkv"),
+        expected_duration=1.0,
+        display="",
+    )
+    older = plan.model_dump(mode="json", exclude={"ffmpeg_version", "ffmpeg_build_id"})
+    store = store_at(path)
+    run(store, lambda: store.upsert([row_of(job("a", state=JobState.DONE))]))
+    store.close()
+    db = sqlite3.connect(path)
+    db.execute("UPDATE jobs SET plan_json=?", (json.dumps(older),))
+    db.commit()
+    db.close()
+    again = store_at(path)
+    [loaded] = run(again, again.load).jobs
+    again.close()
+    assert loaded.plan is not None
+    assert (loaded.plan.ffmpeg_version, loaded.plan.ffmpeg_build_id) == (None, None)
+
+
 def test_rows_that_do_not_load_are_kept_untouched(tmp_path: Path) -> None:
     path = tmp_path / "queue.sqlite3"
     store = store_at(path)
