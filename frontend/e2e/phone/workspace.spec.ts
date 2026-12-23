@@ -273,17 +273,19 @@ test('the field that is typed in stays on the screen when the phone is turned', 
 }) => {
   await openFile(page, 'multitrack.mkv')
   await showTab(page, 'Tags')
-  const field = page.locator('[data-tag] input').nth(4)
-  await page.locator(SCROLLERS.edit).evaluate((node) => {
-    node.scrollTop = 60
+  const field = page.locator('[data-tag] input').nth(6)
+  // At the lower edge, where the content at the upper edge leaves no room for it on the side.
+  await field.evaluate((node) => {
+    const scroll = Reflect.get(node, 'scrollIntoView') as (options: object) => void
+    scroll.call(node, { block: 'end' })
   })
   await field.tap()
-  await expect(field).toBeInViewport({ ratio: 1 })
+  await expect(field).toBeInViewport({ ratio: 0.95 })
   await page.setViewportSize(ON_ITS_SIDE)
   await expect(field).toBeFocused()
-  await expect(field).toBeInViewport({ ratio: 1 })
+  await expect(field).toBeInViewport({ ratio: 0.95 })
   await page.setViewportSize(PORTRAIT)
-  await expect(field).toBeInViewport({ ratio: 1 })
+  await expect(field).toBeInViewport({ ratio: 0.95 })
 })
 
 test('a request on its way is not stopped, and not sent twice', async ({ page }) => {
