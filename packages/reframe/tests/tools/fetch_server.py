@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from reframe.tools.fetch import host_platform
+from reframe.tools.builds import host_platform
 from reframe_testing import fake_tools as ft
 from reframe_testing.capabilities import PINNED_VERSION
 

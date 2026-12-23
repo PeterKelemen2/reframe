@@ -63,15 +63,9 @@ from reframe.queue import QueueService
 from reframe.settings import MAX_DEPTH, SettingsStore, SettingsUpdate, too_deep, validation_detail
 from reframe.tasks import TaskManager
 from reframe.tools import CancelToken, discover_tools
-from reframe.tools.fetch import (
-    host_platform,
-    install_dir_for,
-    offered_builds,
-    packaged_libva,
-    restore_previous_build,
-    start_fetch,
-    start_install_file,
-)
+from reframe.tools.builds import host_platform, install_dir_for, restore_previous_build
+from reframe.tools.fetch import offered_builds, start_fetch, start_install_file
+from reframe.tools.install import packaged_libva
 from reframe.validation.fs import has_nul
 
 __all__ = [

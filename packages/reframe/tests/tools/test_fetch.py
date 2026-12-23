@@ -32,15 +32,19 @@ from reframe.models.events import TaskProgressEvent
 from reframe.tasks import TaskManager
 from reframe.tools import ENV_VARS, CancelToken
 from reframe.tools import fetch as fetch_module
-from reframe.tools.fetch import (
-    DEFAULT_MANIFEST,
+from reframe.tools import install as install_module
+from reframe.tools.archive import Stopped, member_path, safe_extract
+from reframe.tools.builds import (
     MARKER_NAME,
-    FetchError,
     host_platform,
     install_dir_for,
     installed_build,
+    retry_on_permission,
+)
+from reframe.tools.fetch import (
+    DEFAULT_MANIFEST,
+    FetchError,
     load_manifest,
-    member_path,
     parse_manifest,
     start_fetch,
 )
@@ -181,7 +185,7 @@ def test_the_core_and_the_script_read_the_manifest_alike() -> None:
                 script_entry.ffprobe,
                 script_entry.file_name,
             )
-    assert fetch_module.MARKER_NAME == script.MARKER_NAME
+    assert MARKER_NAME == script.MARKER_NAME
 
 
 def _manifest_data() -> dict[str, Any]:
@@ -298,7 +302,7 @@ def test_a_zip_without_a_top_folder_is_extracted_as_it_is(tmp_path: Path) -> Non
     archive.write_bytes(zip_bytes({"tool.exe": b"MZ", "Plugin/x.csv": b"csv"}))
     dest = tmp_path / "out"
     dest.mkdir()
-    fetch_module.safe_extract(archive, "zip", None, dest, CancelToken())
+    safe_extract(archive, "zip", None, dest, CancelToken())
     assert (dest / "tool.exe").read_bytes() == b"MZ"
     assert (dest / "Plugin" / "x.csv").read_bytes() == b"csv"
 
@@ -307,7 +311,7 @@ def test_a_tar_without_a_top_folder_is_refused(tmp_path: Path) -> None:
     archive = tmp_path / "a.tar.xz"
     archive.write_bytes(_archive_with())
     with pytest.raises(FetchError, match="needs a top folder"):
-        fetch_module.safe_extract(archive, "tar.xz", None, tmp_path, CancelToken())
+        safe_extract(archive, "tar.xz", None, tmp_path, CancelToken())
     assert list(tmp_path.iterdir()) == [archive]
 
 
@@ -887,7 +891,7 @@ def test_a_link_chain_that_leaves_the_build_folder_is_refused(
     dest = tmp_path / "out"
     dest.mkdir()
     with pytest.raises(FetchError, match="points outside"):
-        fetch_module.safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
+        safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
     assert list(dest.iterdir()) == []
 
 
@@ -909,7 +913,7 @@ def test_a_member_inside_a_linked_folder_is_refused(tmp_path: Path) -> None:
     dest = tmp_path / "out"
     dest.mkdir()
     with pytest.raises(FetchError, match="inside the link"):
-        fetch_module.safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
+        safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
     assert list(dest.iterdir()) == []
 
 
@@ -918,7 +922,7 @@ def test_links_inside_the_build_folder_are_kept(tmp_path: Path) -> None:
     archive.write_bytes(_archive_with(("s/t", ".."), ("s/w", "t/bin/ffmpeg"), ("s/x", "w")))
     dest = tmp_path / "out"
     dest.mkdir()
-    fetch_module.safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
+    safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
     assert os.readlink(dest / LINUX_ROOT / "s" / "x") == "w"
     assert (dest / LINUX_ROOT / "s" / "x").resolve() == (dest / LINUX_ROOT / "bin" / "ffmpeg")
 
@@ -1081,13 +1085,13 @@ async def test_a_cancel_after_the_swap_finishes_and_says_so(
         return _toolset()
 
     if when == "during the swap":
-        swap = fetch_module._swap_into_place
+        swap = install_module.swap_into_place
 
         def swap_then_cancel(new: Path, install_dir: Path, aside: Path) -> None:
             swap(new, install_dir, aside)
             loop.call_soon_threadsafe(tasks.cancel, task_id[0])
 
-        monkeypatch.setattr(fetch_module, "_swap_into_place", swap_then_cancel)
+        monkeypatch.setattr(fetch_module, "swap_into_place", swap_then_cancel)
 
     data_dir = tmp_path / "data"
     info = start_fetch(tasks, data_dir=data_dir, rescan=rescan, manifest=manifest)
@@ -1143,7 +1147,7 @@ def test_swap_puts_the_old_build_back_when_the_new_one_cannot_move(tmp_path: Pat
     install.mkdir()
     (install / "old.txt").write_text("old")
     with pytest.raises(FetchError, match="cannot replace"):
-        fetch_module._swap_into_place(tmp_path / "missing", install, tmp_path / "aside")
+        install_module.swap_into_place(tmp_path / "missing", install, tmp_path / "aside")
     assert (install / "old.txt").read_text() == "old"
 
 
@@ -1156,13 +1160,11 @@ def test_permission_errors_are_retried() -> None:
         if len(calls) < 3:
             raise PermissionError("in use")
 
-    fetch_module._retry_on_permission(flaky, sleep=waits.append)
+    retry_on_permission(flaky, sleep=waits.append)
     assert len(calls) == 3
     assert waits == [0.5, 1.0]
     with pytest.raises(PermissionError):
-        fetch_module._retry_on_permission(
-            lambda: (_ for _ in ()).throw(PermissionError("x")), sleep=waits.append
-        )
+        retry_on_permission(lambda: (_ for _ in ()).throw(PermissionError("x")), sleep=waits.append)
 
 
 def test_installed_build_and_damaged_markers(tmp_path: Path) -> None:
@@ -1175,15 +1177,15 @@ def test_installed_build_and_damaged_markers(tmp_path: Path) -> None:
     entry = load_manifest().get("default")
     assert entry is not None
     pbuild = entry.platforms["linux-x64"]
-    assert not fetch_module.is_installed(tmp_path, pbuild)  # another archive
+    assert not install_module.is_installed(tmp_path, pbuild.sha256)  # another archive
     (tmp_path / MARKER_NAME).write_text(json.dumps({"sha256": pbuild.sha256, "files": {}}))
-    assert not fetch_module.is_installed(tmp_path, pbuild)  # no files recorded
+    assert not install_module.is_installed(tmp_path, pbuild.sha256)  # no files recorded
 
 
 def test_sleep_ends_at_a_cancel() -> None:
     token = CancelToken()
     token.cancel()
-    with pytest.raises(fetch_module._Stopped):
+    with pytest.raises(Stopped):
         fetch_module._sleep(30, token)
     fetch_module._sleep(0.01, CancelToken())
 

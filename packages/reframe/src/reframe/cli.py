@@ -107,17 +107,19 @@ from reframe.service import ProbeError, ProbeErrorKind, Reframe
 from reframe.textfile import NotARegularFileError, open_regular
 from reframe.tools import fetch as fetch_module
 from reframe.tools.__main__ import status_lines
-from reframe.tools.fetch import (
-    FETCH_OFFLINE,
+from reframe.tools.builds import (
     MARKER_NAME,
     PLATFORMS,
+    host_platform,
+    install_dir_for,
+    installed_build,
+)
+from reframe.tools.fetch import (
+    FETCH_OFFLINE,
     Build,
     FetchError,
     PlatformBuild,
     choose_build,
-    host_platform,
-    install_dir_for,
-    installed_build,
     load_manifest,
 )
 

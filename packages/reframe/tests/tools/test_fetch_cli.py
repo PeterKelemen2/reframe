@@ -35,8 +35,9 @@ from reframe.models import (
 from reframe.models.tools import InstalledToolBuild, ToolBuildOffer, ToolBuilds
 from reframe.tools import ENV_VARS
 from reframe.tools import fetch as fetch_module
+from reframe.tools import install as install_module
 from reframe.tools.__main__ import status_lines
-from reframe.tools.fetch import host_platform, install_dir_for, installed_build
+from reframe.tools.builds import MARKER_NAME, host_platform, install_dir_for, installed_build
 from reframe_testing import fake_tools as ft
 from reframe_testing.cli import invoke, run_cli
 
@@ -146,7 +147,7 @@ def test_fetched_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         return
     install = install_dir_for(tmp_path, host, host)
     install.mkdir(parents=True)
-    (install / fetch_module.MARKER_NAME).write_text(
+    (install / MARKER_NAME).write_text(
         '{"build": "default", "version": "n9", "platform": "linux-x64"}', encoding="utf-8"
     )
     assert fetched_text(tmp_path) == f"Fetched build: n9 (default, linux-x64) in {install}."
@@ -358,13 +359,13 @@ async def test_the_cli_says_what_was_installed_after_an_interrupt(
     )
     loop = asyncio.get_running_loop()
     command: list[asyncio.Task[int]] = []
-    swap = fetch_module._swap_into_place
+    swap = install_module.swap_into_place
 
     def swap_then_interrupt(new: Path, install_dir: Path, aside: Path) -> None:
         swap(new, install_dir, aside)
         loop.call_soon_threadsafe(command[0].cancel)  # what asyncio.run does on Ctrl+C
 
-    monkeypatch.setattr(fetch_module, "_swap_into_place", swap_then_interrupt)
+    monkeypatch.setattr(fetch_module, "swap_into_place", swap_then_interrupt)
     command.append(asyncio.create_task(cli.run_tools_fetch(build="default", platform=None)))
     assert await asyncio.wait_for(command[0], 60) == EXIT_INTERRUPTED
     err = capsys.readouterr().err
@@ -544,7 +545,7 @@ def test_fetched_text_says_when_the_build_is_outdated(tmp_path: Path) -> None:
         pytest.skip("no build is pinned for this computer")
     install = install_dir_for(tmp_path, host, host)
     install.mkdir(parents=True)
-    (install / fetch_module.MARKER_NAME).write_text(
+    (install / MARKER_NAME).write_text(
         f'{{"build": "default", "version": "n9", "platform": "{host}"}}', encoding="utf-8"
     )
     offer = ToolBuildOffer(
@@ -577,7 +578,7 @@ def test_status_says_when_the_downloaded_build_is_outdated(
         pytest.skip("no build is pinned for this computer")
     install = install_dir_for(env, host, host)
     install.mkdir(parents=True)
-    (install / fetch_module.MARKER_NAME).write_text(
+    (install / MARKER_NAME).write_text(
         f'{{"build": "default", "version": "n9.0.1", "platform": "{host}"}}', encoding="utf-8"
     )
     url = f"https://downloads.example/ffmpeg.{archive_ext(host)}"

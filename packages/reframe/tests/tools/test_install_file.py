@@ -22,18 +22,15 @@ from reframe.service import ToolsService
 from reframe.tasks import TaskManager
 from reframe.tools import ENV_VARS
 from reframe.tools import fetch as fetch_module
-from reframe.tools.fetch import (
+from reframe.tools.builds import (
     MARKER_NAME,
-    FetchError,
-    add_libva,
     host_platform,
     install_dir_for,
     installed_build,
-    offered_builds,
-    packaged_libva,
-    start_fetch,
-    start_install_file,
+    tree_digest,
 )
+from reframe.tools.fetch import FetchError, offered_builds, start_fetch, start_install_file
+from reframe.tools.install import add_libva, packaged_libva
 
 from .fetch_server import (
     FAKE_VERSION,
@@ -350,9 +347,7 @@ def test_add_libva_keeps_the_links_of_the_bundled_layout(tmp_path: Path) -> None
     ]
     assert os.readlink(root / "lib" / "libva.so.2") == "libva.so.2.2400.0"
     assert (root / "lib" / "libva-drm.so.2").read_bytes() == b"libva-drm 2.24"
-    assert {
-        rel: value for rel, value in fetch_module.tree_digest(root).items() if "libva" in rel
-    } == LIBVA_FILES
+    assert {rel: value for rel, value in tree_digest(root).items() if "libva" in rel} == LIBVA_FILES
 
 
 @POSIX_ONLY
@@ -639,7 +634,7 @@ async def test_the_build_that_a_killed_swap_left_aside_is_put_back_at_start(
     install = result.install_dir
     marker = installed_build(install)
     previous = _kill_during_the_swap(install)
-    caplog.set_level(logging.WARNING, logger="reframe.tools.fetch")
+    caplog.set_level(logging.WARNING, logger="reframe.tools.builds")
     caplog.clear()
 
     service = _service(tmp_path, runner.data_dir)
@@ -650,7 +645,7 @@ async def test_the_build_that_a_killed_swap_left_aside_is_put_back_at_start(
     assert not previous.exists()
     assert tools.ffmpeg.status is ToolStatus.FOUND, tools.ffmpeg.reason
     assert tools.ffmpeg.path == install / "bin" / "ffmpeg"
-    warnings = [r for r in caplog.records if r.name == "reframe.tools.fetch"]
+    warnings = [r for r in caplog.records if r.name == "reframe.tools.builds"]
     assert [(r.levelno, r.getMessage()) for r in warnings] == [
         (
             logging.WARNING,

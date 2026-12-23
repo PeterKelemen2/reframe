@@ -22,7 +22,8 @@ from reframe.queue.lock import LOCK_FILE, StoreLock
 from reframe.service import ToolsService
 from reframe.tasks import TaskContext
 from reframe.tools import ENV_VARS
-from reframe.tools.fetch import MARKER_NAME, host_platform, install_dir_for, load_manifest
+from reframe.tools.builds import MARKER_NAME, host_platform, install_dir_for
+from reframe.tools.fetch import load_manifest
 from reframe_server.__main__ import ConsoleFilter, _log_config
 from reframe_testing import fake_tools as ft
 from reframe_testing.capabilities import PINNED_VERSION
