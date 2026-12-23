@@ -4,12 +4,14 @@ export type Area = 'shell' | 'picture' | 'tracks'
 export type Check = 'axe' | 'focus' | 'motion'
 export type Theme = 'light' | 'dark'
 /** The Playwright projects the gate runs in. */
-export type Browser = 'chromium' | 'firefox' | 'webkit'
+export type Browser = 'chromium' | 'firefox' | 'webkit' | 'phone' | 'phone-webkit'
 
 export interface Screen {
   /** Binding: the known lists and the reports name the screen by it. */
   id: string
   area: Area
+  /** Only the phone layout has it: the desktop projects skip it. */
+  layout?: 'phone'
   /** Brings the app to the screen through the UI, from a blank page (most start with `openApp`). */
   setup(page: Page): Promise<void>
   /**
@@ -19,6 +21,13 @@ export interface Screen {
    * take the whole page.
    */
   region?: string
+  /**
+   * No focus walk. For a menu that Tab closes: a walk has to leave it and come back, and shows a
+   * state that no user reaches.
+   */
+  walk?: false
+  /** Opens the screen's menu again, where a change of the window's size closes it. */
+  reopen?(page: Page): Promise<void>
 }
 
 /** A finding the gate expects on a screen, because it is not fixed yet. */

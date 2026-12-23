@@ -143,6 +143,11 @@ async function copyDiagnostics(): Promise<void> {
     box?.select()
   }
 }
+
+/** Chromium does not scroll to a box that Tab reaches while all of its text is selected. */
+function showReport(event: FocusEvent): void {
+  if (event.target instanceof Element) event.target.scrollIntoView({ block: 'nearest' })
+}
 </script>
 
 <template>
@@ -231,6 +236,7 @@ async function copyDiagnostics(): Promise<void> {
             spellcheck="false"
             class="diagnostics-section__report"
             data-field="report"
+            @focus="showReport"
           />
         </template>
       </div>

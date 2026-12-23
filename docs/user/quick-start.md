@@ -18,12 +18,12 @@ upload files: your videos must be in a media folder on the server. See
 2. On the **Summary** tab, check the **Tracks** card: these tracks will be in the output.
 3. Optional: to use other settings, click the button next to **Preset** and choose a preset.
 4. Optional: check the picture in **Preview**.
-5. Check the **Output** path in the status bar at the bottom. This is the file that Reframe writes.
+5. Check the **Output** path in the status bar at the bottom, or the **Output** card on the
+   **Summary** tab. This is the file that Reframe writes.
 6. If the status bar shows an error, open the **Summary** tab and correct what the **Issues** card
    says.
 7. Click **Add to queue**, then **Start**.
-8. Open **Queue** in the left bar. The job shows its **Progress** and **Time left**, and **Done** at
-   the end.
+8. Open **Queue**. The job shows its **Progress** and **Time left**, and **Done** at the end.
 9. To find your file in the desktop app, click **Show in folder** (the folder button) on the job. In
    the web app, the file is in the server's output folder. Hold the pointer over the file name in
    the queue to see its full path.
