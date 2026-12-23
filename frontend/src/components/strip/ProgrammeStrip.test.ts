@@ -246,7 +246,7 @@ describe('the programme strip', () => {
     source.container = { ...source.container, duration }
     const { wrapper, preview } = await strip(source)
     const row = wrapper.get('[data-row="frames"] [role="group"]').element
-    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue({ left: 100, width: 200 } as DOMRect)
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 200, 40))
     const send = (type: string, clientX: number, clientY: number, pointerType = 'touch') => {
       const event = new MouseEvent(type, { clientX, clientY, bubbles: true })
       Object.defineProperties(event, {

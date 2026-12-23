@@ -2,14 +2,16 @@
 import { Maximize2, PanelRightClose, PanelRightOpen, PictureInPicture2 } from '@lucide/vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
-import { computed, onScopeDispose, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, onScopeDispose, provide, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { vTooltip } from '@/components/base/tooltip'
 import PreviewClip from '@/components/clip/PreviewClip.vue'
 import type { EditorTabId } from '@/components/editor/tabs/registry'
 import FrameViewer from '@/components/media/FrameViewer.vue'
+import { TURNED } from '@/components/media/turned'
 import ProgrammeStrip from '@/components/strip/ProgrammeStrip.vue'
+import { useLandscape } from '@/composables/useLandscape'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { platform } from '@/platform'
 import { useEditorStore } from '@/stores/editor'
@@ -40,16 +42,39 @@ watch(
   },
 )
 
-/** The large preview on a phone, clear of a notch and the home bar. */
-const WHOLE_SCREEN = {
-  width: '100vw',
-  height: '100dvh',
+const { turned, enter: enterLandscape, leave: leaveLandscape } = useLandscape(enlarged)
+
+provide(
+  TURNED,
+  computed(() => phone.value && turned.value),
+)
+
+function enlarge(): void {
+  enlarged.value = true
+  if (phone.value) void enterLandscape()
+}
+watch(enlarged, (open) => {
+  if (!open) void leaveLandscape()
+})
+
+/** The large preview on a phone, on its side and clear of a notch and the home bar. */
+const wholeScreen = computed(() => ({
+  width: turned.value ? '100dvh' : '100vw',
+  height: turned.value ? '100vw' : '100dvh',
+  maxWidth: 'none',
   maxHeight: 'none',
+  flex: 'none',
   margin: '0',
-  padding: 'var(--rf-safe-top) var(--rf-safe-right) var(--rf-safe-bottom) var(--rf-safe-left)',
+  // Apart from `transform`, which PrimeVue animates.
+  rotate: turned.value ? '90deg' : undefined,
+  '--preview-top': turned.value ? 'var(--rf-safe-right)' : 'var(--rf-safe-top)',
+  '--preview-right': turned.value ? 'var(--rf-safe-bottom)' : 'var(--rf-safe-right)',
+  '--preview-bottom': turned.value ? 'var(--rf-safe-left)' : 'var(--rf-safe-bottom)',
+  '--preview-left': turned.value ? 'var(--rf-safe-top)' : 'var(--rf-safe-left)',
+  padding: 'var(--preview-top) var(--preview-right) var(--preview-bottom) var(--preview-left)',
   border: '0',
   borderRadius: '0',
-}
+}))
 
 /** The view a tab shows; on the other tabs the panel shows the view the user chose. */
 const TAB_VIEWS: Partial<Record<EditorTabId, ViewMode>> = { dimensions: 'source', filters: 'split' }
@@ -150,7 +175,7 @@ async function openWindow(): Promise<void> {
         :aria-label="t('window.preview.enlarge')"
         :disabled="preview.sourceId === null"
         data-action="enlarge"
-        @click="enlarged = true"
+        @click="enlarge"
       >
         <template #icon>
           <Maximize2 :size="18" aria-hidden="true" />
@@ -210,17 +235,20 @@ async function openWindow(): Promise<void> {
       modal
       :maximizable="!phone"
       class="preview-dialog"
+      :class="{ 'preview-dialog--beside': phone }"
+      :data-turned="phone && turned ? '' : undefined"
       :header="t('shell.preview.title')"
-      :style="phone ? WHOLE_SCREEN : { width: 'min(100rem, calc(100vw - 2rem))' }"
+      :style="phone ? wholeScreen : { width: 'min(100rem, calc(100vw - 2rem))' }"
       data-dialog="preview"
     >
       <div class="preview-dialog__content" @keydown="stepOnArrowKeys">
-        <FrameViewer>
+        <FrameViewer :beside="phone">
           <template #programme>
-            <ProgrammeStrip passive />
+            <ProgrammeStrip passive :time-only="phone" />
           </template>
+          <PreviewClip v-if="phone" />
         </FrameViewer>
-        <PreviewClip />
+        <PreviewClip v-if="!phone" />
       </div>
     </Dialog>
   </aside>
@@ -281,10 +309,10 @@ async function openWindow(): Promise<void> {
   gap: var(--rf-space-3);
 }
 
-/* The whole width again: the phone's dialog has no room for the padding of a desktop's. */
+/* On a phone the picture has the height, and the viewer places the rest beside it. */
 :root[data-layout='phone'] .preview-dialog__content {
-  container-type: inline-size;
-  margin-inline: calc(var(--rf-space-3) - var(--p-overlay-modal-padding));
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
 }
 
 .preview-panel__content {
@@ -340,5 +368,33 @@ async function openWindow(): Promise<void> {
   :root[data-layout='phone'] .preview-panel__content {
     min-width: 0;
   }
+}
+</style>
+
+<!-- Not scoped: PrimeVue's own parts of the dialog. -->
+<style>
+.preview-dialog--beside {
+  --preview-side: clamp(13rem, 34%, 18rem);
+
+  position: relative;
+}
+
+/* The title and the X stand over the column beside the picture. */
+.preview-dialog--beside > .p-dialog-header {
+  position: absolute;
+  z-index: 1;
+  top: var(--preview-top);
+  right: var(--preview-right);
+  box-sizing: border-box;
+  width: var(--preview-side);
+  height: 3rem;
+  padding: 0 var(--rf-space-2) 0 0;
+}
+
+.preview-dialog--beside > .p-dialog-content {
+  flex: 1;
+  min-height: 0;
+  padding: var(--rf-space-2);
+  overflow: hidden;
 }
 </style>

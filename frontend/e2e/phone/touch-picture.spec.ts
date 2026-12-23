@@ -416,32 +416,150 @@ test('the range is set with taps', async ({ page }) => {
   await expect(popover).toBeHidden()
 })
 
-test('the large preview covers the screen and fits, and its lanes say with a tap what they are', async ({
+/** The browser draws the page as it is: a test cannot turn the device, nor size a full screen. */
+async function withoutFullScreen(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const root = Reflect.get(globalThis, 'Element') as { prototype: object }
+    Object.defineProperty(root.prototype, 'requestFullscreen', { value: undefined })
+  })
+}
+
+test('the large preview covers the screen on its side: the picture, the time under it, the rest beside', async ({
   page,
 }) => {
+  await withoutFullScreen(page)
   await page.setViewportSize(SMALL)
   await openTab(page, 'multitrack.mkv', 'Summary')
   await showPart(page, 'preview')
   const dialog = page.locator('.preview-dialog')
-  const tip = page.locator('.p-tooltip')
-  for (const size of [SMALL, ON_ITS_SIDE]) {
+  for (const size of [SMALL, PORTRAIT, ON_ITS_SIDE]) {
     await page.setViewportSize(size)
     await page.locator('[data-action="enlarge"]').tap()
-    await expect(dialog.locator('[data-field="frame"]')).toBeVisible()
+    const picture = dialog.locator('.frame-viewer__picture')
+    await expect(picture).toBeInViewport({ ratio: 1 })
     await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, ...size })
-    // The tap ran the button: its tooltip repeats its name and must not lie over the preview.
-    await expect(tip).toHaveCount(0)
-    await expectNoSidewaysScroll(page, `the large preview at ${size.width} px`)
-    const lane = dialog.locator('[data-field="lane"]').first()
-    await bringIn(lane)
-    await lane.tap()
-    await expect(tip).toBeInViewport({ ratio: 1 })
-    await expect(tip).toHaveText((await lane.getAttribute('title'))!)
-    await lane.tap()
-    await expect(tip).toHaveCount(0)
+    await expect(page.locator('.p-tooltip')).toHaveCount(0)
+    // Upright, it is drawn a quarter turn clockwise: its right is down, its bottom to the left.
+    const upright = size.height > size.width
+    // The column that scrolls down in the turned preview scrolls sideways on the screen.
+    if (!upright) await expectNoSidewaysScroll(page, `the large preview at ${size.width} px`)
+    const spare = await dialog
+      .locator('.frame-viewer__rest')
+      .evaluate((node) => node.clientWidth - node.scrollWidth)
+    expect(spare).toBe(0)
+    const along = async (part: Locator) => {
+      const { x, y, width, height } = (await part.boundingBox())!
+      return upright
+        ? { left: y, right: y + height, top: -x - width, bottom: -x }
+        : { left: x, right: x + width, top: y, bottom: y + height }
+    }
+    const shown = await along(picture)
+    const time = await along(dialog.locator('[data-row="frames"]'))
+    const views = await along(dialog.locator('[data-field="view-mode"]'))
+    expect(time.top).toBeGreaterThanOrEqual(shown.bottom)
+    expect(views.left).toBeGreaterThanOrEqual(shown.right)
+    await expect(dialog.locator('[data-row="frames"]')).toBeInViewport({ ratio: 1 })
+    await expect(dialog.locator('[data-field="view-mode"]')).toBeInViewport({ ratio: 1 })
+    // Most of the height is the picture's, or the whole width of its column.
+    const { width } = (await dialog.locator('.frame-viewer__stage').boundingBox())!
+    expect(shown.bottom - shown.top).toBeGreaterThan(
+      Math.min(0.5 * Math.min(size.width, size.height), 0.5 * width),
+    )
     await dialog.getByRole('button', { name: 'Close' }).tap()
     await expect(dialog).toHaveCount(0)
   }
+})
+
+test('on an upright phone, a finger works in the turned preview along the picture', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', REAL_TOUCH)
+  await withoutFullScreen(page)
+  await page.setViewportSize(PORTRAIT)
+  await manualCrop(page)
+  await page.locator('[data-action="enlarge"]').tap()
+  const dialog = page.locator('.preview-dialog')
+  const picture = dialog.locator('.frame-viewer__picture')
+  await expect(picture).toBeInViewport({ ratio: 1 })
+  const fingers = await Fingers.on(page)
+
+  // The top edge is at the right: inward is to the left.
+  const size = (await picture.boundingBox())!
+  const from = await middle(dialog.locator('[data-crop-target="top"]'))
+  await fingers.drag(from, [from[0] - 30, from[1]])
+  const top = Number(await dialog.locator('[data-crop-handle="top"]').getAttribute('aria-valuenow'))
+  expect(Math.abs(top - 22 - (30 * 180) / size.width)).toBeLessThan(3)
+
+  // The time runs down the screen.
+  const frames = (await dialog
+    .locator('[data-row="frames"] .programme-strip__track')
+    .boundingBox())!
+  const x = frames.x + frames.width / 2
+  await fingers.drag([x, frames.y + 4], [x, frames.y + frames.height * 0.62])
+  await expect(dialog.locator('[data-field="position"]')).toContainText('Frame 7 of 10')
+
+  await dialog.locator('[data-field="view-mode"]').getByText('Split', { exact: true }).tap()
+  const grip = dialog.locator('[data-part="grip"]')
+  await expect(grip).toBeVisible()
+  const split = (await grip.boundingBox())!
+  const middleX = split.x + split.width / 2
+  await fingers.drag([middleX, split.y + split.height / 2], [middleX, split.y + split.height * 0.8])
+  await expect(dialog.locator('.split-compare__range')).toHaveValue('80')
+
+  // A list opens in the turned view, and under its field.
+  await dialog.locator('[data-field="zoom"] .p-select').tap()
+  await dialog.locator('.p-select-overlay').getByText('200 %').tap()
+  await expect(dialog.locator('[data-field="zoom"]')).toContainText('200 %')
+})
+
+test('a frame seen before is there at once, and no half-loaded picture is shown', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test slow the network down')
+  await openTab(page, 'letterbox.mkv', 'Filters')
+  await showPart(page, 'preview')
+  const panel = page.locator('.preview-panel')
+  const pictures = panel.locator('.split-compare__after')
+  await expect(pictures).toBeVisible()
+  // Slow files: the word that a frame is on its way shows until they are there.
+  // Not with a route: that turns the browser's cache off.
+  const network = await page.context().newCDPSession(page)
+  await network.send('Network.enable')
+  await network.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 700,
+    downloadThroughput: -1,
+    uploadThroughput: -1,
+  })
+  const loaded = () =>
+    page.evaluate(
+      () =>
+        (
+          performance.getEntriesByType('resource') as { name: string; transferSize?: number }[]
+        ).filter(({ name, transferSize = 0 }) => name.includes('.png') && transferSize > 0).length,
+    )
+  const before = await loaded()
+  const renders: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/preview/render')) renders.push(request.url())
+  })
+  const first = await pictures.getAttribute('src')
+  const dots = panel.locator('[data-row="frames"] button')
+  await dots.nth(3).focus()
+  await dots.nth(3).press('Enter')
+  const waiting = panel.locator('[data-state="rendering"]')
+  await expect(waiting).toBeVisible()
+  await expect(pictures).toHaveAttribute('src', first!)
+  await expect(waiting).toHaveCount(0)
+  await expect(pictures).not.toHaveAttribute('src', first!)
+  expect([(await loaded()) - before, renders.length]).toEqual([2, 1])
+
+  await dots.nth(0).press('Enter')
+  await expect(pictures).toHaveAttribute('src', first!)
+  await expect(waiting).toHaveCount(0)
+  expect([(await loaded()) - before, renders.length]).toEqual([2, 1])
 })
 
 test('on its side, the views, the zoom and most of the picture are in sight together', async ({

@@ -3,6 +3,7 @@ import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { shareOf } from '@/components/media/turned'
 import { capturePointer } from '@/components/media/zoom'
 import { useCropStore } from '@/stores/crop'
 import { useEditorStore } from '@/stores/editor'
@@ -139,11 +140,11 @@ let drags = 0
 
 /** How much of `edge` the picture loses when its line is under the pointer. */
 function valueAt(edge: Edge, event: PointerEvent): number | null {
-  const box = root.value?.getBoundingClientRect()
+  const share = root.value ? shareOf(root.value, event) : null
   const size = crop.sourceSize
-  if (!box || box.width === 0 || box.height === 0 || size === null) return null
-  const x = ((event.clientX - box.left) / box.width) * size.width
-  const y = ((event.clientY - box.top) / box.height) * size.height
+  if (share === null || size === null) return null
+  const x = share.x * size.width
+  const y = share.y * size.height
   return { top: y, bottom: size.height - y, left: x, right: size.width - x }[edge]
 }
 

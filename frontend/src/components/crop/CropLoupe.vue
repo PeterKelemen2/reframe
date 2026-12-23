@@ -12,7 +12,7 @@ import { drawView, LOUPE_SIZE, loupeView, prepareCanvas, viewLayout } from './ma
 /** The source pixels under the pointer, magnified, in manual crop on the Dimensions tab. */
 const props = defineProps<{
   /** Where the finger is on the window: the loupe keeps clear of it. */
-  finger?: { x: number; y: number } | null
+  finger?: { x: number; y: number; turned: boolean } | null
 }>()
 
 const preview = usePreviewStore()
@@ -87,7 +87,7 @@ onBeforeUnmount(() => cancelAnimationFrame(pending))
     <div
       v-if="position !== null"
       class="crop-loupe"
-      :class="{ 'crop-loupe--window': finger }"
+      :class="{ 'crop-loupe--window': finger, 'crop-loupe--turned': finger?.turned }"
       :style="position"
       aria-hidden="true"
       data-crop-loupe
@@ -117,6 +117,11 @@ onBeforeUnmount(() => cancelAnimationFrame(pending))
 .crop-loupe--window {
   position: fixed;
   z-index: 10000;
+}
+
+/* The picture under the finger is drawn a quarter turn clockwise. */
+.crop-loupe--turned {
+  rotate: 90deg;
 }
 
 .crop-loupe__canvas {

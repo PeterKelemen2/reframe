@@ -170,6 +170,24 @@ describe('the preview panel', () => {
     expect(wrapper.find('.preview-panel__content [data-field="frame"]').exists()).toBe(true)
   })
 
+  it('on an upright phone draws the large preview a quarter turn clockwise', async () => {
+    setPhoneLayout(true)
+    vi.stubGlobal('matchMedia', (media: string) =>
+      Object.assign(new EventTarget(), { media, matches: media.includes('portrait') }),
+    )
+    const { wrapper } = await panel()
+    await wrapper.get('[data-action="enlarge"]').trigger('click')
+    await flushPromises()
+    const dialog = document.querySelector<HTMLElement>('.preview-dialog')!
+    expect(dialog.hasAttribute('data-turned')).toBe(true)
+    expect([dialog.style.width, dialog.style.height]).toEqual(['100dvh', '100vw'])
+    expect(dialog.querySelector('.frame-viewer--beside .preview-clip')).not.toBeNull()
+    // The picture needs the height: the strip has the time and the frames only.
+    expect(dialog.querySelector('[data-row="frames"]')).not.toBeNull()
+    expect(dialog.querySelector('[data-field="lane"]')).toBeNull()
+    vi.unstubAllGlobals()
+  })
+
   it('puts the programme strip directly under the frame, and keeps it while the preview is large', async () => {
     const { wrapper } = await panel()
     const stage = wrapper.get('[data-field="stage"]').element

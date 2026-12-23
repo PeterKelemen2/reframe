@@ -4,10 +4,11 @@ import Button from 'primevue/button'
 import Message from 'primevue/message'
 import ProgressBar from 'primevue/progressbar'
 import Select from 'primevue/select'
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
+import { computed, inject, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { apiQuiet, unwrap } from '@/api/client'
+import { TURNED } from '@/components/media/turned'
 import { formatBytes } from '@/components/summary/format'
 import { platform } from '@/platform'
 import { type MadeClip, useClipsStore } from '@/stores/clips'
@@ -28,6 +29,7 @@ const preview = usePreviewStore()
 const clips = useClipsStore()
 const root = useTemplateRef<HTMLElement>('root')
 const lengthId = useId()
+const turned = inject(TURNED, ref(false))
 
 /** The clip of the shown frame, length and job. */
 const made = computed(() => clips.shown)
@@ -174,6 +176,7 @@ watch(
           option-label="label"
           option-value="value"
           size="small"
+          :append-to="turned ? 'self' : 'body'"
           :ariaLabelledby="lengthId"
           data-field="clip-length"
         />

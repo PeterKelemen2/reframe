@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { FrameLink, Geometry } from '@/api/types'
 
+import { pointerOn, shareOf } from './turned'
 import { capturePointer } from './zoom'
 
 const props = withDefaults(
@@ -40,25 +41,27 @@ const range = useTemplateRef<HTMLInputElement>('range')
 let drag: { pointer: number; x: number; y: number; moving: boolean } | null = null
 
 function splitAt(event: MouseEvent): void {
-  const box = range.value?.getBoundingClientRect()
-  if (!box || box.width === 0) return
-  const percent = ((event.clientX - box.left) / box.width) * 100
+  const share = range.value ? shareOf(range.value, event) : null
+  if (share === null) return
+  const percent = share.x * 100
   position.value = Math.round(Math.min(100, Math.max(0, percent)))
   range.value?.focus({ preventScroll: true })
 }
 
 function onPointerDown(event: PointerEvent): void {
   if (event.button !== 0 || drag !== null) return
-  capturePointer(event.currentTarget as HTMLElement, event)
-  drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moving: false }
+  const grip = event.currentTarget as HTMLElement
+  capturePointer(grip, event)
+  drag = { pointer: event.pointerId, ...pointerOn(grip, event), moving: false }
 }
 
 function onPointerMove(event: PointerEvent): void {
   if (drag === null || event.pointerId !== drag.pointer) return
   if (!drag.moving) {
     // A finger that goes up or down is about to scroll the page.
-    const across = Math.abs(event.clientX - drag.x)
-    if (across === 0 || across < Math.abs(event.clientY - drag.y)) return
+    const { x, y } = pointerOn(event.currentTarget as HTMLElement, event)
+    const across = Math.abs(x - drag.x)
+    if (across === 0 || across < Math.abs(y - drag.y)) return
     drag.moving = true
   }
   splitAt(event)
@@ -105,6 +108,7 @@ const afterName = computed(() => props.afterLabel ?? t('preview.compare.after'))
           :src="after.url"
           :alt="afterName"
           draggable="false"
+          decoding="sync"
           @load="emit('loaded', after)"
           @error="emit('failed', after)"
         />
@@ -176,6 +180,7 @@ const afterName = computed(() => props.afterLabel ?? t('preview.compare.after'))
           class="split-compare__after"
           :src="after.url"
           :alt="afterName"
+          decoding="sync"
           @load="emit('loaded', after)"
           @error="emit('failed', after)"
         />
@@ -271,6 +276,11 @@ const afterName = computed(() => props.afterLabel ?? t('preview.compare.after'))
 
   .split-compare__grip {
     touch-action: pan-y pinch-zoom;
+  }
+
+  /* Nothing scrolls under it there, and the browser means the window's axes. */
+  [data-turned] .split-compare__grip {
+    touch-action: none;
   }
 
   .split-compare__grip--line {

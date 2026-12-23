@@ -21,6 +21,9 @@ export interface SourcePoint {
   y: number
 }
 
+/** The output frames remembered for the shown file. */
+const RENDERED_KEPT = 50
+
 function reason(failure: unknown): string {
   return failure instanceof ApiError ? failure.problem.title : String(failure)
 }
@@ -87,6 +90,9 @@ export const usePreviewStore = defineStore('preview', () => {
   /** The preview panel is mounted and not collapsed: only then is an output frame asked for. */
   const panelOpen = ref(false)
 
+  /** The output frames made for the shown file, by `renderKey`, the last used one last. */
+  const rendered = new Map<string, { frame: FrameLink; notes: string[] }>()
+
   let stripRequest: AbortController | null = null
   let seekRequest: AbortController | null = null
   // A frame link expires after a few minutes. A failed image asks again once, and once more
@@ -134,6 +140,7 @@ export const usePreviewStore = defineStore('preview', () => {
     seekRequest?.abort()
     seekRequest = null
     retried.clear()
+    rendered.clear()
     strip.value = []
     notes.value = []
     loading.value = false
@@ -234,6 +241,9 @@ export const usePreviewStore = defineStore('preview', () => {
       renderNotes.value = frame === null ? [] : answer.notes
       renderError.value = frame === null ? answer.notes.join(' ') : null
       rendering.value = false
+      if (frame !== null && renderKey.value !== null) {
+        keepRendered(renderKey.value, { frame, notes: answer.notes })
+      }
     },
     failed(failure) {
       output.value = null
@@ -243,8 +253,16 @@ export const usePreviewStore = defineStore('preview', () => {
     },
   })
 
+  function keepRendered(key: string, answer: { frame: FrameLink; notes: string[] }): void {
+    rendered.delete(key)
+    rendered.set(key, answer)
+    const [oldest] = rendered.keys()
+    if (rendered.size > RENDERED_KEPT && oldest !== undefined) rendered.delete(oldest)
+  }
+
   /** Renders the output frame again (it failed, or its link expired). */
   function renderAgain(): void {
+    if (renderKey.value !== null) rendered.delete(renderKey.value)
     output.value = null
     renderError.value = null
     rendering.value = true
@@ -275,6 +293,15 @@ export const usePreviewStore = defineStore('preview', () => {
     const frame = (current.value as FrameLink).key
     const edit = lastFrame === frame
     lastFrame = frame
+    const known = rendered.get(key)
+    if (known !== undefined) {
+      render.cancel()
+      keepRendered(key, known)
+      output.value = known.frame
+      renderNotes.value = known.notes
+      rendering.value = false
+      return
+    }
     rendering.value = true
     render.schedule(edit ? EDIT_DEBOUNCE : 0)
   }

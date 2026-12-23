@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 
 import { apiQuiet, unwrap } from '@/api/client'
 import type { FrameLink, Geometry, JobSettings, PreviewClip } from '@/api/types'
+import { forgetFrame, useSettledPicture } from '@/components/media/frameImages'
 import ScrollStage from '@/components/media/ScrollStage.vue'
 import SplitCompare from '@/components/media/SplitCompare.vue'
 import { boxWidth } from '@/components/media/zoom'
@@ -121,7 +122,8 @@ watch(
 )
 onScopeDispose(() => request?.abort())
 
-function failed(): void {
+function failed(frame: FrameLink): void {
+  forgetFrame(frame)
   if (retried) {
     broken.value = true
     return
@@ -136,6 +138,11 @@ function step(delta: 1 | -1): void {
 }
 
 const pair = computed(() => pairs.value[at.value] ?? null)
+const { shown, clear } = useSettledPicture(
+  () => (pair.value === null ? null : { frames: [pair.value.before, pair.value.after] }),
+  failed,
+)
+watch(() => props.clip.id, clear)
 
 function time(seconds: number): string {
   return t('preview.seconds', { seconds: n(seconds, { maximumFractionDigits: 3 }) })
@@ -175,9 +182,10 @@ function time(seconds: number): string {
         data-field="compare-stage"
       >
         <SplitCompare
-          :style="{ width: boxWidth(pair.after, clips.zoom) }"
-          :before="pair.before"
-          :after="pair.after"
+          v-if="shown !== null"
+          :style="{ width: boxWidth(shown.frames[1]!, clips.zoom) }"
+          :before="shown.frames[0]!"
+          :after="shown.frames[1]!"
           :geometry="geometry"
           :before-label="t('clip.compare.before')"
           :after-label="t('clip.compare.after')"

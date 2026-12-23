@@ -5,12 +5,14 @@ import { computed, nextTick, ref, useId, useTemplateRef, watch, watchPostEffect 
 import { useI18n } from 'vue-i18n'
 
 import { listText } from '@/api/text'
+import Fold from '@/components/base/Fold.vue'
 import { useLanguageColor } from '@/components/base/languageColor'
 import LanguageChip from '@/components/base/LanguageChip.vue'
 import { vTooltip } from '@/components/base/tooltip'
 import { rangeSpan } from '@/components/range/range'
 import { useRange } from '@/components/range/useRange'
 import { useJobSource } from '@/components/summary/useJobSource'
+import { boxOf, pointerOn, shareOf } from '@/components/media/turned'
 import { useEditorStore } from '@/stores/editor'
 import { usePreviewStore } from '@/stores/preview'
 import { useSystemStore } from '@/stores/system'
@@ -34,8 +36,14 @@ import { useTrackGaps } from './useTrackGaps'
  * and folds to its header row. `foldedAtFirst`: docked on a tab where it shows nothing new, it
  * stays folded until the user opens or folds it. `passive`: no editor beside it (the large
  * preview, the preview window), so a lane is a mark, not a button that shows its track.
+ * `timeOnly`: the ruler and the frames, where the picture needs the height of the rest.
  */
-const props = defineProps<{ docked?: boolean; foldedAtFirst?: boolean; passive?: boolean }>()
+const props = defineProps<{
+  docked?: boolean
+  foldedAtFirst?: boolean
+  passive?: boolean
+  timeOnly?: boolean
+}>()
 
 /** More lanes than this make the lanes thinner and scroll inside the strip. */
 const ROOMY_LANES = 8
@@ -68,7 +76,7 @@ const fine = computed(() => duration.value !== null && duration.value < 60)
 const clock = (seconds: number) => clockText(seconds, fine.value)
 
 const lanes = computed<Lane[]>(() =>
-  editor.job === null
+  editor.job === null || props.timeOnly
     ? []
     : buildLanes(editor.job, source.value, {
         definitions: system.definitions,
@@ -177,14 +185,14 @@ const playhead = computed(() => {
 const flag = useTemplateRef<HTMLElement>('flag')
 const covered = ref<ReadonlySet<string>>(new Set())
 watchPostEffect(() => {
-  const box = open.value && playhead.value !== null ? flag.value?.getBoundingClientRect() : null
+  const box = open.value && playhead.value !== null ? flag.value && boxOf(flag.value) : null
   void rulerTicks.value
   const labels = track.value?.querySelectorAll<HTMLElement>('[data-field="tick"]') ?? []
   covered.value = new Set(
-    box === null || box === undefined || box.width === 0
+    box === null || box.right === box.left
       ? []
       : [...labels]
-          .filter((label) => overlaps(label.getBoundingClientRect(), box, FLAG_CLEARANCE))
+          .filter((label) => overlaps(boxOf(label), box, FLAG_CLEARANCE))
           .map((label) => label.textContent ?? ''),
   )
 })
@@ -459,11 +467,11 @@ function dotAt(seconds: number, index: number): string {
 
 /** Shows the frame nearest to the pointer, also one whose dot gave way to its neighbours. */
 function frameAt(event: MouseEvent): void {
-  const box = frameTrack.value?.getBoundingClientRect() ?? null
+  const share = frameTrack.value ? shareOf(frameTrack.value, event) : null
   const count = preview.strip.length
-  if (box === null || box.width === 0 || count === 0) return
+  if (share === null || count === 0) return
   const total = duration.value ?? count
-  const wanted = ((event.clientX - box.left) / box.width) * total
+  const wanted = share.x * total
   const away = preview.strip.map((frame, index) =>
     Math.abs((duration.value === null ? index + 0.5 : frame.timestamp) - wanted),
   )
@@ -484,14 +492,16 @@ const scrubbing = {
   pointerdown(event: PointerEvent): void {
     byFinger = event.pointerType === 'touch'
     if (!byFinger || scrub !== null) return
-    scrub = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moving: false }
+    const start = pointerOn(event.currentTarget as HTMLElement, event)
+    scrub = { pointer: event.pointerId, ...start, moving: false }
   },
   pointermove(event: PointerEvent): void {
     if (scrub === null || event.pointerId !== scrub.pointer) return
     if (!scrub.moving) {
       // A finger that goes up or down is about to scroll the page.
-      const across = Math.abs(event.clientX - scrub.x)
-      if (across === 0 || across < Math.abs(event.clientY - scrub.y)) return
+      const { x, y } = pointerOn(event.currentTarget as HTMLElement, event)
+      const across = Math.abs(x - scrub.x)
+      if (across === 0 || across < Math.abs(y - scrub.y)) return
       scrub.moving = true
     }
     frameAt(event)
@@ -546,7 +556,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
     data-component="programme-strip"
     :data-docked="props.docked ? 'true' : undefined"
   >
-    <header class="programme-strip__header">
+    <header class="programme-strip__header" :class="{ 'rf-sr-only': props.timeOnly }">
       <h2 v-if="props.docked" :id="headingId" class="programme-strip__title">
         <button
           type="button"
@@ -583,204 +593,206 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
       {{ t('strip.unknown') }}
     </p>
 
-    <div v-show="open" :id="bodyId" class="programme-strip__body">
-      <div v-if="span !== null" class="programme-strip__backdrop" aria-hidden="true">
-        <span
-          class="programme-strip__range"
-          data-layer="range"
-          :style="{ left: at(span.start), width: `calc(${at(span.end)} - ${at(span.start)})` }"
-        />
-      </div>
-
-      <div
-        v-if="duration !== null"
-        class="programme-strip__row programme-strip__row--ruler"
-        aria-hidden="true"
-      >
-        <span class="programme-strip__gutter" />
-        <div
-          ref="track"
-          class="programme-strip__track programme-strip__ruler"
-          data-row="ruler"
-          v-on="scrubbing"
-        >
-          <template v-for="tick in rulerTicks" :key="tick.seconds">
-            <span
-              class="programme-strip__tick"
-              :class="{ 'programme-strip__tick--minor': !tick.major }"
-              :style="{ left: at(tick.seconds) }"
-            />
-            <span
-              v-if="tick.major"
-              class="programme-strip__tick-label rf-mono"
-              :class="{
-                'programme-strip__tick-label--start': percentAt(tick.seconds, duration) < 6,
-                'programme-strip__tick-label--end': percentAt(tick.seconds, duration) > 94,
-                'is-covered': covered.has(tick.label),
-              }"
-              :style="{ left: at(tick.seconds) }"
-              data-field="tick"
-              >{{ tick.label }}</span
-            >
-          </template>
-          <template v-if="span !== null && !span.whole">
-            <span class="programme-strip__bracket" :style="{ left: at(span.start) }" />
-            <span
-              class="programme-strip__bracket programme-strip__bracket--end"
-              :style="{ left: at(span.end) }"
-            />
-          </template>
-        </div>
-      </div>
-
-      <div
-        v-if="duration !== null && segments.length > 0"
-        class="programme-strip__row"
-        aria-hidden="true"
-        data-row="chapters"
-      >
-        <span class="programme-strip__gutter rf-mono">{{ t('strip.row.chapters') }}</span>
-        <div class="programme-strip__track">
+    <Fold>
+      <div v-show="open" :id="bodyId" class="programme-strip__body">
+        <div v-if="span !== null" class="programme-strip__backdrop" aria-hidden="true">
           <span
-            v-for="segment in segments"
-            :key="segment.number"
-            class="programme-strip__chapter rf-mono"
-            :class="{ 'is-outside': outside(segment.start, segment.end) }"
-            :style="{
-              left: at(segment.start),
-              width: `calc(${at(segment.end)} - ${at(segment.start)})`,
-            }"
-            v-tooltip.top.touch="segment.title ?? undefined"
-            :title="segment.title ?? undefined"
-            data-field="chapter"
-            >{{ numbered(segment.start, segment.end) ? segment.number : '' }}</span
-          >
-        </div>
-      </div>
-
-      <div
-        v-if="preview.strip.length > 0"
-        class="programme-strip__row programme-strip__row--frames"
-        data-row="frames"
-      >
-        <span class="programme-strip__gutter rf-mono" aria-hidden="true">{{
-          t('strip.row.frames')
-        }}</span>
-        <div
-          ref="frameTrack"
-          class="programme-strip__track"
-          role="group"
-          :aria-label="t('strip.frames')"
-          v-on="scrubbing"
-        >
-          <button
-            v-for="(frame, index) in preview.strip"
-            v-show="dotShown(index)"
-            ref="frameButtons"
-            :key="frame.key"
-            type="button"
-            class="programme-strip__dot"
-            :class="{
-              'is-current': index === preview.index,
-              'is-outside': outside(frame.timestamp),
-            }"
-            :style="{ left: dotAt(frame.timestamp, index) }"
-            :tabindex="index === frameStop ? 0 : -1"
-            :aria-label="
-              t('strip.frame', {
-                n: index + 1,
-                count: preview.strip.length,
-                time: clock(frame.timestamp),
-              })
-            "
-            :aria-current="index === preview.index ? 'true' : undefined"
-            data-field="frame-dot"
-            @click="preview.select(index)"
-            @keydown="moveFrame($event, index)"
+            class="programme-strip__range"
+            data-layer="range"
+            :style="{ left: at(span.start), width: `calc(${at(span.end)} - ${at(span.start)})` }"
           />
         </div>
-      </div>
 
-      <div
-        v-if="lanes.length > 0"
-        ref="laneList"
-        class="programme-strip__lanes"
-        role="group"
-        :aria-label="t('strip.lanesLabel')"
-        data-row="lanes"
-      >
-        <component
-          :is="props.passive ? 'span' : 'button'"
-          v-for="(lane, index) in lanes"
-          ref="laneButtons"
-          :key="lane.path"
-          :type="props.passive ? undefined : 'button'"
-          v-tooltip.top.touch="tip(lane)"
-          :title="tip(lane)"
-          class="programme-strip__lane"
-          :class="{
-            'programme-strip__lane--first-subtitle':
-              lane.kind === 'subtitle' && lane.number === 1 && audioCount > 0,
-            'is-current': lane.path === currentLane,
-          }"
-          :aria-current="lane.path === currentLane ? 'true' : undefined"
-          :tabindex="props.passive ? undefined : index === laneStop ? 0 : -1"
-          :aria-describedby="props.passive ? undefined : `${headingId}-lane-${index}`"
-          :data-path="lane.path"
-          data-field="lane"
-          @click="pickLane(index)"
-          @focus="laneStop = index"
-          @keydown="moveLane($event, index)"
+        <div
+          v-if="duration !== null"
+          class="programme-strip__row programme-strip__row--ruler"
+          aria-hidden="true"
         >
-          <span class="programme-strip__gutter programme-strip__lane-label rf-mono">
-            {{ laneLabel(lane) }} {{ lane.code }}
-            <span v-if="lane.roles[0]" class="programme-strip__role" data-field="lane-role">{{
-              roleTag(lane.roles[0])
-            }}</span>
-          </span>
-          <span class="programme-strip__track">
-            <span
-              class="programme-strip__bar"
-              :class="{
-                'is-pale': lane.commentary,
-                'is-burn': lane.burn,
-                'is-sparse': lane.forcedOnly,
-              }"
-              :style="{
-                '--lane-color': lane.color,
-                left: span === null ? '0%' : at(span.start),
-                width: span === null ? '100%' : `calc(${at(span.end)} - ${at(span.start)})`,
-              }"
-              data-field="bar"
-            />
-          </span>
-          <span
-            v-if="hasGaps"
-            class="programme-strip__gaps rf-mono"
-            :data-field="gaps.has(lane.path) ? 'lane-gaps' : undefined"
-            ><span class="programme-strip__gap-text">{{ gapText(lane) }}</span
-            ><span class="programme-strip__gap-mark" data-field="lane-gap-mark">{{
-              gapMark(lane)
-            }}</span></span
+          <span class="programme-strip__gutter" />
+          <div
+            ref="track"
+            class="programme-strip__track programme-strip__ruler"
+            data-row="ruler"
+            v-on="scrubbing"
           >
-        </component>
-      </div>
+            <template v-for="tick in rulerTicks" :key="tick.seconds">
+              <span
+                class="programme-strip__tick"
+                :class="{ 'programme-strip__tick--minor': !tick.major }"
+                :style="{ left: at(tick.seconds) }"
+              />
+              <span
+                v-if="tick.major"
+                class="programme-strip__tick-label rf-mono"
+                :class="{
+                  'programme-strip__tick-label--start': percentAt(tick.seconds, duration) < 6,
+                  'programme-strip__tick-label--end': percentAt(tick.seconds, duration) > 94,
+                  'is-covered': covered.has(tick.label),
+                }"
+                :style="{ left: at(tick.seconds) }"
+                data-field="tick"
+                >{{ tick.label }}</span
+              >
+            </template>
+            <template v-if="span !== null && !span.whole">
+              <span class="programme-strip__bracket" :style="{ left: at(span.start) }" />
+              <span
+                class="programme-strip__bracket programme-strip__bracket--end"
+                :style="{ left: at(span.end) }"
+              />
+            </template>
+          </div>
+        </div>
 
-      <div v-if="playhead !== null" class="programme-strip__front" aria-hidden="true">
-        <span class="programme-strip__playhead" :style="{ left: playhead.left }" />
-        <span
-          ref="flag"
-          class="programme-strip__time rf-mono"
-          :class="{
-            'is-start': percentAt(playhead.seconds, duration ?? 0) < 8,
-            'is-end': percentAt(playhead.seconds, duration ?? 0) > 92,
-          }"
-          :style="{ left: playhead.left }"
-          data-field="playhead"
-          >{{ clock(playhead.seconds) }}</span
+        <div
+          v-if="duration !== null && segments.length > 0"
+          class="programme-strip__row"
+          aria-hidden="true"
+          data-row="chapters"
         >
+          <span class="programme-strip__gutter rf-mono">{{ t('strip.row.chapters') }}</span>
+          <div class="programme-strip__track">
+            <span
+              v-for="segment in segments"
+              :key="segment.number"
+              class="programme-strip__chapter rf-mono"
+              :class="{ 'is-outside': outside(segment.start, segment.end) }"
+              :style="{
+                left: at(segment.start),
+                width: `calc(${at(segment.end)} - ${at(segment.start)})`,
+              }"
+              v-tooltip.top.touch="segment.title ?? undefined"
+              :title="segment.title ?? undefined"
+              data-field="chapter"
+              >{{ numbered(segment.start, segment.end) ? segment.number : '' }}</span
+            >
+          </div>
+        </div>
+
+        <div
+          v-if="preview.strip.length > 0"
+          class="programme-strip__row programme-strip__row--frames"
+          data-row="frames"
+        >
+          <span class="programme-strip__gutter rf-mono" aria-hidden="true">{{
+            t('strip.row.frames')
+          }}</span>
+          <div
+            ref="frameTrack"
+            class="programme-strip__track"
+            role="group"
+            :aria-label="t('strip.frames')"
+            v-on="scrubbing"
+          >
+            <button
+              v-for="(frame, index) in preview.strip"
+              v-show="dotShown(index)"
+              ref="frameButtons"
+              :key="frame.key"
+              type="button"
+              class="programme-strip__dot"
+              :class="{
+                'is-current': index === preview.index,
+                'is-outside': outside(frame.timestamp),
+              }"
+              :style="{ left: dotAt(frame.timestamp, index) }"
+              :tabindex="index === frameStop ? 0 : -1"
+              :aria-label="
+                t('strip.frame', {
+                  n: index + 1,
+                  count: preview.strip.length,
+                  time: clock(frame.timestamp),
+                })
+              "
+              :aria-current="index === preview.index ? 'true' : undefined"
+              data-field="frame-dot"
+              @click="preview.select(index)"
+              @keydown="moveFrame($event, index)"
+            />
+          </div>
+        </div>
+
+        <div
+          v-if="lanes.length > 0"
+          ref="laneList"
+          class="programme-strip__lanes"
+          role="group"
+          :aria-label="t('strip.lanesLabel')"
+          data-row="lanes"
+        >
+          <component
+            :is="props.passive ? 'span' : 'button'"
+            v-for="(lane, index) in lanes"
+            ref="laneButtons"
+            :key="lane.path"
+            :type="props.passive ? undefined : 'button'"
+            v-tooltip.top.touch="tip(lane)"
+            :title="tip(lane)"
+            class="programme-strip__lane"
+            :class="{
+              'programme-strip__lane--first-subtitle':
+                lane.kind === 'subtitle' && lane.number === 1 && audioCount > 0,
+              'is-current': lane.path === currentLane,
+            }"
+            :aria-current="lane.path === currentLane ? 'true' : undefined"
+            :tabindex="props.passive ? undefined : index === laneStop ? 0 : -1"
+            :aria-describedby="props.passive ? undefined : `${headingId}-lane-${index}`"
+            :data-path="lane.path"
+            data-field="lane"
+            @click="pickLane(index)"
+            @focus="laneStop = index"
+            @keydown="moveLane($event, index)"
+          >
+            <span class="programme-strip__gutter programme-strip__lane-label rf-mono">
+              {{ laneLabel(lane) }} {{ lane.code }}
+              <span v-if="lane.roles[0]" class="programme-strip__role" data-field="lane-role">{{
+                roleTag(lane.roles[0])
+              }}</span>
+            </span>
+            <span class="programme-strip__track">
+              <span
+                class="programme-strip__bar"
+                :class="{
+                  'is-pale': lane.commentary,
+                  'is-burn': lane.burn,
+                  'is-sparse': lane.forcedOnly,
+                }"
+                :style="{
+                  '--lane-color': lane.color,
+                  left: span === null ? '0%' : at(span.start),
+                  width: span === null ? '100%' : `calc(${at(span.end)} - ${at(span.start)})`,
+                }"
+                data-field="bar"
+              />
+            </span>
+            <span
+              v-if="hasGaps"
+              class="programme-strip__gaps rf-mono"
+              :data-field="gaps.has(lane.path) ? 'lane-gaps' : undefined"
+              ><span class="programme-strip__gap-text">{{ gapText(lane) }}</span
+              ><span class="programme-strip__gap-mark" data-field="lane-gap-mark">{{
+                gapMark(lane)
+              }}</span></span
+            >
+          </component>
+        </div>
+
+        <div v-if="playhead !== null" class="programme-strip__front" aria-hidden="true">
+          <span class="programme-strip__playhead" :style="{ left: playhead.left }" />
+          <span
+            ref="flag"
+            class="programme-strip__time rf-mono"
+            :class="{
+              'is-start': percentAt(playhead.seconds, duration ?? 0) < 8,
+              'is-end': percentAt(playhead.seconds, duration ?? 0) > 92,
+            }"
+            :style="{ left: playhead.left }"
+            data-field="playhead"
+            >{{ clock(playhead.seconds) }}</span
+          >
+        </div>
       </div>
-    </div>
+    </Fold>
 
     <ul
       v-if="lanes.length > 0 && !props.docked"
@@ -1010,6 +1022,11 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
 .programme-strip__ruler,
 [data-row='frames'] .programme-strip__track {
   touch-action: pan-y pinch-zoom;
+}
+
+[data-turned] .programme-strip__ruler,
+[data-turned] [data-row='frames'] .programme-strip__track {
+  touch-action: none;
 }
 
 .programme-strip__dot {

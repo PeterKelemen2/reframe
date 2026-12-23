@@ -123,7 +123,7 @@ describe('the before / after compare', () => {
   it('follows a finger that goes sideways, and leaves up and down to the page', async () => {
     const wrapper = await compare({ geometry: null })
     const range = wrapper.find<HTMLInputElement>('input[type="range"]').element
-    vi.spyOn(range, 'getBoundingClientRect').mockReturnValue({ left: 100, width: 200 } as DOMRect)
+    vi.spyOn(range, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 200, 40))
     const send = (type: string, clientX: number, clientY: number, pointerId = 1) => {
       const event = new MouseEvent(type, { clientX, clientY, bubbles: true })
       Object.assign(event, { pointerId, pointerType: 'touch' })
