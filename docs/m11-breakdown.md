@@ -188,6 +188,7 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **FX1 merged**: all ten findings of R1. Android's *Back* closes the topmost overlay, leaving with edits asks first, a job's menu is a sheet on a phone. `phone/back`, `queue`, `shell` and `workspace`: 27 passed; the desktop's queue, status bar and flows 2 and 3: 10 passed |
 | 2026-12-23 | **FX3 merged**: a finger that goes up or down from a slider's handle scrolls and changes nothing (`base/sliderTouch.ts`), the recommended band is under its place on the track. A swipe from every other kind of control changes no setting. `phone/touch-sliders` and `targets`, 11 passed; the phone set 214 passed |
 | 2026-12-23 | Python: 8572 passed, 14 skipped; one property test went over its 200 ms on the busy machine and passes alone |
+| 2026-12-23 | **FX2 merged**: the layout, text and docs findings of R2 (the group banner is one line of name, the whole queue scrolls, the open tab in the middle of its row, a filter's help comes into sight). The phone set 216 passed, every Chromium desktop spec 149 passed, 2700 unit tests. The folder browser keeps its buttons with a 20 px browser font (`phone/layout`) |
 
 ### Known, for a later task
 

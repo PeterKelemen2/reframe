@@ -49,7 +49,7 @@ settings, [save them as a preset](#use-the-settings-for-the-next-season).
 | Control | What it does |
 |---|---|
 | **showing** | Chooses the episode that the tabs and the preview show. It changes no setting. |
-| **Apply edits to** | **Group** changes all files. **This file only** changes the shown episode. |
+| **Apply edits to** | **Group** changes all files. **This file only** changes the shown episode. A phone shows only these two choices, without the label. |
 | **Check group** | Opens a table of all files, their tracks and their problems. |
 | **More** | Has **Save as preset** and **Close group**. |
 

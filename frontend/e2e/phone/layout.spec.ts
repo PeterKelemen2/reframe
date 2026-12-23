@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test'
 
 import type { Schemas } from '../../src/api/types'
 import { editSeason, openTab, showTab } from '../a11y/steps'
-import { openNaming } from '../support/app'
+import { openApp, openNaming } from '../support/app'
 import { expectNoSidewaysScroll, isPhone, showPart } from '../support/phone'
 import { showStates } from '../support/queueStates'
 import { expect, test } from '../support/test'
@@ -273,4 +273,20 @@ test('When done fits a phone with a large browser font', async ({ page, browserN
   await showStates(page)
   await expect(page.locator('[data-field="when-done"]')).toBeVisible()
   await expectNoSidewaysScroll(page, 'the queue at 360 px with a 20 px font')
+})
+
+test('the folder browser keeps its buttons with a large browser font', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', BROWSER_FONT)
+  await openApp(page)
+  await showPart(page, 'sources')
+  await browserFont(page, 20)
+  await page.getByRole('button', { name: 'Open folder…' }).tap()
+  const browser = page.locator('.file-browser-dialog')
+  await browser.locator('.file-browser__entry').first().tap()
+  await expect(browser.locator('[data-action="confirm"]')).toBeInViewport({ ratio: 1 })
+  const summary = await browser.locator('[data-field="summary"]').boundingBox()
+  expect(summary!.width, 'the folder is not one letter wide').toBeGreaterThan(160)
 })

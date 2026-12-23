@@ -807,6 +807,15 @@ const summary = computed(() => {
   white-space: normal;
 }
 
+/* A line of its own where the buttons leave it too little. */
+:root[data-layout='phone'] .file-browser__footer {
+  justify-content: flex-end;
+}
+
+:root[data-layout='phone'] .file-browser__footer-info {
+  flex: 1 1 9rem;
+}
+
 :root[data-layout='phone'] .file-browser__summary {
   overflow-wrap: anywhere;
   white-space: normal;
