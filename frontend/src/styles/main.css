@@ -40,6 +40,13 @@ html {
   scrollbar-color: var(--p-surface-400) transparent;
 }
 
+/* A pull at the top of a view would reload the page, and the edits with it. */
+@media (pointer: coarse) {
+  html {
+    overscroll-behavior: none;
+  }
+}
+
 html.reframe-dark {
   scrollbar-color: var(--p-surface-600) transparent;
 }

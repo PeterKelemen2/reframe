@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 
 import { boot } from '@/api/boot'
 import App from '@/App.vue'
+import { installBackButton } from '@/components/base/backButton'
 import { installDialogFocus } from '@/components/base/dialogFocus'
 import { installKeyboardFixes } from '@/components/base/keyboard'
 import { installReducedMotionScrolling } from '@/components/base/motion'
@@ -22,6 +23,7 @@ initPhoneLayout()
 installKeyboardFixes()
 installDialogFocus()
 installSelectKeys()
+installBackButton()
 installReducedMotionScrolling()
 installStillPointerFilter()
 installPlugins(createApp(App), createAppRouter()).mount('#app')
