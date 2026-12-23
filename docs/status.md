@@ -70,7 +70,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | C-22 FFmpeg builds side by side | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Built, and "Done when" passes on Linux: a folder for each build, `tools.build`, a job keeps its build, `reframe tools list`, `use`, `remove`. Missing: an install and a switch on Windows while `ffmpeg.exe` runs |
 | C-23 The list of FFmpeg releases | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
 | C-24 Any FFmpeg archive | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
-| C-25 The FFmpeg version of a job | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
+| C-25 The FFmpeg version of a job | Done on Linux (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). A job's plan holds `ffmpeg_version` and `ffmpeg_build_id`, and its log names both first. F-25 shows them in the job details |
 
 ### Server (`reframe-server`, 06-web-app.md Part A)
 

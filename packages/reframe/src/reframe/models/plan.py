@@ -171,6 +171,12 @@ class EncodePlan(ReframeModel):
     temp_files: list[Path] = Field(default_factory=list)
     """Files that the steps create and that the runner removes when the job ends, whatever
     the outcome (2-pass statistics). A file that does not exist is skipped."""
+    ffmpeg_version: str | None = None
+    """The version of the FFmpeg that the plan was made for, as it prints it; ``None`` when it
+    is not known."""
+    ffmpeg_build_id: str | None = None
+    """The installed build of that FFmpeg (:attr:`InstalledToolBuild.id`); ``None`` for any
+    other FFmpeg."""
 
 
 def resolve_argv(argv: Sequence[PlanArg], values: Mapping[str, str]) -> list[str]:

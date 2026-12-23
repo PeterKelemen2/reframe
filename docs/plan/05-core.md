@@ -1025,7 +1025,7 @@ renamed archive of a pinned build is recognised.
 
 ## C-25 The FFmpeg version of a job
 
-- [ ] `EncodePlan` has the FFmpeg version of the job; the job log starts with the version and the
+- [x] `EncodePlan` has the FFmpeg version of the job; the job log starts with the version and the
       build's id. Presets and job settings get no such field.
 
 Done when: a finished job shows its FFmpeg version after a restart, also after the build in use has
