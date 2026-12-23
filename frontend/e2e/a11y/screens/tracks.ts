@@ -8,6 +8,7 @@ import {
   openNaming,
   waitForStore,
 } from '../../support/app'
+import { showPart } from '../../support/phone'
 import { expect } from '../../support/test'
 import { editSeason, openSeason, openTab, showTab } from '../steps'
 import type { Screen } from '../types'
@@ -159,6 +160,7 @@ export const screens: Screen[] = [
     region: '.sources-panel',
     async setup(page) {
       await editSeason(page)
+      await showPart(page, 'sources')
       // The pointer, left on a language by the folder dialog, would keep its tooltip showing.
       await page.mouse.move(0, 0)
       await page.getByRole('tree').locator('[data-group="Anime Show S01"]').focus()
@@ -232,6 +234,8 @@ export const screens: Screen[] = [
         timeout: CROP_DETECTION,
       })
       await expect(page.locator('.sources-panel [data-state="queued"]')).toHaveCount(12)
+      // On a phone the marks are in *Sources*, and the add shows the editor.
+      await showPart(page, 'sources')
       await expect(page.locator('.p-tooltip')).toHaveCount(0)
     },
   },

@@ -4,12 +4,13 @@ import { asKnown, checkScreen, compare, preparePage } from './gate'
 import { known as pictureKnown } from './known/picture'
 import { known as shellKnown } from './known/shell'
 import { known as tracksKnown } from './known/tracks'
+import { screens as phoneScreens } from './screens/phone'
 import { screens as pictureScreens } from './screens/picture'
 import { screens as shellScreens } from './screens/shell'
 import { screens as tracksScreens } from './screens/tracks'
 import type { Browser } from './types'
 
-const SCREENS = [...shellScreens, ...pictureScreens, ...tracksScreens]
+const SCREENS = [...shellScreens, ...pictureScreens, ...tracksScreens, ...phoneScreens]
 const KNOWN = [...shellKnown, ...pictureKnown, ...tracksKnown]
 
 test('every screen id is unique and every known entry names a screen', () => {
@@ -24,7 +25,8 @@ test('every screen id is unique and every known entry names a screen', () => {
 })
 
 for (const screen of SCREENS.filter((_, position) => inShard(position))) {
-  test(`a11y gate: ${screen.area} ${screen.id}`, async ({ page }, info) => {
+  test(`a11y gate: ${screen.area} ${screen.id}`, async ({ page, isMobile }, info) => {
+    test.skip(screen.layout === 'phone' && !isMobile, 'only the phone layout has this screen')
     test.setTimeout(300_000)
     await preparePage(page)
     await screen.setup(page)

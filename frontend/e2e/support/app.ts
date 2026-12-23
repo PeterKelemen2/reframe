@@ -22,7 +22,8 @@ export const CROP_DETECTION = 120_000
 /** Opens the app with the run's token in the address fragment and waits for the workspace. */
 export async function openApp(page: Page): Promise<void> {
   await page.goto(`/#token=${TOKEN}`)
-  await expect(page.locator('.sources-panel')).toBeVisible()
+  // Not the sources: a phone shows one part of the workspace, and a second call keeps the part.
+  await expect(page.locator('.workspace__header')).toBeVisible()
 }
 
 /**

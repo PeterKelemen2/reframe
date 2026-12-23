@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import { expand, openApp, openFile, waitForStore } from '../support/app'
 import { isPhone, showPart } from '../support/phone'
@@ -45,14 +45,30 @@ export async function goTo(page: Page, link: string): Promise<void> {
   await page.locator('.nav-rail').getByRole('link', { name: link, exact: true }).click()
 }
 
+/** Opens Help with its button: in the rail, or in the phone's *More* sheet. */
+export async function openHelp(page: Page): Promise<void> {
+  if (await isPhone(page)) {
+    await page.locator('.nav-bar [data-action="more"]').click()
+    await page.locator('.nav-sheet [data-action="help"]').click()
+    return
+  }
+  await page.locator('.nav-rail [data-action="help"]').click()
+}
+
 /** Opens the app and the season folder, which opens as its group. */
 export async function openSeason(page: Page): Promise<void> {
   await openApp(page)
   await showPart(page, 'sources')
-  await page.getByRole('button', { name: 'Open folder…' }).click()
+  // A finger taps: a click would leave the pointer on what comes up after the dialog, and its
+  // tooltip fading in is motion to the gate.
+  const touch = await page.evaluate(
+    () => Reflect.get(Reflect.get(globalThis, 'navigator') as object, 'maxTouchPoints') !== 0,
+  )
+  const press = (target: Locator) => (touch ? target.tap() : target.click())
+  await press(page.getByRole('button', { name: 'Open folder…' }))
   const browser = page.locator('.file-browser-dialog')
-  await browser.locator('.file-browser__entry[data-name="Anime.Show.S01.BluRay.x264-GRP"]').click()
-  await browser.getByRole('button', { name: 'Choose this folder' }).click()
+  await press(browser.locator('.file-browser__entry[data-name="Anime.Show.S01.BluRay.x264-GRP"]'))
+  await press(browser.getByRole('button', { name: 'Choose this folder' }))
   await expect(browser).toBeHidden()
   // By its class: on a phone the opened folder shows the editor, and the tree is hidden.
   await expect(page.locator('.sources-panel__tree [aria-level="1"]')).toHaveCount(1)
