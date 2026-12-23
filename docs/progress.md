@@ -16,7 +16,7 @@ v1.0.0 is M12, M13 and the rest of the release checklist.
 | M10 Hardening and v1.0 | Partial: D-8, Q-3 and the release checklist are open |
 | M10b Help and docs | Partial: released, but some procedures in the pages are not tried (Q-8) |
 | M11 Small screens (0.12.0) | Done on Linux, released. Not tried on an iPhone (F-23) |
-| M12 FFmpeg builds (0.13.0) | Not started |
+| M12 FFmpeg builds (0.13.0) | Started on the branch `m12-ffmpeg-builds` |
 | M13 Android app (0.14.0) | Not started |
 
 ## Steps
@@ -26,10 +26,10 @@ v1.0.0 is M12, M13 and the rest of the release checklist.
 | Core `C` | 22 | — | 4 (C-22 to C-25) |
 | Server `S` | 9 | — | 3 (S-9 to S-11) |
 | Frontend `F` | 24 | 1 (F-23) | 2 (F-25, F-26) |
-| Desktop `D` | 11 | 1 (D-8) | 1 (D-12) |
+| Desktop `D` | 11 | 2 (D-8, D-12) | — |
 | Android `A` | — | — | 6 (A-0 to A-5) |
 | Quality `Q` | 42 | 2 (Q-3, Q-8) | 4 (Q-2.4, Q-10 to Q-12) |
-| **All 132 steps** | **108** | **4** | **20** |
+| **All 132 steps** | **108** | **5** | **19** |
 
 ## Release checklist for v1.0.0
 

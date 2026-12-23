@@ -419,4 +419,5 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 |------|------|
 | 2026-12-23 | **Wave 0**: the test server's guards and the NVIDIA option, tried (`remote-tests.md`). Three baseline runs of `main`'s Python code do not count: the container ran out of memory at 3.5 GB with 10, 7 and 4 workers. The owner freed memory, the limit is 4.5 GB now |
 | 2026-12-23 | **Wave 1 launched**: C-22, D-12 |
+| 2026-12-23 | **D-12 merged**: 120 Rust tests; the released 0.12.0 and then a development build in one private home on Linux keep the theme, tray and window. Open: everything on Windows (the lead, on the VM) and an update of an installed package on Linux |
 | 2026-12-23 | The second test computer works through WSL (`remote-tests.md`, "A Windows computer") |
