@@ -348,8 +348,8 @@ details[open] > summary::before {
 
 :root[data-layout='phone'] .rf-dialog-full > .p-dialog-header {
   padding-top: calc(var(--rf-space-3) + var(--rf-safe-top));
-  padding-inline: calc(var(--rf-space-4) + var(--rf-safe-left))
-    calc(var(--rf-space-4) + var(--rf-safe-right));
+  padding-inline: calc(var(--rf-space-3) + var(--rf-safe-left))
+    calc(var(--rf-space-3) + var(--rf-safe-right));
 }
 
 :root[data-layout='phone'] .rf-dialog-full > .p-dialog-content {
@@ -398,6 +398,60 @@ details[open] > summary::before {
 }
 
 /*
+ * The safe areas beside a bar take its colour: a copy of the bar, moved into the shell's padding
+ * as a shadow. A box around a bar that clips reaches into that padding, so that the shadow shows.
+ */
+:root[data-layout='phone'] :is(.workspace__columns, .workspace__editor, .settings-view) {
+  margin-inline: calc(-1 * var(--rf-safe-left)) calc(-1 * var(--rf-safe-right));
+  padding-inline: var(--rf-safe-left) var(--rf-safe-right);
+}
+
+:root[data-layout='phone']
+  :is(.workspace__header, .settings-view__header, .status-bar, .editor-tabs .p-tablist) {
+  --rf-bar-color: var(--rf-color-surface);
+}
+
+:root[data-layout='phone'] .group-banner {
+  --rf-bar-color: var(--p-highlight-focus-background);
+}
+
+:root[data-layout='phone'] .group-banner[data-scope='file'] {
+  --rf-bar-color: var(--p-status-busy-background);
+}
+
+:root[data-layout='phone'] .group-banner--slim {
+  --rf-bar-color: var(--rf-color-surface);
+}
+
+:root[data-layout='phone']
+  :is(
+    .workspace__header,
+    .settings-view__header,
+    .status-bar,
+    .editor-tabs .p-tablist,
+    .group-banner
+  ) {
+  box-shadow:
+    calc(-1 * var(--rf-safe-left)) 0 0 var(--rf-bar-color),
+    var(--rf-safe-right) 0 0 var(--rf-bar-color);
+}
+
+/* The first bar of the window colours the strip above it too. */
+:root[data-layout='phone'] main:first-child.settings-view {
+  margin-top: calc(-1 * var(--rf-safe-top));
+  padding-top: var(--rf-safe-top);
+}
+
+:root[data-layout='phone'] main:first-child :is(.workspace__header, .settings-view__header) {
+  box-shadow:
+    calc(-1 * var(--rf-safe-left)) 0 0 var(--rf-bar-color),
+    var(--rf-safe-right) 0 0 var(--rf-bar-color),
+    0 calc(-1 * var(--rf-safe-top)) 0 var(--rf-bar-color),
+    calc(-1 * var(--rf-safe-left)) calc(-1 * var(--rf-safe-top)) 0 var(--rf-bar-color),
+    var(--rf-safe-right) calc(-1 * var(--rf-safe-top)) 0 var(--rf-bar-color);
+}
+
+/*
  * Touch: every control is a target of 44 px or more. The room is taken in the layout, so that no
  * two targets lie on each other. A desktop keeps its sizes.
  */
@@ -431,6 +485,13 @@ details[open] > summary::before {
   .p-radiobutton {
     margin-block: calc((var(--rf-touch-target) - var(--p-radiobutton-height)) / 2);
     margin-inline-start: calc((var(--rf-touch-target) - var(--p-radiobutton-width)) / 2);
+  }
+
+  /* One that starts its row stays in line with the text above it: its target reaches into the
+     padding there. */
+  .p-checkbox:first-child,
+  .p-radiobutton:first-child {
+    margin-inline-start: 0;
   }
 
   .p-toggleswitch {

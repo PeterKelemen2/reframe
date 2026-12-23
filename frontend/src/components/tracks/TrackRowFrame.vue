@@ -135,8 +135,15 @@ const unplaced = computed<ValidationIssue[]>(() =>
 <style scoped>
 /* Ink at rest, like the move buttons beside it: red on every row would read as trouble. It turns
    red only when the pointer or the focus is on it. A removal can be undone. */
-.track-row__remove:not(:disabled):is(:hover, :focus-visible) {
+.track-row__remove:not(:disabled):focus-visible {
   color: var(--p-status-error-color);
+}
+
+/* A tapped button would keep its hover colour. */
+@media (hover: hover) {
+  .track-row__remove:not(:disabled):hover {
+    color: var(--p-status-error-color);
+  }
 }
 
 /* Size containment: the row wraps its fields to the tab's width instead of widening the table. */

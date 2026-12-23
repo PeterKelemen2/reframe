@@ -58,10 +58,11 @@ function previewGain(element: HTMLElement): number {
  */
 const wrapped = ref(false)
 
-/** Room beside the open tab for PrimeVue's scroll arrow and the edge of the next tab. */
-const TAB_CLEARANCE = 56
-
-/** Not `scrollIntoView`: that would scroll the boxes around the row too. */
+/**
+ * Puts the open tab in the middle of the row, as far as the row goes: PrimeVue's scroll buttons
+ * and their wide shadows lie over both ends. Not `scrollIntoView`: that would scroll the boxes
+ * around the row too.
+ */
 function showActive(): void {
   void nextTick(() => {
     const tab = tabs.value?.$el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
@@ -69,10 +70,7 @@ function showActive(): void {
     if (!tab || !viewport) return
     const box = tab.getBoundingClientRect()
     const view = viewport.getBoundingClientRect()
-    const before = view.left + TAB_CLEARANCE - box.left
-    const after = box.right + TAB_CLEARANCE - view.right
-    if (before > 0) viewport.scrollLeft -= before
-    else if (after > 0) viewport.scrollLeft += after
+    viewport.scrollLeft += box.left + box.width / 2 - (view.left + view.width / 2)
   })
 }
 

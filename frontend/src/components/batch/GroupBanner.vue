@@ -12,11 +12,13 @@ import { useI18n } from 'vue-i18n'
 
 import { apiQuiet, ApiError, unwrap } from '@/api/client'
 import HelpButton from '@/components/base/HelpButton.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import PresetNameDialog, {
   type PresetDetailsInput,
 } from '@/components/presets/PresetNameDialog.vue'
 import { focusFirstIn, focusLost } from '@/components/shell/focus'
 import { type PanelItem, panelItems } from '@/components/sources/panel'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useQueueGroup } from '@/composables/useQueueGroup'
 import { type GroupScope, useEditorStore } from '@/stores/editor'
 import { usePresetsStore } from '@/stores/presets'
@@ -29,6 +31,7 @@ import ApplyToGroupDialog from './ApplyToGroupDialog.vue'
 type GroupItem = Extract<PanelItem, { kind: 'group' }>
 
 const { t } = useI18n()
+const phone = usePhoneLayout()
 const editor = useEditorStore()
 const sources = useSourcesStore()
 const presets = usePresetsStore()
@@ -84,12 +87,16 @@ const scopeOptions = computed(() => [
   },
 ])
 
-const helpTerms = computed(() =>
-  (['shown', 'group', 'file', 'check'] as const).map((part) => ({
-    term: t(`group.help.${part}Term`),
-    text: t(`group.help.${part}Text`),
-  })),
-)
+const helpTerms = computed(() => {
+  // The phone's banner shows no label on the scope: its terms are the two choices.
+  const scope = phone.value ? 'Phone' : ''
+  return [
+    { term: t('group.help.shownTerm'), text: t('group.help.shownText') },
+    { term: t(`group.help.groupTerm${scope}`), text: t('group.help.groupText') },
+    { term: t(`group.help.fileTerm${scope}`), text: t('group.help.fileText') },
+    { term: t('group.help.checkTerm'), text: t('group.help.checkText') },
+  ]
+})
 
 /** An `ApiError` was shown as a toast by the API client; anything else is a bug. */
 async function quietly(action: () => Promise<unknown>): Promise<void> {
@@ -228,9 +235,13 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
         }}
       </p>
       <div class="group-banner__identity">
-        <span class="group-banner__name" :title="edited.group.name" aria-hidden="true">{{
-          edited.group.name
-        }}</span>
+        <span
+          v-tooltip.bottom.touch="edited.group.name"
+          class="group-banner__name"
+          :title="edited.group.name"
+          aria-hidden="true"
+          >{{ edited.group.name }}</span
+        >
         <span class="group-banner__count" aria-hidden="true">{{
           t('group.banner.files', { count: edited.rows.length }, edited.rows.length)
         }}</span>
@@ -462,14 +473,6 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
   white-space: nowrap;
 }
 
-/* A finger has no title to read a cut name. */
-@media (pointer: coarse) {
-  .group-banner__name {
-    overflow-wrap: anywhere;
-    white-space: normal;
-  }
-}
-
 .group-banner__count {
   flex: none;
   color: var(--rf-color-text-muted);
@@ -577,14 +580,41 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
   max-width: 14rem;
 }
 
-/* Two rows on a phone: the shown file with the group's actions, then where edits go. */
 :root[data-layout='phone'] .group-banner {
   gap: var(--rf-space-1) var(--rf-space-2);
   padding: var(--rf-space-1) var(--rf-space-3);
 }
 
+/* Its parts are items of the banner itself, so that the name can take a line of its own. */
 :root[data-layout='phone'] .group-banner__identity {
+  display: contents;
+}
+
+/* One row where it fits: else the actions go below before the name is cut to a few letters. Never
+   the wide desktop's grid, whose columns do not count the identity's parts. */
+:root[data-layout='phone'] .group-banner[data-state='group'] {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+:root[data-layout='phone'] .group-banner__name {
   flex: 1 1 0;
+  min-width: 6rem;
+  max-width: max-content;
+}
+
+:root[data-layout='phone'] .group-banner__error {
+  order: 2;
+  width: 100%;
+}
+
+/* The options say it: Group, This file only. */
+:root[data-layout='phone'] .group-banner__field > .group-banner__label {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 
 :root[data-layout='phone'] .group-banner[data-state='group'] .group-banner__actions {
@@ -608,6 +638,14 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
   font-size: var(--rf-font-size-sm);
 }
 
+/* Too narrow for the name beside the switcher and the actions. */
+@container (width < 24rem) {
+  :root[data-layout='phone'] .group-banner__name {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+}
+
 @container (width < 40rem) {
   :root[data-layout='phone'] .group-banner__controls {
     order: 1;
@@ -616,15 +654,6 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
 
   :root[data-layout='phone'] .group-banner__field {
     width: 100%;
-  }
-
-  /* The options say it: Group, This file only. */
-  :root[data-layout='phone'] .group-banner__field > .group-banner__label {
-    position: absolute;
-    overflow: hidden;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
   }
 
   :root[data-layout='phone'] .group-banner__field > .p-selectbutton {

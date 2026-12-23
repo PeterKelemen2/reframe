@@ -15,6 +15,7 @@
     "stale": "The file changed or is gone since it was read.",
     "reprobe": "Read it again",
     "menu": "Source actions",
+    "menuOf": "Actions for {name}",
     "otherFiles": "Other files",
     "openFolderMore": "More ways to open a folder"
   },
@@ -42,6 +43,7 @@
       "label": "group “{name}”",
       "text": "The files of a group share one set of settings, for example the episodes of a season.",
       "editingText": "This label shows on the group that the tabs edit. An edit changes every file of the group, unless Apply edits to is This file only.",
+      "editingTextPhone": "This label shows on the group that the tabs edit. An edit changes every file of the group, unless This file only is chosen.",
       "nearTerm": "Near match",
       "nearText": "A file with a small difference from the group, for example an extra or a missing track. It is in the group, and the difference shows under its name.",
       "menu": "About this group"

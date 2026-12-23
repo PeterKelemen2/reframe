@@ -562,7 +562,16 @@ test('what a pointer reads by resting on it, a finger reads too', async ({ page 
   await expect(page.locator('.sources-menu__path')).toContainText('/multitrack.mkv')
   await page.keyboard.press('Escape')
 
+  // The scan and *Add external subtitle…* buttons run on a tap: their tooltips are text too.
   await showPart(page, 'edit')
+  await showTab(page, 'Audio')
+  await expand(page.locator('[data-panel="audio"]').getByRole('button', { name: /^Source tracks/ }))
+  await expect(page.locator('[data-panel="audio"] .track-table__help')).toContainText('bitrate')
+  await showTab(page, 'Subtitles')
+  const external = page.locator('[data-list="subtitles"] .output-tracks__external-help')
+  await expect(external).toBeVisible()
+  await expect(external).toContainText('PGS')
+
   await resize(page, TABLET, 'desktop')
   const path = page.locator('.status-bar [data-field="output-path"]')
   await path.tap()

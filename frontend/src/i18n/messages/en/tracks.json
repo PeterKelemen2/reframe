@@ -98,6 +98,7 @@
     "reloadGroup": "Not available in a group: Defaults… and Apply to the group give the group's tracks back to the defaults.",
     "fileScope": "Edits apply to this file only: tracks are added, removed and moved for the whole group. To use another source track or none in this file, pick it in the matrix (Check group).",
     "fileScopeHelp": "Tracks are added for the whole group: choose Group under Apply edits to, or pick another track for this file in the matrix",
+    "fileScopeHelpPhone": "Tracks are added for the whole group: choose Group, or pick another track for this file in the matrix",
     "noAudio": "No audio tracks: the output will have no audio.",
     "noSubtitles": "No subtitle tracks.",
     "dragColumn": "Drag to reorder",

@@ -72,9 +72,10 @@ button.summary-link:focus-visible {
   border-radius: var(--rf-radius-sm);
 }
 
+/* Its text stays on its label's line: the rest of the target reaches below. */
 @media (pointer: coarse) {
   button.summary-link {
-    justify-content: center;
+    align-content: flex-start;
     min-width: var(--rf-touch-target);
   }
 }

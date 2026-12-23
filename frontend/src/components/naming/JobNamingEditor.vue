@@ -11,6 +11,7 @@ import { useI18n } from 'vue-i18n'
 import type { JobNaming, JobSettings, JsonPatchOp, NameResult } from '@/api/types'
 import Field from '@/components/base/Field.vue'
 import KeyValue from '@/components/base/KeyValue.vue'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { latestRequest } from '@/editor/latest'
 import { sameJson } from '@/editor/patch'
 import { platform } from '@/platform'
@@ -48,6 +49,7 @@ const props = defineProps<{
 defineSlots<{ default?(): unknown }>()
 
 const { t } = useI18n()
+const phone = usePhoneLayout()
 const editor = useEditorStore()
 const system = useSystemStore()
 const toasts = useToastStore()
@@ -565,7 +567,8 @@ function useDefaultFolder(): void {
       >
         <div class="job-naming__section job-naming__fields">
           <p v-if="groupScope" class="job-naming__per-file" data-role="per-file">
-            {{ t('naming.job.perFileInGroup') }}
+            <!-- The phone's banner shows no label on the scope. -->
+            {{ phone ? t('naming.job.perFileInGroupPhone') : t('naming.job.perFileInGroup') }}
           </p>
           <Field v-else :label="t('naming.job.mode')" path="output.naming.mode" stacked>
             <template #default="{ labelId }">

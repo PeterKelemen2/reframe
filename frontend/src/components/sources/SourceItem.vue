@@ -24,6 +24,8 @@ const props = defineProps<{
    * remove button.
    */
   idBase: string
+  /** The id of the menu that this row's ⋯ button has open. */
+  menuId?: string
 }>()
 
 const emit = defineEmits<{ remove: []; reprobe: []; menu: [event: MouseEvent] }>()
@@ -94,8 +96,10 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
         rounded
         size="small"
         tabindex="-1"
-        :aria-label="t('sources.panel.menu')"
+        :aria-label="t('sources.panel.menuOf', { name })"
         aria-haspopup="menu"
+        :aria-expanded="menuId !== undefined"
+        :aria-controls="menuId"
         data-action="source-menu"
         @click.stop="emit('menu', $event)"
       >
