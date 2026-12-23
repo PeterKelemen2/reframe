@@ -41,8 +41,8 @@ the report. A `*.test.ts` belongs to the owner of the file it tests.
 | D | every `*Dialog.vue`, `components/help/HelpPanel.vue`, `components/matrix/**`, `components/language/LanguagePicker.vue`, `components/presets/{PresetImport,PresetPicker}.vue`, `components/crop/CropCheckGrid.vue`, `components/shell/MenuEntryOffer.vue`, the popovers of `RangeSelector.vue`, `StatusBar.vue`, `ValidationSummary.vue` and `ThemeSwitch.vue`, `components/queue/QueueConfirm.vue`, `components/defaults/**`, `styles/main.css`, `frontend/e2e/phone/dialogs.spec.ts` | the tabs, `components/{media,strip,dimensions}/**` |
 | E | `components/editor/tabs/**`, `components/{summary,tracks,video,filters,chapters}/**` (not their dialogs), `components/dimensions/{CropSection,PipelineHeader,SizeSection}.vue`, `components/crop/CropMagnifier.vue`, `components/media/TrackTable.vue`, `components/naming/**`, `components/base/{Field,Section,Card,KeyValue,IssueList}.vue`, `frontend/e2e/phone/tabs.spec.ts` | the dialogs, `CropOverlay.vue`, `styles/**` |
 | F | `components/dimensions/CropOverlay.vue`, `components/media/{FrameViewer,ScrollStage,SplitCompare,ZoomSelect}.vue`, `components/crop/CropLoupe.vue`, `components/strip/**`, `components/clip/**`, the gestures of `RangeSelector.vue`, `components/shell/PreviewPanel.vue` with its large preview, `components/base/HelpButton.vue`, new `components/base/` files for the tooltip, `frontend/e2e/phone/touch-picture.spec.ts` | the places that use a tooltip (G) |
-| G | set in its brief, after wave 2 | – |
-| H | `frontend/e2e/**`, `docs/user/known-limits.md` | `src/**` |
+| G | `frontend/src/**` (the only task there now), `frontend/e2e/phone/targets.spec.ts` | the rest of `frontend/e2e/**` (H), `docs/user/**` |
+| H | `frontend/e2e/**` but `phone/targets.spec.ts`, `docs/user/known-limits.md` and each user page with a sentence that M11 made false | `src/**` |
 
 **The lead's**: `App.vue`, `main.ts`, `router/**`, `components/shell/{NavBar,NavRail,AppearanceChoices,ThemeSwitch,ShellToasts,ConnectionStatus}.vue`,
 `components/queue/{QueueConfirm.vue,confirm.ts}`, `composables/usePhoneLayout.ts`, `styles/tokens.css`,
@@ -177,6 +177,8 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | The whole Chromium suite on wave 1: 144 passed |
 | 2026-12-23 | **E merged**: the eight tabs. `phone/tabs` and `phone/views`, 14 passed |
 | 2026-12-23 | **F merged**: touch on the picture, the tooltip. `phone/touch-picture`, `workspace`, `tabs` and flow 3, 29 passed. Desktop shots: the group's programme strip has a time column 2 px narrower (the gap mark now fits its box, as F fixed); Settings only its check times |
+| 2026-12-23 | **D merged**, wave 2 done: 2790 unit tests, `phone/` with flow 3: 55 tests, all pass (one more after a fix of its helper). Desktop shots: the same two known differences |
+| 2026-12-23 | **Wave 3 launched**: G (ports 8920–8939), H (8940–8959) |
 
 ### For G: information only a pointer sees
 
@@ -197,6 +199,8 @@ Found by the tasks; G shows each as text or through F's mechanism.
   `Field.vue` (what the override dot means).
 - `base/`: `LanguageChip.vue` (its tooltip also stays on the field after a tap), `RoleBadge.vue`,
   `CodecLabel.vue`, `StatusDot.vue`.
+- Dialogs: `FileBrowserDialog.vue` (a root's path), `CodecRuleTable.vue` (why the last rule is
+  locked), `ResolutionMatrix.vue` (a column's heading, a cell's message).
 - The header's preset and range names when cut off: no tooltip at all, a tap opens the choice.
 
 ### Known, for a later task
