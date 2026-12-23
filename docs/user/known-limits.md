@@ -19,12 +19,14 @@ What Reframe cannot do, and what you can do instead. For problems you can solve,
 The desktop window cannot be smaller than 1100 by 700 pixels. On a small screen with display
 scaling, hide the preview to get more room for the editor.
 
+The web app also works on a phone. It was tried on Android, but not on an iPhone.
+
 ## Files and sources
 
 - Reframe cannot open DVD or Blu-ray discs, ISO images or disc folders with a choice of title, and
   removes no copy protection. Make video files, for example MKV, with another program first.
-- The web app has no upload and no drag and drop. The files must be in the server's media folders.
-  Outputs go to its output folders.
+- The web app uploads only subtitle files, and has no drag and drop. Videos must be in the server's
+  media folders. Outputs go to its output folders.
 - Reframe does not find subtitle files next to a video by itself. See
   [Add a subtitle file](audio-and-subtitles.md#add-a-subtitle-file).
 
