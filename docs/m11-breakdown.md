@@ -193,6 +193,7 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | Desktop shots: 22 of 161 differ from the baseline: the group's programme strip (10, the known 2 px), Settings' check times (2), Help's changed sentences (10) |
 | 2026-12-23 | **The demo** at phone size, signed in with a password, with a real x265 encode of a 60 s film |
 | 2026-12-23 | **The owner tried it on an Android phone**: nine points, all changed ([0144](decisions/0144-m11-changes-after-the-phone-test.md)): bars within 4 px agree, wrapped choices, the switch level with its label, a filter's help in a panel, *Speed* / *Compression*, folds that move, subtitle upload, frames without a half-loaded picture, the large preview on its side, less room under the bar |
+| 2026-12-23 | The changes checked: phone and desktop Firefox 370 passed; desktop Chromium and the phone 364, WebKit (desktop and phone) 151, unit and server 2839, Python 8586, both builds, the hosted docs. What failed first passes alone: time limits on a busy machine, two tests that the changes made wrong (the second help text of the subtitle buttons, WebKit's rounding of the turned preview) |
 
 ### Known, for a later task
 
