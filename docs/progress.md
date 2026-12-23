@@ -1,111 +1,76 @@
 # Progress summary
 
-A short summary of [status.md](status.md) and the M10 release checklist in
-[plan/08-roadmap.md](plan/08-roadmap.md#release-checklist). Read this file for "where are
-we" and "what is next"; read `status.md` for the details of a step.
+"Where are we" and "what is next" on one page. Details are in [status.md](status.md) and
+[plan/08-roadmap.md](plan/08-roadmap.md). Snapshot: 2026-12-23.
 
-Snapshot: 2026-11-21, branch `m10-hardening` (about 530 commits ahead of `main`, not merged,
-nothing pushed). The repository lives in `/mnt/Data/Programming/reframe`;
-`~/Programming/reframe` is a link to it. Update this file when a checklist item or a step below changes.
+## Where we are
 
-## Overall: about 96 % done
-
-The product is built. What is left is mostly the release itself: push, run CI and the
-release pipeline on GitHub for the first time, write the user docs, and the checks that need
-hardware the owner does not have.
+Version 0.12.0 is released on GitHub. M0 to M9 and M11 are done on Linux. What is left before
+v1.0.0 is M12, M13 and the rest of the release checklist.
 
 ## Milestones
 
-| Milestone | Progress | State |
-|---|---|---|
-| M0–M2 Foundations, read media, CLI encode | 100 % | Merged into `main` |
-| M3 / M3b API, desktop spike, shared queue | 100 % | Merged |
-| M4 Web frontend MVP | 100 % | Merged |
-| M5 Desktop shell | 100 % | Merged |
-| M6–M9 Tracks, batch, picture, advanced options | 100 % | Merged |
-| **M10 Hardening and v1.0** | **about 85 %** | On `m10-hardening`, not merged |
+| Milestone | State |
+|---|---|
+| M0 to M9, M3b | Done on Linux |
+| M10 Hardening and v1.0 | Partial: D-8, Q-3 and the release checklist are open |
+| M10b Help and docs | Partial: released, but some procedures in the pages are not tried (Q-8) |
+| M11 Small screens (0.12.0) | Done on Linux, released. Not tried on an iPhone (F-23) |
+| M12 FFmpeg builds (0.13.0) | Not started |
+| M13 Android app (0.14.0) | Not started |
 
 ## Steps
 
-| Area | Done | Not done |
-|---|---|---|
-| Core `C-0` to `C-21` | 22 / 22 | — |
-| Server `S-0` to `S-8` | 9 / 9 | — (S-6's Intel QSV and NVIDIA NVENC checks in Docker done: [0099](decisions/0099-intel-qsv-on-linux.md), [0102](decisions/0102-nvenc-on-linux.md)) |
-| Frontend `F-0` to `F-20` | 21 / 21 | — |
-| Desktop `D-0` to `D-10` | 10.5 / 11 | D-8 partial: no GitHub release made; the AppImage's GStreamer plugins and desktop entry ([0103](decisions/0103-owner-decisions-before-v1.md)). The AppImage and .deb with Intel QSV on Linux checked, five defects fixed on `desktop-qsv-linux` ([0100](decisions/0100-desktop-app-with-intel-qsv-on-linux.md)) |
-| Quality `Q-x` (43 sub-steps) | about 40 / 43 | Q-2.4 (optional local samples suite) not started; Q-3 partial; Q-1.1 to Q-1.3 written but never run on GitHub |
+| Area | Done | Partial | Not started |
+|---|---|---|---|
+| Core `C` | 22 | — | 4 (C-22 to C-25) |
+| Server `S` | 9 | — | 3 (S-9 to S-11) |
+| Frontend `F` | 24 | 1 (F-23) | 2 (F-25, F-26) |
+| Desktop `D` | 11 | 1 (D-8) | 1 (D-12) |
+| Android `A` | — | — | 6 (A-0 to A-5) |
+| Quality `Q` | 42 | 2 (Q-3, Q-8) | 4 (Q-2.4, Q-10 to Q-12) |
+| **All 132 steps** | **108** | **4** | **20** |
 
-By step count about 102.5 of 106 (97 %). The overall figure is lower because the open items
-are release work, where problems usually show up.
+## Release checklist for v1.0.0
 
-## M10 release checklist (2 of 9 done)
+The list and its wording are in [the roadmap](plan/08-roadmap.md#release-checklist). The states
+below are from the repository and GitHub. Some are ahead of the roadmap's boxes.
 
-- [x] Q-6 Tier A simplification.
-- [x] **Must-have audit** ([audit/must-have-audit.md](audit/must-have-audit.md), 2026-11-18):
-      205 items, every one run against its demo and verified by a second pass. 186 pass,
-      **0 fail**, 16 partial, 3 not checkable (NVENC/QSV, Windows). The partials are gaps
-      against the plan's wording; the largest is C-18 (a batch group does not detect the crop
-      per file, so letterboxed episodes are encoded uncropped). The owner decides which to fix.
-- [ ] **Docker image published**: the image is built (S-6). Publishing it is open (Intel QSV
-      checked on a UHD 620, 0099; NVIDIA NVENC on a GTX 1050 Ti, 0102).
-- [ ] **Installers on a GitHub release**: AppImage, deb, rpm, NSIS and MSI build and pass
-      their install tests. No release made; signing used a test certificate.
-- [ ] **Updater picks up a test release**: works against a local test release. A real
-      GitHub release and the Linux update path are not tested.
-- [ ] **Performance budgets met**: the Windows cold start meets 2 s on a desktop CPU
-      (1.38 s) and misses it on a slow laptop (about 4.7 s); a known limit
-      ([0071](decisions/0071-server-start-and-windows-cold-start.md)).
-- [ ] **Third-party licence notices bundled**: generated and shipped; four licence-text
-      groups are still open.
-- [ ] **GPL sources release named in the notices**: built in Q-5, never run.
-- [ ] **User docs** (quick start, presets, batch mode, keyboard shortcuts): **written**, M10b
-      ([0134](decisions/0134-help-in-the-app-and-hosted-docs.md)): the Help panel in the app is built
-      (F-24, D-11) and the pages are written (Q-8) and read by the owner; some of their procedures
-      are not tried yet ([status.md](status.md)). The hosted site (Q-9) is online.
+| Item | State |
+|---|---|
+| M12 released as 0.13.0 | Open |
+| M13 released as 0.14.0 | Open |
+| Q-6 Tier A | Done |
+| Every must-have checked against its demo | Partly. The [audit](audit/must-have-audit.md) has 186 pass, 0 fail, 16 partial, 3 not checkable. [Decision 0103](decisions/0103-owner-decisions-before-v1.md) answers the partials. The audit was not run again |
+| Docker image published, compose example works | Image published: `ghcr.io/peterkelemen2/reframe`, 0.9.0 to 0.12.0 and `latest`. VAAPI and NVENC were checked with local builds. The compose example still builds `reframe:local` |
+| Installers on the release | Done for 0.12.0: AppImage, deb, rpm, NSIS, MSI, signed checksums. Windows installers are unsigned, and the notes say so |
+| Updater: installed 0.9.0 updates to 1.0.0 | Open until v1.0.0. It works against a local test release. `latest.json` has only the Windows NSIS installer, so Linux installs get no update offer |
+| Performance budgets | Partly (Q-3). Probe, 4K frame and desktop cold start are checked. A slow Windows laptop misses the cold start ([0071](decisions/0071-server-start-and-windows-cold-start.md)). No result is recorded for validation time, UI reaction or event rate |
+| Third-party licence notices | Partly. Shipped. Full texts are still missing for CPython's own libraries, the AppImage's `AppRun` and GTK hook, and Windows-only parts ([0079](decisions/0079-q5-release-process.md)) |
+| Sources release named in the notices | Done: the 0.12.0 notes link to `sources-45b55ac8f847`, which is published |
+| User docs | Partly. Written, in the app and [online](https://reframe.petidev.hu/docs/). Not tried: desktop procedures, Windows, NVIDIA or AMD cards, Docker, reverse proxy, systemd unit |
 
-Then merge `m10-hardening` into `main`.
+## What is next
 
-## Biggest risk
-
-Nothing is pushed, so GitHub Actions has never run. The CI matrix, Dependabot and the
-audits, the release workflow and the D-9 smoke-test job were only run locally or checked
-with `actionlint`. Expect a round of fixes on the first run.
-
-## Recommended order of work
-
-Done: the changes of [decision 0103](decisions/0103-owner-decisions-before-v1.md) (items 1–13,
-the AppImage's decoders, software AV1), two reviews and their fix round (2026-11-21). The
-release secrets are set and the public keys committed ([release.md](release.md)).
-
-1. **Push `m10-hardening` (the owner), then the first CI run** and its fix round. No tag: the
-   owner makes more changes before a release.
-2. **User docs**, so they describe what ships (with the Windows Detelecine crash and the
-   AppImage's preview codecs as known limits).
-3. **The four open licence-text groups.**
-4. **A pre-release tag** when the owner decides, to try the release pipeline.
-5. **Merge `m10-hardening` into `main`** when the checklist is done.
+1. **[M12](plan/08-roadmap.md#m12--ffmpeg-builds-0130)**: choose any FFmpeg build. Release 0.13.0.
+2. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: the Android app. Release 0.14.0. Its
+   prototype A-0 can start at any time.
+3. **The rest of the release checklist**: close the partial items, then release v1.0.0 and check
+   the updater.
 
 ## Open owner decisions
 
-None: decision [0103](decisions/0103-owner-decisions-before-v1.md) and its follow-ups settled them
-(2026-11-20, 2026-11-21).
+None.
 
-Known flaky under the full parallel suite (they pass alone): `test_subtitles.py`
-`test_a_sup_file_is_a_bitmap_counted_in_display_sets` and `…_broken_blocks_the_job[cp1250]`,
-`test_tasks.py::test_only_the_server_folders_are_hidden`.
+## Known flaky tests
 
-## Before v1.0.0
+These were listed on 2026-11-21 as failing now and then in the full parallel suite. All are
+still in the code. No later commit names them, and they were not measured again:
 
-- FFmpeg builds: M12, planned as 0.13.0 ([0139](decisions/0139-choose-any-ffmpeg-build.md)). The desktop app's
-  identifier changes with it ([0146](decisions/0146-desktop-identifier.md)).
-- The Android app: M13, planned as 0.14.0 ([0145](decisions/0145-android-app.md)). The release checklist
-  above is done after both.
+- `test_subtitles.py`: `test_a_sup_file_is_a_bitmap_counted_in_display_sets`. A likely cause,
+  an unclosed transport left by an earlier test, was fixed twice later (`08f03b6c`,
+  `b4e89b1e`).
+- `test_subtitles.py`: `test_an_external_file_ffmpeg_would_write_broken_blocks_the_job[cp1250]`.
+- `test_tasks.py`: `test_only_the_server_folders_are_hidden`.
 
-## After v1 (does not block the release)
-
-- Small screens in the browser: M11, planned as 0.12.0 ([0132](decisions/0132-small-screens-in-m11.md)).
-- NVENC on Turing and newer GPUs and with the `default` build (driver 610+); QSV on Tiger Lake and newer Intel GPUs.
-- Q-2.4, the local samples suite (optional).
-- The Windows cold start on slow machines (known limit).
-- The roadmap's post-v1 list: Blu-ray/DVD folders, HandBrake preset import, HDR10+/Dolby
-  Vision tooling, VMAF/SSIM, watch folders, subtitle OCR, chunked encoding, macOS.
+Ideas for after v1 are in [the roadmap](plan/08-roadmap.md#after-v1).
