@@ -18,6 +18,7 @@ This folder holds the plan. Each file covers one part. What is already built is 
 | 7 | [07-desktop-app.md](07-desktop-app.md) | Desktop shell (Tauri 2) for Linux and Windows, step by step |
 | 8 | [08-roadmap.md](08-roadmap.md) | Milestones that put the steps from 5–7 in order, with "done when" criteria |
 | 9 | [09-quality-and-release.md](09-quality-and-release.md) | Testing, CI, packaging, licensing |
+| 10 | [10-android-app.md](10-android-app.md) | Android app (Kotlin and WebView), step by step |
 
 ## Decisions at a glance
 
@@ -39,6 +40,7 @@ Every implementation step has an ID, so the roadmap and issues can refer to it:
 - `S-x.y`: FastAPI server ([06-web-app.md](06-web-app.md))
 - `F-x.y`: Vue frontend ([06-web-app.md](06-web-app.md))
 - `D-x.y`: desktop shell ([07-desktop-app.md](07-desktop-app.md))
+- `A-x`: Android app ([10-android-app.md](10-android-app.md))
 - `Q-x.y`: quality, CI, release ([09-quality-and-release.md](09-quality-and-release.md))
 
 Each step has a "Done when" line. A step is done only when its tests pass.

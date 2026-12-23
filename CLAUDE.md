@@ -27,6 +27,7 @@ Tauri 2 desktop app. FFmpeg/FFprobe run as subprocesses.
 | `S-x.y` | FastAPI server `reframe-server` | `06-web-app.md` (Part A) |
 | `F-x.y` | Vue frontend | `06-web-app.md` (Part B) |
 | `D-x.y` | Tauri desktop shell | `07-desktop-app.md` |
+| `A-x` | Android app | `10-android-app.md` |
 | `Q-x.y` | quality, CI, release | `09-quality-and-release.md` |
 
 Commit after each step as a conventional commit with the step ID as scope:

@@ -96,8 +96,10 @@ Known flaky under the full parallel suite (they pass alone): `test_subtitles.py`
 
 ## Before v1.0.0
 
-- FFmpeg builds: M12, planned as 0.13.0 ([0139](decisions/0139-choose-any-ffmpeg-build.md)). The release checklist above is done after
-  it.
+- FFmpeg builds: M12, planned as 0.13.0 ([0139](decisions/0139-choose-any-ffmpeg-build.md)). The desktop app's
+  identifier changes with it ([0146](decisions/0146-desktop-identifier.md)).
+- The Android app: M13, planned as 0.14.0 ([0145](decisions/0145-android-app.md)). The release checklist
+  above is done after both.
 
 ## After v1 (does not block the release)
 

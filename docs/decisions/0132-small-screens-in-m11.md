@@ -1,6 +1,6 @@
 # 0132 — Small screens in M11, released as 0.12.0
 
-- Status: accepted
+- Status: accepted; item 4 (no separate mobile app) is superseded by [0145](0145-android-app.md)
 - Date: 2026-12-22
 - Steps: F-21, F-22, F-23
 

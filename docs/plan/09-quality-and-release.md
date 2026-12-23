@@ -312,6 +312,34 @@ Users can choose builds that the main CI jobs do not test
 
 Done when: the results for 8.1 and 7.1 are recorded, and the weekly job has run once on GitHub.
 
+## Q-11 The Android release
+
+[Decision 0145](../decisions/0145-android-app.md) item 10. M13.
+
+- [ ] The owner makes the signing key. It is a secret of the release environment, with a copy outside
+      GitHub. `docs/release.md` says where it is used and what its loss means.
+- [ ] The release workflow builds the APK, signs it and adds it to the release and to `SHA256SUMS`. A
+      wrong or missing key fails the release. A pull request from a fork never sees the key.
+- [ ] The APK carries the notices of its libraries. Dependabot covers `android/`.
+- [ ] The APK installs over the one of the release before it and keeps the servers.
+
+Done when: a release has the APK, and an installed older one is updated by it on the real phone.
+
+## Q-12 Docs for the Android app and Traefik
+
+M13. By the `user-docs` skill.
+
+- [ ] `docs/user/android.md`: install the APK (with Android's steps for an app that Google has not
+      verified), add a server, accept a certificate, notifications (with and without Google services),
+      battery settings, update, what to do when the server cannot be reached.
+- [ ] `docs/user/deployment.md`: Traefik next to nginx, bare and in Docker, for HTTP and HTTPS, with
+      `REFRAME_ALLOWED_HOSTS` and `FORWARDED_ALLOW_IPS`; `REFRAME_PUSH_HOSTS`. Both examples are run
+      with a self-signed certificate.
+- [ ] `known-limits.md`, `settings.md`, `queue.md` and the README name the app.
+
+Done when: a login, a preview and the live progress work through both proxies with the examples as
+they are written, and a person who has not seen the app installs it with the page.
+
 ## Licensing
 
 This is not legal advice. Review it before any public or commercial distribution.

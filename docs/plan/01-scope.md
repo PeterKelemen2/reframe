@@ -38,6 +38,9 @@ adds the following on top:
 | Web server (Docker / bare) | ✅ | ✅ (bare) | — |
 | Desktop app | ✅ (x86_64) | ✅ (x86_64, Windows 10/11) | Out of scope for v1 |
 
+An Android app (Android 10 or newer) is a client of the web server: M13,
+[10](10-android-app.md).
+
 Linux is the **primary** platform: the work is built and checked there, and a milestone is
 done when it passes on Linux. Windows is **secondary**: it stays a v1 target, its code paths
 are written to the plan and mock-tested on Linux, and it is checked once, in the Windows

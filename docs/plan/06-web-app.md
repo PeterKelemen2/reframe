@@ -427,6 +427,47 @@ Done when: the routes are in the OpenAPI document and the generated types; tests
 remove a build from a local server; a web client cannot install an unknown archive, not even one in
 a media folder.
 
+## S-10 Logins survive a restart
+
+[Decision 0145](../decisions/0145-android-app.md) item 7. Milestone M13.
+
+- [ ] Sessions are written to a file in the data folder (mode `0600`): the SHA-256 of each token and
+      its end, never the token. It is written at a login, a logout and a password change, not at each
+      request.
+- [ ] The file belongs to one password. After `reframe-server --set-password`, the next start ends
+      every session, as today.
+- [ ] A missing or damaged file means that everyone logs in again. It never stops the server.
+- [ ] The 30 days, the limit of 1000 sessions, logout and `PUT /api/auth/password` work as in S-1.
+      S-1, `deployment.md` and the text of `--set-password` say what is new.
+
+Done when: tests restart a server and find a session valid, an ended and an expired one invalid, and
+none after a changed password.
+
+## S-11 Push messages
+
+[Decision 0145](../decisions/0145-android-app.md) items 4 to 6. Milestone M13. Web mode only.
+
+- [ ] The server makes its VAPID key at the first use and keeps it with the registered devices in the
+      data folder (mode `0600`).
+- [ ] Routes: the public key and the devices (name, date, last result), register a device, remove
+      one, and send it a test message. A device's address and keys are never in an answer. The routes
+      are added to the table in S-2.
+- [ ] Each `notification` event of the core goes to every registered device, encrypted (RFC 8291) and
+      signed (RFC 8292). The setting *Notifications* of the queue turns off both.
+- [ ] A push service that is slow or down never holds up the queue: a timeout, a few tries with
+      `Retry-After`, then a log line. A 404 or 410 removes the device. A message that waits longer
+      than a day is dropped.
+- [ ] An address must be `https` on a host of the list: `fcm.googleapis.com`, `ntfy.sh`, and those in
+      `REFRAME_PUSH_HOSTS`. An entry there with `http://` allows HTTP, for an ntfy server at home. No
+      redirect is followed.
+- [ ] A changed password removes every device. An expired login removes none.
+- [ ] The library for the cryptography is chosen here and recorded, with its size in the Docker image.
+      The desktop sidecar does not get it.
+
+Done when: tests check the encryption with the example of RFC 8291, send to a local push server, and
+cover a refused host, a redirect, a 410, a 429, a server that does not answer, and a changed password;
+the queue goes on in each case.
+
 ## Stack
 
 Vue 3.5+ · TypeScript 6 (strict) · Vite · Pinia · Vue Router · oxlint · oxfmt · PrimeVue 4 (styled mode, Aura's
@@ -902,3 +943,22 @@ Done when: the demo of [M12](08-roadmap.md#m12--ffmpeg-builds-0130), items 1, 3,
 Playwright test with a local release server.
 
 (F-25 is M12, [decision 0139](../decisions/0139-choose-any-ffmpeg-build.md).)
+
+### F-26 The web UI in the Android app
+Needs S-11 and the bridge of A-4.
+
+- [ ] The web build finds the app's bridge when it starts and asks for its features. Without a bridge
+      nothing changes. The platform adapter has the difference, not the components.
+- [ ] *Switch server* in the *More* sheet, in the navigation rail on a tablet, and on the login screen.
+- [ ] A preset export and other downloads go through the bridge.
+- [ ] Settings → Queue: *Notifications on this phone* (only in the app), and the list of phones with
+      *Send a test* and *Remove* (also in a browser).
+- [ ] A logout in the app first removes the phone from the server's list.
+- [ ] The page does not send a system notification of its own in the app.
+- [ ] The help, the i18n keys and the F-16 gate cover the new texts.
+
+Done when: a Playwright test at phone size with a fake bridge switches the server, exports a preset,
+turns the notifications on and off and logs out; without the bridge, none of it is in the page but the
+list of phones.
+
+(F-26 is M13, [decision 0145](../decisions/0145-android-app.md).)

@@ -1,6 +1,7 @@
 # 0046 — S-1 security: password hash, sessions, rate limit, request checks and the jail
 
-- Status: accepted
+- Status: accepted; the end of every session at a restart (item 3) is superseded by
+  [0145](0145-android-app.md) item 7
 - Date: 2026-10-22
 - Steps: S-1
 

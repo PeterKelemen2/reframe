@@ -1,6 +1,7 @@
 # 0069 — M5 desktop shell: layout, contracts and what the plan got wrong
 
-- Status: accepted
+- Status: accepted; the identifier `org.reframe.desktop` is superseded by
+  [0146](0146-desktop-identifier.md)
 - Date: 2026-11-03
 - Steps: D-1, D-2, D-3, D-4, D-5, D-6
 

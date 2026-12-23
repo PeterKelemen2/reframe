@@ -32,7 +32,8 @@ M0 Foundations
                                    all ──► M10 Windows testing phase, hardening & v1.0 release
 
 M4 (web frontend) ──► M10b Help and docs ──► M11 Small screens (0.12.0)
-                       └─► M12 FFmpeg builds (0.13.0, after M11) ──► M10's release checklist: v1.0.0
+                       └─► M12 FFmpeg builds (0.13.0, after M11) ──► M13 Android app (0.14.0)
+                            └─► M10's release checklist: v1.0.0
 ```
 
 M6, M8 and M9 do not depend on each other. The order below puts your biggest pain points
@@ -223,10 +224,11 @@ pre-release tag cannot be released: [decision 0105](../decisions/0105-release-re
 
 ### Release checklist
 
-Done after [M12](#m12--ffmpeg-builds-0130): v1.0.0 waits for it
-([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)).
+Done after [M12](#m12--ffmpeg-builds-0130) and [M13](#m13--android-app-0140): v1.0.0 waits for both
+([decisions 0139](../decisions/0139-choose-any-ffmpeg-build.md), [0145](../decisions/0145-android-app.md)).
 
 - [ ] M12 is released as 0.13.0.
+- [ ] M13 is released as 0.14.0.
 - [x] The Tier A steps of `Q-6` are done.
 - [ ] Every "Must-have for v1" item in [01-scope.md](01-scope.md#must-have-for-v1) is checked off
       against its demo.
@@ -288,7 +290,7 @@ and the merge are in [decision 0142](../decisions/0142-phone-layout-choices.md).
 
 ## M12 — FFmpeg builds (0.13.0)
 
-| Steps | `C-22` (builds side by side), `C-23` (the release list), `C-24` (any archive), `C-25` (the version of a job), `S-9`, `F-25` (the build manager), `Q-10` (tests with other builds) |
+| Steps | `C-22` (builds side by side), `C-23` (the release list), `C-24` (any archive), `C-25` (the version of a job), `S-9`, `F-25` (the build manager), `Q-10` (tests with other builds), `D-12` (the desktop app's identifier) |
 |-------|---|
 
 Changing the FFmpeg build is as easy as choosing it from a list
@@ -296,7 +298,8 @@ Changing the FFmpeg build is as easy as choosing it from a list
 
 It starts after `Q-8` is merged, because it changes the same help pages. The order is C-22, C-23 to
 C-25, S-9, F-25. Q-10's test runs come right after C-23, so that their results
-are in the notes that F-25 shows. **v1.0.0 waits for M12.**
+are in the notes that F-25 shows. D-12 ([decision 0146](../decisions/0146-desktop-identifier.md)) is
+independent of them. **v1.0.0 waits for M12.**
 
 **Demo:**
 1. Settings → Tools lists the installed builds and the builds that can be installed. Install the
@@ -311,6 +314,29 @@ are in the notes that F-25 shows. **v1.0.0 waits for M12.**
 5. With the network off, the installed builds can still be switched, and the list says why it is
    old or empty.
 6. A finished job shows the FFmpeg version that made it.
+7. An installed 0.12.0 desktop app is updated and keeps its theme, tray setting and window position.
+
+## M13 — Android app (0.14.0)
+
+| Steps | `A-0` (the prototype), `S-10` (logins survive a restart), `S-11` (push messages), `A-1` (scaffold), `A-2` (server list), `A-3` (certificates), `A-4` (the web UI in the app), `F-26` (the web UI's part), `A-5` (notifications), `Q-11` (the release), `Q-12` (docs) |
+|-------|---|
+
+An Android app that shows the web UI of a server on the whole screen and gets a message when a job is
+finished ([decision 0145](../decisions/0145-android-app.md), [10](10-android-app.md)). The APK is on the
+GitHub release only.
+
+A-0 can be done at any time, also during M12, and decides how push works. The rest starts after M12,
+in the order of the table. **v1.0.0 waits for M13.**
+
+**Demo:** on a phone, with the APK of the release:
+1. Add `http://<address>:8765` and `https://reframe.<home domain>`, the second with a self-signed
+   certificate behind Traefik, then behind nginx. Switch between them.
+2. Do the demo of M11 in the app. The browser's bars are gone, and the large preview fills the screen.
+3. Turn the notifications on, start a job, close the app. The phone shows a message when the job is
+   done. A tap opens the queue.
+4. Restart the server: the login is still there, and the next message comes.
+5. Log out: no more messages come.
+6. The same APK on a tablet, and on Android 10 (both in the emulator).
 
 ## After v1
 
