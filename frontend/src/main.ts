@@ -7,6 +7,7 @@ import { installDialogFocus } from '@/components/base/dialogFocus'
 import { installKeyboardFixes } from '@/components/base/keyboard'
 import { installReducedMotionScrolling } from '@/components/base/motion'
 import { installSelectKeys } from '@/components/base/selectKeys'
+import { installSliderTouch } from '@/components/base/sliderTouch'
 import { installStillPointerFilter } from '@/components/base/stillPointer'
 import { initPhoneLayout } from '@/composables/usePhoneLayout'
 import { initTheme } from '@/composables/useTheme'
@@ -23,6 +24,7 @@ initPhoneLayout()
 installKeyboardFixes()
 installDialogFocus()
 installSelectKeys()
+installSliderTouch()
 installBackButton()
 installReducedMotionScrolling()
 installStillPointerFilter()

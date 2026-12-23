@@ -49,6 +49,17 @@ function update(value: number | number[]): void {
   }
 }
 
+// A touch that the browser takes puts the slider back, and it knows no `null`.
+let beforeTouch: string | null = null
+
+function onTouchStart(event: TouchEvent): void {
+  if (event.touches.length === 1) beforeTouch = props.modelValue
+}
+
+function onTouchCancel(): void {
+  if (props.modelValue !== beforeTouch) emit('update:modelValue', beforeTouch)
+}
+
 function reset(): void {
   emit('update:modelValue', null)
   emit('commit')
@@ -57,7 +68,12 @@ function reset(): void {
 
 <template>
   <div class="speed-preset">
-    <div class="speed-preset__row" @keyup="emit('commit')">
+    <div
+      class="speed-preset__row"
+      @keyup="emit('commit')"
+      @touchstart.passive="onTouchStart"
+      @touchcancel="onTouchCancel"
+    >
       <Slider
         class="speed-preset__slider"
         :model-value="index"

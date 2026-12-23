@@ -208,18 +208,23 @@ function typed(value: number | null | undefined): void {
    covers it, and its range is read where it is. */
 .quality-slider {
   --quality-band-stroke: var(--rf-color-text-muted);
+  /* The handle's target at an end of the track stays inside. */
+  --quality-inset: max(var(--rf-space-2), calc(var(--rf-touch-target) / 2));
+  --quality-number-room: calc(7.5rem + var(--rf-space-4));
 }
 
 .quality-slider__track {
   position: relative;
-  margin-inline: var(--rf-space-2);
+  margin-inline: var(--quality-inset);
 }
 
-/* The ends row's insets: the bracket lines up with the track, left of the number field. */
+/* The bracket and the ends line up with the track, left of the number field. */
 .quality-slider__bracket-row {
   position: relative;
   height: 1.375rem;
-  margin-inline: var(--rf-space-2) calc(7.5rem + var(--rf-space-4) + var(--rf-space-2));
+  margin-inline: var(--quality-inset) calc(var(--quality-number-room) + var(--quality-inset));
+  /* It lies over the lower part of the handle's target. */
+  pointer-events: none;
 }
 
 .quality-slider__band {
@@ -228,7 +233,6 @@ function typed(value: number | null | undefined): void {
   height: 0.375rem;
   border: 1.5px solid var(--quality-band-stroke);
   border-top: none;
-  pointer-events: none;
 }
 
 .quality-slider__band-range {
@@ -244,8 +248,11 @@ function typed(value: number | null | undefined): void {
   white-space: nowrap;
 }
 
+/* Without a touch screen's margin: the number field makes the row as high as the handle's target,
+   and the bracket stays close under the track. */
 .quality-slider__slider {
   position: relative;
+  margin: 0;
 }
 
 .quality-slider__input :deep(input) {
@@ -259,7 +266,7 @@ function typed(value: number | null | undefined): void {
   display: flex;
   justify-content: space-between;
   gap: var(--rf-space-3);
-  padding-inline: var(--rf-space-2) calc(7.5rem + var(--rf-space-4) + var(--rf-space-2));
+  padding-inline: var(--quality-inset) calc(var(--quality-number-room) + var(--quality-inset));
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
   white-space: nowrap;
@@ -287,6 +294,14 @@ function typed(value: number | null | undefined): void {
   color: var(--p-status-warn-color);
 }
 
+/* The wider insets make the ends' words wider than a narrow column: they may go on under the
+   number field, and must not widen the row. */
+@media (pointer: coarse) {
+  .quality-slider {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* A phone: beside the number the slider is too short to aim on, so the number goes below. */
 @container editor-panels (width < 30rem) {
   :root[data-layout='phone'] .quality-slider__row {
@@ -295,7 +310,7 @@ function typed(value: number | null | undefined): void {
 
   /* Without the number beside it, the row is no taller than the track: room for the handle. */
   :root[data-layout='phone'] .quality-slider__track {
-    padding-block: 0.5rem;
+    padding-block: max(0.5rem, calc(var(--rf-touch-target) / 2)) 0.5rem;
   }
 
   :root[data-layout='phone'] .quality-slider__input {
@@ -305,11 +320,11 @@ function typed(value: number | null | undefined): void {
   }
 
   :root[data-layout='phone'] .quality-slider__bracket-row {
-    margin-inline: var(--rf-space-2);
+    margin-inline: var(--quality-inset);
   }
 
   :root[data-layout='phone'] .quality-slider__ends {
-    padding-inline: var(--rf-space-2);
+    padding-inline: var(--quality-inset);
     white-space: normal;
   }
 
