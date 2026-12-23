@@ -5,6 +5,7 @@ import App from '@/App.vue'
 import { installDialogFocus } from '@/components/base/dialogFocus'
 import { installKeyboardFixes } from '@/components/base/keyboard'
 import { installReducedMotionScrolling } from '@/components/base/motion'
+import { installSelectKeys } from '@/components/base/selectKeys'
 import { installStillPointerFilter } from '@/components/base/stillPointer'
 import { initPhoneLayout } from '@/composables/usePhoneLayout'
 import { initTheme } from '@/composables/useTheme'
@@ -20,6 +21,7 @@ initTheme()
 initPhoneLayout()
 installKeyboardFixes()
 installDialogFocus()
+installSelectKeys()
 installReducedMotionScrolling()
 installStillPointerFilter()
 installPlugins(createApp(App), createAppRouter()).mount('#app')

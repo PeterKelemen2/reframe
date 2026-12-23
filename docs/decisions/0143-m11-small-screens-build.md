@@ -148,6 +148,12 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
   once and resizes it, instead of four runs of the gate. `E2E_SHARD` splits it as it splits the gate.
 - **A source's *⋯* menu has no focus walk.** Tab closes it, so a walk would have to leave it and come
   back, to a state that no user reaches. The screen checks that it opens with an item marked.
+- **The phone-size projects run in two parts in CI.** On this machine they take about 18 min.
+- **PrimeVue's `Select` gets its keys on Android from the app** (`components/base/selectKeys.ts`).
+  PrimeVue cancels every key there but Enter and Backspace, so with a keyboard on an Android phone
+  Tab could not leave a drop-down list (WCAG 2.1.2). PrimeVue 4 has no release after 4.5.5, and
+  version 5 has another licence. Keys without a code, from the on-screen keyboard, are left to
+  PrimeVue.
 
 ## Consequences
 
