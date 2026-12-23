@@ -390,8 +390,8 @@ details[open] > summary::before {
   display: none;
 }
 
-/* One with a field to type in, or opened from the header: at the top, where the on-screen
-   keyboard does not cover it. */
+/* One with a search or a name to type: at the top, where the on-screen keyboard does not cover
+   it. */
 :root[data-layout='phone'] .p-popover.rf-sheet-top {
   top: calc(var(--rf-safe-top) + 0.5rem) !important;
   bottom: auto;

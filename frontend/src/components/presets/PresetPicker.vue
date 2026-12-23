@@ -354,7 +354,7 @@ function toggleMenu(event: Event): void {
     </Popover>
     <Popover
       ref="changesPopover"
-      class="preset-picker__popover rf-sheet-top"
+      class="preset-picker__popover"
       @show="changesShown"
       @hide="changesOpen = false"
     >

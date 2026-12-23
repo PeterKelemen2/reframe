@@ -317,7 +317,7 @@ function reset(): void {
     <span :id="describedId" class="rf-sr-only">{{ description }}</span>
     <Popover
       ref="popover"
-      class="range-popover rf-sheet-top"
+      class="range-popover"
       :pt="{ root: { 'aria-labelledby': titleId } }"
       @show="shownPopover"
       @hide="hidden"

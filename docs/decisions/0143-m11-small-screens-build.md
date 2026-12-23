@@ -94,11 +94,13 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 
 ## Task D: the overlays
 
-- **On a phone a popover and a menu are a sheet** at the bottom of the screen, or at the top for those
-  with a field to type in and those opened from the header or the matrix (`rf-sheet-top`): the
-  on-screen keyboard covers the bottom. PrimeVue places them once, beside their button, and on a touch
-  screen it keeps them there when the phone is turned, which can leave them off the screen. A style
-  sheet cannot move a place that was written into the element, only replace it.
+- **On a phone a popover and a menu are a sheet** at the bottom of the screen. PrimeVue places them
+  once, beside their button, and on a touch screen it keeps them there when the phone is turned,
+  which can leave them off the screen. A style sheet cannot move a place that was written into the
+  element, only replace it.
+- **The preset search and the season matrix's popovers are at the top** (`rf-sheet-top`): the
+  on-screen keyboard covers the bottom. The range is not: its sheet would cover its own button,
+  which closes it.
 - **A job card's menu is not a sheet**: it follows its card while the queue changes. Turning the
   phone with it open leaves it where it was.
 - **The big dialogs take the whole screen** (`rf-dialog-full`): the file browser, the defaults, the
