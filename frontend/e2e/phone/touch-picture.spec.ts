@@ -416,7 +416,9 @@ test('the range is set with taps', async ({ page }) => {
   await expect(popover).toBeHidden()
 })
 
-test('the large preview fits, and its lanes say with a tap what they are', async ({ page }) => {
+test('the large preview covers the screen and fits, and its lanes say with a tap what they are', async ({
+  page,
+}) => {
   await page.setViewportSize(SMALL)
   await openTab(page, 'multitrack.mkv', 'Summary')
   await showPart(page, 'preview')
@@ -426,6 +428,7 @@ test('the large preview fits, and its lanes say with a tap what they are', async
     await page.setViewportSize(size)
     await page.locator('[data-action="enlarge"]').tap()
     await expect(dialog.locator('[data-field="frame"]')).toBeVisible()
+    await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, ...size })
     // The tap ran the button: its tooltip repeats its name and must not lie over the preview.
     await expect(tip).toHaveCount(0)
     await expectNoSidewaysScroll(page, `the large preview at ${size.width} px`)
