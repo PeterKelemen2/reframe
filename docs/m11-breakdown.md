@@ -192,6 +192,7 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **The end of the run**, on the final code: `E2E_PROJECTS=phone` 222 passed; desktop Chromium 147, Firefox 146, WebKit 147; the full phone set in WebKit 203. Three failed first and pass now: the diagnostics report's scroll in Firefox, the job's menu that a turn closed in WebKit, and a widths test that counted a menu fading out. Unit 2709 (twice; `TracksTab`, `BulkEdit` and `TrackMetadataEditor` go near or over their 5 s when this machine is busy, on `main` as here), server 109, Python 8573, both builds, the hosted docs |
 | 2026-12-23 | Desktop shots: 22 of 161 differ from the baseline: the group's programme strip (10, the known 2 px), Settings' check times (2), Help's changed sentences (10) |
 | 2026-12-23 | **The demo** at phone size, signed in with a password, with a real x265 encode of a 60 s film |
+| 2026-12-23 | **The owner tried it on an Android phone**: nine points, all changed ([0144](decisions/0144-m11-changes-after-the-phone-test.md)): bars within 4 px agree, wrapped choices, the switch level with its label, a filter's help in a panel, *Speed* / *Compression*, folds that move, subtitle upload, frames without a half-loaded picture, the large preview on its side, less room under the bar |
 
 ### Known, for a later task
 
