@@ -458,8 +458,12 @@ test('a season takes a finger', async ({ page }) => {
   const scope = page.locator('.group-banner [data-field="scope"]')
   await scope.getByRole('button', { name: /^This file only/ }).tap()
   for (const action of ['[data-move="down"]', '[data-action="add"]']) {
+    const button = page.locator(`[data-list="audio"] ${action}`).first()
+    // A forced tap does not wait for the buttons to move down, below the note that comes with it.
     // oxlint-disable-next-line eslint/no-await-in-loop -- one tooltip after the other
-    await page.locator(`[data-list="audio"] ${action}`).first().tap({ force: true })
+    await expect(button).toBeDisabled()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one tooltip after the other
+    await button.tap({ force: true })
     // oxlint-disable-next-line eslint/no-await-in-loop -- one tooltip after the other
     await expect(page.locator('.p-tooltip-text')).toContainText('group')
   }
