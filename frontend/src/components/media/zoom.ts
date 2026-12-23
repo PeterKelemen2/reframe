@@ -4,15 +4,30 @@ import { ref, type Ref } from 'vue'
 import type { FrameLink } from '@/api/types'
 import type { Zoom } from '@/stores/preview'
 
-/** The width of a picture box: the container's width at `fit` (no taller than the screen allows). */
+/**
+ * The width of a picture box: the container's width at `fit`, no taller than the screen allows or,
+ * where a style sets it, `--picture-height`.
+ */
 export function boxWidth(
   frame: Pick<FrameLink, 'width' | 'height'>,
   zoom: Zoom,
   pictures = 1,
 ): string {
   if (zoom === 'fit')
-    return pictures === 1 ? `min(100%, ${(60 * frame.width) / frame.height}vh)` : '100%'
+    return pictures === 1
+      ? `min(100%, calc(var(--picture-height, 60vh) * ${frame.width / frame.height}))`
+      : '100%'
   return `${frame.width * zoom * pictures}px`
+}
+
+/** Gives `element` the events of the pointer until its release, also outside of it. */
+export function capturePointer(element: Element, event: PointerEvent): void {
+  try {
+    element.setPointerCapture?.(event.pointerId)
+  } catch (error) {
+    // A pointer released before this handler ran is no longer active; the drag still works.
+    if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error
+  }
 }
 
 // A space types in these; a range input ignores it.
@@ -80,12 +95,7 @@ export function usePanOnSpace(stage: Readonly<Ref<HTMLElement | null>>) {
         top: element.scrollTop,
       }
       dragging.value = true
-      try {
-        element.setPointerCapture?.(event.pointerId)
-      } catch (error) {
-        // A pointer released before this handler ran is no longer active; the drag still works.
-        if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error
-      }
+      capturePointer(element, event)
     },
     { capture: true },
   )

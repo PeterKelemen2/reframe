@@ -101,7 +101,9 @@ describe('the frame compare of a clip', () => {
     const { wrapper, split } = await compare()
     const stage = wrapper.find('[data-field="compare-stage"]')
     expect(stage.find('.split-compare').element).toBe(split().element)
-    expect(split().attributes('style')).toContain('width: min(100%, 106.66')
+    expect(split().attributes('style')).toContain(
+      'width: min(100%, calc(var(--picture-height, 60vh) * 1.777',
+    )
     const zoom = async (value: 'fit' | 1 | 2) => {
       wrapper
         .get('[data-field="compare-zoom"]')

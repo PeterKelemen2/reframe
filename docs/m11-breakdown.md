@@ -81,7 +81,21 @@ Built by a task, used by the later ones:
 - **A card (A).** `.queue-cards` in place of the table, `[data-job]` with `[data-state]` on the card,
   `data-action="…"` on its buttons as in the table, `data-action="more"` on the *⋯* button; the
   menu's items have the same `data-action`, and `data-move="up"` / `"down"`.
-- **A tooltip's content by touch (F).** Written here by F; G uses it.
+- **A tooltip's content by touch (F).** Replace `import vTooltip from 'primevue/tooltip'` with
+  `import { vTooltip } from '@/components/base/tooltip'`; the template stays as it is (the global
+  directive of `setup.ts` is still PrimeVue's). A mouse gets PrimeVue's tooltip as before. A finger:
+  1. *Text or an icon*: `<span v-tooltip.top="path">Inter….mkv</span>`. A tap shows it and a screen
+     reader speaks it; a second tap, a tap elsewhere, Escape, a scroll or a turn closes it. Where a
+     mouse has a `title`, keep that and add the modifier `touch`:
+     `<span v-tooltip.top.touch="name" :title="name">`. Text inside a button, link, label or row that
+     does something (`role="treeitem"`) opens nothing, the tap is the control's: show the content as
+     text there, or put it in the menu.
+  2. *A disabled control that says why*: `<Button v-tooltip.top="reason" disabled />`, or on a
+     `<span>` around it. A tap on it shows the reason. A screen reader does not hear it there, so
+     a reason that matters is better as text (`aria-describedby`).
+  3. *An icon button*: `<Button v-tooltip.left="name" :aria-label="name" />`. A tap runs the action
+     and leaves no tooltip. Nothing else is needed where the icon is clear (X, undo, ⋯); where it is
+     not, show the word beside the icon on a touch screen.
 
 ## Done when
 
@@ -186,8 +200,6 @@ Found by the tasks; G shows each as text or through F's mechanism.
 
 ### Known, for a later task
 
-- **F**: a season's programme strip is 2 to 4 px wider than its box, on the desktop too
-  (`ProgrammeStrip.vue`, the width of the gap mark).
 - **H**: at phone size the gate reports a focus trap on *When done* in the queue
   (`span.p-select-label`); Tab leaves it. Find out if the gate or the page is wrong.
 - **H**: `openTab` (`e2e/a11y/steps.ts`) cannot open a second file on a phone: `openApp` waits for the

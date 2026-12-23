@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { Geometry } from '@/api/types'
 import { frameLink } from '@/components/preview/testing'
@@ -118,6 +118,38 @@ describe('the before / after compare', () => {
     await range.setValue('80')
     expect(svg.attributes('style')).toMatch(inset(20))
     expect(range.attributes('aria-valuetext')).toBe('80 % source')
+  })
+
+  it('follows a finger that goes sideways, and leaves up and down to the page', async () => {
+    const wrapper = await compare({ geometry: null })
+    const range = wrapper.find<HTMLInputElement>('input[type="range"]').element
+    vi.spyOn(range, 'getBoundingClientRect').mockReturnValue({ left: 100, width: 200 } as DOMRect)
+    const send = (type: string, clientX: number, clientY: number, pointerId = 1) => {
+      const event = new MouseEvent(type, { clientX, clientY, bubbles: true })
+      Object.assign(event, { pointerId, pointerType: 'touch' })
+      wrapper.find('[data-part="grip"]').element.dispatchEvent(event)
+    }
+    const shown = async () => {
+      await wrapper.vm.$nextTick()
+      return range.value
+    }
+    send('pointerdown', 200, 50)
+    send('pointermove', 212, 80)
+    send('pointercancel', 212, 80)
+    expect(await shown()).toBe('50')
+
+    send('pointerdown', 200, 50)
+    send('pointermove', 240, 60)
+    expect(await shown()).toBe('70')
+    // A second finger, and the first one past the picture's end.
+    send('pointerdown', 110, 50, 2)
+    send('pointermove', 120, 50, 2)
+    expect(await shown()).toBe('70')
+    send('pointermove', 400, 90)
+    expect(await shown()).toBe('100')
+    send('pointerup', 400, 90)
+    send('pointermove', 150, 90)
+    expect(await shown()).toBe('100')
   })
 
   it('shows both pictures next to each other side by side', async () => {

@@ -181,6 +181,7 @@ function time(seconds: number): string {
           :geometry="geometry"
           :before-label="t('clip.compare.before')"
           :after-label="t('clip.compare.after')"
+          :zoomed="clips.zoom !== 'fit'"
           @failed="failed"
         />
       </ScrollStage>
@@ -245,6 +246,10 @@ function time(seconds: number): string {
   display: flex;
   align-items: center;
   gap: var(--rf-space-2);
+}
+
+.clip-compare__nav .p-button {
+  min-width: var(--rf-touch-target);
 }
 
 .clip-compare__position {
