@@ -280,7 +280,7 @@ export async function checkScreen(page: Page, screen: Screen): Promise<Finding[]
     found.push(...(await motionFindings(page, screen, theme)))
     found.push(...(await axeFindings(page, screen, theme)))
   }
-  found.push(...(await focusFindings(page, screen)))
+  if (screen.walk !== false) found.push(...(await focusFindings(page, screen)))
   await call(page, 'settled')
   found.push(...(await motionFindings(page, screen, 'dark')))
   return found

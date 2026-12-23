@@ -148,6 +148,21 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **What only a pointer saw is shown on a touch screen only**, as text or behind an ⓘ button, so that
   the desktop does not change. `setup.ts` registers our `v-tooltip` in place of PrimeVue's.
 
+## Task H: the proof in the browser
+
+- **The gate keeps one list of screens.** The ones that only the phone layout has are marked
+  `layout: 'phone'`, and the desktop projects skip them.
+- **The widths are a check of their own** (`phone/widths.spec.ts`): it opens each screen of the gate
+  once and resizes it, instead of four runs of the gate. `E2E_SHARD` splits it as it splits the gate.
+- **A source's *⋯* menu has no focus walk.** Tab closes it, so a walk would have to leave it and come
+  back, to a state that no user reaches. The screen checks that it opens with an item marked.
+- **The phone-size projects run in two parts in CI.** On this machine they take about 18 min.
+- **PrimeVue's `Select` gets its keys on Android from the app** (`components/base/selectKeys.ts`).
+  PrimeVue cancels every key there but Enter and Backspace, so with a keyboard on an Android phone
+  Tab could not leave a drop-down list (WCAG 2.1.2). PrimeVue 4 has no release after 4.5.5, and
+  version 5 has another licence. Keys without a code, from the on-screen keyboard, are left to
+  PrimeVue.
+
 ## Consequences
 
 - A small desktop browser window, or one zoomed in, gets the phone layout too (0132 item 4).

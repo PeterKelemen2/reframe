@@ -1,6 +1,6 @@
 # Settings
 
-To open the settings, click **Settings** at the bottom of the left bar.
+To open the settings, click **Settings**.
 
 ## Changes are saved at once
 

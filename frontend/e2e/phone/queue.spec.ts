@@ -1,27 +1,12 @@
 import type { Page } from '@playwright/test'
 
-import type { JobSettings, JobState, QueueJob } from '../../src/api/types'
-import { addJobs, openApp, openFile, queueAction, readQueue } from '../support/app'
+import type { JobSettings, JobState } from '../../src/api/types'
+import { addJobs, queueAction, readQueue } from '../support/app'
 import { expectNoSidewaysScroll } from '../support/phone'
+import { jobSettings, LONG_NAME, showStates } from '../support/queueStates'
 import { expect, test } from '../support/test'
 
-const LONG_NAME = 'The.Sopranos.S03E02.Proshai.Livushka.1080p.BluRay.REMUX.x264-GROUPNAME'
-const NVENC = 'hevc_nvenc is not available: the driver of the graphics card was not found.'
-
 const jobCard = (page: Page, id: string) => page.locator(`.queue-cards [data-job="${id}"]`)
-
-/** The settings of a job for multitrack.mkv, as the app makes them. The job itself is removed. */
-async function jobSettings(page: Page): Promise<JobSettings> {
-  const known = new Set((await readQueue(page.request)).jobs.map((job) => job.id))
-  await openApp(page)
-  await openFile(page, 'multitrack.mkv')
-  await page.locator('.status-bar__add').tap()
-  const own = async () => (await readQueue(page.request)).jobs.find((job) => !known.has(job.id))
-  await expect.poll(own).toBeDefined()
-  const { id, settings } = (await own())!
-  await queueAction(page.request, 'delete', `/api/queue/${id}`)
-  return settings
-}
 
 /** Adds a job for each output name, shows the queue and gives the jobs' ids. */
 async function queueOf(
@@ -56,72 +41,6 @@ const slow = (settings: JobSettings): JobSettings => ({
 const job = async (page: Page, id: string) =>
   (await readQueue(page.request)).jobs.find((found) => found.id === id)
 const stateOf = async (page: Page, id: string) => (await job(page, id))?.state
-
-/** A queue with a job in each state in place of the server's: these states hold still. */
-async function showStates(page: Page): Promise<void> {
-  const settings = await jobSettings(page)
-  const make = (state: JobState, extra: Partial<QueueJob> = {}): QueueJob =>
-    ({
-      id: state,
-      position: 0,
-      state,
-      settings: {
-        ...settings,
-        source: { ...settings.source, path: `/media/${LONG_NAME}.mkv` },
-        output: { ...settings.output, path: `/out/${LONG_NAME}.mkv` },
-      },
-      issues: [],
-      created_at: '2026-12-22T10:00:00Z',
-      ...extra,
-    }) as QueueJob
-  const jobs = [
-    make('running', {
-      progress: {
-        percent: 42.5,
-        fps: 124.3,
-        speed: 5.18,
-        eta: 5025,
-        output_size: 1.23e9,
-        step: 1,
-        step_count: 3,
-        step_kind: 'pass1',
-      } as QueueJob['progress'],
-    }),
-    make('waiting'),
-    make('failed', {
-      error: `The job has errors: ${NVENC}`,
-      issues: [
-        {
-          severity: 'error',
-          code: 'encoder.unavailable',
-          path: 'video.encoder',
-          message: NVENC,
-          fixes: [
-            {
-              label: 'Use libx265 (closest match in quality and speed)',
-              patch: [],
-              target: 'job',
-            },
-          ],
-        },
-        {
-          severity: 'warning',
-          code: 'x',
-          path: '',
-          message: `/media/${LONG_NAME}/${LONG_NAME}.mkv is loud`,
-          fixes: [],
-        },
-      ],
-    }),
-    make('done', { output_size: 9.1e8 }),
-  ]
-  await page.route('**/api/queue', async (route) => {
-    await route.fulfill({ json: { jobs, processing: false, only: null } })
-  })
-  await page.reload()
-  await page.locator('.nav-bar').getByRole('link', { name: 'Queue' }).tap()
-  await expect(page.locator('.queue-cards [data-job]')).toHaveCount(4)
-}
 
 const FIELDS: Partial<Record<JobState, string[]>> = {
   running: ['percent', 'step', 'fps', 'speed', 'eta', 'size'],

@@ -16,9 +16,8 @@ What Reframe cannot do, and what you can do instead. For problems you can solve,
 
 ## Screens
 
-- Phones and other small screens are not fully supported. In the queue you must scroll sideways.
-- The desktop window cannot be smaller than 1100 by 700 pixels. On a small screen with display
-  scaling, hide the preview to get more room for the editor.
+The desktop window cannot be smaller than 1100 by 700 pixels. On a small screen with display
+scaling, hide the preview to get more room for the editor.
 
 ## Files and sources
 

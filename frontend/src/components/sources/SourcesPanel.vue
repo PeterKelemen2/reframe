@@ -882,6 +882,7 @@ onBeforeUnmount(() => stopDrops?.())
       class="sources-menu"
       :model="menuItems"
       :ariaLabel="t('sources.panel.menu')"
+      :pt="{ item: { 'aria-level': undefined } }"
       data-menu="sources"
       @show="menuShown"
       @hide="menuHidden"
