@@ -7,22 +7,49 @@
 #   scripts/remote-tests.sh HOST stop                       stop the containers of these tests
 #   scripts/remote-tests.sh HOST clean                      remove everything it made there
 # REMOTE_TESTS_CPUS (default 16) and REMOTE_TESTS_MEMORY (default 3500m) limit the container.
+# REMOTE_TESTS_GPU=1 gives it the NVIDIA card.
+# setup, run and e2e exit with 75, before they change anything, when the computer is not free.
 set -euo pipefail
 
-usage() { sed -n '4,9s/^# *//p' "$0" >&2; exit 2; }
+usage() { sed -n '4,11s/^# *//p' "$0" >&2; exit 2; }
 [ $# -ge 2 ] || usage
 host=$1 action=$2
 shift 2
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 playwright="$(sed -n 's/.*"@playwright\/test": "\([0-9.]*\)".*/\1/p' "$root/frontend/package.json")"
-cpus=${REMOTE_TESTS_CPUS:-16} memory=${REMOTE_TESTS_MEMORY:-3500m}
+cpus=${REMOTE_TESTS_CPUS:-16} memory=${REMOTE_TESTS_MEMORY:-3500m} gpu=${REMOTE_TESTS_GPU:-}
+gpu_options=
+[ -z "$gpu" ] || gpu_options='--gpus all -e NVIDIA_DRIVER_CAPABILITIES=compute,video,utility'
+# The other programs on the host keep about 1 GB when the container uses all of its memory.
+min_available_kb=4500000
 
 # The keep-alive ends a lost connection within a minute; ssh alone waits for many.
 on_host() { ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$host" "$@"; }
 
+require_free_host() {
+  on_host "running=\$(docker ps --filter name=^reframe-tests- --format '{{.Names}} ({{.Status}})') || exit 1
+    if [ -n \"\$running\" ]; then
+      echo \"Another test container runs on $host: \$running\"
+      echo 'Wait until it ends. If it is left over from a command of yours that was stopped, run: scripts/remote-tests.sh $host stop'
+      exit 75
+    fi
+    available=\$(awk '/^MemAvailable:/ { print \$2 }' /proc/meminfo)
+    if [ \"\$available\" -lt $min_available_kb ]; then
+      echo \"$host has \$((available / 1000)) MB of memory available; the tests need $((min_available_kb / 1000)) MB so that its other programs keep enough.\"
+      echo 'Try again later. Do not stop other programs on it.'
+      exit 75
+    fi
+    [ -n '$gpu' ] || exit 0
+    sessions=\$(nvidia-smi --query-gpu=encoder.stats.sessionCount --format=csv,noheader) || exit 1
+    if [ \"\$sessions\" != 0 ]; then
+      echo \"Another program encodes on the NVIDIA card of $host (\$sessions sessions). Try again when it has ended.\"
+      exit 75
+    fi" >&2
+}
+
 # The command comes on stdin, so no shell on the way reads its quotes.
 in_container() {
-  on_host "cmd=\$(cat); exec docker run --rm --init --name reframe-tests-\$\$ \
+  on_host "cmd=\$(cat); exec docker run --rm --init --name reframe-tests-run $gpu_options \
     --user \$(id -u):\$(id -g) --cpus $cpus --cpu-shares 128 \
     --memory $memory --memory-swap $memory --shm-size 1g --pids-limit 4096 \
     -v \$HOME/reframe-tests:/w -v \$HOME/reframe-tests/tmp:/tmp -w /w/repo -e HOME=/w/home \
@@ -93,9 +120,9 @@ exit \$failed"
 }
 
 case "$action" in
-  setup) setup ;;
-  run) [ $# -eq 1 ] || usage; in_container "$1" ;;
-  e2e) [ $# -ge 2 ] || usage; e2e "$@" ;;
+  setup) require_free_host; setup ;;
+  run) [ $# -eq 1 ] || usage; require_free_host; in_container "$1" ;;
+  e2e) [ $# -ge 2 ] || usage; require_free_host; e2e "$@" ;;
   stop) on_host 'docker ps -q --filter name=^reframe-tests- | xargs -r docker stop' ;;
   clean)
     on_host 'docker ps -q --filter name=^reframe-tests- | xargs -r docker stop

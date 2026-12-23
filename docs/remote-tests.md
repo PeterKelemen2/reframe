@@ -7,7 +7,8 @@ own computer is slow or busy: under load, some tests go over their time limits (
 ## What the other computer needs
 
 - x86-64 Linux, Docker, git, and an SSH login with a key. The user must be in the `docker` group.
-- About 4 GB of disk (the images 2.7 GB, `~/reframe-tests` 1.3 GB), and 3.5 GB of free memory.
+- About 4 GB of disk (the images 2.7 GB, `~/reframe-tests` 1.3 GB), and 4.5 GB of available memory:
+  3.5 GB for the tests, the rest for its other programs.
 
 Nothing else is installed on it. Everything runs in a container from Playwright's image, which has
 Node and the browsers, WebKit included. The script adds uv, the pinned FFmpeg, MKVToolNix, zsh and
@@ -40,6 +41,22 @@ scripts/remote-tests.sh HOST clean                 # removes ~/reframe-tests and
 The container gets at most 16 CPU threads and 3.5 GB of memory, and gives way when other programs want
 the CPU. Change this with `REMOTE_TESTS_CPUS` and `REMOTE_TESTS_MEMORY`. Run one command at a time:
 each has its own container with its own limit.
+
+`setup`, `run` and `e2e` do not start when the computer is not free. They say why and end with exit
+code 75, before they change the checkout:
+
+| Refusal | What to do |
+|---------|------------|
+| Another test container runs | Wait. If it is left over from your own command that was stopped, run `stop` |
+| Less than 4.5 GB of memory is available | Try again later |
+| Another program encodes on the NVIDIA card (only with the option below) | Try again when it has ended |
+
+The checkout is shared. Hold one lock from `setup` to the end of the tests, so that nobody changes it
+in between:
+
+```sh
+flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scripts/remote-tests.sh HOST run "COMMAND"'
+```
 
 Memory is what runs out first. The most seen in the runs below was 2.1 GB, with eight Vitest workers.
 Three phone browsers used up to 2.0 GB, so more than three or four at once need a higher limit.
@@ -77,5 +94,24 @@ The same tests at the same commit, all passed on both:
   container; the image here has it.
 - **Two browser runs cannot share a checkout.** Each builds `frontend/dist` first, which empties it
   under the other. So each part has its own git worktree in `~/reframe-tests/partN`.
-- The GPU tests (`needs_gpu`) and the benchmarks do not run there. For NVIDIA see
-  [scripts/README.md](../scripts/README.md#an-nvidia-test-machine).
+- The benchmarks do not run there.
+
+## NVIDIA
+
+`REMOTE_TESTS_GPU=1` gives the container the NVIDIA card. The computer needs the NVIDIA Container
+Toolkit. Run GPU tests one at a time:
+
+```sh
+REMOTE_TESTS_GPU=1 scripts/remote-tests.sh HOST run 'uv run pytest -q -n 0 -m needs_gpu -k nvenc'
+```
+
+The FFmpeg build decides which driver NVENC needs. Checked on 2026-12-23 with a GeForce GTX 1050 Ti
+and driver 580.159.04:
+
+| Build | `h264_nvenc`, `hevc_nvenc` |
+|-------|----------------------------|
+| 9.1, the default pin | Refused: "The minimum required Nvidia driver for nvenc is 610.00 or newer" |
+| 8.1 and 7.1 of 2026-07-31 | Work. The builds start only with `LD_LIBRARY_PATH=<build>/lib` |
+
+The image has no `xz` program; Python's `tarfile` opens a `tar.xz`. For more checks on a card see
+[scripts/README.md](../scripts/README.md#an-nvidia-test-machine).
