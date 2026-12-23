@@ -444,8 +444,9 @@ describe('the desktop app', { concurrency: 1 }, () => {
     await waitFor(
       'the job is done',
       async () => {
-        const rows = await page().findElements(By.css('.queue-table__buttons[data-state]'))
-        // The queue view fills its table after it opens.
+        // A table, or cards where the window is narrow, as on a small screen.
+        const rows = await page().findElements(By.css('[data-job][data-state]'))
+        // The queue view fills its list after it opens.
         if (rows.length === 0) return false
         assert.equal(rows.length, 1, 'the queue should hold this one job')
         state = (await rows[0]!.getAttribute('data-state')) ?? ''
