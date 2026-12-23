@@ -80,7 +80,8 @@ describe('the app shell', () => {
     expect(host.querySelector('.workspace')).not.toBeNull()
     async function visit(view: string): Promise<void> {
       host.querySelector<HTMLAnchorElement>(`.nav-rail__link[data-view="${view}"]`)?.click()
-      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(view))
+      // Each view's module is loaded here for the first time.
+      await vi.waitFor(() => expect(router.currentRoute.value.name).toBe(view), { timeout: 4000 })
       await flushPromises()
       const current = [...host.querySelectorAll<HTMLElement>('[aria-current="page"]')]
       expect(current.map((link) => link.dataset.view)).toEqual([view])
