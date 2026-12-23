@@ -85,4 +85,22 @@ describe('SpeedPresetSlider', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([['ultrafast'], [null]])
     expect(wrapper.emitted('commit')).toHaveLength(2)
   })
+
+  it("goes back to the encoder's default when the browser takes a touch", async () => {
+    const wrapper = await mount(SpeedPresetSlider, { setting: X265_PRESETS, modelValue: null })
+    const handle = wrapper.find('.p-slider-handle')
+    await handle.trigger('touchstart', { touches: [{}] })
+    wrapper.findComponent(Slider).vm.$emit('update:modelValue', 8)
+    await wrapper.setProps({ modelValue: 'veryslow' } as never)
+    await handle.trigger('touchcancel')
+    expect(wrapper.emitted('update:modelValue')?.at(-1)).toEqual([null])
+  })
+
+  it('writes nothing when the browser takes a touch that moved nothing', async () => {
+    const wrapper = await mount(SpeedPresetSlider, { setting: X265_PRESETS, modelValue: 'slow' })
+    const handle = wrapper.find('.p-slider-handle')
+    await handle.trigger('touchstart', { touches: [{}] })
+    await handle.trigger('touchcancel')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  })
 })

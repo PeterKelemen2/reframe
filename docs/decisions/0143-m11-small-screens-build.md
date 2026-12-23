@@ -147,6 +147,12 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
   smaller on purpose is listed in `e2e/phone/targets.spec.ts`.
 - **What only a pointer saw is shown on a touch screen only**, as text or behind an ⓘ button, so that
   the desktop does not change. `setup.ts` registers our `v-tooltip` in place of PrimeVue's.
+- **A slider's handle takes a sideways drag only** (`base/sliderTouch.ts`, a patch of PrimeVue's
+  Slider): up and down scrolls and two fingers zoom, as on the split and the strip. The value moves by
+  as much as the finger, because the finger can be 22 px beside the handle, and a tap on the handle
+  changes nothing. The direction is decided after 8 px: a finger that taps moves a little.
+- **A slider's touch that the browser takes puts the value back**, unlike a crop edge: the finger may
+  have been about to scroll, and the value changes the encode.
 
 ## Task H: the proof in the browser
 

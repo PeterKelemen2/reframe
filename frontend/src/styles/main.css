@@ -397,6 +397,12 @@ details[open] > summary::before {
   bottom: auto;
 }
 
+/* A finger that goes up or down from the handle scrolls the page (`sliderTouch.ts`). Two classes:
+   PrimeVue adds its own rule after this one. */
+.p-slider-horizontal .p-slider-handle {
+  touch-action: pan-y pinch-zoom;
+}
+
 /*
  * Touch: every control is a target of 44 px or more. The room is taken in the layout, so that no
  * two targets lie on each other. A desktop keeps its sizes.
