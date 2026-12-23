@@ -18,6 +18,7 @@ Developer helpers. Run them from the repository root.
 | `uv run python scripts/gen-language-data.py [--check]` | Builds the language tables of `reframe.languages` (`packages/reframe/src/reframe/definitions/data/language-*.json.gz`) from `langcodes` and `language_data` (dev group). `--check` writes nothing and fails when a committed file differs from a new build (CI). Run it after an update of either library (decision 0082) |
 | `scripts/gen-api.sh [--check]` (or `npm run gen:api` in `frontend/`) | Exports the server's OpenAPI document (`scripts/export-openapi.py`, no server started) and generates `frontend/src/api/schema.d.ts` with `openapi-typescript`. `--check` writes nothing and fails with a diff when the committed file is stale (CI's `api-contract` job). Needs `uv sync` and `npm ci` |
 | `uv run python scripts/dev-server.py --port PORT [--fixtures a,b] [--tools-dir DIR] [--fake-ffmpeg SCENARIO.json] [--auth token\|password\|none]` | Runs a real `reframe-server` in web mode in a new temporary home (its own config, data, cache, media root with the fixtures, output root; `REFRAME_POWER_DRY_RUN=1`), serving `frontend/dist`, for browser checks and the end-to-end tests. Prints one JSON line with the URL and token when it answers; Ctrl+C, SIGTERM or SIGHUP stop it and remove the home |
+| `scripts/remote-tests.sh HOST setup\|run\|e2e\|stop\|clean …` | Runs the test suites of the last commit on another Linux computer, over SSH, in a container with limits. See [docs/remote-tests.md](../docs/remote-tests.md) |
 
 ## An NVIDIA test machine
 
