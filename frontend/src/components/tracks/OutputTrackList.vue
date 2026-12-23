@@ -611,4 +611,58 @@ const MORE_PT = {
   padding-inline: var(--rf-space-1);
   cursor: grab;
 }
+
+/* A phone: a row is a block of the whole width. The handle and the check box lie on its first
+   line, before the track's number. */
+:root[data-layout='phone']
+  .output-tracks__table
+  :deep(:is(table, tbody, tr, .output-tracks__editor)) {
+  display: block;
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(tr) {
+  --output-tracks-lead: calc(var(--output-tracks-handle, 0rem) + var(--output-tracks-check, 0rem));
+
+  position: relative;
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(tr:has(> .output-tracks__handle)) {
+  --output-tracks-handle: 2rem;
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(tr:has(> .output-tracks__select)) {
+  --output-tracks-check: 2rem;
+}
+
+:root[data-layout='phone']
+  .output-tracks__table
+  :deep(td:is(.output-tracks__handle, .output-tracks__select)) {
+  position: absolute;
+  top: var(--rf-space-2);
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: max(var(--rf-control-height), var(--rf-touch-target));
+  padding-block: 0;
+  border: 0;
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(td.output-tracks__select) {
+  left: var(--output-tracks-handle, 0rem);
+}
+
+:root[data-layout='phone'] .output-tracks__table :deep(td.output-tracks__editor) {
+  padding: 0 var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .output-tracks__check {
+  margin-top: 0;
+}
+
+:root[data-layout='phone']
+  .output-tracks__table
+  :deep(.output-tracks__handle .p-datatable-reorderable-row-handle) {
+  margin-top: 0;
+}
 </style>

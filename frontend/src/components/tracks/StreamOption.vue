@@ -43,4 +43,14 @@ const rest = computed(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* No width on a phone for the whole stream on one line: it wraps rather than being cut. */
+:root[data-layout='phone'] .stream-option {
+  flex-wrap: wrap;
+}
+
+:root[data-layout='phone'] .stream-option__rest {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 </style>

@@ -127,4 +127,24 @@ function reset(): void {
   font-size: var(--rf-font-size-xs);
   white-space: nowrap;
 }
+
+/* A phone: the chosen preset goes above the slider, which gets the whole width. */
+@container editor-panels (width < 30rem) {
+  :root[data-layout='phone'] .speed-preset__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--rf-space-2);
+  }
+
+  :root[data-layout='phone'] .speed-preset__value {
+    order: -1;
+  }
+
+  :root[data-layout='phone'] .speed-preset__slider {
+    margin-block: 0.5rem;
+  }
+
+  :root[data-layout='phone'] .speed-preset__ends {
+    padding-inline: var(--rf-space-2);
+  }
+}
 </style>

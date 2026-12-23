@@ -136,4 +136,9 @@ const bodyId = `${id}-body`
   display: grid;
   gap: var(--rf-space-3);
 }
+
+:root[data-layout='phone'] .rf-section__toggle {
+  min-height: var(--rf-touch-target);
+  text-align: start;
+}
 </style>
