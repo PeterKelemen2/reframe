@@ -382,12 +382,29 @@ const overrideItems = computed(() => {
   grid-column: 1 / -1;
 }
 
-/* Nothing is cut: choices wrap, and the background makes wrapped lines one block. */
+/* The switch is an inline block: on the text's baseline it stands below the label's middle. */
+.rf-field__control:has(> .p-toggleswitch) {
+  display: flex;
+  align-items: center;
+}
+
+/* Nothing is cut: choices wrap. Each line is filled, and all lines are on one tray. */
 :root[data-layout='phone'] .editor-tabs .rf-field__control :deep(.p-selectbutton) {
+  display: flex;
   flex-wrap: wrap;
   max-width: 100%;
   border-radius: var(--p-togglebutton-border-radius);
   background: var(--p-togglebutton-background);
+}
+
+:root[data-layout='phone']
+  .editor-tabs
+  .rf-field__control
+  :deep(.p-selectbutton > .p-togglebutton) {
+  flex: 1 0 auto;
+  border-color: transparent;
+  border-radius: var(--p-togglebutton-border-radius);
+  background: none;
 }
 
 :root[data-layout='phone'] .editor-tabs .rf-field__control :deep(.p-select-label) {

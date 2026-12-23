@@ -216,22 +216,35 @@ test('the whole queue scrolls on a phone on its side, header and cards', async (
   await expect(last.locator('[data-action="log"]')).toBeInViewport({ ratio: 1 })
 })
 
-test('a tap on a filter brings its help into sight, its switch does not', async ({ page }) => {
+test('the ⓘ before a filter opens its help over the screen, and the list keeps its place', async ({
+  page,
+}) => {
   await openTab(page, 'multitrack.mkv', 'Filters')
   const row = page.locator('[data-filter="denoise"]')
-  const help = page.locator('[data-help="denoise"] .filter-help__title')
+  const info = row.locator('[data-action="filter-help"]')
+  const middle = async (part: string) => {
+    const box = (await row.locator(part).boundingBox())!
+    return box.y + box.height / 2
+  }
+  // The ⓘ, the name and the switch stand on one line.
+  await info.scrollIntoViewIfNeeded()
+  const line = await middle('label')
+  expect(Math.abs((await middle('.p-toggleswitch')) - line)).toBeLessThan(1)
+  expect(Math.abs((await middle('[data-action="filter-help"] svg')) - line)).toBeLessThan(1)
 
-  await row.getByRole('switch').tap()
-  await expect(row).toHaveAttribute('data-on', 'true')
-  await expect(help).not.toBeInViewport()
-
-  // Between the name and the switch: the row itself.
-  await row.scrollIntoViewIfNeeded()
-  const toggle = (await row.locator('.p-toggleswitch').boundingBox())!
-  const box = (await row.boundingBox())!
-  await row.tap({ position: { x: box.width * 0.6, y: toggle.y + toggle.height / 2 - box.y } })
-  await expect(row).toHaveAttribute('data-on', 'true')
-  await expect(help).toBeInViewport({ ratio: 1 })
+  const before = (await row.boundingBox())!.y
+  await info.tap()
+  const panel = page.locator('.filter-help-panel')
+  await expect(panel.locator('h2')).toHaveText('Denoise')
+  await expect(panel.locator('[data-help="denoise"]')).toBeVisible()
+  await expect
+    .poll(() => panel.boundingBox())
+    .toEqual({ x: 0, y: 0, ...(page.viewportSize() as { width: number; height: number }) })
+  await panel.getByRole('button', { name: 'Close' }).tap()
+  await expect(panel).toHaveCount(0)
+  await expect(info).toBeFocused()
+  expect((await row.boundingBox())!.y).toBe(before)
+  await expect(row).toHaveAttribute('data-on', 'false')
 })
 
 /** The text names a choice the banner shows, not the label it hides. */

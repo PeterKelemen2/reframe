@@ -141,7 +141,7 @@ onBeforeUnmount(() => {
 .nav-bar {
   flex: none;
   padding-inline: var(--rf-safe-left) var(--rf-safe-right);
-  padding-bottom: var(--rf-safe-bottom);
+  padding-bottom: var(--rf-safe-bar);
   border-top: 1px solid var(--rf-color-border);
   background: var(--rf-color-surface);
 }

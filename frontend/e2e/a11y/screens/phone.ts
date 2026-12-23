@@ -32,6 +32,17 @@ export const screens: Screen[] = [
     },
   },
   {
+    id: 'filter-help',
+    area: 'picture',
+    layout: 'phone',
+    region: '.filter-help-panel',
+    async setup(page) {
+      await openTab(page, 'multitrack.mkv', 'Filters')
+      await page.locator('[data-filter="denoise"] [data-action="filter-help"]').tap()
+      await expect(page.locator('.filter-help-panel [data-help="denoise"]')).toBeVisible()
+    },
+  },
+  {
     // The season's tree with the parts' switch above it.
     id: 'workspace-sources',
     area: 'shell',

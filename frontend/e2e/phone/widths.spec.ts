@@ -19,8 +19,8 @@ const SIZES = [
   { width: 820, height: 1180 },
 ]
 
-/** The tablet has no bar, and so no *More* sheet. */
-const NOT_ON_A_TABLET = new Set(['nav-more'])
+/** The tablet has no bar, and so no *More* sheet, and shows a filter's help beside the list. */
+const NOT_ON_A_TABLET = new Set(['nav-more', 'filter-help'])
 
 /** What lies over the page. One that a resize closed would leave nothing of it to check. */
 const OVERLAYS = '.p-dialog, .p-drawer, .p-popover, .p-menu-overlay, .p-contextmenu'
