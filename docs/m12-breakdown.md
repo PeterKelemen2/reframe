@@ -368,7 +368,7 @@ The rules for every agent. `HOST` is in the brief; it is never in a committed fi
    `flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scripts/remote-tests.sh HOST run "COMMAND"'`
 3. Keep the script's limits: 16 CPU threads, 3.5 GB of memory, low CPU priority. If a run ends for lack
    of memory, use fewer workers.
-4. **At most 7 pytest workers** (10 fill the 3.5 GB, see Progress), 8 Vitest workers or 3 browsers, and
+4. **At most 4 pytest workers** for the whole suite (7 ran out of memory, see `remote-tests.md`), 8 Vitest workers or 3 browsers, and
    never two of these suites at the same time.
 5. GPU tests one at a time (`-n 0`) with `REMOTE_TESTS_GPU=1`. First check with `nvidia-smi` that nothing
    else encodes.

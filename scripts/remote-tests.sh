@@ -70,11 +70,11 @@ setup() {
     [ -d repo ] || git init -q repo
     cd repo; git fetch -q ../code.bundle HEAD; git checkout -q --force --detach FETCH_HEAD
     git log -1 --oneline'
-  # What the tests need besides the browsers: without MKVToolNix, zsh and fish some skip.
+  # What the tests need besides the browsers: without MKVToolNix, zsh and fish some skip, and one needs xz.
   on_host 'docker build -q -t reframe-tests -' <<EOF
 FROM mcr.microsoft.com/playwright:v$playwright-noble
 RUN apt-get update -qq \
- && apt-get install -y -qq --no-install-recommends mkvtoolnix zsh fish >/dev/null \
+ && apt-get install -y -qq --no-install-recommends mkvtoolnix xz-utils zsh fish >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 EOF
   in_container "set -e
