@@ -147,7 +147,7 @@ mod tests {
     #[test]
     fn a_save_makes_the_config_folder() {
         let folder = Folder::new("folder");
-        let path = folder.0.join("org.reframe.desktop").join(FILE);
+        let path = folder.0.join("hu.petidev.reframe.desktop").join(FILE);
         write(&path, &DesktopSettings { tray: true }).unwrap();
         assert_eq!(read(&path), DesktopSettings { tray: true });
         assert!(!path.with_extension("json.part").exists());

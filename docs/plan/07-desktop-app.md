@@ -326,13 +326,13 @@ the help opens the browser from the AppImage and the .deb.
 ### D-12 The identifier `hu.petidev.reframe.desktop`
 [Decision 0146](../decisions/0146-desktop-identifier.md). Milestone M12.
 
-- [ ] The new identifier in `tauri.conf.json`, the tests and the scripts. `bundle.publisher` is
+- [x] The new identifier in `tauri.conf.json`, the tests and the scripts. `bundle.publisher` is
       `reframe`.
-- [ ] At the start, before a window opens, the app moves the folders of `org.reframe.desktop` (config
+- [x] At the start, before a window opens, the app moves the folders of `org.reframe.desktop` (config
       and webview data) to the new names, where the new ones do not exist. A failure is a log line, and
       the app starts with the defaults.
 - [ ] The Windows uninstaller removes the old folders too when "Delete the application data" is ticked.
-- [ ] The release notes say that Windows treats Reframe's notifications as a new app's.
+- [x] The release notes say that Windows treats Reframe's notifications as a new app's.
 
 Done when: on Linux and on the Windows VM, an installed 0.12.0 with the tray on, a dark theme and a
 moved window is updated and keeps all three; on Windows, an install in a folder of the user's choice

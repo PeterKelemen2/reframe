@@ -96,5 +96,5 @@ docker run --rm $device \
                 --must-play $MUST_PLAY 2> /tmp/driver.log
             status=\$?
             grep -a -i -E \"crash|abort|signal|no element|missing\" /tmp/driver.log | sort | uniq -c | head -20
-            ls \$HOME/.cache/org.reframe.desktop/ 2> /dev/null | sed \"s/^/-- registry: /\"
+            ls \$HOME/.cache/hu.petidev.reframe.desktop/ 2> /dev/null | sed \"s/^/-- registry: /\"
             exit \$status"'

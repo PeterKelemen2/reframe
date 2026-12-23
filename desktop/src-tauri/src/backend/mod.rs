@@ -161,6 +161,17 @@ fn sidecar_command(context: &tauri::Context) -> Result<Vec<OsString>, String> {
     Ok(vec![resources.join("sidecar").join(name).into()])
 }
 
+/// One line of the app's own in the sidecar's log, also before a sidecar has made the log.
+/// A line that cannot be written is dropped.
+pub fn log(line: &str) {
+    let Some(data_dir) = owner::data_dir(|name| std::env::var_os(name)) else {
+        return;
+    };
+    let folder = data_dir.join("logs");
+    let _ = std::fs::create_dir_all(&folder);
+    let _ = sidecar::append_log(&folder.join("sidecar.log"), line);
+}
+
 type Listener = Box<dyn Fn(&BackendState) + Send + Sync>;
 
 struct Shared {

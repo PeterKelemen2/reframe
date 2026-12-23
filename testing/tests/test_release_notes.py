@@ -238,4 +238,28 @@ def test_git_cliff_groups_the_commits_since_the_last_tag_and_prepends_each_relea
     ]
     assert rn.section(text, "1.0.0") + "\n" == RELEASE_1_0_0
     assert rn.section(text, "1.0.1") == "### Fixed\n\n- F-9: made after the tag"
+
+
+@pytest.mark.skipif(shutil.which("git") is None or shutil.which("uv") is None, reason="no git/uv")
+def test_a_note_written_by_hand_under_unreleased_ends_the_next_releases_section(
+    repo: Path,
+) -> None:
+    changelog = repo / "CHANGELOG.md"
+    text = changelog.read_text(encoding="utf-8")
+    note = "### Changed\n\n- written when the change landed"
+    changelog.write_text(
+        text.replace(_header(), f"{_header()}{note}\n\n"), encoding="utf-8", newline="\n"
+    )
+
+    subprocess.run(
+        [*_git_cliff(), "--unreleased", "--tag", "v1.0.0", "--prepend", "CHANGELOG.md"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        timeout=300,
+    )
+
+    text = changelog.read_text(encoding="utf-8")
+    assert rn.section(text, "1.0.0") == f"{RELEASE_1_0_0}\n{note}"
+    assert rn.section(text, "Unreleased") == ""
     assert rn.section(text, "0.9.0") == "### Added\n\n- written by hand"
