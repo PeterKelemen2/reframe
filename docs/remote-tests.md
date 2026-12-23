@@ -101,6 +101,26 @@ The same tests at the same commit, all passed on both:
   under the other. So each part has its own git worktree in `~/reframe-tests/partN`.
 - The benchmarks do not run there.
 
+## A Windows computer
+
+The tests also run in a WSL2 distribution with Docker and git, whose user is in the `docker` group.
+`HOST` is the SSH login of Windows. Nothing listens in the distribution, and it needs no key:
+
+```sh
+REMOTE_TESTS_WSL=Debian scripts/remote-tests.sh HOST setup
+```
+
+These are Linux tests: they check nothing of Windows. WSL gets half of the computer's memory.
+
+## Two computers at once
+
+Give each computer a part of the suite and a lock of its own. The parts are those of CI
+(`.test_durations`):
+
+```sh
+scripts/remote-tests.sh HOST run 'uv run pytest -q -n 4 -m "not needs_gpu and not benchmark" --splits 2 --group 1'
+```
+
 ## NVIDIA
 
 `REMOTE_TESTS_GPU=1` gives the container the NVIDIA card. The computer needs the NVIDIA Container
