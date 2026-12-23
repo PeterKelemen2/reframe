@@ -513,6 +513,7 @@ async def dry_run(
             cancel=cancel,
             max_output=_MAX_OUTPUT,
             cwd=folder,
+            extra_env=ffmpeg.env or None,
         )
     finally:
         await asyncio.to_thread(shutil.rmtree, folder, True)

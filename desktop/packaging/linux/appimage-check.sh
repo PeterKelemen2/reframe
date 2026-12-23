@@ -98,13 +98,15 @@ if [ -n "${FFMPEG_ARCHIVE:-}" ]; then
         sleep 0.2
     done
     [ "$state" = done ] || { stop; fail "the file install ended $state: $(jq -c '{error, error_code}' "$work/task.json")"; }
-    installed=$REFRAME_DATA_DIR/tools/ffmpeg
+    api "http://127.0.0.1:$port/api/system" > "$work/system.json"
+    installed=$(jq -r '.tools.ffmpeg.path // "" | rtrimstr("/bin/ffmpeg")' "$work/system.json")
+    case $(jq -r .tools.ffmpeg.origin "$work/system.json"):$installed in
+        bundled:"$REFRAME_DATA_DIR"/tools/builds/*) ;;
+        *) stop; fail "after the file install: $(jq -c .tools.ffmpeg "$work/system.json")" ;;
+    esac
     for library in libva.so.2 libva-drm.so.2; do
         cmp "$libva/$library" "$installed/lib/$library" || { stop; fail "$installed/lib/$library is not the AppImage's"; }
     done
-    api "http://127.0.0.1:$port/api/system" > "$work/system.json"
-    jq -e ".tools.ffmpeg.origin == \"bundled\" and .tools.ffmpeg.path == \"$installed/bin/ffmpeg\"" "$work/system.json" > /dev/null \
-        || { stop; fail "after the file install: $(jq -c .tools.ffmpeg "$work/system.json")"; }
     ok "installed ${FFMPEG_ARCHIVE##*/} through the API: ffmpeg $(jq -r .tools.ffmpeg.version "$work/system.json") at $installed, with the AppImage's libva"
 fi
 tr '\0' '\n' < "/proc/$(jq -r .pid "$REFRAME_DATA_DIR/server.json")/environ" | grep -E '^(LD_|APPDIR|APPIMAGE|PATH=)' | sed 's/^/-- sidecar env: /'

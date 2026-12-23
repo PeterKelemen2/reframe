@@ -99,7 +99,6 @@ export XDG_CACHE_HOME="$work/cache" XDG_RUNTIME_DIR="$work/run"
 export REFRAME_CONFIG_DIR="$work/reframe-config" REFRAME_DATA_DIR="$work/reframe-data"
 export REFRAME_CACHE_DIR="$work/reframe-cache" REFRAME_POWER_DRY_RUN=1
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
-installed=$REFRAME_DATA_DIR/tools/ffmpeg
 
 echo "-- reframe version: $(reframe version)"
 reframe tools status --json > "$work/tools.json" || true
@@ -116,6 +115,8 @@ else
     reframe tools fetch --build default > "$work/fetch.log" 2>&1 \
         || { cat "$work/fetch.log"; fail "reframe tools fetch"; }
 fi
+installed=$(reframe tools list --json | jq -r '.[] | select(.in_use) | .path')
+[ -d "$installed" ] || fail "no installed build is in use"
 for library in libva.so.2 libva-drm.so.2; do
     cmp "$libva/$library" "$installed/lib/$library" || fail "$installed/lib/$library is not the packaged one"
 done
