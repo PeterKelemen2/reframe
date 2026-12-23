@@ -30,6 +30,7 @@ const OWN_SCROLLERS = [
   // The row of section links, and the log: FFmpeg's own lines, which wrapped would not align.
   '.settings-view__nav',
   '.job-log__scroller',
+  '.track-table__scroll',
 ]
 
 /** What of the page is wider than the screen: a scroller, or an element cut off or pushed out. */

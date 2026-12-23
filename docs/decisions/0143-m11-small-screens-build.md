@@ -92,6 +92,14 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **The login form is at the top** on a phone, not centred: the on-screen keyboard covers the lower
   half (item 3).
 
+## Task E: the editor's tabs
+
+- **The FFmpeg command ends the video options** on a phone, instead of staying at the bottom, where
+  it left about one row for them on a phone on its side. The one component is teleported there, so
+  a turn of the window keeps whether it is open.
+- **Track, output and chapter tables are restacked** with `display: block` or grid. Some browsers
+  then no longer announce them as tables; every field in them has its own name.
+
 ## Task F: touch on the picture
 
 - **Which drags are whose.** A crop handle takes a drag in every direction. The split and the

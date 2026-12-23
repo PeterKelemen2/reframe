@@ -227,4 +227,19 @@ async function copyCommand(): Promise<void> {
   color: var(--rf-color-text-muted);
   font-weight: var(--rf-font-weight-bold);
 }
+
+/* A phone: it ends the options (VideoTab), so it is as long as its command. */
+:root[data-layout='phone'] .command-preview {
+  max-height: none;
+  border-radius: var(--rf-radius-md);
+  box-shadow: none;
+}
+
+:root[data-layout='phone'] .command-preview__body {
+  max-height: none;
+}
+
+:root[data-layout='phone'] .command-preview__toggle {
+  min-height: var(--rf-touch-target);
+}
 </style>

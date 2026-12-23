@@ -870,4 +870,22 @@ tbody + tbody .track-table__row td {
   font-family: var(--rf-font-mono);
   font-size: var(--rf-font-size-xs);
 }
+
+/* The table scrolls sideways on a phone; a row's details stay in the width that shows. */
+:root[data-layout='phone'] .track-table__details td {
+  padding: var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .track-table__details td > .rf-kv-list {
+  position: sticky;
+  left: var(--rf-space-2);
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  column-gap: var(--rf-space-3);
+  width: calc(100cqi - 2 * var(--rf-space-2) - 2px);
+}
+
+/* The tags and the loudness are lists of their own: under their term, not in a third column. */
+:root[data-layout='phone'] .track-table__details :deep(dd:has(> .rf-kv-list)) {
+  grid-column: 1 / -1;
+}
 </style>

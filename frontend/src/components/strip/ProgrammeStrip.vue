@@ -1073,6 +1073,11 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   }
 }
 
+/* The last letter of a lane's label is not cut there either. */
+:root[data-layout='phone'] .programme-strip {
+  --strip-char: var(--strip-char-full);
+}
+
 .programme-strip__lane {
   width: 100%;
   height: var(--strip-lane);

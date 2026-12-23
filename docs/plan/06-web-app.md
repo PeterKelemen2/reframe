@@ -820,7 +820,7 @@ above with no sideways scroll (Playwright), and the F-16 gate passes on the card
       height to the open tab. The status bar keeps the issues and *Add to queue*.
 - [ ] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
       A wide table (tracks, the season matrix) may scroll inside its own box, never the page.
-- [ ] Every editor tab can be opened and read; none loses an edit when the width changes, for
+- [x] Every editor tab can be opened and read; none loses an edit when the width changes, for
       example when the phone is turned.
 
 Done when: a Playwright project at phone size runs flow 3 and opens every view, tab and dialog

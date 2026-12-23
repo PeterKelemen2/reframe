@@ -309,4 +309,19 @@ function setPar(part: 'num' | 'den', value: number | null | undefined): void {
   background: var(--rf-color-surface);
   box-shadow: inset 0 0 0 1px currentcolor;
 }
+
+:root[data-layout='phone'] .dimensions-tab__header {
+  padding-inline: var(--rf-space-3);
+}
+
+:root[data-layout='phone'] .dimensions-tab__content {
+  padding: var(--rf-space-4) 0 0;
+}
+
+/* On its side a phone's tab is a few lines high: the header scrolls away with the rest. */
+@container editor-panels (height < 22rem) {
+  :root[data-layout='phone'] .dimensions-tab__header {
+    position: static;
+  }
+}
 </style>

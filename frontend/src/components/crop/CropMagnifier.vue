@@ -240,6 +240,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .crop-magnifier {
   display: grid;
+  /* Not `auto`: the column would grow to the canvases, which are drawn as wide as it is. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--rf-space-3);
   container-type: inline-size;
 }
@@ -291,6 +293,8 @@ onBeforeUnmount(() => {
   .crop-magnifier__strip--top,
   .crop-magnifier__strip--bottom {
     flex-basis: 100%;
+    /* Their canvas is drawn as wide as they are: they must shrink below it to redraw it. */
+    min-width: 0;
   }
 }
 

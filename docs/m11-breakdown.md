@@ -174,6 +174,8 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **C merged**: queue controls, job log, Settings, Presets, Activity, first run, login, boot and error screens. `phone/` 14 passed in Chromium. |
 | 2026-12-23 | **A and B merged**, wave 1 done: 2761 unit tests; `phone/` and flow 3, 29 passed in Chromium. The 161 desktop shots match the baseline (Settings: only its *Last check* times) |
 | 2026-12-23 | **Wave 2 launched**: D (ports 8860–8879), E (8880–8899), F (8900–8919) |
+| 2026-12-23 | The whole Chromium suite on wave 1: 144 passed |
+| 2026-12-23 | **E merged**: the eight tabs. `phone/tabs` and `phone/views`, 14 passed |
 
 ### For G: information only a pointer sees
 
@@ -188,14 +190,20 @@ Found by the tasks; G shows each as text or through F's mechanism.
 - `SourceItem.vue`: the source's path, a near match's difference. `SourcesPanel.vue`,
   `GroupBanner.vue`: a group's name that is cut off.
 - `StatusBar.vue` at 820 px: the output path.
+- The editor's tabs: `TrackRowFrame.vue` (why the row's buttons are disabled), `OutputTrackList.vue`
+  (why *Add track* is disabled, *Add external subtitle*, *Clear selection*), `SubtitleTrackRow.vue`
+  (the file's path), `TrackTable.vue` (the bitrate's source, *Count events*), `ScanControl.vue`,
+  `Field.vue` (what the override dot means).
+- `base/`: `LanguageChip.vue` (its tooltip also stays on the field after a tap), `RoleBadge.vue`,
+  `CodecLabel.vue`, `StatusDot.vue`.
 - The header's preset and range names when cut off: no tooltip at all, a tap opens the choice.
 
 ### Known, for a later task
 
-- **F**: a season's programme strip is 2 to 4 px wider than its box, on the desktop too
-  (`ProgrammeStrip.vue`, the width of the gap mark).
 - **H**: at phone size the gate reports a focus trap on *When done* in the queue
   (`span.p-select-label`); Tab leaves it. Find out if the gate or the page is wrong.
+- **H**: `openTab` (`e2e/a11y/steps.ts`) cannot open a second file on a phone: `openApp` waits for the
+  sources, which are hidden then.
 - **R1**: the focus is lost when a fix button of a failed job makes the job go away (before M11 too).
 - **R2**: the encoders' table in Settings is `display: block` on a phone: does a screen reader still
-  read it as a table?
+  read it as a table? The same for the output tracks and the chapters.

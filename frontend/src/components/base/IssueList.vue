@@ -195,4 +195,13 @@ async function applyFix(fix: Fix): Promise<void> {
   margin: 0;
   color: var(--rf-color-text-muted);
 }
+
+/* The message stays beside its icon: its 16rem is more than a phone's card has. */
+:root[data-layout='phone'] .rf-issue {
+  padding: var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .rf-issue__message {
+  flex-basis: min(16rem, 100% - 2rem);
+}
 </style>

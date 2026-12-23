@@ -286,4 +286,42 @@ function typed(value: number | null | undefined): void {
 .quality-slider__outside {
   color: var(--p-status-warn-color);
 }
+
+/* A phone: beside the number the slider is too short to aim on, so the number goes below. */
+@container editor-panels (width < 30rem) {
+  :root[data-layout='phone'] .quality-slider__row {
+    display: contents;
+  }
+
+  /* Without the number beside it, the row is no taller than the track: room for the handle. */
+  :root[data-layout='phone'] .quality-slider__track {
+    padding-block: 0.5rem;
+  }
+
+  :root[data-layout='phone'] .quality-slider__input {
+    order: 1;
+    justify-self: start;
+    width: 9rem;
+  }
+
+  :root[data-layout='phone'] .quality-slider__bracket-row {
+    margin-inline: var(--rf-space-2);
+  }
+
+  :root[data-layout='phone'] .quality-slider__ends {
+    padding-inline: var(--rf-space-2);
+    white-space: normal;
+  }
+
+  :root[data-layout='phone'] .quality-slider__band-note {
+    display: block;
+    order: 2;
+  }
+
+  :root[data-layout='phone'] .quality-slider__swatch {
+    display: inline-block;
+    margin-inline-end: var(--rf-space-2);
+    vertical-align: middle;
+  }
+}
 </style>

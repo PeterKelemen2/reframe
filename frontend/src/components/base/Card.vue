@@ -64,4 +64,14 @@ defineSlots<{ default(): unknown; header?(): unknown; actions?(): unknown }>()
 .rf-card__body {
   min-width: 0;
 }
+
+:root[data-layout='phone'] .editor-tabs .rf-card {
+  padding: var(--rf-space-3);
+}
+
+/* A short term gives its value the rest of the line, a long one wraps. */
+:root[data-layout='phone'] .editor-tabs .rf-card__body :deep(.rf-kv-list) {
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
+  column-gap: var(--rf-space-3);
+}
 </style>

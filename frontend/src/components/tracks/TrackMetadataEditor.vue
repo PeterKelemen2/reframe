@@ -522,4 +522,21 @@ const summary = computed(() => {
   flex-wrap: wrap;
   gap: var(--rf-space-1);
 }
+
+/* A phone: the folded block's summary is read whole, on a line of its own. */
+:root[data-layout='phone'] .track-metadata__toggle {
+  flex-wrap: wrap;
+  align-content: center;
+  min-height: var(--rf-touch-target);
+}
+
+:root[data-layout='phone'] .track-metadata__summary {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:root[data-layout='phone'] .track-metadata--folding .track-metadata__body {
+  padding-inline-start: 0;
+}
 </style>
