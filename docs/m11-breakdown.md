@@ -176,6 +176,7 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **Wave 2 launched**: D (ports 8860–8879), E (8880–8899), F (8900–8919) |
 | 2026-12-23 | The whole Chromium suite on wave 1: 144 passed |
 | 2026-12-23 | **E merged**: the eight tabs. `phone/tabs` and `phone/views`, 14 passed |
+| 2026-12-23 | **F merged**: touch on the picture, the tooltip. `phone/touch-picture`, `workspace`, `tabs` and flow 3, 29 passed. Desktop shots: the group's programme strip has a time column 2 px narrower (the gap mark now fits its box, as F fixed); Settings only its check times |
 
 ### For G: information only a pointer sees
 
@@ -199,6 +200,9 @@ Found by the tasks; G shows each as text or through F's mechanism.
 - The header's preset and range names when cut off: no tooltip at all, a tap opens the choice.
 
 ### Known, for a later task
+
+- **G**: `setup.ts` registers PrimeVue's own tooltip for every component without its own import. A
+  screen reader does not hear a disabled button's reason from a tooltip.
 
 - **H**: at phone size the gate reports a focus trap on *When done* in the queue
   (`span.p-select-label`); Tab leaves it. Find out if the gate or the page is wrong.
