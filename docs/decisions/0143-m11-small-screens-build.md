@@ -140,6 +140,15 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
   once.
 - **The large preview covers the whole screen on a phone.**
 
+## Task H: the proof in the browser
+
+- **The gate keeps one list of screens.** The ones that only the phone layout has are marked
+  `layout: 'phone'`, and the desktop projects skip them.
+- **The widths are a check of their own** (`phone/widths.spec.ts`): it opens each screen of the gate
+  once and resizes it, instead of four runs of the gate. `E2E_SHARD` splits it as it splits the gate.
+- **A source's *⋯* menu has no focus walk.** Tab closes it, so a walk would have to leave it and come
+  back, to a state that no user reaches. The screen checks that it opens with an item marked.
+
 ## Consequences
 
 - A small desktop browser window, or one zoomed in, gets the phone layout too (0132 item 4).
