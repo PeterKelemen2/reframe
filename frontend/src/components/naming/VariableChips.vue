@@ -16,6 +16,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{ insert: [name: string] }>()
 
+// With a touch screen the help button says the same, and a chip's tooltip under a resting
+// pointer covers the chips above it.
+const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false
+
 const { t } = useI18n()
 
 const GROUPS: NamingVariable['group'][] = ['name', 'media', 'handbrake']
@@ -62,7 +66,7 @@ function label(variable: NamingVariable): string {
     <div v-for="entry in groups" :key="entry.group" class="naming-chips__group">
       <span class="naming-chips__title">
         {{ entry.title }}
-        <!-- The chips' tooltips, for a finger: a tap on a chip inserts it. -->
+        <!-- What the chips' tooltips say, for a finger: a tap on a chip inserts it. -->
         <HelpButton
           class="naming-chips__help"
           :label="entry.title"
@@ -77,7 +81,7 @@ function label(variable: NamingVariable): string {
       <ul class="naming-chips__list">
         <li v-for="variable in entry.variables" :key="variable.name">
           <button
-            v-tooltip.top="variable.description"
+            v-tooltip.top="touch ? null : variable.description"
             type="button"
             class="naming-chip"
             :data-variable="variable.name"
