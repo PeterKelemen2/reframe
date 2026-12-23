@@ -67,6 +67,9 @@ function show(part: WorkspacePart): void {
 .workspace-parts :deep(.p-selectbutton) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Until a file is open two of three are disabled: the tray stays whole under them. */
+  --p-togglebutton-disabled-background: var(--p-togglebutton-background);
+  --p-togglebutton-disabled-border-color: var(--p-togglebutton-border-color);
 }
 
 .workspace-parts :deep(.p-togglebutton) {
@@ -76,5 +79,9 @@ function show(part: WorkspacePart): void {
 
 .workspace-parts :deep(.p-togglebutton-content) {
   padding-inline: 0;
+}
+
+.workspace-parts :deep(.p-togglebutton:disabled .p-togglebutton-label) {
+  opacity: 0.5;
 }
 </style>

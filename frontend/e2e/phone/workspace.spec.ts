@@ -70,6 +70,16 @@ test('one part shows at a time: the sources, and the editor once a file is open'
   await expect(pressed(page)).toHaveText('Sources')
   await expect(page.locator('[data-part="edit"]')).toBeDisabled()
   await expect(page.locator('[data-part="preview"]')).toBeDisabled()
+  // One tray under all three, though two are disabled.
+  const trays = await page.locator('.workspace-parts .p-togglebutton').evaluateAll((buttons) => {
+    // This file is type-checked without the DOM library.
+    const style = Reflect.get(globalThis, 'getComputedStyle') as (node: unknown) => {
+      backgroundColor: string
+    }
+    return buttons.map((button) => style(button).backgroundColor)
+  })
+  expect(trays).toHaveLength(3)
+  expect(new Set(trays).size).toBe(1)
 
   await page.locator('[data-action="open-files"]').tap()
   const browser = page.locator('.file-browser-dialog')

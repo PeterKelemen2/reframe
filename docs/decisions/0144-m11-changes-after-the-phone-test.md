@@ -42,7 +42,10 @@ fixes. These needed a choice.
 6. **A filter's help on a phone is a panel from the right**, opened by an ⓘ before its name. It
    replaces the scroll to the help below the list.
 7. **The bar at the bottom keeps 16 px less than the safe area** where the phone has a thin gesture or
-   home line. With Android's three buttons (an inset over 40 px) it keeps all of it.
+   home line. With Android's three buttons (an inset over 40 px) it keeps all of it. Firefox on Android
+   reports that inset although its page ends above the buttons
+   ([bug 2057232](https://bugzilla.mozilla.org/show_bug.cgi?id=2057232)), so there the bottom inset is 0
+   everywhere.
 
 ## Consequences
 

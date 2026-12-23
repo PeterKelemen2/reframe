@@ -93,6 +93,14 @@
   --rf-reveal-duration: 2.4s;
 }
 
+/* Firefox on Android reports the height of the system's buttons as the bottom inset, though its
+   page ends above them (https://bugzilla.mozilla.org/show_bug.cgi?id=2057232). */
+@supports (-moz-appearance: none) {
+  :root {
+    --rf-safe-bottom: 0px;
+  }
+}
+
 @media (pointer: coarse) {
   :root {
     --rf-touch-target: 44px;
