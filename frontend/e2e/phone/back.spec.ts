@@ -33,6 +33,19 @@ async function hideEscapeKey(page: Page): Promise<void> {
 
 const back = (page: Page): Promise<void> => page.keyboard.press('Escape')
 
+/** Still open after the time that a closing one takes to fade out. */
+async function staysOpen(overlay: Locator): Promise<void> {
+  await overlay.page().waitForTimeout(500)
+  await expect(overlay).toBeVisible()
+}
+
+/** An Escape that the page does see as a key. */
+async function escapeKey(page: Page): Promise<void> {
+  await page.evaluate(() => Reflect.set(globalThis, 'keyShown', true))
+  await page.keyboard.press('Escape')
+  await page.evaluate(() => Reflect.set(globalThis, 'keyShown', false))
+}
+
 test('Back closes the topmost overlay, and only that one', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium has CloseWatcher')
   await hideEscapeKey(page)
@@ -44,7 +57,7 @@ test('Back closes the topmost overlay, and only that one', async ({ page, browse
     await expect(overlay).toBeVisible()
     await back(page)
     await expect(overlay).toHaveCount(0)
-    if (below !== undefined) await expect(below).toBeVisible()
+    if (below !== undefined) await staysOpen(below)
   }
 
   await more.tap()
@@ -69,11 +82,9 @@ test('Back closes the topmost overlay, and only that one', async ({ page, browse
   // The key itself still closes one, too.
   await bulk.locator('.language-picker__trigger').tap()
   await expect(page.locator('.language-picker-dialog')).toBeVisible()
-  await page.evaluate(() => Reflect.set(globalThis, 'keyShown', true))
-  await page.keyboard.press('Escape')
-  await page.evaluate(() => Reflect.set(globalThis, 'keyShown', false))
+  await escapeKey(page)
   await expect(page.locator('.language-picker-dialog')).toHaveCount(0)
-  await expect(bulk).toBeVisible()
+  await staysOpen(bulk)
   await closes(bulk)
 
   await page.locator('[data-list="audio"] [role="combobox"]').first().tap()
@@ -97,7 +108,13 @@ test('Back closes a popover over the matrix, then the matrix', async ({ page, br
   await expect(popover).toBeVisible()
   await back(page)
   await expect(popover).toHaveCount(0)
-  await expect(matrix).toBeVisible()
+  await staysOpen(matrix)
+  // The key itself closes the popover only, too.
+  await matrix.locator('.matrix__cell').first().tap()
+  await expect(popover).toBeVisible()
+  await escapeKey(page)
+  await expect(popover).toHaveCount(0)
+  await staysOpen(matrix)
   await back(page)
   await expect(matrix).toHaveCount(0)
 })
