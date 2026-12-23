@@ -36,6 +36,14 @@ function manualJob(): JobSettings {
   return job
 }
 
+/** jsdom lays nothing out: 640×360 at (100, 50). */
+function layOut(wrapper: VueWrapper): void {
+  const root = wrapper.find('[data-overlay="crop"]')
+  if (!root.exists()) return
+  const box = { left: 100, top: 50, width: 640, height: 360 } as DOMRect
+  vi.spyOn(root.element, 'getBoundingClientRect').mockReturnValue(box)
+}
+
 /** The overlay over a 320×180 picture drawn 640×360 at (100, 50). */
 async function mountOverlay(job?: JobSettings) {
   const setup = setUpCrop({ job })
@@ -49,20 +57,24 @@ async function mountOverlay(job?: JobSettings) {
   const { wrapper } = await mountShell(CropOverlay, { pinia: setup.pinia })
   mounted.push(wrapper)
   await flushPromises()
-  const root = wrapper.find('[data-overlay="crop"]')
-  if (root.exists()) {
-    vi.spyOn(root.element, 'getBoundingClientRect').mockReturnValue({
-      left: 100,
-      top: 50,
-      width: 640,
-      height: 360,
-    } as DOMRect)
-  }
+  layOut(wrapper)
   return { ...setup, wrapper, editor, crop }
 }
 
 function handle(wrapper: VueWrapper, edge: string) {
   return wrapper.find(`[data-crop-handle="${edge}"]`)
+}
+
+/** Adds a finger on the handles' touch targets. */
+async function touchable() {
+  const setup = await mountOverlay(manualJob())
+  const send = (edge: string, type: string, at: { x?: number; y?: number; id?: number }) => {
+    const event = new MouseEvent(type, { button: 0, clientX: at.x ?? 0, clientY: at.y ?? 0 })
+    Object.assign(event, { pointerId: at.id ?? 1, pointerType: 'touch' })
+    setup.wrapper.find(`[data-crop-target="${edge}"]`).element.dispatchEvent(event)
+  }
+  const rect = () => setup.editor.get('/dimensions/crop/rect')
+  return { ...setup, send, rect }
 }
 
 describe('the crop overlay', () => {
@@ -191,6 +203,52 @@ describe('the crop overlay', () => {
     send('pointerup')
     await flushPromises()
     expect(crop.snapNote).toBeNull()
+  })
+
+  describe('under a finger', () => {
+    it('moves the edge as far as the finger, from where the finger took it', async () => {
+      const { send, rect } = await touchable()
+      // 30 px below the line at 22 rows, which is 94 px down.
+      send('top', 'pointerdown', { y: 124 })
+      send('top', 'pointermove', { y: 124 })
+      expect(rect()).toMatchObject({ top: 22 })
+      send('top', 'pointermove', { y: 144 })
+      expect(rect()).toMatchObject({ top: 32 })
+    })
+
+    it('stays with the first finger', async () => {
+      const { send, rect } = await touchable()
+      send('top', 'pointerdown', { y: 94 })
+      send('bottom', 'pointerdown', { y: 362, id: 2 })
+      send('bottom', 'pointermove', { y: 300, id: 2 })
+      send('bottom', 'pointerup', { y: 300, id: 2 })
+      send('top', 'pointermove', { y: 114 })
+      expect(rect()).toMatchObject({ top: 32, bottom: 24 })
+    })
+
+    it.each(['a turn', 'an undo that takes the handles away'])(
+      'ends the drag at %s, and takes the next one',
+      async (what) => {
+        const { send, rect, editor, crop, wrapper } = await touchable()
+        send('left', 'pointerdown', { x: 100 })
+        send('left', 'pointermove', { x: 140 })
+        expect(rect()).toMatchObject({ left: 20 })
+        if (what === 'a turn') {
+          window.dispatchEvent(new Event('resize'))
+        } else {
+          await crop.setMode('none')
+          await flushPromises()
+          editor.undo()
+          await flushPromises()
+          layOut(wrapper)
+        }
+        send('left', 'pointermove', { x: 400 })
+        expect(rect()).toMatchObject({ left: 20 })
+        send('left', 'pointerdown', { x: 140, id: 2 })
+        send('left', 'pointermove', { x: 160, id: 2 })
+        expect(rect()).toMatchObject({ left: 30 })
+      },
+    )
   })
 
   it('drags an edge to the pointer, one undo step per drag', async () => {

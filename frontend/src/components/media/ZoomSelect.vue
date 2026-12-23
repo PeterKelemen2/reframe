@@ -38,6 +38,11 @@ const options = computed(() =>
   gap: var(--rf-space-2);
 }
 
+.zoom-select .p-select {
+  align-items: center;
+  min-height: var(--rf-touch-target);
+}
+
 .zoom-select__label {
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);

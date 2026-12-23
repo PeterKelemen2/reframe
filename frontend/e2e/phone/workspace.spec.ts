@@ -147,8 +147,6 @@ test('the header is slim, and no part is wider than the screen', async ({ page }
   await expect.poll(() => height('.workspace__header')).toBeLessThan(130)
   expect(await height('.status-bar')).toBeLessThan(60)
 
-  // One file: the programme strip of a season scrolls sideways by 2 px, on a desktop too.
-  await openFile(page, 'multitrack.mkv')
   await fits('preview')
 })
 

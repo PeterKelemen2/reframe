@@ -565,6 +565,21 @@ function reset(): void {
   column-gap: var(--rf-space-2);
 }
 
+.range-popover__body :deep(:is(.p-inputtext, .p-select, .p-button)) {
+  min-height: var(--rf-touch-target);
+}
+
+.range-popover__body :deep(.p-select) {
+  align-items: center;
+}
+
+/* The words are as good a target as the button. */
+.range-popover__mode > label {
+  display: flex;
+  align-items: center;
+  min-height: var(--rf-touch-target);
+}
+
 .range-popover__reason {
   grid-column: 2;
   color: var(--rf-color-text-muted);

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { capturePointer } from '@/components/media/zoom'
 import { useCropStore } from '@/stores/crop'
 import { useEditorStore } from '@/stores/editor'
 import { useUiStore } from '@/stores/ui'
@@ -63,21 +65,18 @@ const inset = computed<Record<Edge, number>>(() => {
 
 const across = (edge: Edge) => edge === 'left' || edge === 'right'
 
-function handleStyle(edge: Edge): Record<string, string> {
+/** Where the crop lines are, for the handles and their touch targets. */
+const lines = computed<Record<string, string>>(() => {
   const { top, bottom, left, right } = inset.value
-  const middleX = `${(left + 100 - right) / 2}%`
-  const middleY = `${(top + 100 - bottom) / 2}%`
-  switch (edge) {
-    case 'top':
-      return { top: `${top}%`, left: middleX }
-    case 'bottom':
-      return { top: `${100 - bottom}%`, left: middleX }
-    case 'left':
-      return { top: middleY, left: `${left}%` }
-    case 'right':
-      return { top: middleY, left: `${100 - right}%` }
+  return {
+    '--crop-top': `${top}%`,
+    '--crop-bottom': `${100 - bottom}%`,
+    '--crop-left': `${left}%`,
+    '--crop-right': `${100 - right}%`,
+    '--crop-middle-x': `${(left + 100 - right) / 2}%`,
+    '--crop-middle-y': `${(top + 100 - bottom) / 2}%`,
   }
-}
+})
 
 function move(edge: Edge, value: number, key: string): void {
   if (crop.rect === null) return
@@ -126,43 +125,70 @@ function onKey(edge: Edge, event: KeyboardEvent): void {
   move(edge, crop.rect[edge] + direction * step, key)
 }
 
-let drag: { edge: Edge; key: string } | null = null
+interface Drag {
+  edge: Edge
+  key: string
+  pointer: number
+  target: HTMLElement
+  /** From the edge to where the finger took it: the target reaches past the line. */
+  offset: number
+}
+
+let drag: Drag | null = null
 let drags = 0
+
+/** How much of `edge` the picture loses when its line is under the pointer. */
+function valueAt(edge: Edge, event: PointerEvent): number | null {
+  const box = root.value?.getBoundingClientRect()
+  const size = crop.sourceSize
+  if (!box || box.width === 0 || box.height === 0 || size === null) return null
+  const x = ((event.clientX - box.left) / box.width) * size.width
+  const y = ((event.clientY - box.top) / box.height) * size.height
+  return { top: y, bottom: size.height - y, left: x, right: size.width - x }[edge]
+}
 
 function onPointerDown(edge: Edge, event: PointerEvent): void {
   if (event.button !== 0) return
   event.preventDefault()
-  const handle = event.currentTarget as HTMLElement
-  try {
-    handle.setPointerCapture(event.pointerId)
-  } catch (error) {
-    // A pointer released before this handler ran is no longer active; the drag still works.
-    if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error
-  }
-  handle.focus()
+  // A second finger moves nothing while the first has an edge.
+  if (drag !== null) return
+  const target = event.currentTarget as HTMLElement
+  capturePointer(target, event)
+  root.value
+    ?.querySelector<HTMLElement>(`[data-crop-handle="${edge}"]`)
+    ?.focus({ preventScroll: true })
+  const at = event.pointerType === 'touch' ? valueAt(edge, event) : null
+  const offset = at === null ? 0 : at - (crop.rect?.[edge] ?? 0)
   drags += 1
-  drag = { edge, key: `crop.drag.${drags}` }
+  drag = { edge, key: `crop.drag.${drags}`, pointer: event.pointerId, target, offset }
 }
 
 function onPointerMove(event: PointerEvent): void {
-  const box = root.value?.getBoundingClientRect()
-  const size = crop.sourceSize
-  if (drag === null || !box || size === null) return
-  const x = ((event.clientX - box.left) / box.width) * size.width
-  const y = ((event.clientY - box.top) / box.height) * size.height
-  const value = { top: y, bottom: size.height - y, left: x, right: size.width - x }[drag.edge]
-  move(drag.edge, Math.round(value), drag.key)
+  if (drag === null || event.pointerId !== drag.pointer) return
+  const value = valueAt(drag.edge, event)
+  if (value !== null) move(drag.edge, Math.round(value - drag.offset), drag.key)
 }
 
-function onPointerUp(): void {
+function endDrag(): void {
   if (drag === null) return
+  const { target, pointer } = drag
   drag = null
+  if (target.hasPointerCapture?.(pointer)) target.releasePointerCapture(pointer)
   editor.endCoalescing()
 }
+
+function onPointerEnd(event: PointerEvent): void {
+  if (event.pointerId === drag?.pointer) endDrag()
+}
+
+// A turned phone draws the picture elsewhere: the finger is not on the edge any more.
+useEventListener(window, 'resize', endDrag)
+// Handles that are gone tell no end of their drag.
+watch(() => shown.value && crop.editable, endDrag)
 </script>
 
 <template>
-  <div v-if="shown" ref="root" class="crop-overlay" data-overlay="crop">
+  <div v-if="shown" ref="root" class="crop-overlay" :style="lines" data-overlay="crop">
     <div
       class="crop-overlay__removed"
       :style="{ top: 0, left: 0, right: 0, height: `${inset.top}%` }"
@@ -207,7 +233,6 @@ function onPointerUp(): void {
           `crop-overlay__handle--${across(edge) ? 'across' : 'down'}`,
           `crop-overlay__handle--${edge}`,
         ]"
-        :style="handleStyle(edge)"
         role="slider"
         tabindex="0"
         :aria-label="t('dimensions.overlay.handle', { edge: t(`dimensions.crop.edges.${edge}`) })"
@@ -221,8 +246,22 @@ function onPointerUp(): void {
         @blur="editor.endCoalescing()"
         @pointerdown="onPointerDown(edge, $event)"
         @pointermove="onPointerMove"
-        @pointerup="onPointerUp"
-        @pointercancel="onPointerUp"
+        @pointerup="onPointerEnd"
+        @pointercancel="onPointerEnd"
+        @lostpointercapture="onPointerEnd"
+      />
+      <div
+        v-for="edge in EDGES"
+        :key="`${edge}-target`"
+        class="crop-overlay__target"
+        :class="`crop-overlay__target--${edge}`"
+        aria-hidden="true"
+        :data-crop-target="edge"
+        @pointerdown="onPointerDown(edge, $event)"
+        @pointermove="onPointerMove"
+        @pointerup="onPointerEnd"
+        @pointercancel="onPointerEnd"
+        @lostpointercapture="onPointerEnd"
       />
     </template>
   </div>
@@ -259,18 +298,26 @@ function onPointerUp(): void {
 /* Each handle sits on the kept side of its line, so that it stays inside the picture's box
    (the stage clips what is outside) even with no crop on that edge. */
 .crop-overlay__handle--top {
+  top: var(--crop-top);
+  left: var(--crop-middle-x);
   transform: translate(-50%, 0);
 }
 
 .crop-overlay__handle--bottom {
+  top: var(--crop-bottom);
+  left: var(--crop-middle-x);
   transform: translate(-50%, -100%);
 }
 
 .crop-overlay__handle--left {
+  top: var(--crop-middle-y);
+  left: var(--crop-left);
   transform: translate(0, -50%);
 }
 
 .crop-overlay__handle--right {
+  top: var(--crop-middle-y);
+  left: var(--crop-right);
   transform: translate(-100%, -50%);
 }
 
@@ -291,5 +338,93 @@ function onPointerUp(): void {
   outline: 3px solid #fff;
   outline-offset: 0;
   box-shadow: 0 0 0 6px #000;
+}
+
+.crop-overlay__target {
+  display: none;
+}
+
+/* On a touch screen each handle has a target of a finger's size. The four stand around one cross:
+   the top and bottom ones in its column, the left and right ones beside it. So they lie on the
+   kept side of their lines and inside the picture, and move apart, with their handles, where the
+   lines are too close or at the picture's edge. */
+@media (pointer: coarse) {
+  .crop-overlay {
+    --target: var(--rf-touch-target);
+    --column: clamp(1.5 * var(--target), var(--crop-middle-x), 100% - 1.5 * var(--target));
+    --row: clamp(var(--target), var(--crop-middle-y), 100% - var(--target));
+    --side: clamp(0.5 * var(--target), var(--crop-middle-y), 100% - 0.5 * var(--target));
+  }
+
+  .crop-overlay__target {
+    position: absolute;
+    display: block;
+    width: var(--target);
+    height: var(--target);
+    pointer-events: auto;
+    /* A drag moves the edge; two fingers still zoom the page. */
+    touch-action: pinch-zoom;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+  }
+
+  .crop-overlay__target--top,
+  .crop-overlay__target--bottom {
+    left: var(--column);
+    transform: translateX(-50%);
+  }
+
+  .crop-overlay__target--top {
+    top: min(var(--crop-top), var(--row) - var(--target));
+  }
+
+  .crop-overlay__target--bottom {
+    top: max(var(--crop-bottom) - var(--target), var(--row));
+  }
+
+  .crop-overlay__target--left,
+  .crop-overlay__target--right {
+    top: var(--side);
+    transform: translateY(-50%);
+  }
+
+  .crop-overlay__target--left {
+    left: min(var(--crop-left), var(--column) - 1.5 * var(--target));
+  }
+
+  .crop-overlay__target--right {
+    left: max(var(--crop-right) - var(--target), var(--column) + 0.5 * var(--target));
+  }
+
+  .crop-overlay__handle {
+    pointer-events: none;
+  }
+
+  .crop-overlay__handle--top,
+  .crop-overlay__handle--bottom {
+    left: var(--column);
+  }
+
+  .crop-overlay__handle--top {
+    top: min(var(--crop-top), var(--row) - 0.75rem);
+  }
+
+  .crop-overlay__handle--bottom {
+    top: max(var(--crop-bottom), var(--row) + 0.75rem);
+  }
+
+  .crop-overlay__handle--left,
+  .crop-overlay__handle--right {
+    top: var(--side);
+  }
+
+  .crop-overlay__handle--left {
+    left: min(var(--crop-left), var(--column) - 0.5 * var(--target) - 0.75rem);
+  }
+
+  .crop-overlay__handle--right {
+    left: max(var(--crop-right), var(--column) + 0.5 * var(--target) + 0.75rem);
+  }
 }
 </style>

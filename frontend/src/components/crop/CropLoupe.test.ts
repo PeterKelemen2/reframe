@@ -34,8 +34,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function mountLoupe(tab: 'dimensions' | 'video' = 'dimensions') {
-  const wrapper = mountBase(CropLoupe)
+async function mountLoupe(
+  tab: 'dimensions' | 'video' = 'dimensions',
+  finger: { x: number; y: number } | null = null,
+) {
+  const wrapper = mountBase(CropLoupe, { props: { finger } })
   mounted.push(wrapper)
   useUiStore().activeTab = tab
   await flushPromises()
@@ -53,6 +56,20 @@ describe('the loupe', () => {
     preview.pointer = { x: 240, y: 90 }
     await flushPromises()
     expect(loupe(wrapper).attributes('style')).toContain('left: 75%; top: 50%')
+  })
+
+  // The loupe is a circle of 164 px with its border.
+  it.each([
+    ['above it', { x: 200, y: 400 }, { x: 200, y: 278 }],
+    ['above it, inside the window', { x: 10, y: 400 }, { x: 82, y: 278 }],
+    ['beside it at the top of the window', { x: 250, y: 100 }, { x: 128, y: 100 }],
+    ['below it where the window is too narrow', { x: 160, y: 100 }, { x: 160, y: 222 }],
+  ])('keeps clear of a finger: %s', async (_name, finger, at) => {
+    vi.stubGlobal('innerWidth', 320)
+    vi.stubGlobal('innerHeight', 640)
+    await mountLoupe('dimensions', finger)
+    const shown = document.body.querySelector(':scope > [data-crop-loupe]')
+    expect(shown?.getAttribute('style')).toContain(`left: ${at.x}px; top: ${at.y}px`)
   })
 
   it('hides when the pointer leaves the picture', async () => {
