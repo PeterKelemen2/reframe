@@ -113,6 +113,29 @@ test('every tab of a file fits, with its folded parts open', async ({ page }) =>
   await fitsAtEverySize(page, 'Tags')
 })
 
+test("a subtitle file of the phone's own goes to the server and becomes a track", async ({
+  page,
+}) => {
+  await openTab(page, 'multitrack.mkv', 'Subtitles')
+  const rows = page.locator('[data-list="subtitles"] .track-row')
+  await expect(rows).toHaveCount(3)
+  const chosen = page.waitForEvent('filechooser')
+  await page.locator('[data-action="upload-external"]').tap()
+  const text = '1\n00:00:00,500 --> 00:00:01,800\nHello\n\n2\n00:00:02,000 --> 00:00:03,000\nBye\n'
+  await (
+    await chosen
+  ).setFiles([
+    { name: 'My film.hu.srt', mimeType: 'application/x-subrip', buffer: Buffer.from(text) },
+    { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no subtitles') },
+  ])
+  await expect(rows).toHaveCount(4)
+  await expect(rows.last()).toContainText('My film.hu.srt')
+  await expect(rows.last().locator('[data-role="file-info"]')).toHaveText('SRT · 2 events · UTF-8')
+  await expect(page.locator('.p-toast-message')).toContainText(
+    'The file is not a subtitle file that can be added',
+  )
+})
+
 test('an episode of a group fits, and so does the banner of an encoder that fails', async ({
   page,
 }) => {

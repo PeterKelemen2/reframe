@@ -201,7 +201,10 @@
   "external": {
     "add": "Add external subtitle…",
     "addHelp": "Adds SRT, ASS, SSA, WebVTT or PGS (.sup) files as subtitle tracks",
-    "addGroup": "Add external subtitle… is not available in a group: an external subtitle file belongs to one file. Close the group and open that file to add one.",
+    "upload": "Upload subtitle…",
+    "uploadHelp": "Sends subtitle files from this device to the server, and adds them as tracks",
+    "notOnDevice": "The file could not be read on this device",
+    "addGroup": "An external subtitle cannot be added in a group: the file belongs to one video. Close the group and open that video to add one.",
     "file": "File",
     "events": "{count} event | {count} events",
     "displaySets": "{count} display set | {count} display sets",

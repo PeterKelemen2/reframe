@@ -28,7 +28,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from reframe.definitions import load_definitions
 from reframe.models import JobSettings
-from reframe_server import filtertext, login
+from reframe_server import filtertext, login, uploads
 from reframe_server.config import ServerConfig, is_loopback
 from reframe_server.errors import ProblemError, problem_response
 
@@ -40,6 +40,7 @@ __all__ = [
     "install",
     "jail_job",
     "jail_read",
+    "jail_subtitle",
     "jail_write",
     "require_auth",
     "require_media_access",
@@ -374,6 +375,12 @@ def jail_read(config: ServerConfig, path: str | os.PathLike[str]) -> Path:
     return _jail(config, path, config.media_roots, "read from")
 
 
+def jail_subtitle(config: ServerConfig, path: str | os.PathLike[str]) -> Path:
+    """As :func:`jail_read`, or a subtitle file that a browser sent."""
+    roots = [*config.media_roots, uploads.subtitle_folder(config)]
+    return _jail(config, path, roots, "read from")
+
+
 def jail_write(config: ServerConfig, path: str | os.PathLike[str]) -> Path:
     """As :func:`jail_read`, inside ``output_roots``."""
     return _jail(config, path, config.output_roots, "write to")
@@ -396,7 +403,8 @@ def model_paths(
 
 
 def jail_job(config: ServerConfig, job: JobSettings) -> None:
-    """Every path ``job`` reads must pass :func:`jail_read`, every path it writes
+    """Every path ``job`` reads must pass :func:`jail_read` (an external subtitle file
+    :func:`jail_subtitle`), every path it writes
     :func:`jail_write`; raises the first failure. Every ``Path`` in the model counts: those
     under ``output`` are written, the others read; an in-place edit also writes its source.
 
@@ -405,6 +413,8 @@ def jail_job(config: ServerConfig, job: JobSettings) -> None:
     for where, path in model_paths(job, ()):
         if where[0] == "output":
             jail_write(config, path)
+        elif where[0] == "subtitles":
+            jail_subtitle(config, path)
         else:
             jail_read(config, path)
             if job.output.edit_in_place and where == ("source", "path"):
