@@ -340,6 +340,7 @@ describe('the queue store', () => {
       })
       expect(`${removed?.method} ${removed?.path}`).toBe('DELETE /api/queue/b')
       expect(queue.byId('b2')?.state).toBe('waiting')
+      expect(queue.replacementOf('b')).toBe('b2')
     })
   })
 

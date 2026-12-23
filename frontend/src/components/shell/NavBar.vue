@@ -15,7 +15,7 @@ import { useHelpStore } from '@/stores/help'
 
 import AppearanceChoices from './AppearanceChoices.vue'
 import ConnectionStatus from './ConnectionStatus.vue'
-import { focusLost } from './focus'
+import { focusLost, focusNavigation, focusView } from './focus'
 import { useNavigation } from './navigation'
 
 /** The phone's navigation: the two main views in a bar at the bottom, the rest in a sheet. */
@@ -33,11 +33,12 @@ const root = useTemplateRef<HTMLElement>('root')
 const more = useTemplateRef<HTMLButtonElement>('more')
 const open = ref(false)
 
-// A view opened from the sheet takes the focus itself.
+/** The sheet closes because a view was chosen in it. */
 let followed = false
 
+// The leaving sheet holds the focus until here, so the navigation to the view moved none.
 function closed(): void {
-  if (!followed && focusLost()) more.value?.focus()
+  if (focusLost() && !(followed && focusView())) more.value?.focus()
   followed = false
 }
 
@@ -58,7 +59,14 @@ useResizeObserver(root, ([entry]) => {
   const height = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect.height ?? 0
   document.documentElement.style.setProperty(NAV_BAR_HEIGHT, `${Math.ceil(height)}px`)
 })
-onBeforeUnmount(() => document.documentElement.style.removeProperty(NAV_BAR_HEIGHT))
+onBeforeUnmount(() => {
+  document.documentElement.style.removeProperty(NAV_BAR_HEIGHT)
+  // The window became wide: the rail takes the bar's place, and the open sheet goes with the bar.
+  if (!open.value) return
+  void nextTick(() => {
+    if (focusLost()) focusNavigation()
+  })
+})
 </script>
 
 <template>

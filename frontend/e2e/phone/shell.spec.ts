@@ -31,6 +31,31 @@ test('every view opens from the bar at the bottom', async ({ page }) => {
   }
 })
 
+test('the focus goes to the view chosen in More, and to the rail when the window becomes wide', async ({
+  page,
+}) => {
+  await openApp(page)
+  const more = page.locator('.nav-bar [data-action="more"]')
+  const sheet = page.locator('.nav-sheet')
+  const heading = page.locator('h1').filter({ hasText: 'Settings' })
+  // The second time, Settings is the view that is open already.
+  for (const time of ['first', 'second']) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one time after the other
+    await more.tap()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one time after the other
+    await sheet.getByRole('link', { name: 'Settings' }).tap()
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one time after the other
+    await expect(sheet).toHaveCount(0)
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one time after the other
+    await expect(heading, `the ${time} time`).toBeFocused()
+  }
+
+  await more.tap()
+  await expect(sheet).toBeVisible()
+  await page.setViewportSize({ width: 1200, height: 820 })
+  await expect(page.locator('.nav-rail [aria-current="page"]')).toBeFocused()
+})
+
 test('the bar stays at the bottom edge when the phone is turned', async ({ page }) => {
   await openApp(page)
   const gap = async () => {

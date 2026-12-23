@@ -216,10 +216,12 @@ async function quietly(action: () => Promise<unknown>): Promise<void> {
 }
 
 /** Shows the editor also for a file that is the open one already: it gets no new session. */
-async function openWith(pick: () => Promise<void>): Promise<void> {
-  const before = sources.entries
-  await pick()
-  if (sources.entries !== before && sources.active !== null) ui.part = 'edit'
+function openWith(pick: () => Promise<void>): Promise<void> {
+  return ui.openInEditor(async () => {
+    const before = sources.entries
+    await pick()
+    return sources.entries !== before && sources.active !== null
+  })
 }
 
 function openFiles(): Promise<void> {
@@ -273,15 +275,17 @@ function editedGroup(groupId: string | null): boolean {
 /** A member of the edited group is shown in the group; any other source opens as one job. */
 function choose(entryId: string, groupId: string | null): Promise<void> {
   focusKey.value = sourceKey(entryId)
-  return quietly(async () => {
-    if (editedGroup(groupId)) await editor.showFile(entryId)
-    else await sources.select(entryId)
-    ui.part = 'edit'
-  })
+  return quietly(() =>
+    ui.openInEditor(async () => {
+      if (editedGroup(groupId)) await editor.showFile(entryId)
+      else await sources.select(entryId)
+      return true
+    }),
+  )
 }
 
 function editGroup(groupId: string): Promise<void> {
-  return quietly(() => editor.editGroup(groupId))
+  return quietly(() => ui.openInEditor(() => editor.editGroup(groupId)))
 }
 
 function toggle(groupId: string): void {

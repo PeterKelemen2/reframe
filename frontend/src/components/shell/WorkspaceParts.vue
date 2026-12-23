@@ -39,7 +39,7 @@ const pt = computed(() => ({
 const root = useTemplateRef<HTMLElement>('root')
 
 function show(part: WorkspacePart): void {
-  ui.part = part
+  ui.choosePart(part)
   // Safari gives a tapped button no focus: it would stay on a field in the part that goes.
   void nextTick(() => {
     if (root.value?.contains(document.activeElement)) return
