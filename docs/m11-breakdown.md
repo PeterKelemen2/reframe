@@ -186,7 +186,10 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **R1 reported**: no blocker, one major (*Back* leaves the app with edits and does not close an overlay), minors about focus, the part and the queue. **FX1 launched** (opus, ports 9000–9019): all of them |
 | 2026-12-23 | **R2 reported**: no blocker, three majors (the group banner takes the editor's room, a scroll that starts on a slider changes the setting, the queue's list has 108 px on a phone on its side), minors in layout, text and docs. The desktop with a mouse: no difference from `main` but the known ones. **Launched**: FX2 (sonnet, ports 9020–9039: layout, text, docs), FX3 (opus, ports 9040–9059: the sliders) |
 | 2026-12-23 | **FX1 merged**: all ten findings of R1. Android's *Back* closes the topmost overlay, leaving with edits asks first, a job's menu is a sheet on a phone. `phone/back`, `queue`, `shell` and `workspace`: 27 passed; the desktop's queue, status bar and flows 2 and 3: 10 passed |
+| 2026-12-23 | **FX3 merged**: a finger that goes up or down from a slider's handle scrolls and changes nothing (`base/sliderTouch.ts`), the recommended band is under its place on the track. A swipe from every other kind of control changes no setting. `phone/touch-sliders` and `targets`, 11 passed; the phone set 214 passed |
+| 2026-12-23 | Python: 8572 passed, 14 skipped; one property test went over its 200 ms on the busy machine and passes alone |
 
 ### Known, for a later task
 
+- In *This file only*, a sideways drag on a slider that the system takes away puts the value back, but leaves an override with that value and an undo step.
 - The encoder banner's *Check again* (Video) loses the focus while it checks, as a failed job's did. It is so in `main` too, with a mouse as well: left for after M11.
