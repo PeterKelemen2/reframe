@@ -72,9 +72,21 @@ FunctionEnd
   SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=5000
 !macroend
 
+; An update keeps the shortcuts that are there, with the application id they were made with,
+; and Windows shows a notification only under the id of a shortcut.
+!macro REFRAME_SHORTCUT_ID SHORTCUT
+  !insertmacro IsShortcutTarget "${SHORTCUT}" "$INSTDIR\${MAINBINARYNAME}.exe"
+  Pop $0
+  ${If} $0 = 1
+    !insertmacro SetLnkAppUserModelId "${SHORTCUT}"
+  ${EndIf}
+!macroend
+
 ; The updater installs over the old version in place (passive, /UPDATE): the folder and the
 ; user's earlier answer stay, so nothing is asked and the entry is left as it is.
 !macro NSIS_HOOK_POSTINSTALL
+  !insertmacro REFRAME_SHORTCUT_ID "$SMPROGRAMS\${PRODUCTNAME}.lnk"
+  !insertmacro REFRAME_SHORTCUT_ID "$DESKTOP\${PRODUCTNAME}.lnk"
   ${IfNot} ${Silent}
   ${AndIf} $PassiveMode <> 1
   ${AndIf} $UpdateMode <> 1
@@ -93,6 +105,9 @@ FunctionEnd
     ${If} $DeleteAppDataCheckboxState = 1
       SetShellVarContext current
       RmDir /r "$LOCALAPPDATA\Reframe"
+      ; The folders of the earlier identifier, when the app did not move them.
+      RmDir /r "$APPDATA\org.reframe.desktop"
+      RmDir /r "$LOCALAPPDATA\org.reframe.desktop"
     ${EndIf}
   ${EndIf}
 !macroend

@@ -8,23 +8,30 @@
 #   scripts/remote-tests.sh HOST clean                      remove everything it made there
 # REMOTE_TESTS_CPUS (default 16) and REMOTE_TESTS_MEMORY (default 4500m) limit the container.
 # REMOTE_TESTS_GPU=1 gives it the NVIDIA card.
+# REMOTE_TESTS_WSL=Debian: HOST is a Windows computer, and the tests run in that WSL distribution.
 # setup, run and e2e exit with 75, before they change anything, when the computer is not free.
 set -euo pipefail
 
-usage() { sed -n '4,11s/^# *//p' "$0" >&2; exit 2; }
+usage() { sed -n '4,12s/^# *//p' "$0" >&2; exit 2; }
 [ $# -ge 2 ] || usage
 host=$1 action=$2
 shift 2
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 playwright="$(sed -n 's/.*"@playwright\/test": "\([0-9.]*\)".*/\1/p' "$root/frontend/package.json")"
 cpus=${REMOTE_TESTS_CPUS:-16} memory=${REMOTE_TESTS_MEMORY:-4500m} gpu=${REMOTE_TESTS_GPU:-}
+wsl=${REMOTE_TESTS_WSL:-}
 gpu_options=
 [ -z "$gpu" ] || gpu_options='--gpus all -e NVIDIA_DRIVER_CAPABILITIES=compute,video,utility'
 # The other programs on the host keep about 1 GB when the container uses all of its memory.
 min_available_kb=5500000
 
 # The keep-alive ends a lost connection within a minute; ssh alone waits for many.
-on_host() { ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$host" "$@"; }
+on_host() {
+  local command=$1
+  # Base64: cmd.exe and wsl.exe would change the quotes, variables and pipes of the command.
+  [ -z "$wsl" ] || command="wsl -d $wsl --exec bash -c \"source <(echo $(printf 'cd; %s' "$1" | base64 -w0) | base64 -d)\""
+  ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$host" "$command"
+}
 
 require_free_host() {
   on_host "running=\$(docker ps --filter name=^reframe-tests- --format '{{.Names}} ({{.Status}})') || exit 1
@@ -49,8 +56,8 @@ require_free_host() {
 
 # The command comes on stdin, so no shell on the way reads its quotes.
 in_container() {
-  on_host "cmd=\$(cat); exec docker run --rm --init --name reframe-tests-run $gpu_options \
-    --user \$(id -u):\$(id -g) --cpus $cpus --cpu-shares 128 \
+  on_host "cmd=\$(cat); cpus=\$(nproc); [ \$cpus -le $cpus ] || cpus=$cpus; exec docker run --rm --init --name reframe-tests-run $gpu_options \
+    --user \$(id -u):\$(id -g) --cpus \$cpus --cpu-shares 128 \
     --memory $memory --memory-swap $memory --shm-size 1g --pids-limit 4096 \
     -v \$HOME/reframe-tests:/w -v \$HOME/reframe-tests/tmp:/tmp -w /w/repo -e HOME=/w/home \
     reframe-tests bash -o pipefail -c \"\$cmd\"" <<EOF

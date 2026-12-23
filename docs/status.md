@@ -130,7 +130,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | Step | Status | Notes |
 |------|--------|-------|
 | D-0 Spike | **Done** on Linux | M3. Tauri 2 with a PyInstaller sidecar is confirmed; the spike is in `desktop/spike/`. [0001](decisions/0001-desktop-shell.md), [0053](decisions/0053-linux-first-windows-testing-phase.md), [0054](decisions/0054-d0-spike-layout-and-parent-watch.md). Windows checked in [0070](decisions/0070-windows-testing-phase.md) |
-| D-1 Project scaffold | **Done** on Linux | M5. Tauri shell, capabilities and a loopback-only CSP. Identifier `org.reframe.desktop` until D-12. [0069](decisions/0069-m5-desktop-shell.md) |
+| D-1 Project scaffold | **Done** on Linux | M5. Tauri shell, capabilities and a loopback-only CSP. Identifier `hu.petidev.reframe.desktop` (D-12). [0069](decisions/0069-m5-desktop-shell.md) |
 | D-2 Sidecar build | **Done** on Linux | M5. One frozen folder with `reframe-server` and the `reframe` CLI; `.deb` / `.rpm` link the CLI. The frozen-sidecar tests are skipped in CI. [0069](decisions/0069-m5-desktop-shell.md) |
 | D-3 Sidecar manager | **Done** on Linux | M5. Uses a running owner or starts the sidecar, restarts it, quit flow; a private queue is said in the app. [0069](decisions/0069-m5-desktop-shell.md). Windows Job Object checked in [0070](decisions/0070-windows-testing-phase.md) |
 | D-4 Desktop platform adapter | **Done** on Linux | M5. Native dialogs, drop, reveal, external player, notifications, taskbar progress. [0069](decisions/0069-m5-desktop-shell.md), [0100](decisions/0100-desktop-app-with-intel-qsv-on-linux.md). Windows taskbar progress is not verified |
@@ -141,7 +141,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | D-9 Desktop smoke tests | **Done** on Linux (an Ubuntu 22.04 container) and on the Windows VM | M10. `npm run smoke` in `desktop/`, a CI job on Ubuntu and Windows. [0072](decisions/0072-m10-bundling-packaging-smoke-tests.md) |
 | D-10 Packages without FFmpeg | **Done** on Linux | M10. No package contains FFmpeg; the app downloads it or installs a file. [0093](decisions/0093-ffmpeg-download-and-build-choice.md). The Windows installers' contents were not checked by hand. The .deb and .rpm were not run on a host's Intel driver stack |
 | D-11 External links from the help | **Done** on Linux (2026-12-22) | M10b. Listed hosts only; the smoke test opens a link on Linux. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md). Not checked: a link from an installed AppImage or .deb, and Windows |
-| D-12 The identifier `hu.petidev.reframe.desktop` | Not started | M12, [0146](decisions/0146-desktop-identifier.md) |
+| D-12 The identifier `hu.petidev.reframe.desktop` | **Partial** | M12. The app moves the folders of `org.reframe.desktop` at its start; on Linux an installed 0.12.0 keeps the tray, the dark theme and the window (2026-12-23, a virtual session, a development build in place of the package). Missing: everything on Windows (the update, the install folder, the uninstaller, notifications, the updater's offer). [0146](decisions/0146-desktop-identifier.md), [0148](decisions/0148-desktop-identifier-build.md) |
 
 ### Android (`android/`, 10-android-app.md)
 

@@ -61,7 +61,8 @@ flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scri
 Memory is what runs out first. **The whole Python suite needs `-n 4`**: with 10 workers every worker
 died, and with 7 (at a limit of 3.5 GB) the kernel killed 16 encodes, which looks like 35 failed tests. An encode takes
 threads and memory for all 20 threads of the computer. `grep oom_kill /sys/fs/cgroup/memory.events` at
-the end of a `run` command shows if it happened.
+the end of a `run` command shows if it happened. With `-n 4` and 4.5 GB: 8575 passed, 24 skipped, in 9 min,
+and the cache filled the rest of the memory.
 
 The most seen in the runs below was 2.1 GB, with eight Vitest workers.
 Three phone browsers used up to 2.0 GB, so more than three or four at once need a higher limit.
@@ -88,7 +89,6 @@ The same tests at the same commit, all passed on both:
   Python tests.
 - The browser tests gain less, because a part takes as long as its slowest file. `E2E_SHARD` splits by
   file and by screen of the accessibility gate.
-- The whole suites were not measured.
 
 ## What the first tries showed
 
@@ -100,6 +100,26 @@ The same tests at the same commit, all passed on both:
 - **Two browser runs cannot share a checkout.** Each builds `frontend/dist` first, which empties it
   under the other. So each part has its own git worktree in `~/reframe-tests/partN`.
 - The benchmarks do not run there.
+
+## A Windows computer
+
+The tests also run in a WSL2 distribution with Docker and git, whose user is in the `docker` group.
+`HOST` is the SSH login of Windows. Nothing listens in the distribution, and it needs no key:
+
+```sh
+REMOTE_TESTS_WSL=Debian scripts/remote-tests.sh HOST setup
+```
+
+These are Linux tests: they check nothing of Windows. WSL gets half of the computer's memory.
+
+## Two computers at once
+
+Give each computer a part of the suite and a lock of its own. The parts are those of CI
+(`.test_durations`):
+
+```sh
+scripts/remote-tests.sh HOST run 'uv run pytest -q -n 4 -m "not needs_gpu and not benchmark" --splits 2 --group 1'
+```
 
 ## NVIDIA
 

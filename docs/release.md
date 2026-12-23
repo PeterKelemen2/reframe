@@ -152,6 +152,10 @@ The version is `X.Y.Z` (the same in PEP 440 and SemVer). The tag is `v` and that
      uv tool run git-cliff==2.14.2 --unreleased --tag v1.1.0 --prepend CHANGELOG.md
      ```
 
+   A note that no commit message gives is written by hand under `## [Unreleased]` when the change
+   lands. git-cliff writes the new version's heading and groups above that text, so the text ends
+   the version's section; move it up within the section if you like.
+
    Check the section that the release notes and `latest.json` will use:
 
    ```sh

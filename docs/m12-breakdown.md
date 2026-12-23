@@ -357,13 +357,23 @@ A refusal is a problem with the issue's code: 404 for `tools.build_not_installed
 - The Windows VM is the lead's: the agent writes and unit-tests the Windows parts on Linux and gives the
   lead the steps for the VM.
 
-## The test server
+## The test computers
 
-The rules for every agent. `HOST` is in the brief; it is never in a committed file.
+Two since 2026-12-23. Their SSH names are in the brief and never in a committed file.
+
+| | Threads | Lock | Notes |
+|---|---|---|---|
+| Server | 20 | `/tmp/reframe-remote.lock` | A live home server. GTX 1050 Ti, driver 580 |
+| PC | 4 | `/tmp/reframe-remote-2.lock` | Windows 10, with `REMOTE_TESTS_WSL=Debian`. The owner may play on it: stop the tests there when they say so |
+
+The owner may put a GTX 1070 into the PC, with a driver from 551.76 to 569. It is then the machine for the
+Windows half of demo item 4 and of Q-10's third box. WSL uses the Windows driver, so the Linux half stays open.
+
+The rules for every agent, for each of the two:
 
 1. Only `scripts/remote-tests.sh`, and nothing outside `~/reframe-tests`. No installs, no driver change,
    no restart, no other container stopped.
-2. One test container at a time, for all agents together. Hold one lock from `setup` to the end of
+2. One test container at a time on each computer, for all agents together. Hold its lock from `setup` to the end of
    `run` or `e2e`:
    `flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scripts/remote-tests.sh HOST run "COMMAND"'`
 3. Keep the script's limits: 16 CPU threads, 4.5 GB of memory, low CPU priority. If a run ends for lack
@@ -407,4 +417,8 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 
 | Date | What |
 |------|------|
-| 2026-12-23 | **Wave 0**: the test server's guards and the NVIDIA option, tried (`remote-tests.md`). |
+| 2026-12-23 | **Wave 0**: the test server's guards and the NVIDIA option, tried (`remote-tests.md`). Three baseline runs of `main`'s Python code do not count: the container ran out of memory at 3.5 GB with 10, 7 and 4 workers. The owner freed memory, the limit is 4.5 GB now |
+| 2026-12-23 | **Wave 1 launched**: C-22, D-12 |
+| 2026-12-23 | **The baseline**: `main`'s Python code on the server, 4 workers, 4.5 GB: 8575 passed, 24 skipped, 0 failed, 9 min, no process killed. So every failure on this branch is new |
+| 2026-12-23 | **D-12 merged**: 120 Rust tests; the released 0.12.0 and then a development build in one private home on Linux keep the theme, tray and window. Open: everything on Windows (the lead, on the VM) and an update of an installed package on Linux |
+| 2026-12-23 | The second test computer works through WSL (`remote-tests.md`, "A Windows computer") |
