@@ -364,10 +364,10 @@ Two since 2026-12-23. Their SSH names are in the brief and never in a committed 
 | | Threads | Lock | Notes |
 |---|---|---|---|
 | Server | 20 | `/tmp/reframe-remote.lock` | A live home server. GTX 1050 Ti, driver 580 |
-| PC | 4 | `/tmp/reframe-remote-2.lock` | Windows 10, with `REMOTE_TESTS_WSL=Debian`. The owner may play on it: stop the tests there when they say so |
+| PC (tests run in 7 min for half of the Python suite, `-n 4`) | 4 | `/tmp/reframe-remote-2.lock` | Windows 10, with `REMOTE_TESTS_WSL=Debian`. The owner may play on it: stop the tests there when they say so |
 
-The owner may put a GTX 1070 into the PC, with a driver from 551.76 to 569. It is then the machine for the
-Windows half of demo item 4 and of Q-10's third box. WSL uses the Windows driver, so the Linux half stays open.
+The PC has a GTX 1070 with driver 566.36: the machine for the Windows half of demo item 4 and of Q-10's
+third box. WSL uses the Windows driver, so the Linux half stays open. Its system disk has about 8 GB free.
 
 The rules for every agent, for each of the two:
 
@@ -422,3 +422,5 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-23 | **The baseline**: `main`'s Python code on the server, 4 workers, 4.5 GB: 8575 passed, 24 skipped, 0 failed, 9 min, no process killed. So every failure on this branch is new |
 | 2026-12-23 | **D-12 merged**: 120 Rust tests; the released 0.12.0 and then a development build in one private home on Linux keep the theme, tray and window. Open: everything on Windows (the lead, on the VM) and an update of an installed package on Linux |
 | 2026-12-23 | The second test computer works through WSL (`remote-tests.md`, "A Windows computer") |
+| 2026-12-23 | The PC as a test computer: half of the Python suite, 3985 passed, 14 skipped, no process killed |
+| 2026-12-23 | **NVENC on Windows with driver 566.36** (GTX 1070, BtbN's win64 `gpl-shared` zips, SHA-256 checked, FFmpeg alone, not through Reframe): 9.1-7 of 2026-11-30 refuses ("610.00 or newer", API 13.1 needed, 12.2 found), 8.1.2-34 of 2026-07-31 refuses ("570.0 or newer", 13.0 needed), **7.1.5-12 of 2026-07-31 encodes** H.264 and H.265 (100 of 100 frames each). That 7.1 build has no `av1_nvenc` at all ("Unknown encoder"). For Q-10's records and its note; demo item 4 on Windows is still to be done through Reframe |
