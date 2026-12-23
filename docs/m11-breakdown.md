@@ -189,8 +189,12 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **FX3 merged**: a finger that goes up or down from a slider's handle scrolls and changes nothing (`base/sliderTouch.ts`), the recommended band is under its place on the track. A swipe from every other kind of control changes no setting. `phone/touch-sliders` and `targets`, 11 passed; the phone set 214 passed |
 | 2026-12-23 | Python: 8572 passed, 14 skipped; one property test went over its 200 ms on the busy machine and passes alone |
 | 2026-12-23 | **FX2 merged**: the layout, text and docs findings of R2 (the group banner is one line of name, the whole queue scrolls, the open tab in the middle of its row, a filter's help comes into sight). The phone set 216 passed, every Chromium desktop spec 149 passed, 2700 unit tests. The folder browser keeps its buttons with a 20 px browser font (`phone/layout`) |
+| 2026-12-23 | **The end of the run**, on the final code: `E2E_PROJECTS=phone` 222 passed; desktop Chromium 147, Firefox 146, WebKit 147; the full phone set in WebKit 203. Three failed first and pass now: the diagnostics report's scroll in Firefox, the job's menu that a turn closed in WebKit, and a widths test that counted a menu fading out. Unit 2709 (twice; `TracksTab`, `BulkEdit` and `TrackMetadataEditor` go near or over their 5 s when this machine is busy, on `main` as here), server 109, Python 8573, both builds, the hosted docs |
+| 2026-12-23 | Desktop shots: 22 of 161 differ from the baseline: the group's programme strip (10, the known 2 px), Settings' check times (2), Help's changed sentences (10) |
+| 2026-12-23 | **The demo** at phone size, signed in with a password, with a real x265 encode of a 60 s film |
 
 ### Known, for a later task
 
+- *Save outputs in …* corrects the files opened later, not the open one; `deployment.md` says that it corrects the job. So in `main` too.
 - In *This file only*, a sideways drag on a slider that the system takes away puts the value back, but leaves an override with that value and an undo step.
 - The encoder banner's *Check again* (Video) loses the focus while it checks, as a failed job's did. It is so in `main` too, with a mouse as well: left for after M11.
