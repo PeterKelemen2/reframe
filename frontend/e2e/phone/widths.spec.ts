@@ -32,6 +32,8 @@ for (const screen of SCREENS.filter((_, position) => inShard(position))) {
     test.setTimeout(300_000)
     await preparePage(page)
     await screen.setup(page)
+    // The menu that opened the screen can still be fading out.
+    await expect(page.locator('body > [class*="-leave-active"]')).toHaveCount(0)
     const open = await page.locator(OVERLAYS).count()
     for (const size of SIZES) {
       if (size.width >= 768 && NOT_ON_A_TABLET.has(screen.id)) continue
