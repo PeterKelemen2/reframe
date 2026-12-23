@@ -92,6 +92,21 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **The login form is at the top** on a phone, not centred: the on-screen keyboard covers the lower
   half (item 3).
 
+## Task D: the overlays
+
+- **On a phone a popover and a menu are a sheet** at the bottom of the screen. PrimeVue places them
+  once, beside their button, and on a touch screen it keeps them there when the phone is turned,
+  which can leave them off the screen. A style sheet cannot move a place that was written into the
+  element, only replace it.
+- **The preset search and the season matrix's popovers are at the top** (`rf-sheet-top`): the
+  on-screen keyboard covers the bottom. The range is not: its sheet would cover its own button,
+  which closes it.
+- **A job card's menu is not a sheet**: it follows its card while the queue changes, and when the
+  phone is turned.
+- **The big dialogs take the whole screen** (`rf-dialog-full`): the file browser, the defaults, the
+  season matrix, the bulk edit, the language picker and the crop check. A question stays a small
+  dialog with a margin.
+
 ## Task E: the editor's tabs
 
 - **The FFmpeg command ends the video options** on a phone, instead of staying at the bottom, where

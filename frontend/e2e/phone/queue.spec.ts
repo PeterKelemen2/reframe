@@ -268,7 +268,9 @@ test('the menu moves, duplicates, removes and edits a job', async ({ page }) => 
   await expect(page.locator('.editor-tabs')).toBeVisible()
 })
 
-test('an open menu stays at its card when a job above it leaves', async ({ page }) => {
+test('an open menu stays at its card when a job above it leaves and when the phone is turned', async ({
+  page,
+}) => {
   const [first, second] = await queueOf(page, ['above', 'below'])
   const more = jobCard(page, second!).locator('[data-action="more"]')
   await more.tap()
@@ -282,11 +284,22 @@ test('an open menu stays at its card when a job above it leaves', async ({ page 
       Math.abs(button.y - list.y - list.height),
     )
   }
+  /** How far the menu lies beside its button. */
+  const sideways = async () => {
+    const [button, list] = [(await more.boundingBox())!, (await menu.boundingBox())!]
+    return Math.max(list.x - button.x - button.width, button.x - list.x - list.width, 0)
+  }
   expect(await gap()).toBeLessThan(8)
   await queueAction(page.request, 'delete', `/api/queue/${first}`)
   await expect(jobCard(page, first!)).toHaveCount(0)
   await expect(menu).toBeVisible()
   await expect.poll(gap).toBeLessThan(8)
+
+  // PrimeVue closes an open menu on a resize, but not on a touch screen.
+  await page.setViewportSize({ width: 780, height: 360 })
+  await expect(menu).toBeVisible()
+  await expect(menu).toBeInViewport({ ratio: 1 })
+  await expect.poll(sideways).toBeLessThan(8)
 })
 
 test('the focus stays on the job when a turn swaps the cards for the table', async ({ page }) => {

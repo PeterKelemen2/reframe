@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Ellipsis, LoaderCircle } from '@lucide/vue'
+import { useEventListener } from '@vueuse/core'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import {
@@ -101,6 +102,10 @@ onBeforeUnmount(() => {
   if (isOpen.value) closed()
 })
 
+function align(): void {
+  ;(menu.value as unknown as { alignOverlay(): void } | null)?.alignOverlay()
+}
+
 // PrimeVue places the menu once. Another job that ends or leaves moves this card.
 let top = 0
 watch(
@@ -110,11 +115,17 @@ watch(
     const moved = top
     await nextTick()
     top = root.value?.getBoundingClientRect().top ?? 0
-    if (isOpen.value && moved !== top)
-      (menu.value as unknown as { alignOverlay(): void } | null)?.alignOverlay()
+    if (isOpen.value && moved !== top) align()
   },
   { flush: 'post' },
 )
+// A turned phone moves it too, often off the screen. Without touch, PrimeVue closes the menu.
+useEventListener(window, 'resize', async () => {
+  await nextTick()
+  if (!isOpen.value) return
+  root.value?.scrollIntoView({ block: 'nearest' })
+  align()
+})
 </script>
 
 <template>

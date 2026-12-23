@@ -164,13 +164,19 @@ watch(
   display: grid;
   gap: var(--rf-space-2);
   width: min(32rem, 90vw);
-  max-height: 60vh;
+  max-height: 60dvh;
   overflow: auto;
 }
 
 .validation-summary__title {
   margin: 0;
   font-size: var(--rf-font-size-md);
+}
+
+/* The phone's popover is a sheet, which scrolls by itself. */
+:root[data-layout='phone'] .validation-summary__list {
+  width: auto;
+  max-height: none;
 }
 
 @keyframes summary-spin {

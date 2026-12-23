@@ -588,4 +588,13 @@ function reset(): void {
 .range-popover__reset {
   justify-self: start;
 }
+
+:root[data-layout='phone'] .range-popover__body {
+  width: auto;
+}
+
+/* The base label column is 8rem at least: too much for *Start* and *End* beside a timecode. */
+:root[data-layout='phone'] .range-popover__body :deep(.rf-field--inline) {
+  grid-template-columns: minmax(3rem, max-content) minmax(0, 1fr);
+}
 </style>

@@ -141,7 +141,7 @@ function show(index: number): void {
   <Dialog
     v-model:visible="visible"
     modal
-    class="crop-check"
+    class="crop-check rf-dialog-full"
     :header="t('crop.check.title')"
     :style="{ width: 'min(64rem, calc(100vw - 2rem))' }"
     data-dialog="crop-check"
