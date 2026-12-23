@@ -42,7 +42,8 @@ html {
 
 /* A pull at the top of a view would reload the page, and the edits with it. */
 @media (pointer: coarse) {
-  html {
+  html,
+  body {
     overscroll-behavior: none;
   }
 }
