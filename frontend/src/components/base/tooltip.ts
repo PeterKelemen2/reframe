@@ -143,6 +143,7 @@ function listen(el: HTMLElement, value: Value, touchOnly: boolean): Host {
     },
     { signal },
   )
+  // First of the click's listeners: the control's own can make it busy, and so disabled.
   el.addEventListener(
     'click',
     (event) => {
@@ -153,7 +154,7 @@ function listen(el: HTMLElement, value: Value, touchOnly: boolean): Host {
       const disabled = control?.matches(':disabled, [aria-disabled="true"]')
       if (control === null || disabled) toggle(host)
     },
-    { signal },
+    { capture: true, signal },
   )
   return host
 }

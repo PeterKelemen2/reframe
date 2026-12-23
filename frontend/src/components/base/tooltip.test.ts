@@ -123,6 +123,15 @@ describe('a tooltip on a touch screen', () => {
     expect(spoken()).toBeNull()
   })
 
+  it('does not show on the tap that makes its button busy', () => {
+    const busy = "(event) => event.currentTarget.setAttribute('aria-disabled', 'true')"
+    const button = show(`<button v-tooltip.top="tip" @click="${busy}">Add</button>`, { tip: PATH })
+    tap(button.element)
+    expect(tips()).toEqual([])
+    tap(button.element)
+    expect(tips()).toEqual([PATH])
+  })
+
   it('shows one at a time', () => {
     const wrapper = show(
       '<div><i class="a" v-tooltip="`one`" /><i class="b" v-tooltip="`two`" /></div>',

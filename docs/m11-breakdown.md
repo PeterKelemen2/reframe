@@ -189,5 +189,4 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 
 ### Known, for a later task
 
-- After a tap on *Add to queue* its tooltip "Shortcut: Ctrl+Enter" stays on a phone's screen.
-- The encoder banner's *Check again* (Video) loses the focus while it checks, as a failed job's did.
+- The encoder banner's *Check again* (Video) loses the focus while it checks, as a failed job's did. It is so in `main` too, with a mouse as well: left for after M11.
