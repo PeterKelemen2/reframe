@@ -148,7 +148,7 @@ def libraries(manifest: Path, platform: str) -> list[Library]:
 
 
 def _is_laid_out(folder: Path, library: Library) -> bool:
-    marker = builds.installed_build(folder)
+    marker = builds.read_marker(folder)
     if marker is None or marker.get("sha256") != library.sha256:
         return False
     files = marker.get("files")
@@ -160,7 +160,7 @@ def _made_here(folder: Path) -> bool:
     folder here, so one an earlier layout left must go too."""
     if folder.name in RETIRED_FOLDERS and not any(folder.iterdir()):
         return True
-    marker = builds.installed_build(folder)
+    marker = builds.read_marker(folder)
     return marker is not None and marker.get("layout") == "bundled"
 
 

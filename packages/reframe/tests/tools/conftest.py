@@ -6,7 +6,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from .fetch_server import LocalServer, local_server
+from reframe_testing.fetch_server import LocalServer, local_server
 
 
 @pytest.fixture

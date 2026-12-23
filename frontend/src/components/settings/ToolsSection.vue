@@ -111,12 +111,16 @@ async function downloadPinned(name: string): Promise<void> {
         {{
           t('settings.tools.installedBuild', {
             label: installedLabel,
-            name: installed.name,
+            name: installed.name ?? installed.id,
             version: installed.version,
           })
         }}
       </p>
-      <div v-if="installed.outdated" class="tools-section__outdated" data-field="outdated">
+      <div
+        v-if="installed.outdated && installed.name"
+        class="tools-section__outdated"
+        data-field="outdated"
+      >
         <span>{{ t('settings.tools.outdated', { name: installed.name }) }}</span>
         <Button
           :label="t('settings.tools.downloadPinned', { label: installedLabel })"

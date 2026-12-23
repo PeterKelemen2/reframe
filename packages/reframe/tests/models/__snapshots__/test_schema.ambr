@@ -4343,18 +4343,107 @@
     '$defs': list([
     ]),
     'additionalProperties': False,
-    'description': 'The build that a download or a file install put in ``<data dir>/tools/ffmpeg``.',
+    'description': "An FFmpeg build in Reframe's data folder. Several can be installed; one is in use.",
     'properties': dict({
-      'name': dict({
-        'description': "The manifest's build name it was installed as.",
-        'title': 'Name',
+      'id': dict({
+        'description': '''
+          What ``AppSettings.tools.build`` names: the FFmpeg version with its date
+          (``n9.1-7-gb19b76de55-20261130``), or ``file-`` and 12 digits of the archive's SHA-256.
+        ''',
+        'title': 'Id',
         'type': 'string',
+      }),
+      'in_use': dict({
+        'description': 'Reframe uses this build now.',
+        'title': 'In Use',
+        'type': 'boolean',
+      }),
+      'label': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'description': 'The pin\'s label ("Recommended"); ``None`` without one.',
+        'title': 'Label',
+      }),
+      'name': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'description': "The manifest's build name (``default``); ``None`` for a build that is no pin.",
+        'title': 'Name',
       }),
       'outdated': dict({
         'default': False,
         'description': "``True`` when this release's manifest pins another version for that build name.",
         'title': 'Outdated',
         'type': 'boolean',
+      }),
+      'path': dict({
+        'description': "The build's folder.",
+        'format': 'path',
+        'title': 'Path',
+        'type': 'string',
+      }),
+      'problem': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'description': 'Why the build is damaged and cannot be used.',
+        'title': 'Problem',
+      }),
+      'release_series': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'description': 'The FFmpeg release series (``8.1``); ``None`` when the version does not tell it.',
+        'title': 'Release Series',
+      }),
+      'selected': dict({
+        'description': 'The settings choose this build. An environment variable or a Settings path still wins.',
+        'title': 'Selected',
+        'type': 'boolean',
+      }),
+      'size': dict({
+        'description': 'Bytes on disk.',
+        'title': 'Size',
+        'type': 'integer',
+      }),
+      'trust': dict({
+        'enum': list([
+          'pinned',
+          'release',
+          'unknown',
+        ]),
+        'title': 'Trust',
+        'type': 'string',
+      }),
+      'used_by_jobs': dict({
+        'description': 'The ids of the running and paused jobs that use this build until they end.',
+        'items': dict({
+          'type': 'string',
+        }),
+        'title': 'Used By Jobs',
+        'type': 'array',
       }),
       'version': dict({
         'description': 'Its FFmpeg version string.',
@@ -4363,8 +4452,18 @@
       }),
     }),
     'required': list([
+      'id',
       'name',
+      'label',
       'version',
+      'release_series',
+      'trust',
+      'size',
+      'path',
+      'in_use',
+      'selected',
+      'used_by_jobs',
+      'problem',
     ]),
     'title': 'InstalledToolBuild',
     'type': 'object',
@@ -9947,6 +10046,73 @@
     'type': 'object',
   })
 # ---
+# name: test_json_schema_snapshot[ToolBuildSwitch]
+  dict({
+    '$defs': list([
+    ]),
+    'additionalProperties': False,
+    'description': 'Another installed build is in use.',
+    'properties': dict({
+      'build': dict({
+        'description': 'The id of the build in use from now on.',
+        'title': 'Build',
+        'type': 'string',
+      }),
+      'lost_encoders': dict({
+        'description': 'The encoders that were available with the FFmpeg used before and are not with this one.',
+        'items': dict({
+          'type': 'string',
+        }),
+        'title': 'Lost Encoders',
+        'type': 'array',
+      }),
+      'not_saved': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': 'Why the settings could not be saved: the switch lasts only until Reframe ends.',
+        'title': 'Not Saved',
+      }),
+      'previous': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'description': 'The id of the build in use before; ``None`` when it was no installed build.',
+        'title': 'Previous',
+      }),
+    }),
+    'required': list([
+      'build',
+      'previous',
+      'lost_encoders',
+    ]),
+    'title': 'ToolBuildSwitch',
+    'type': 'object',
+  })
+# ---
+# name: test_json_schema_snapshot[ToolBuildTrust]
+  dict({
+    '$defs': list([
+    ]),
+    'enum': list([
+      'pinned',
+      'release',
+      'unknown',
+    ]),
+    'type': 'string',
+  })
+# ---
 # name: test_json_schema_snapshot[ToolBuilds]
   dict({
     '$defs': list([
@@ -9954,7 +10120,7 @@
       'ToolBuildOffer',
     ]),
     'additionalProperties': False,
-    'description': 'The builds the user may install, and the one installed in the data folder.',
+    'description': 'The builds the user may install, and the one that is chosen.',
     'properties': dict({
       'builds': dict({
         'items': dict({
@@ -9973,6 +10139,7 @@
           }),
         ]),
         'default': None,
+        'description': 'The build that the settings choose, or the one in ``<data dir>/tools/ffmpeg``.',
       }),
     }),
     'title': 'ToolBuilds',
@@ -9982,15 +10149,13 @@
 # name: test_json_schema_snapshot[ToolFetchResult]
   dict({
     '$defs': list([
+      'ToolBuildSwitch',
     ]),
     'additionalProperties': False,
-    'description': '''
-      The pinned FFmpeg build, downloaded, checked (size and SHA-256) and installed as the
-      bundled build in ``<data dir>/tools/ffmpeg``, where tool discovery finds it.
-    ''',
+    'description': 'An FFmpeg build that was checked and installed into a folder of its own.',
     'properties': dict({
       'build': dict({
-        'description': "The manifest's build name (``default``).",
+        'description': "The manifest's build name (``default``); empty for a build that is no pin.",
         'title': 'Build',
         'type': 'string',
       }),
@@ -10010,24 +10175,57 @@
         'title': 'Ffprobe',
         'type': 'string',
       }),
+      'id': dict({
+        'description': "The build's id (:attr:`InstalledToolBuild.id`).",
+        'title': 'Id',
+        'type': 'string',
+      }),
       'install_dir': dict({
-        'description': '``<data dir>/tools/ffmpeg``.',
         'format': 'path',
         'title': 'Install Dir',
         'type': 'string',
       }),
+      'not_used': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': '''
+          Why the build is installed and chosen but not used: an environment variable or a Settings
+          path decides.
+        ''',
+        'title': 'Not Used',
+      }),
       'platform': dict({
-        'description': '``linux-x64`` or ``windows-x64``.',
+        'description': '``linux-x64``, ``linux-arm64`` or ``windows-x64``.',
         'title': 'Platform',
         'type': 'string',
       }),
+      'switch': dict({
+        'anyOf': list([
+          dict({
+            '$ref': '#/$defs/ToolBuildSwitch',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': 'The change of the build in use; ``None`` when the same FFmpeg is still used.',
+      }),
       'version': dict({
-        'description': 'The pinned FFmpeg version string.',
+        'description': 'The version that the build prints.',
         'title': 'Version',
         'type': 'string',
       }),
     }),
     'required': list([
+      'id',
       'build',
       'platform',
       'version',
@@ -10074,6 +10272,22 @@
         'title': 'Build Flags',
         'type': 'array',
       }),
+      'build_id': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': '''
+          The installed build that the tool belongs to (:attr:`InstalledToolBuild.id`); ``None``
+          for any other FFmpeg.
+        ''',
+        'title': 'Build Id',
+      }),
       'bundled': dict({
         'default': False,
         'description': '''
@@ -10089,7 +10303,8 @@
         }),
         'description': '''
           Extra environment variables to set when running this tool (for example
-          ``LIBVA_DRIVERS_PATH`` for the bundled FFmpeg on Linux).
+          ``LIBVA_DRIVERS_PATH`` for the bundled FFmpeg on Linux, and ``LD_LIBRARY_PATH`` for a build
+          that does not find its own libraries).
         ''',
         'title': 'Env',
         'type': 'object',
@@ -10263,10 +10478,27 @@
     '$defs': list([
     ]),
     'description': '''
-      Tool path overrides (``None`` = no override). A path may name the binary or its folder.
-      The "Use bundled" fix removes the key.
+      Which FFmpeg to use. ``ffmpeg`` and ``ffprobe`` are path overrides (``None`` = no
+      override): a path may name the binary or its folder, and the "Use bundled" fix removes the
+      key.
     ''',
     'properties': dict({
+      'build': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': '''
+          The id of the installed build in use, unless an override decides. ``None``: a build at a
+          bundled location, else the FFmpeg on ``PATH``.
+        ''',
+        'title': 'Build',
+      }),
       'ffmpeg': dict({
         'anyOf': list([
           dict({

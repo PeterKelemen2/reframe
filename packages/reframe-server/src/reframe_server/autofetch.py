@@ -17,7 +17,7 @@ __all__ = ["CONSOLE_LOGGERS", "AutoFetch"]
 log = logging.getLogger(__name__)
 
 #: Loggers whose INFO records the server's console shows with the default settings.
-CONSOLE_LOGGERS = ("reframe.tools.fetch", __name__)
+CONSOLE_LOGGERS = ("reframe.tools.fetch", "reframe.tools.install", __name__)
 
 OFFLINE = "tools.fetch_offline"
 VARIABLE = "REFRAME_FFMPEG_BUILD"

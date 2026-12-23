@@ -952,24 +952,24 @@ Done when:
 Several builds are installed at once, and one is in use
 ([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). Milestone M12, as are C-23 to C-25.
 
-- [ ] A new build is installed into `<data dir>/tools/builds/<id>/`. The id is the version that
+- [x] A new build is installed into `<data dir>/tools/builds/<id>/`. The id is the version that
       `ffmpeg -version` prints, or `file-<12 digits of the SHA-256>` for an unknown archive (C-24).
       Only an id of a strict form becomes a folder name. The marker file and the move into place
       stay as they are.
-- [ ] `AppSettings.tools.build`: the id in use. Without it, the build in `<data dir>/tools/ffmpeg`
+- [x] `AppSettings.tools.build`: the id in use. Without it, the build in `<data dir>/tools/ffmpeg`
       is used, as today; that build is listed with the others and never moved.
-- [ ] Discovery: environment, Settings path, the build in use, a build at a bundled location, `PATH`.
+- [x] Discovery: environment, Settings path, the build in use, a build at a bundled location, `PATH`.
       If `tools.build` names a build that is missing or damaged, that is an error with fixes (use
       another installed build, install it again), never a silent change to another one.
-- [ ] `ToolsService`: list the installed builds (version, size, trust level, in use, in use by a
+- [x] `ToolsService`: list the installed builds (version, size, trust level, in use, in use by a
       job), `use(id)`, `remove(id)`. The build in use and a build that a running or paused job uses
       cannot be removed.
-- [ ] A job keeps the build that it started with until its last step.
-- [ ] A Linux build whose library path is broken gets `LD_LIBRARY_PATH=<build>/lib` in
+- [x] A job keeps the build that it started with until its last step.
+- [x] A Linux build whose library path is broken gets `LD_LIBRARY_PATH=<build>/lib` in
       `ToolInfo.env`. The packaged libva is copied into every Linux build, as today.
-- [ ] After a switch, encoder detection runs, or its cached result is used. The result names the
+- [x] After a switch, encoder detection runs, or its cached result is used. The result names the
       encoders that were available with the previous build and are not with this one.
-- [ ] CLI: `reframe tools list`, `use ID`, `remove ID`. When a server owns the data folder, `use` and
+- [x] CLI: `reframe tools list`, `use ID`, `remove ID`. When a server owns the data folder, `use` and
       `remove` go through it, so it sees the change at once. `reframe tools fetch` keeps its options.
 
 Done when:

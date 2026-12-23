@@ -63,6 +63,11 @@ The web app also works on a phone. It was tried on Android, but not on an iPhone
   can stall, and Reframe stops the job after 10 minutes. A second try usually works.
 - Not every card was tested. The tested hardware is in [GPU](deployment.md#gpu).
 
+## FFmpeg builds
+
+Reframe does not remove or replace a build that a running or paused job uses. It cannot see the jobs
+of a command with `--in-process` that runs beside the app or a server: let that command end first.
+
 ## Seasons
 
 - You cannot make a group by hand or add a file to one. To take a file out, remove it from

@@ -685,3 +685,74 @@ async def test_libplacebo_result_is_in_the_snapshot(
     await wait_until(lambda: harness.service.snapshot.status("libx265").state is CHECKING)
     assert harness.service.snapshot.usable_filter("libplacebo") is False
     await rescan
+
+
+async def test_settled_gives_the_cached_result_while_a_detection_checks_it_again(
+    harness: Harness,
+) -> None:
+    full = await harness.service.settled()
+    assert not full.detecting
+    assert full.status("libx265").state is AVAILABLE
+    await harness.service.close()
+    harness.fake.set_scenario(ft.Scenario([ft.Rule(argv_has=["-encoders"], actions=[ft.hang()])]))
+    harness.service = harness.make()
+    cached = await asyncio.wait_for(harness.service.settled(), 20)
+    assert cached.detecting
+    assert cached.status("libx265").state is AVAILABLE
+
+
+async def test_settled_waits_for_a_detection_without_a_cached_result(harness: Harness) -> None:
+    harness.fake.set_scenario(
+        ft.Scenario(
+            [
+                ft.Rule(
+                    argv_has=["-encoders"],
+                    actions=[ft.sleep(0.5), ft.stdout_data("encoders.stdout.txt")],
+                )
+            ]
+        )
+    )
+    harness.service.start()
+    waiting = [asyncio.ensure_future(harness.service.settled()) for _ in range(3)]
+    await asyncio.sleep(0.1)
+    assert not any(task.done() for task in waiting)
+    for snapshot in await asyncio.gather(*waiting):
+        assert not snapshot.detecting
+        assert snapshot.status("libx265").state is AVAILABLE
+
+
+async def test_settled_waits_for_the_detection_that_replaced_a_running_one(
+    harness: Harness, tmp_path: Path
+) -> None:
+    harness.fake.set_scenario(ft.Scenario([ft.Rule(argv_has=["-encoders"], actions=[ft.hang()])]))
+    harness.service.start()
+    waiting = asyncio.ensure_future(harness.service.settled())
+    await wait_until(lambda: bool(harness.fake.calls("ffmpeg")))
+    other = ft.make_fake_tools(tmp_path / "other")
+    harness.tools.tools = tool_set(ffmpeg_info(other.ffmpeg))
+    harness.service.follow(harness.tools.tools.ffmpeg)
+    snapshot = await asyncio.wait_for(waiting, 20)
+    assert snapshot.ffmpeg == other.ffmpeg
+    assert harness.fake.kill_leftovers() == []
+
+
+async def test_follow_starts_nothing_for_the_same_ffmpeg_or_before_a_detection(
+    harness: Harness, tmp_path: Path
+) -> None:
+    other = ffmpeg_info(tmp_path / "other")
+    harness.service.follow(other)
+    assert not harness.service.detecting
+    await harness.service.wait()
+    harness.service.follow(harness.tools.tools.ffmpeg)
+    assert not harness.service.detecting
+    harness.service.follow(other)
+    assert harness.service.detecting
+
+
+async def test_settled_ends_when_the_service_closes(harness: Harness) -> None:
+    harness.fake.set_scenario(ft.Scenario([ft.Rule(argv_has=["-encoders"], actions=[ft.hang()])]))
+    waiting = asyncio.ensure_future(harness.service.settled())
+    await wait_until(lambda: bool(harness.fake.calls("ffmpeg")))
+    await harness.service.close()
+    with pytest.raises(ReframeClosedError):
+        await asyncio.wait_for(waiting, 10)

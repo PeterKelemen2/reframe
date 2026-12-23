@@ -51,7 +51,7 @@ The web app shows the same first-run screen, with two differences:
 ## Docker
 
 The Docker image does not contain FFmpeg. Reframe downloads it into the data folder,
-`/data/tools/ffmpeg/`, when you ask it to. Mount a folder of the host at `/data`, as [Run the web
+`/data/tools/builds/`, when you ask it to. Mount a folder of the host at `/data`, as [Run the web
 app on a server](deployment.md#docker) shows. If `/data` is empty or deleted, the next start must
 download FFmpeg again.
 
@@ -81,8 +81,8 @@ reframe tools fetch --build compat     # the compatibility build
 reframe tools status                   # what Reframe uses now
 ```
 
-The build goes into Reframe's data folder (on Linux `~/.local/share/reframe/tools/ffmpeg/`, on
-Windows `%LOCALAPPDATA%\Reframe\tools\ffmpeg\`). For VAAPI on Linux, your distribution's libva must
+The build goes into Reframe's data folder (on Linux `~/.local/share/reframe/tools/builds/`, on
+Windows `%LOCALAPPDATA%\Reframe\tools\builds\`). For VAAPI on Linux, your distribution's libva must
 be new enough for the build. If it is not, `reframe encoders` tells you (see [The "needs newer
 system software" warning](#the-needs-newer-system-software-warning)).
 
@@ -134,6 +134,23 @@ With an NVIDIA driver older than 570, no build can use NVENC. For example, Debia
 driver 550. Update the driver to 570 or newer, or use your own FFmpeg that was built for your
 driver.
 
+## Change to another installed build
+
+Each build gets its own folder, and stays when you install another one. To change back without a
+download, use the command line:
+
+```sh
+reframe tools list          # the installed builds; * marks the one in use
+reframe tools use ID        # an id from the list
+reframe tools remove ID     # deletes the build, without asking
+```
+
+An app or server that already runs changes at once. Running jobs finish with the build they started
+with. `use` names the encoders that worked before and do not work with this build.
+
+You can't remove the build in use, or one that a running or paused job uses. A build that Reframe
+0.12 or older installed is in the list too.
+
 ## The "needs newer system software" warning
 
 The encoder is in the FFmpeg build, but your computer cannot use it with this build: for example,
@@ -142,9 +159,7 @@ the NVIDIA driver is older than the build needs. Do one of these:
 - Update the driver, if your graphics card can get a newer one.
 - Use another build. **Use another FFmpeg…** on the **Video** tab opens **Settings → Tools**, where
   you can install the other build, install a build from a file, or set your own path. On the command
-  line, use `reframe tools fetch --build compat`, or set `REFRAME_FFMPEG`. A server or app that
-  already runs does not see a build that the command line installed: click **Check again** in
-  **Settings → Tools**, or restart it.
+  line, use `reframe tools fetch --build compat`, or set `REFRAME_FFMPEG`.
 
 `reframe encoders` and `reframe tools status` print the same advice as a `hint:` line, for
 example:
@@ -175,8 +190,9 @@ again.
 
 A new version of Reframe can expect a newer FFmpeg build. **Settings → Tools** then says: "This
 release pins another version of the build …". The button next to it, for example **Download
-Recommended**, installs the new one. Your old build keeps working until you do.
-`reframe tools status` says the same, and the server log has a warning at start (below).
+Recommended**, installs the new one. Your old build keeps working until you do, and stays installed
+until you [remove it](#change-to-another-installed-build). `reframe tools status` says the same, and
+the server log has a warning at start (below).
 
 ## What the server log says
 
@@ -209,7 +225,7 @@ differ.
 - When a download or file install starts:
 
   ```text
-  INFO:     FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130, linux-x64, 52.3 MiB): installing from https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz into /data/tools/ffmpeg. Licence GPL-3.0-or-later; source: https://github.com/FFmpeg/FFmpeg/commit/b19b76de5528db185d0887a931957afbb16d3194
+  INFO:     FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130, linux-x64, 52.3 MiB): installing from https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz into /data/tools/builds/n9.1-7-gb19b76de55-20261130. Licence GPL-3.0-or-later; source: https://github.com/FFmpeg/FFmpeg/commit/b19b76de5528db185d0887a931957afbb16d3194
   ```
 
 - During the transfer, at most every 10 % (`copied` instead of `downloaded` for a file install):
@@ -221,7 +237,7 @@ differ.
 - At the end, the result:
 
   ```text
-  INFO:     Installed FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130) into /data/tools/ffmpeg; checked: the size and SHA-256 of the archive, ffmpeg -version and ffprobe -version
+  INFO:     Installed FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130) into /data/tools/builds/n9.1-7-gb19b76de55-20261130; checked: the size and SHA-256 of the archive, ffmpeg -version and ffprobe -version
   ```
 
   or an error line with the reason. When the server could not reach the internet, the line
@@ -240,7 +256,7 @@ differ.
 - When the build is already installed and intact:
 
   ```text
-  INFO:     FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130) is already installed in /data/tools/ffmpeg and every file is intact: nothing to do
+  INFO:     FFmpeg build 'default' (n9.1-7-gb19b76de55-20261130) is already installed in /data/tools/builds/n9.1-7-gb19b76de55-20261130 and every file is intact: nothing to do
   ```
 
 - At start with an outdated build:

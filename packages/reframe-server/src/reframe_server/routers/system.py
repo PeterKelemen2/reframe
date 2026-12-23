@@ -11,14 +11,22 @@ from pydantic import BaseModel, ConfigDict
 
 from reframe.applog import logs_dir
 from reframe.diagnostics import home_relative
-from reframe.models import AppWarningEvent, CapabilitySnapshot, ToolBuilds, ToolSet
+from reframe.models import (
+    AppWarningEvent,
+    CapabilitySnapshot,
+    InstalledToolBuild,
+    ToolBuilds,
+    ToolSet,
+    ValidationIssue,
+)
 from reframe.service import Reframe
 from reframe.tasks import TaskContext
+from reframe.tools.builds import BUILD_NOT_INSTALLED
 from reframe_server import security
 from reframe_server.api import JsonTextResponse, TaskAccepted, accepted, api_router
 from reframe_server.config import AuthMode, ServerMode
 from reframe_server.deps import ConfigDep, ReframeDep
-from reframe_server.errors import ProblemError
+from reframe_server.errors import ProblemError, issue_problem
 
 router = api_router("system")
 
@@ -147,7 +155,7 @@ async def rescan_tools(reframe: ReframeDep) -> ToolSet:
 
 @router.post("/system/tools/fetch", status_code=202, response_model=TaskAccepted)
 async def fetch_tools(reframe: ReframeDep, body: FetchRequest | None = None) -> JsonTextResponse:
-    """Download, check and install an offered FFmpeg build, then run discovery again: a task
+    """Download, check and install an offered FFmpeg build beside the others and use it: a task
     whose result is a ``ToolFetchResult``. A build that is not offered is refused (422,
     ``tools.build_not_offered``). A download server that cannot be reached ends the task
     ``failed`` with ``error_code`` ``tools.fetch_offline``."""
@@ -158,8 +166,8 @@ async def fetch_tools(reframe: ReframeDep, body: FetchRequest | None = None) -> 
 
 @router.get("/system/tools/builds")
 async def tool_builds(reframe: ReframeDep) -> ToolBuilds:
-    """The FFmpeg builds the user may download or install from a file, and the build
-    installed in the data folder (``outdated`` when this release pins another version)."""
+    """The FFmpeg builds the user may download or install from a file, and the installed build
+    that the settings choose (``outdated`` when this release pins another version)."""
     return await reframe.tools.builds()
 
 
@@ -168,13 +176,45 @@ async def install_tools_file(
     reframe: ReframeDep, config: ConfigDep, body: InstallFileRequest
 ) -> JsonTextResponse:
     """Install an FFmpeg archive file from the server's disk, checked like a download (size
-    and SHA-256 against the manifest), then run discovery again: a task whose result is a
+    and SHA-256 against the manifest), and use it: a task whose result is a
     ``ToolFetchResult``. Web mode: the path must be inside a media root. A build that is not
     offered is refused (422, ``tools.build_not_offered``)."""
     path: Path = security.jail_read(config, body.path)
     if body.build is not None:
         await _offered(reframe, body.build)
     return accepted(reframe.tools.install_file(path, build=body.build))
+
+
+def _build_refused(issue: ValidationIssue) -> ProblemError:
+    return issue_problem(issue, 404 if issue.code == BUILD_NOT_INSTALLED else 409)
+
+
+@router.get("/system/tools/installed")
+async def installed_builds(reframe: ReframeDep) -> list[InstalledToolBuild]:
+    """Every installed FFmpeg build, the newest release first. Waits for a tool discovery that
+    is running."""
+    return await reframe.tools.installed()
+
+
+@router.post("/system/tools/installed/{build_id}/use", status_code=202, response_model=TaskAccepted)
+async def use_build(reframe: ReframeDep, build_id: str) -> JsonTextResponse:
+    """Use an installed FFmpeg build; running jobs go on with theirs. A task whose result is a
+    ``ToolBuildSwitch``. Refused with 404 (``tools.build_not_installed``) or 409
+    (``tools.build_damaged``, ``tools.path_overrides_build``)."""
+    started = await reframe.tools.use(build_id)
+    if isinstance(started, ValidationIssue):
+        raise _build_refused(started)
+    return accepted(started)
+
+
+@router.delete("/system/tools/installed/{build_id}", status_code=204)
+async def remove_build(reframe: ReframeDep, build_id: str) -> Response:
+    """Delete an installed FFmpeg build. Refused with 404 (``tools.build_not_installed``) or 409
+    (``tools.build_in_use``, ``tools.build_used_by_job``, ``tools.build_busy``)."""
+    removed = await reframe.tools.remove(build_id)
+    if isinstance(removed, ValidationIssue):
+        raise _build_refused(removed)
+    return Response(status_code=204)
 
 
 @router.post("/system/shutdown", status_code=204)

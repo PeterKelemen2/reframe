@@ -51,6 +51,29 @@ export function tool(name: ToolInfo['name'], extra: Partial<ToolInfo> = {}): Too
   } as ToolInfo
 }
 
+/** The recommended build, installed and in use. */
+export function installedBuild(
+  extra: Partial<Schemas['InstalledToolBuild']> = {},
+): Schemas['InstalledToolBuild'] {
+  const id = 'n9.0.2-17-g2a571b6068-20260930'
+  return {
+    id,
+    name: 'default',
+    label: 'Recommended',
+    version: id,
+    release_series: '9.0',
+    trust: 'pinned',
+    outdated: false,
+    size: 182_000_000,
+    path: `/data/tools/builds/${id}`,
+    in_use: true,
+    selected: true,
+    used_by_jobs: [],
+    problem: null,
+    ...extra,
+  }
+}
+
 /** The offered builds as the server lists them on linux-x64, none installed. */
 export function toolBuilds(extra: Partial<Schemas['ToolBuilds']> = {}): Schemas['ToolBuilds'] {
   return {

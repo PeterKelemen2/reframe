@@ -22,7 +22,7 @@ from typing import Literal
 from reframe.definitions import Definitions, load_definitions
 from reframe.errors import ReframeClosedError
 from reframe.events import EventBus
-from reframe.mediatask import CapabilitiesLookup, SourceProber, ToolsLookup
+from reframe.mediatask import CapabilitiesLookup, JobToolsLookup, SourceProber
 from reframe.models.events import (
     AppWarningEvent,
     JobProgressEvent,
@@ -183,7 +183,7 @@ class QueueService:
         settings: Callable[[], AppSettings],
         *,
         data_dir: Path,
-        tools: ToolsLookup,
+        tools: JobToolsLookup,
         capabilities: CapabilitiesLookup,
         sources: SourceProber,
         naming: Callable[[JobSettings], NamingOptions | None] | None = None,

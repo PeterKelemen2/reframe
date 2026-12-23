@@ -132,6 +132,7 @@ a `\udcXX` escape, which `model_dump_json()` cannot write and `model_validate_js
 | | `GET /api/system/encoders` · `POST /api/system/encoders/rescan` → 202 | Capability statuses, re-detection (a task: hardware test encodes take seconds; [0049](../decisions/0049-s2-system-fs-settings-sources-preview.md)) |
 | | `POST /api/system/shutdown` | Graceful shutdown (desktop mode only, else 403) |
 | | `POST /api/system/tools/rescan` · `POST /api/system/tools/fetch` `{build?}` → 202 | Tool discovery again; download an offered FFmpeg build (`tools.fetch`; S-8 adds the build list, the install from a file and `tools.fetch_offline`). `GET /api/system` also returns the start-up problems of the settings and preset stores |
+| | `GET /api/system/tools/installed` · `POST /api/system/tools/installed/{id}/use` → 202 · `DELETE /api/system/tools/installed/{id}` | The installed FFmpeg builds (C-22), switch (a task: it waits for the encoders of the build), remove (`204`). A refusal is a problem with the issue's code: 404 `tools.build_not_installed`, else 409. The CLI uses them; S-9 adds the rest |
 | Tasks | `GET /api/tasks?kind=` · `GET /api/tasks/{id}` · `POST /api/tasks/{id}/cancel` | Running and finished tasks (optionally of one kind), one task's state and result, cancel (`{cancelled}`). An unknown id is 404 `tasks.unknown`. The server's config, data and cache folders show as `<config>`, `<data>`, `<cache>` ([0048](../decisions/0048-queue-power-and-task-routes.md)) |
 | Files (web) | `GET /api/fs/roots` · `GET /api/fs/list?path=&extensions=` | Server-side file browser (media files and folders only; with `extensions` (repeatable: `.srt`), the files with those extensions instead of the media files, [0065](../decisions/0065-m6-tracks-and-metadata.md#task-s6--s-2-additions)). Web mode: below the media and the output roots (the output folder picker); desktop: the whole file system |
 | Subtitles | `POST /api/subtitles/upload?name=` (the file as the body) | A subtitle file from the client's own device, up to 64 MB, kept in `<data>/uploads/subtitles`; answers as `inspect`. An upload that no queued job uses is removed after 30 days ([0144](../decisions/0144-m11-changes-after-the-phone-test.md)) |
@@ -214,10 +215,12 @@ row whose member a route reaches or that no longer exists
 | Member | Why no route reaches it |
 |--------|-------------------------|
 | `Reframe.create`, `Reframe.close`, `queue.close`, `power.close`, `tasks.close`, `tools.close`, `capabilities.close`, `sources.close`, `events.close` | The app's lifespan creates and closes the facade; a desktop client stops the server with `POST /api/system/shutdown` |
+| `tools.acquire`, `tools.release` | The queue holds the FFmpeg build of each running or paused job; `GET /api/system/tools/installed` shows the jobs in `used_by_jobs` |
 | `tools.start`, `capabilities.start`, `tools.current`, `capabilities.detecting`, `events.closed` | Lifecycle state. `GET /api/system` waits for a running discovery; `GET /api/system/encoders` and the `tools.changed` / `capabilities.changed` events show the rest |
 | `Reframe.settings_snapshot` | The same settings as `settings.get` (`GET /api/settings`) |
 | `capabilities.definitions` | The same definitions as `jobs.definitions` (`GET /api/definitions`) |
-| `capabilities.wait` | `GET /api/system/encoders` never waits; `capabilities.changed` events follow a detection |
+| `capabilities.wait`, `capabilities.settled` | `GET /api/system/encoders` never waits; `capabilities.changed` events follow a detection |
+| `capabilities.follow` | `tools.use` starts the detection of the new build itself |
 | `capabilities.closest_available` | Validation uses it inside the core |
 | `presets.find` | The routes take ids; `jobs/draft`, `explain` and the batch routes accept a name or an id through the facade's own lookup |
 | `sources.store`, `sources.update` | The scans store what they measured themselves |
@@ -290,7 +293,7 @@ start-up (exit 2)
 - [x] **Docker image** (multi-stage):
   1. `node` stage builds `frontend/dist`.
   2. ~~`tools` stage~~: since [decision 0094](../decisions/0094-docker-image-without-ffmpeg.md) the image contains no FFmpeg. The first start
-     downloads an offered build into `/data/tools/ffmpeg/` (the first-run screen, or
+     downloads an offered build into `/data/tools/builds/` (the first-run screen, or
      `REFRAME_FFMPEG_BUILD`), installs it from a file, or uses a mounted override.
   3. Runtime stage: Debian slim + uv-installed `reframe-server` (no `mkvtoolnix` since C-18,
      [decision 0080](../decisions/0080-own-matroska-header-writer.md); no `mediainfo` since C-19,

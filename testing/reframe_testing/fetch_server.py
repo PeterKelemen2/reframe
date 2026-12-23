@@ -10,14 +10,16 @@ import tarfile
 import threading
 import time
 import zipfile
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
+from reframe.tasks import TaskContext
 from reframe.tools.builds import host_platform
+from reframe.tools.install import PLACE_PERCENT, BuildStore, Placed, to_the_end
 from reframe_testing import fake_tools as ft
 from reframe_testing.capabilities import PINNED_VERSION
 
@@ -92,9 +94,9 @@ def zip_bytes(files: Mapping[str, bytes], *, symlink: str | None = None) -> byte
     return buf.getvalue()
 
 
-def fake_archive(platform: str, work: Path, *, version_ok: bool = True) -> bytes:
-    """A small build for ``platform`` in the layout of the BtbN archives. ``version_ok=False``:
-    the Linux ffmpeg prints another version."""
+def fake_archive(platform: str, work: Path, *, version: str = FAKE_VERSION) -> bytes:
+    """A small build for ``platform`` in the layout of the BtbN archives. ``version``: what the
+    Linux ffmpeg and ffprobe print."""
     if platform == "windows-x64":
         root = WINDOWS_ROOT
         return zip_bytes(
@@ -106,8 +108,8 @@ def fake_archive(platform: str, work: Path, *, version_ok: bool = True) -> bytes
             }
         )
     root = LINUX_ROOT
-    scenario = None if version_ok else ft.Scenario([ft.Rule(actions=[ft.version("n8.0")])])
-    tools = ft.make_fake_tools(work / "launchers", scenario, platform="linux")
+    says = ft.Rule(argv_has=["-version"], actions=[ft.version(version)])
+    tools = ft.make_fake_tools(work / "launchers", ft.Scenario([says]), platform="linux")
     return tar_xz(
         [
             (tar_dir(root), None),
@@ -120,6 +122,38 @@ def fake_archive(platform: str, work: Path, *, version_ok: bool = True) -> bytes
             (tar_file(f"{root}/LICENSE.txt"), b"GPL"),
         ]
     )
+
+
+class StubStore:
+    """A build store without tool discovery: a placed build is only moved into its folder.
+    ``scans`` counts what would be discoveries, ``used`` the builds that came into use."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self.data_dir = data_dir
+        self.scans = 0
+        self.used: list[str] = []
+
+    def __call__(self, libva: Path | None = None) -> BuildStore:
+        return BuildStore(data_dir=self.data_dir, place=self.place, libva=libva)
+
+    async def place(
+        self,
+        ctx: TaskContext,
+        build_id: str,
+        put: Callable[[], Awaitable[None]] | None,
+        *,
+        use: bool,
+    ) -> Placed:
+        if put is not None:
+            await put()
+        ctx.progress(PLACE_PERCENT, "Running tool discovery")
+        await to_the_end(self.scan(), ctx.cancel)
+        if use:
+            self.used.append(build_id)
+        return Placed()
+
+    async def scan(self) -> None:
+        self.scans += 1
 
 
 @dataclass(frozen=True)

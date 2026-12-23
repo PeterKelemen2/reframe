@@ -1,57 +1,37 @@
-"""``reframe tools fetch``: download a pinned FFmpeg build of the manifest (or take its archive
-file), check its size and SHA-256, and install it as the bundled build in
-``<data dir>/tools/ffmpeg``, where tool discovery finds it.
+"""The pinned FFmpeg builds: the manifest, the download and the tasks that install one.
 
 The work runs as the task ``tools_fetch`` (see :func:`start_fetch`, :func:`start_install_file`)
-and logs its start, progress and result on this module's logger. Nothing is extracted before
-the size and SHA-256 match. A failure leaves nothing half-installed, and an installed build stays
-as it was. A folder with files but no marker at the install path is never replaced.
-
-The marker ``.fetch-tools.json`` has the format of ``scripts/fetch-tools.py``, so each recognises
-the other's install. The manifest is validated as ``scripts/fetch-tools.py`` validates it, except
-that a URL may also be a ``file:`` URL or an ``http:`` URL on the loopback address (tests).
-
-A build for another platform goes to ``<data dir>/tools/ffmpeg-<platform>``: tool discovery never
-looks there, so it cannot replace the build this computer uses.
+and logs its start and progress on this module's logger. Nothing is extracted before the size and
+SHA-256 match. The manifest is validated as ``scripts/fetch-tools.py`` validates it, except that a
+URL may also be a ``file:`` URL or an ``http:`` URL on the loopback address (tests).
 """
 
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import errno
 import hashlib
 import http.client
-import json
 import logging
 import platform as platform_module
 import posixpath
 import re
-import shutil
 import socket
 import ssl
 import stat
 import sys
-import tempfile
 import time
 import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from reframe import __version__
-from reframe.mediatask import TaskFailed
 from reframe.models.tasks import TaskInfo
-from reframe.models.tools import (
-    InstalledToolBuild,
-    ToolBuildOffer,
-    ToolBuilds,
-    ToolFetchResult,
-    ToolSet,
-)
+from reframe.models.tools import InstalledToolBuild, ToolBuildOffer, ToolFetchResult
 from reframe.tasks import TaskContext, TaskManager
 from reframe.tools.archive import (
     CHUNK,
@@ -63,24 +43,23 @@ from reframe.tools.archive import (
     sha256_file,
 )
 from reframe.tools.builds import (
-    MARKER_NAME,
     PLATFORMS,
-    check_replaceable,
+    InstalledBuild,
+    build_dir,
+    foreign_dir,
     host_platform,
-    install_dir_for,
-    installed_build,
-    remove_stale_work,
-    restore_previous_build,
-    tree_digest,
 )
 from reframe.tools.install import (
-    add_libva,
-    check_version,
+    ArchiveSource,
+    BuildStore,
+    KnownArchive,
     in_thread,
-    is_installed,
+    install_archive,
     libva_layout,
-    swap_into_place,
-    to_the_end,
+    run_install,
+    thread_progress,
+    use_installed,
+    work_folder,
 )
 from reframe.tools.runner import CancelToken
 from reframe.tools.versions import MIN_FFMPEG
@@ -91,12 +70,15 @@ __all__ = [
     "Build",
     "FetchError",
     "PlatformBuild",
+    "build_offers",
     "choose_build",
+    "describe_build",
     "download",
     "host_platform",
+    "known_archive",
     "load_manifest",
-    "offered_builds",
     "parse_manifest",
+    "pin_source",
     "safe_extract",
     "start_fetch",
     "start_install_file",
@@ -130,10 +112,8 @@ OFFLINE_ALTERNATIVES = (
 #: Transfer progress is logged at every this many percent.
 LOG_PROGRESS_STEP = 10
 
-#: Progress ranges of the steps (percent of the task).
+#: The progress range of the transfer (percent of the task).
 _DOWNLOAD = (0.0, 85.0)
-_EXTRACT = 90.0
-_CHECK = 97.0
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _RELEASE_VERSION_RE = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?$")
@@ -524,130 +504,75 @@ def copy_checked(
         raise
 
 
-def _write_marker(folder: Path, build: Build, pbuild: PlatformBuild, cancel: CancelToken) -> None:
-    marker = {
-        "build": build.name,
-        "version": build.version,
-        "platform": pbuild.platform,
-        "url": pbuild.url,
-        "sha256": pbuild.sha256,
-        "layout": "bundled",
-        "files": tree_digest(folder, cancel),
-    }
-    (folder / MARKER_NAME).write_text(json.dumps(marker, indent=1), encoding="utf-8")
+def _start_line(build: Build, pbuild: PlatformBuild, source: Path | None, install_dir: Path) -> str:
+    links = _source_links(build)
+    code = f"; source: {links[0]}" if links else ""
+    origin = f"from the file {source}" if source else f"from {pbuild.url}"
+    return (
+        f"FFmpeg build {build.name!r} ({build.version}, {pbuild.platform}, "
+        f"{_mebibytes(pbuild.size)}): installing {origin} into {install_dir}. "
+        f"Licence {build.license}{code}"
+    )
 
 
-@dataclass(slots=True)
-class _Job:
-    """One fetch: what to install, where, and how to report."""
+def _transfer(
+    build: Build,
+    pbuild: PlatformBuild,
+    source: Path | None,
+    work: Path,
+    report: Callable[[float | None, str], None],
+    cancel: CancelToken,
+) -> Path:
+    """Worker thread: the archive in ``work``, downloaded or copied from the file ``source``,
+    and checked."""
+    if source is None:
+        archive = work / (pbuild.file_name or f"ffmpeg.{pbuild.format}")
+        message = f"Downloading {archive.name}"
+    else:
+        (work / "archive").mkdir()
+        archive = work / "archive" / source.name
+        message = f"Checking {source.name}"
+    report(0.0, message)
+    start, end = _DOWNLOAD
+    last = logged = 0
 
-    build: Build
-    pbuild: PlatformBuild
-    install_dir: Path
-    native: bool
-    ctx: TaskContext
-    loop: asyncio.AbstractEventLoop
-    source: Path | None = None
-    """The archive file to install instead of the download."""
-    libva: Path | None = None
-    """The packaged libva folder whose libraries go into the build's ``lib/``."""
-    #: The new build is in place (set by the worker thread right after the swap).
-    swapped: bool = False
-    #: The last transfer percentage logged.
-    logged: int = 0
-
-    def report(self, percent: float | None, message: str) -> None:
-        """Progress from the worker thread (thread-safe)."""
-        with contextlib.suppress(RuntimeError):  # the loop is closed: nobody listens
-            self.loop.call_soon_threadsafe(self.ctx.progress, percent, message)
-
-    def start_line(self) -> str:
-        build, pbuild = self.build, self.pbuild
-        links = _source_links(build)
-        source = f"; source: {links[0]}" if links else ""
-        origin = f"from the file {self.source}" if self.source else f"from {pbuild.url}"
-        return (
-            f"FFmpeg build {build.name!r} ({build.version}, {pbuild.platform}, "
-            f"{_mebibytes(pbuild.size)}): installing {origin} into {self.install_dir}. "
-            f"Licence {build.license}{source}"
-        )
-
-    def _log_transfer(self, done: int) -> None:
-        percent = int(100 * min(done / self.pbuild.size, 1.0))
-        step = percent - percent % LOG_PROGRESS_STEP
-        if step > self.logged:
-            self.logged = step
-            what = "downloaded" if self.source is None else "copied"
+    def progress(done: int) -> None:
+        nonlocal last, logged
+        part = min(done / pbuild.size, 1.0)
+        percent = start + (end - start) * part
+        if int(percent) != last:
+            last = int(percent)
+            report(percent, message)
+        step = int(100 * part)
+        step -= step % LOG_PROGRESS_STEP
+        if step > logged:
+            logged = step
             log.info(
                 "FFmpeg build %r: %s %d %% (%s of %s)",
-                self.build.name,
-                what,
+                build.name,
+                "downloaded" if source is None else "copied",
                 step,
                 _mebibytes(done),
-                _mebibytes(self.pbuild.size),
+                _mebibytes(pbuild.size),
             )
 
-    def prepare(self, work: Path) -> Path:
-        """Worker thread: the archive (downloaded, or copied from the file) checked in ``work``,
-        then extracted, with the packaged libva added. The extracted root folder."""
-        pbuild, cancel = self.pbuild, self.ctx.cancel
-        if self.source is None:
-            archive = work / (pbuild.file_name or f"ffmpeg.{pbuild.format}")
-            message = f"Downloading {archive.name}"
-        else:
-            (work / "archive").mkdir()
-            archive = work / "archive" / self.source.name
-            message = f"Checking {self.source.name}"
-        self.report(0.0, message)
-        start, end = _DOWNLOAD
-        last = [-1]
-
-        def progress(done: int) -> None:
-            percent = start + (end - start) * min(done / pbuild.size, 1.0)
-            if int(percent) != last[0]:
-                last[0] = int(percent)
-                self.report(percent, message)
-            self._log_transfer(done)
-
-        if self.source is None:
-            download(pbuild.url, archive, size=pbuild.size, cancel=cancel, progress=progress)
-            self.report(end, "Checking the size and SHA-256")
-            verify_file(archive, pbuild.sha256, pbuild.size, cancel)
-        else:
-            try:
-                copy_checked(
-                    self.source,
-                    archive,
-                    sha256=pbuild.sha256,
-                    size=pbuild.size,
-                    cancel=cancel,
-                    progress=progress,
-                )
-            except _Mismatch as e:
-                raise _not_the_archive(self.source, self.build, pbuild, e.why) from None
-        self.report(_EXTRACT, f"Extracting {archive.name}")
-        staging = work / "extract"
-        staging.mkdir()
-        safe_extract(archive, pbuild.format, pbuild.root, staging, cancel)
-        archive.unlink()
-        root = staging / pbuild.root
-        for tool in (pbuild.ffmpeg, pbuild.ffprobe):
-            if not (root / tool).is_file():
-                raise FetchError(f"{tool} is not in the archive under {pbuild.root}/")
-        if self.libva is not None:
-            add_libva(root, self.libva)
-            log.info(
-                "FFmpeg build %r: added the packaged libva from %s", self.build.name, self.libva
-            )
-        return root
-
-    def install(self, root: Path, work: Path) -> None:
-        """Worker thread: the marker, then the swap."""
-        self.report(_CHECK + 1, f"Installing into {self.install_dir}")
-        _write_marker(root, self.build, self.pbuild, self.ctx.cancel)
-        check_cancel(self.ctx.cancel)
-        swap_into_place(root, self.install_dir, work / "previous")
-        self.swapped = True
+    if source is None:
+        download(pbuild.url, archive, size=pbuild.size, cancel=cancel, progress=progress)
+        report(end, "Checking the size and SHA-256")
+        verify_file(archive, pbuild.sha256, pbuild.size, cancel)
+        return archive
+    try:
+        copy_checked(
+            source,
+            archive,
+            sha256=pbuild.sha256,
+            size=pbuild.size,
+            cancel=cancel,
+            progress=progress,
+        )
+    except _Mismatch as e:
+        raise _not_the_archive(source, build, pbuild, e.why) from None
+    return archive
 
 
 def _mebibytes(size: int) -> str:
@@ -659,47 +584,6 @@ def _describe(build: str | None, platform: str | None, source: Path | None) -> s
     if source is not None:
         return f"FFmpeg install from the file {source}"
     return f"FFmpeg download of build {build!r}" + (f" for {platform}" if platform else "")
-
-
-async def _fetch(
-    ctx: TaskContext,
-    *,
-    data_dir: Path,
-    rescan: Callable[[], Awaitable[ToolSet]],
-    build: str | None,
-    platform: str | None,
-    manifest: Path | None,
-    source: Path | None = None,
-    libva: Path | None = None,
-) -> ToolFetchResult:
-    what = _describe(build, platform, source)
-    try:
-        return await _fetch_steps(
-            ctx,
-            data_dir=data_dir,
-            rescan=rescan,
-            build=build,
-            platform=platform,
-            manifest=manifest,
-            source=source,
-            libva=libva,
-        )
-    except FetchError as e:
-        message = str(e)
-        if e.code == FETCH_OFFLINE:
-            message = f"{message}. {OFFLINE_ALTERNATIVES}"
-        log.error("%s failed: %s", what, message)
-        raise TaskFailed(message, code=e.code) from None
-    except OSError as e:  # the data folder cannot be written, the disk is full, …
-        where = f" ({e.filename})" if e.filename else ""
-        message = f"{e.strerror or e}{where}"
-        log.error("%s failed: %s", what, message)
-        raise TaskFailed(message) from None
-    except asyncio.CancelledError:
-        if not ctx.cancelled:
-            raise
-        log.info("%s was cancelled: nothing was installed", what)
-        raise
 
 
 def choose_build(
@@ -729,16 +613,32 @@ def choose_build(
     return matches[0]
 
 
-async def _fetch_steps(
+def pin_source(build: Build, pbuild: PlatformBuild, archive: Path) -> ArchiveSource:
+    """What the manifest knows of the archive file ``archive`` of ``pbuild``."""
+    return ArchiveSource(
+        archive=archive,
+        sha256=pbuild.sha256,
+        format=pbuild.format,
+        root=pbuild.root,
+        ffmpeg=pbuild.ffmpeg,
+        ffprobe=pbuild.ffprobe,
+        build_id=build.version,
+        version=build.version,
+        trust="pinned",
+        name=build.name,
+        url=pbuild.url,
+    )
+
+
+async def _install_pin(
     ctx: TaskContext,
+    store: BuildStore,
     *,
-    data_dir: Path,
-    rescan: Callable[[], Awaitable[ToolSet]],
     build: str | None,
     platform: str | None,
     manifest: Path | None,
     source: Path | None,
-    libva: Path | None,
+    use: bool,
 ) -> ToolFetchResult:
     cancel = ctx.cancel
     ctx.progress(None, "Reading the manifest")
@@ -755,135 +655,75 @@ async def _fetch_steps(
     pbuild = chosen.platforms.get(target)
     if pbuild is None:
         raise FetchError(f"the build {chosen.name!r} has no archive for {target}")
-    install_dir = install_dir_for(data_dir, target, host)
     native = target == host
-    if not (native and target.startswith("linux")):
-        libva = None
-    if libva is not None:
-        await asyncio.to_thread(libva_layout, libva)  # a broken one fails before the download
-    job = _Job(
-        chosen,
-        pbuild,
-        install_dir,
-        native,
-        ctx,
-        asyncio.get_running_loop(),
-        source=source,
-        libva=libva,
-    )
-    log.info("%s", job.start_line())
+    if native:
+        install_dir = build_dir(store.data_dir, chosen.version)
+    else:
+        install_dir = foreign_dir(store.data_dir, target)
+    if store.libva is not None and native:
+        await asyncio.to_thread(libva_layout, store.libva)  # broken: fails before the download
+    log.info("%s", _start_line(chosen, pbuild, source, install_dir))
     if source is not None and size != pbuild.size:
         # Refused before anything is copied or extracted.
         why = f"the size is {size} bytes, expected {pbuild.size}"
         raise _not_the_archive(source, chosen, pbuild, why)
 
-    def result(downloaded: bool) -> ToolFetchResult:
-        return ToolFetchResult(
-            build=chosen.name,
-            platform=target,
-            version=chosen.version,
-            install_dir=install_dir,
-            ffmpeg=install_dir.joinpath(*pbuild.ffmpeg.split("/")),
-            ffprobe=install_dir.joinpath(*pbuild.ffprobe.split("/")),
-            downloaded=downloaded,
-        )
-
-    ctx.progress(None, f"Checking the build in {install_dir}")
-    await asyncio.to_thread(restore_previous_build, install_dir, target)
-    if await in_thread(
-        cancel, lambda: is_installed(install_dir, pbuild.sha256, cancel, libva=libva)
-    ):
-        if source is not None:
-            ctx.progress(None, f"Checking the SHA-256 of {source.name}")
-            try:
-                await in_thread(cancel, verify_file, source, pbuild.sha256, pbuild.size, cancel)
-            except _Mismatch as e:
-                raise _not_the_archive(source, chosen, pbuild, e.why) from None
-        if native:
-            ctx.progress(_CHECK + 2, "Running tool discovery")
-            await rescan()
-        log.info(
-            "FFmpeg build %r (%s) is already installed in %s and every file is intact: "
-            "nothing to do",
-            chosen.name,
-            chosen.version,
-            install_dir,
-        )
-        return result(downloaded=False)
-    check_replaceable(install_dir)
-    install_dir.parent.mkdir(parents=True, exist_ok=True)
-    await asyncio.to_thread(remove_stale_work, install_dir.parent)
-    work = Path(tempfile.mkdtemp(prefix=".fetch-", dir=install_dir.parent))
-    try:
-        root = await in_thread(cancel, job.prepare, work)
-        if native:
-            ctx.progress(_CHECK, "Checking ffmpeg -version and ffprobe -version")
-            await check_version(root / pbuild.ffmpeg, "ffmpeg", chosen.version, cancel)
-            await check_version(root / pbuild.ffprobe, "ffprobe", chosen.version, cancel)
+    async def check_file() -> None:
+        assert source is not None
+        ctx.progress(None, f"Checking the SHA-256 of {source.name}")
         try:
-            await in_thread(cancel, job.install, root, work)
-        except asyncio.CancelledError:
-            if not job.swapped:
-                raise
-            # The cancel came after the swap: the new build is installed, so the steps after
-            # it still run.
-            current = asyncio.current_task()
-            if current is not None and current.cancelling():
-                current.uncancel()
-    finally:
-        # Removing the work folder is never cut off by a cancel (it is quick, local).
-        await to_the_end(asyncio.to_thread(lambda: shutil.rmtree(work, ignore_errors=True)), cancel)
-    if native:
-        ctx.progress(_CHECK + 2, "Running tool discovery")
-        await to_the_end(rescan(), cancel)
-    checks = "the size and SHA-256 of the archive" + (
-        ", ffmpeg -version and ffprobe -version" if native else f" (not run: it is for {target})"
+            await in_thread(cancel, verify_file, source, pbuild.sha256, pbuild.size, cancel)
+        except _Mismatch as e:
+            raise _not_the_archive(source, chosen, pbuild, e.why) from None
+
+    known = pin_source(chosen, pbuild, source or Path(pbuild.file_name))
+    done = await use_installed(
+        ctx,
+        store,
+        known,
+        platform=target,
+        native=native,
+        use=use,
+        check=None if source is None else check_file,
     )
-    log.info(
-        "Installed FFmpeg build %r (%s) into %s%s; checked: %s",
-        chosen.name,
-        chosen.version,
-        install_dir,
-        " before the cancel" if cancel.cancelled else "",
-        checks,
-    )
-    if cancel.cancelled:
-        # The task ends ``cancelled`` (the task manager sees the token), with this message.
-        ctx.progress(
-            100.0,
-            f"Installed FFmpeg {chosen.version} into {install_dir} before the cancel",
+    if done is not None:
+        return done
+    async with work_folder(store, cancel) as work:
+        report = thread_progress(ctx)
+        archive = await in_thread(cancel, _transfer, chosen, pbuild, source, work, report, cancel)
+        return await install_archive(
+            ctx,
+            store,
+            replace(known, archive=archive),
+            work,
+            platform=target,
+            native=native,
+            use=use,
         )
-    return result(downloaded=True)
 
 
 def start_fetch(
     tasks: TaskManager,
+    store: BuildStore,
     *,
-    data_dir: Path,
-    rescan: Callable[[], Awaitable[ToolSet]],
     build: str = "default",
     platform: str | None = None,
     manifest: Path | None = None,
-    libva: Path | None = None,
+    use: bool = True,
 ) -> TaskInfo:
     """Task ``tools_fetch``: the build ``build`` of ``manifest`` (default: the pinned manifest
     shipped with Reframe) for ``platform`` (``None``: this one), downloaded with progress,
-    verified, installed into ``data_dir / "tools" / "ffmpeg"``; then ``rescan()`` (tool
-    discovery). Result: :class:`~reframe.models.ToolFetchResult`. A download or checksum
-    failure ends the task ``failed`` with the reason (``error_code`` :data:`FETCH_OFFLINE`
-    when the server cannot be reached); nothing half-installed is left. ``libva``: a packaged
-    libva folder, whose libraries a Linux build for this computer gets in its ``lib/``."""
+    verified, installed into a folder of its own in ``store``; with ``use`` it becomes the build
+    in use. Result: :class:`~reframe.models.ToolFetchResult`. A download or checksum failure ends
+    the task ``failed`` with the reason (``error_code`` :data:`FETCH_OFFLINE` when the server
+    cannot be reached)."""
 
     async def fn(ctx: TaskContext) -> ToolFetchResult:
-        return await _fetch(
-            ctx,
-            data_dir=Path(data_dir),
-            rescan=rescan,
-            build=build,
-            platform=platform,
-            manifest=manifest,
-            libva=libva,
+        steps = _install_pin(
+            ctx, store, build=build, platform=platform, manifest=manifest, source=None, use=use
         )
+        what = _describe(build, platform, None)
+        return await run_install(what, ctx, steps, hints={FETCH_OFFLINE: OFFLINE_ALTERNATIVES})
 
     label = f"FFmpeg build {build!r}" + (f" for {platform}" if platform else "")
     return tasks.start("tools_fetch", fn, message=f"Fetching the {label}")
@@ -891,42 +731,75 @@ def start_fetch(
 
 def start_install_file(
     tasks: TaskManager,
+    store: BuildStore,
     *,
-    data_dir: Path,
-    rescan: Callable[[], Awaitable[ToolSet]],
     archive: Path,
     build: str | None = None,
     manifest: Path | None = None,
-    libva: Path | None = None,
+    use: bool = True,
 ) -> TaskInfo:
     """Task ``tools_fetch`` for an archive file of a build for this computer: checked like a
     download (size and SHA-256 against the manifest entry of ``build``; ``None``: the offered
     build whose archive has the file's name) before anything is extracted, then installed as
     :func:`start_fetch` installs a download."""
+    source = Path(archive)
 
     async def fn(ctx: TaskContext) -> ToolFetchResult:
-        return await _fetch(
-            ctx,
-            data_dir=Path(data_dir),
-            rescan=rescan,
-            build=build,
-            platform=None,
-            manifest=manifest,
-            source=Path(archive),
-            libva=libva,
+        steps = _install_pin(
+            ctx, store, build=build, platform=None, manifest=manifest, source=source, use=use
         )
+        return await run_install(_describe(build, None, source), ctx, steps, hints={})
 
-    name = Path(archive).name
-    return tasks.start("tools_fetch", fn, message=f"Installing the FFmpeg archive {name}")
+    return tasks.start("tools_fetch", fn, message=f"Installing the FFmpeg archive {source.name}")
 
 
-def offered_builds(
-    data_dir: Path, *, manifest: Path | None = None, platform: str | None = None
-) -> ToolBuilds:
-    """The offered builds of ``manifest`` and the build installed in ``data_dir``. Reads two
-    small files: call it from a worker thread in async code. :raises FetchError: a bad
-    manifest."""
-    builds = load_manifest(manifest)
+def known_archive(sha256: str, builds: Mapping[str, Build]) -> KnownArchive | None:
+    """The pin for this computer whose archive has this SHA-256; an offered one first."""
+    host = host_platform()
+    if host is None:
+        return None
+    pins = sorted(builds.values(), key=lambda build: not build.offered)
+    for build in pins:
+        pbuild = build.platforms.get(host)
+        if pbuild is not None and pbuild.sha256 == sha256:
+            return KnownArchive(build, "pinned")
+    return None
+
+
+def describe_build(
+    build: InstalledBuild,
+    pins: Mapping[str, Build],
+    *,
+    in_use: bool = False,
+    selected: bool = False,
+    used_by_jobs: Sequence[str] = (),
+) -> InstalledToolBuild:
+    """``build`` for a client. Reads the build's folder: call it from a worker thread."""
+    name, trust = build.name or None, build.trust
+    known = known_archive(build.sha256, pins) if build.sha256 else None
+    if known is not None:  # maybe under another name than when it was installed
+        name, trust = known.source.name, known.trust
+    pinned = None if name is None else pins.get(name)
+    release = build.release
+    return InstalledToolBuild(
+        id=build.id,
+        name=name,
+        label=pinned.label or None if pinned is not None else None,
+        version=build.version,
+        release_series=None if release is None else f"{release[0]}.{release[1]}",
+        trust=trust,
+        outdated=pinned is not None and pinned.version != build.version,
+        size=build.size(),
+        path=build.path,
+        in_use=in_use,
+        selected=selected,
+        used_by_jobs=list(used_by_jobs),
+        problem=build.problem(),
+    )
+
+
+def build_offers(pins: Mapping[str, Build], *, platform: str | None = None) -> list[ToolBuildOffer]:
+    """The builds of ``pins`` that the user may choose, for ``platform`` (default: this one)."""
     host = host_platform() if platform is None else platform
 
     def offer(build: Build) -> ToolBuildOffer:
@@ -944,16 +817,7 @@ def offered_builds(
             sha256=None if archive is None else archive.sha256,
         )
 
-    offers = [offer(build) for build in builds.values() if build.offered]
-    installed: InstalledToolBuild | None = None
-    if host is not None:
-        marker = installed_build(install_dir_for(Path(data_dir), host, host))
-        if marker is not None and isinstance(marker.get("build"), str):
-            name, version = marker["build"], str(marker.get("version", ""))
-            pinned = builds.get(name)
-            outdated = pinned is not None and pinned.version != version
-            installed = InstalledToolBuild(name=name, version=version, outdated=outdated)
-    return ToolBuilds(builds=offers, installed=installed)
+    return [offer(build) for build in pins.values() if build.offered]
 
 
 def _source_links(build: Build) -> list[str]:

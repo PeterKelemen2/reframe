@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import io
+import json
 import socket
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import pytest
 from rich.console import Console
@@ -21,27 +23,23 @@ from reframe.cli import (
     EXIT_OK,
     EXIT_USAGE,
     FetchView,
-    fetched_text,
+    installed_text,
 )
 from reframe.models import (
     EncoderState,
     EncoderStatus,
     TaskInfo,
     TaskState,
-    ToolInfo,
-    ToolSet,
-    ToolStatus,
 )
 from reframe.models.tools import InstalledToolBuild, ToolBuildOffer, ToolBuilds
 from reframe.tools import ENV_VARS
 from reframe.tools import fetch as fetch_module
 from reframe.tools import install as install_module
 from reframe.tools.__main__ import status_lines
-from reframe.tools.builds import MARKER_NAME, host_platform, install_dir_for, installed_build
+from reframe.tools.builds import MARKER_NAME, build_dir, host_platform, legacy_dir, read_marker
 from reframe_testing import fake_tools as ft
 from reframe_testing.cli import invoke, run_cli
-
-from .fetch_server import (
+from reframe_testing.fetch_server import (
     FAKE_VERSION,
     POSIX_ONLY,
     Archive,
@@ -81,13 +79,17 @@ def fake(env: Path, fake_tools: ft.FakeTools, monkeypatch: pytest.MonkeyPatch) -
     return fake_tools
 
 
+def installed_folders(data_dir: Path) -> list[str]:
+    """What an install left in the data folder's ``tools``, without the empty parent folder."""
+    tools = data_dir / "tools"
+    return sorted(str(p.relative_to(tools)) for p in tools.rglob("*") if p != tools / "builds")
+
+
 def use_manifest(monkeypatch: pytest.MonkeyPatch, manifest: Path) -> None:
     monkeypatch.setattr(fetch_module, "DEFAULT_MANIFEST", manifest)
 
 
 def test_status_json_is_the_toolset(fake: ft.FakeTools) -> None:
-    import json
-
     result = invoke("tools", "status", "--json")
     assert result.exit_code == EXIT_OK, result.output
     data = json.loads(result.stdout)
@@ -123,7 +125,7 @@ def test_status_json_still_exits_4(env: Path) -> None:
     assert result.stdout.lstrip().startswith("{")
 
 
-def test_status_lines_are_shared_with_python_m_reframe_tools(fake: ft.FakeTools, env: Path) -> None:
+def test_status_lines_are_shared_with_python_m_reframe_tools(fake: ft.FakeTools) -> None:
     from reframe.tools import discover_tools
 
     tools = asyncio.run(discover_tools())
@@ -135,24 +137,8 @@ def test_status_lines_are_shared_with_python_m_reframe_tools(fake: ft.FakeTools,
     out = result.stdout.splitlines()
     assert out[0] == f"ffmpeg       found    env      {fake.ffmpeg}  {FAKE_VERSION}"
     assert out[1] == f"ffprobe      found    env      {fake.ffprobe}  {FAKE_VERSION}"
-    install = env / "tools" / "ffmpeg"
-    assert out[2] == f'Fetched build: none ("reframe tools fetch" installs it into {install}).'
+    assert out[2] == 'Installed builds: none ("reframe tools fetch" downloads one).'
     assert result.stderr == ""
-
-
-def test_fetched_text(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    host = host_platform()
-    if host is None:
-        assert "no FFmpeg build is pinned" in fetched_text(tmp_path)
-        return
-    install = install_dir_for(tmp_path, host, host)
-    install.mkdir(parents=True)
-    (install / MARKER_NAME).write_text(
-        '{"build": "default", "version": "n9", "platform": "linux-x64"}', encoding="utf-8"
-    )
-    assert fetched_text(tmp_path) == f"Fetched build: n9 (default, linux-x64) in {install}."
-    monkeypatch.setattr(cli, "host_platform", lambda: None)
-    assert fetched_text(tmp_path) == "Fetched build: no FFmpeg build is pinned for this computer."
 
 
 def test_status_help() -> None:
@@ -160,8 +146,9 @@ def test_status_help() -> None:
     assert result.exit_code == 0
     for text in ("--json", "REFRAME_FFMPEG", "bundled", "Exit codes"):
         assert text in result.stdout
-    assert "status" in invoke("tools", "--help").stdout
-    assert "fetch" in invoke("tools", "--help").stdout
+    listed = invoke("tools", "--help").stdout
+    for command in ("status", "fetch", "list", "use", "remove"):
+        assert command in listed
 
 
 @POSIX_ONLY
@@ -179,7 +166,7 @@ def test_fetch_installs_the_build_that_discovery_then_uses(
     assert result.exit_code == EXIT_OK, (result.stdout, result.stderr)
     out = result.stdout.splitlines()
     assert out[0] == f"FFmpeg {FAKE_VERSION} (default, linux-x64): {url}"
-    install = env / "tools" / "ffmpeg"
+    install = build_dir(env, FAKE_VERSION)
     assert f"Installed FFmpeg {FAKE_VERSION} into {install}." in out
     assert f"ffmpeg       found    bundled  {install / 'bin' / 'ffmpeg'}  {FAKE_VERSION}" in out
     assert f"ffprobe      found    bundled  {install / 'bin' / 'ffprobe'}  {FAKE_VERSION}" in out
@@ -191,10 +178,7 @@ def test_fetch_installs_the_build_that_discovery_then_uses(
 
     status = invoke("tools", "status")
     assert status.exit_code == EXIT_OK
-    assert (
-        f"Fetched build: {FAKE_VERSION} (default, linux-x64) in {install}."
-        in status.stdout.splitlines()
-    )
+    assert 'Installed builds: 1 ("reframe tools list" shows them).' in status.stdout.splitlines()
     assert "ffmpeg       found    bundled" in status.stdout
 
     again = invoke("tools", "fetch")
@@ -221,11 +205,11 @@ def test_fetch_warns_when_an_override_takes_precedence(
     )
     result = invoke("tools", "fetch")
     assert result.exit_code == EXIT_OK, result.output
-    warnings = result.stderr.splitlines()
-    assert warnings[0].startswith(
-        f"warning: ffmpeg is not the fetched build: set by REFRAME_FFMPEG: {fake.ffmpeg}."
-    )
-    assert "takes precedence" in warnings[0]
+    assert f"ffmpeg       found    env      {fake.ffmpeg}  {FAKE_VERSION}" in result.stdout
+    assert result.stderr.splitlines() == [
+        f"warning: FFmpeg {FAKE_VERSION} is not used: REFRAME_FFMPEG and REFRAME_FFPROBE decide "
+        "which FFmpeg is used: change or unset them and restart Reframe."
+    ]
 
 
 def test_fetch_for_another_platform(
@@ -249,7 +233,7 @@ def test_fetch_for_another_platform(
         f"This build is for {other}: tool discovery on this computer does not use it. "
         f"Copy {install} to <data dir>/tools/ffmpeg on that computer." in result.stdout
     )
-    assert not (env / "tools" / "ffmpeg").exists()
+    assert not build_dir(env, FAKE_VERSION).exists()
 
 
 def test_a_bad_checksum_is_one_error_line(
@@ -273,7 +257,7 @@ def test_a_bad_checksum_is_one_error_line(
         f"error: the fetch failed: a.{ext}: the SHA-256 is {sha256(data)}, expected {pinned}"
     ]
     assert not (env / "tools" / f"ffmpeg-{other}").exists()
-    assert [p.name for p in (env / "tools").iterdir()] == []
+    assert installed_folders(env) == []
 
 
 def test_unknown_build_and_platform_are_usage_errors(
@@ -335,8 +319,7 @@ async def test_ctrl_c_stops_the_download(
     await asyncio.sleep(0.2)
     task.cancel()
     assert await asyncio.wait_for(task, 60) == EXIT_INTERRUPTED
-    tools = env / "tools"
-    assert list(tools.iterdir()) == []
+    assert installed_folders(env) == []
     assert "Nothing was installed." in capsys.readouterr().err
 
 
@@ -365,14 +348,16 @@ async def test_the_cli_says_what_was_installed_after_an_interrupt(
         swap(new, install_dir, aside)
         loop.call_soon_threadsafe(command[0].cancel)  # what asyncio.run does on Ctrl+C
 
-    monkeypatch.setattr(fetch_module, "swap_into_place", swap_then_interrupt)
+    monkeypatch.setattr(install_module, "swap_into_place", swap_then_interrupt)
     command.append(asyncio.create_task(cli.run_tools_fetch(build="default", platform=None)))
     assert await asyncio.wait_for(command[0], 60) == EXIT_INTERRUPTED
     err = capsys.readouterr().err
-    install = env / "tools" / "ffmpeg"
-    assert installed_build(install) is not None
+    install = build_dir(env, FAKE_VERSION)
+    assert read_marker(install) is not None
     assert "Nothing was installed." not in err
-    assert f"was installed into {install} before the interrupt." in err
+    assert f"Installed FFmpeg {FAKE_VERSION} into {install} before the cancel." in err
+    settings = json.loads((env.parent / "config" / "settings.json").read_text(encoding="utf-8"))
+    assert settings["tools"]["build"] == FAKE_VERSION
 
 
 def test_fetch_help() -> None:
@@ -425,7 +410,7 @@ def test_fetch_file_installs_the_archive_that_discovery_then_uses(
     assert result.exit_code == EXIT_OK, (result.stdout, result.stderr)
     out = result.stdout.splitlines()
     assert out[0] == f"FFmpeg {FAKE_VERSION} (default, linux-x64): {archive}"
-    install = env / "tools" / "ffmpeg"
+    install = build_dir(env, FAKE_VERSION)
     assert f"Installed FFmpeg {FAKE_VERSION} into {install}." in out
     assert f"ffmpeg       found    bundled  {install / 'bin' / 'ffmpeg'}  {FAKE_VERSION}" in out
     assert result.stderr == ""
@@ -457,7 +442,7 @@ def test_fetch_file_refuses_a_wrong_archive(
     )
     assert assert_clean_failure(result, EXIT_FAILED) == [error]
     assert result.stderr.splitlines() == [error]
-    assert not (env / "tools" / "ffmpeg").exists()
+    assert installed_folders(env) == []
 
 
 def test_a_failed_install_is_one_line_in_a_real_process(
@@ -536,18 +521,28 @@ def test_an_offline_fetch_names_the_file_install(
         f'hint: download {url} on another computer, then run "reframe tools fetch --file '
         'ARCHIVE" here.'
     )
-    assert not (env / "tools" / "ffmpeg").exists()
+    assert installed_folders(env) == []
 
 
-def test_fetched_text_says_when_the_build_is_outdated(tmp_path: Path) -> None:
-    host = host_platform()
-    if host is None:
-        pytest.skip("no build is pinned for this computer")
-    install = install_dir_for(tmp_path, host, host)
-    install.mkdir(parents=True)
-    (install / MARKER_NAME).write_text(
-        f'{{"build": "default", "version": "n9", "platform": "{host}"}}', encoding="utf-8"
-    )
+def _installed(name: str | None, version: str, **changes: Any) -> InstalledToolBuild:
+    values: dict[str, Any] = {
+        "id": version,
+        "name": name,
+        "label": None,
+        "version": version,
+        "release_series": None,
+        "trust": "pinned" if name else "release",
+        "size": 1,
+        "path": Path("/data/tools/builds") / version,
+        "in_use": False,
+        "selected": False,
+        "used_by_jobs": [],
+        "problem": None,
+    }
+    return InstalledToolBuild.model_validate(values | changes)
+
+
+def test_the_installed_builds_line_says_when_the_chosen_one_is_outdated() -> None:
     offer = ToolBuildOffer(
         name="default",
         label="Recommended",
@@ -556,30 +551,32 @@ def test_fetched_text_says_when_the_build_is_outdated(tmp_path: Path) -> None:
         release_version="10.0",
         license="GPL-3.0-or-later",
     )
-    current = ToolBuilds(builds=[offer], installed=InstalledToolBuild(name="default", version="n9"))
-    line = f"Fetched build: n9 (default, {host}) in {install}."
-    assert fetched_text(tmp_path, current) == line
-    outdated = current.model_copy(
-        update={"installed": InstalledToolBuild(name="default", version="n9", outdated=True)}
-    )
-    assert fetched_text(tmp_path, outdated) == (
-        f'{line} It is outdated: this release pins n10 as "default" ("reframe tools fetch '
+    build = _installed("default", "n9")
+    current = ToolBuilds(builds=[offer], installed=build)
+    line = 'Installed builds: 2 ("reframe tools list" shows them).'
+    assert installed_text([build, build], current) == line
+    old = _installed("default", "n9", outdated=True)
+    outdated = ToolBuilds(builds=[offer], installed=old)
+    assert installed_text([old, build], outdated) == (
+        f'{line} FFmpeg n9 is outdated: this release pins n10 as "default" ("reframe tools fetch '
         '--build default" installs it).'
     )
-    unoffered = outdated.model_copy(update={"builds": []})
-    assert 'pins another version of "default"' in fetched_text(tmp_path, unoffered)
+    unoffered = ToolBuilds(builds=[], installed=old)
+    assert 'pins another version of "default"' in installed_text([old], unoffered)
+    assert installed_text([], None).startswith("Installed builds: none")
 
 
-def test_status_says_when_the_downloaded_build_is_outdated(
+def test_status_says_when_a_build_of_an_earlier_release_is_outdated(
     fake: ft.FakeTools, env: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     host = host_platform()
     if host is None:
         pytest.skip("no build is pinned for this computer")
-    install = install_dir_for(env, host, host)
+    install = legacy_dir(env)
     install.mkdir(parents=True)
+    version = "n9.0.1-3-gabcdef0-20260930"
     (install / MARKER_NAME).write_text(
-        f'{{"build": "default", "version": "n9.0.1", "platform": "{host}"}}', encoding="utf-8"
+        f'{{"build": "default", "version": "{version}", "platform": "{host}"}}', encoding="utf-8"
     )
     url = f"https://downloads.example/ffmpeg.{archive_ext(host)}"
     use_manifest(
@@ -594,15 +591,16 @@ def test_status_says_when_the_downloaded_build_is_outdated(
     result = invoke("tools", "status")
     assert result.exit_code == EXIT_OK, result.output
     assert (
-        f"Fetched build: n9.0.1 (default, {host}) in {install}. It is outdated: this release "
-        'pins n9.0.2 as "default" ("reframe tools fetch --build default" installs it).'
+        f'Installed builds: 1 ("reframe tools list" shows them). FFmpeg {version} is outdated: '
+        'this release pins n9.0.2 as "default" ("reframe tools fetch --build default" installs '
+        "it)."
     ) in result.stdout.splitlines()
 
 
 RELEASES = {"default": "9.0.2", "compat": "8.1.3", "older": "7.1.2"}
 
 
-def _builds(*names: str, installed: str | None = None) -> ToolBuilds:
+def _builds(*names: str) -> ToolBuilds:
     offers = [
         ToolBuildOffer(
             name=name,
@@ -614,29 +612,30 @@ def _builds(*names: str, installed: str | None = None) -> ToolBuilds:
         )
         for name in names
     ]
-    done = InstalledToolBuild(name=installed, version="v") if installed else None
-    return ToolBuilds(builds=offers, installed=done)
+    return ToolBuilds(builds=offers, installed=None)
 
 
 @pytest.mark.parametrize(
     ("in_use", "builds", "other"),
     [
         (None, _builds("default", "compat"), "compat"),  # the user's own or a packaged FFmpeg
-        ("default", _builds("default", "compat"), "compat"),
-        ("default", _builds("default", "older", "compat"), "compat"),  # the closest older one
-        ("compat", _builds("default", "compat", "older"), "older"),
+        ("n9.0.2", _builds("default", "compat"), "compat"),
+        ("n9.0.2", _builds("default", "older", "compat"), "compat"),  # the closest older one
+        ("n8.1.3-4-gabcdef0-20261130", _builds("default", "compat", "older"), "older"),
         # a newer FFmpeg never needs an older driver: nothing to suggest
-        ("compat", _builds("default", "compat"), None),
-        ("default", _builds("default"), None),
+        ("n8.1.3", _builds("default", "compat"), None),
+        ("n9.0.2", _builds("default"), None),
         (None, _builds("default"), "default"),
         (None, None, "compat"),
-        ("gone", _builds("default", "compat"), "default"),  # no longer offered
+        ("n9.0.1", _builds("default", "compat"), "compat"),  # not offered (any more)
+        ("N-1234-gabcdef0", _builds("default", "compat"), "compat"),  # no release number
     ],
 )
 def test_the_hint_names_an_offered_build_of_an_older_ffmpeg(
     in_use: str | None, builds: ToolBuilds | None, other: str | None
 ) -> None:
-    assert cli.other_build(in_use, builds) == other
+    build = None if in_use is None else _installed(None, in_use)
+    assert cli.other_build(build, builds) == other
 
 
 def test_without_an_older_build_the_hint_names_only_the_driver_and_an_own_ffmpeg() -> None:
@@ -651,26 +650,6 @@ def test_without_an_older_build_the_hint_names_only_the_driver_and_an_own_ffmpeg
         "the driver (no offered build works with an older one), or use your own FFmpeg "
         "(REFRAME_FFMPEG / tools.ffmpeg)."
     ]
-
-
-def test_the_build_in_use_is_the_downloaded_one_only_when_discovery_picked_it(
-    tmp_path: Path,
-) -> None:
-    host = host_platform()
-    if host is None:
-        pytest.skip("no build is pinned for this computer")
-    install = install_dir_for(tmp_path, host, host)
-    builds = _builds("default", "compat", installed="compat")
-
-    def tools(path: Path) -> ToolSet:
-        return ToolSet(
-            ffmpeg=ToolInfo(name="ffmpeg", status=ToolStatus.FOUND, path=path),
-            ffprobe=ToolInfo(name="ffprobe", status=ToolStatus.FOUND, path=path),
-        )
-
-    assert cli.build_in_use(tools(install / "bin" / "ffmpeg"), builds, tmp_path) == "compat"
-    assert cli.build_in_use(tools(tmp_path / "own" / "ffmpeg"), builds, tmp_path) is None
-    assert cli.build_in_use(tools(install / "bin" / "ffmpeg"), _builds("default"), tmp_path) is None
 
 
 def _task(message: str, progress: float | None) -> TaskInfo:

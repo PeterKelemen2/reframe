@@ -22,10 +22,11 @@ from reframe.queue.lock import LOCK_FILE, StoreLock
 from reframe.service import ToolsService
 from reframe.tasks import TaskContext
 from reframe.tools import ENV_VARS
-from reframe.tools.builds import MARKER_NAME, host_platform, install_dir_for
+from reframe.tools.builds import MARKER_NAME, build_dir, host_platform, legacy_dir
 from reframe.tools.fetch import load_manifest
 from reframe_server.__main__ import ConsoleFilter, _log_config
 from reframe_testing import fake_tools as ft
+from reframe_testing.builds import BUILD_7, BUILD_8, BUILD_9, install_fake_build
 from reframe_testing.capabilities import PINNED_VERSION
 from reframe_testing.server import Api, ApiFactory
 
@@ -182,7 +183,7 @@ async def test_a_build_installed_from_a_file_through_the_api_is_found_by_get_sys
         assert asked == [(archive, None)]
 
         tools = (await api.client.get("/api/system")).json()["tools"]
-        install_dir = api.reframe.data_dir / "tools" / "ffmpeg"
+        install_dir = build_dir(api.reframe.data_dir, FAKE_VERSION)
         for name in ("ffmpeg", "ffprobe"):
             assert tools[name]["status"] == "found"
             assert tools[name]["origin"] == "bundled"
@@ -190,10 +191,88 @@ async def test_a_build_installed_from_a_file_through_the_api_is_found_by_get_sys
         # The client sees the result's paths under "<data>": it matches the build in use by
         # the origin and the version.
         result = (await api.client.get(f"/api/tasks/{task.id}")).json()["result"]
-        assert result["ffmpeg"] == "<data>/tools/ffmpeg/bin/ffmpeg"
+        assert result["ffmpeg"] == f"<data>/tools/builds/{FAKE_VERSION}/bin/ffmpeg"
         assert result["version"] == tools["ffmpeg"]["version"] == FAKE_VERSION
         builds = (await api.client.get("/api/system/tools/builds")).json()
         assert builds["installed"]["name"] == "default"
+
+
+@LINUX_X64_ONLY
+async def test_the_installed_builds_are_listed_used_and_removed(
+    make_api: ApiFactory, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _no_tools_found(monkeypatch, tmp_path)
+    (tmp_path / "data").mkdir()
+    old = install_fake_build(tmp_path / "data", BUILD_9, legacy=True, build="default", trust=None)
+    install_fake_build(tmp_path / "data", BUILD_8)
+    async with make_api() as api:
+        listed = (await api.client.get("/api/system/tools/installed")).json()
+        assert [(b["id"], b["in_use"], b["selected"]) for b in listed] == [
+            (BUILD_9, True, False),
+            (BUILD_8, False, False),
+        ]
+        assert (listed[0]["name"], listed[0]["trust"], listed[0]["path"]) == (
+            "default", "pinned", str(old.path),
+        )  # fmt: skip
+
+        response = await api.client.post(f"/api/system/tools/installed/{BUILD_8}/use")
+        assert response.status_code == 202, response.text
+        task = await api.reframe.tasks.wait(response.json()["task_id"])
+        assert (task.kind, task.state, task.error) == ("tools_use", TaskState.DONE, None)
+        result = (await api.client.get(f"/api/tasks/{task.id}")).json()["result"]
+        assert (result["build"], result["previous"]) == (BUILD_8, BUILD_9)
+        tools = (await api.client.get("/api/system")).json()["tools"]
+        assert tools["ffmpeg"]["build_id"] == tools["ffprobe"]["build_id"] == BUILD_8
+
+        response = await api.client.delete(f"/api/system/tools/installed/{BUILD_9}")
+        assert (response.status_code, response.content) == (204, b"")
+        assert not old.path.exists()
+
+
+@LINUX_X64_ONLY
+async def test_a_refused_use_or_removal_of_a_build_is_a_problem_with_the_issue(
+    make_api: ApiFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    _no_tools_found(monkeypatch, tmp_path)
+    data = tmp_path / "data"
+    data.mkdir()
+    install_fake_build(data, BUILD_9, legacy=True)
+    install_fake_build(data, BUILD_8).ffprobe.unlink()
+    installed = "/api/system/tools/installed"
+    async with make_api() as api:
+        await api.reframe.tools.acquire("job")
+        refused = {
+            (404, "tools.build_not_installed"): [
+                ("DELETE", f"{installed}/{BUILD_7}"),
+                ("POST", f"{installed}/{BUILD_7}/use"),
+                ("POST", f"{installed}/..%2F..%2Fetc/use"),
+            ],
+            (409, "tools.build_damaged"): [("POST", f"{installed}/{BUILD_8}/use")],
+            (409, "tools.build_used_by_job"): [("DELETE", f"{installed}/{BUILD_9}")],
+        }
+        for (status, code), calls in refused.items():
+            for method, path in calls:
+                response = await api.client.request(method, path)
+                body = response.json()
+                if status == 404 and "%2F" in path:
+                    assert response.status_code == 404
+                    continue
+                assert (response.status_code, body["code"]) == (status, code), path
+                assert [issue["code"] for issue in body["issues"]] == [code]
+        api.reframe.tools.release("job")
+        response = await api.client.delete(f"{installed}/{BUILD_9}")
+        assert (response.status_code, response.json()["code"]) == (409, "tools.build_in_use")
+        monkeypatch.setenv("REFRAME_FFMPEG", str(tmp_path / "own"))
+        response = await api.client.post(f"{installed}/{BUILD_9}/use")
+        assert (response.status_code, response.json()["code"]) == (
+            409,
+            "tools.path_overrides_build",
+        )
+        assert api.reframe.tasks.list("tools_use") == []
+        assert (await api.anonymous.get(installed)).status_code == 401
+        assert (await api.anonymous.delete(f"{installed}/{BUILD_9}")).status_code == 401
 
 
 async def test_install_file_in_web_mode_refuses_a_path_outside_the_media_roots(
@@ -370,21 +449,22 @@ async def test_a_start_with_an_outdated_downloaded_build_warns(
     platform = host_platform()
     if platform is None:
         pytest.skip("no build is pinned for this computer")
-    install_dir = install_dir_for(tmp_path / "data", platform, platform)
+    install_dir = legacy_dir(tmp_path / "data")
     install_dir.mkdir(parents=True)
-    marker = {"build": "default", "version": "n8.0-old"}
+    marker = {"build": "default", "version": "n8.0-1-gabcdef0-20250901"}
     (install_dir / MARKER_NAME).write_text(json.dumps(marker), encoding="utf-8")
     async with make_api() as api:
         await api.app.state.autofetch.wait()
     [warning] = [r for r in caplog.records if "is not the one this release pins" in r.getMessage()]
     assert warning.levelno == logging.WARNING
-    assert "'default' (version n8.0-old)" in warning.getMessage()
+    assert "'default' (version n8.0-1-gabcdef0-20250901)" in warning.getMessage()
 
 
 @pytest.mark.parametrize(
     ("name", "level", "shown"),
     [
         ("reframe.tools.fetch", logging.INFO, True),
+        ("reframe.tools.install", logging.INFO, True),
         ("reframe_server.autofetch", logging.INFO, True),
         ("reframe.queue", logging.INFO, False),
         ("reframe.queue", logging.WARNING, True),
