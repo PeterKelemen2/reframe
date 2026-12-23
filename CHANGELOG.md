@@ -6,6 +6,11 @@ commits ([docs/release.md](docs/release.md)).
 
 ## [Unreleased]
 
+### Changed
+
+- Windows treats the desktop app's notifications as a new app's. If you turned Reframe's
+  notifications off or changed how they show, set that again in the Windows settings.
+
 ## [0.12.0] - 2026-12-23
 
 Reframe in the browser of a phone, and the user docs in the app.

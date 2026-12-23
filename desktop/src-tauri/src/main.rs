@@ -11,6 +11,7 @@ mod desktop_settings;
 mod external;
 mod media;
 mod menu_entry;
+mod old_folders;
 mod open_paths;
 mod progress;
 mod quit;
@@ -23,6 +24,8 @@ fn main() {
     // Until the build: the arguments are read, and a second launch hands over its folder, there.
     let image_folder = appimage::enter_launch_folder();
     let context = tauri::generate_context!();
+    // Before the builder: its plugins and the webview make folders under the identifier.
+    old_folders::move_to(&context.config().identifier);
     #[cfg(unix)]
     if let Some(registry) =
         appimage::gstreamer_registry(|name| std::env::var_os(name), &context.config().identifier)
