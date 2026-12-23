@@ -7,8 +7,8 @@ own computer is slow or busy: under load, some tests go over their time limits (
 ## What the other computer needs
 
 - x86-64 Linux, Docker, git, and an SSH login with a key. The user must be in the `docker` group.
-- About 4 GB of disk (the images 2.7 GB, `~/reframe-tests` 1.3 GB), and 4.5 GB of available memory:
-  3.5 GB for the tests, the rest for its other programs.
+- About 4 GB of disk (the images 2.7 GB, `~/reframe-tests` 1.3 GB), and 5.5 GB of available memory:
+  4.5 GB for the tests, the rest for its other programs.
 
 Nothing else is installed on it. Everything runs in a container from Playwright's image, which has
 Node and the browsers, WebKit included. The script adds uv, the pinned FFmpeg, MKVToolNix, zsh and
@@ -38,7 +38,7 @@ scripts/remote-tests.sh HOST clean                 # removes ~/reframe-tests and
 
 ## Limits on a computer that does other work
 
-The container gets at most 16 CPU threads and 3.5 GB of memory, and gives way when other programs want
+The container gets at most 16 CPU threads and 4.5 GB of memory, and gives way when other programs want
 the CPU. Change this with `REMOTE_TESTS_CPUS` and `REMOTE_TESTS_MEMORY`. Run one command at a time:
 each has its own container with its own limit.
 
@@ -48,7 +48,7 @@ code 75, before they change the checkout:
 | Refusal | What to do |
 |---------|------------|
 | Another test container runs | Wait. If it is left over from your own command that was stopped, run `stop` |
-| Less than 4.5 GB of memory is available | Try again later |
+| Less than 5.5 GB of memory is available | Try again later |
 | Another program encodes on the NVIDIA card (only with the option below) | Try again when it has ended |
 
 The checkout is shared. Hold one lock from `setup` to the end of the tests, so that nobody changes it
@@ -59,7 +59,7 @@ flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scri
 ```
 
 Memory is what runs out first. **The whole Python suite needs `-n 4`**: with 10 workers every worker
-died, and with 7 the kernel killed 16 encodes, which looks like 35 failed tests. An encode takes
+died, and with 7 (at a limit of 3.5 GB) the kernel killed 16 encodes, which looks like 35 failed tests. An encode takes
 threads and memory for all 20 threads of the computer. `grep oom_kill /sys/fs/cgroup/memory.events` at
 the end of a `run` command shows if it happened.
 
