@@ -6,6 +6,51 @@ commits ([docs/release.md](docs/release.md)).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-23
+
+Reframe in the browser of a phone, and the user docs in the app.
+
+### Added
+
+- **Phones and small screens.** The web app has a layout for them: a bar at the bottom, one part of
+  the workspace at a time (*Sources*, *Edit*, *Preview*), the queue as cards, and dialogs that fit.
+  It works upright and on its side.
+- **Touch.** The crop, the split view, the zoomed frame, the range and the programme strip work with
+  a finger. What only a tooltip said opens with a tap.
+- On a phone, the large preview is on its side: the picture on the left, the time below it, the
+  controls on the right. A filter's help opens from the ⓘ before its name.
+- **Help in the app.** *Help* or F1 opens the user docs. They can be searched and work offline. They
+  are also at [reframe.petidev.hu/docs](https://reframe.petidev.hu/docs/).
+- *Upload subtitle…* in the web app adds a subtitle file from your own device, up to 64 MB. Videos
+  must still be on the server.
+- The queue asks before it cancels a running or paused job.
+
+### Changed
+
+- *Automatic* crop takes bars that differ by 4 pixels or less as the same, and uses the larger one. It
+  no longer warns about such a difference.
+- A preview frame fades in when it is fully loaded, and a frame that you saw a moment ago shows at
+  once.
+- Sections and rows open and close with a short movement, unless your system asks for less motion.
+- The ends of the speed preset's slider read *Speed* and *Compression*.
+
+### Fixed
+
+- NVIDIA NVENC no longer offers settings that the card refuses, found on an RTX 4060: the temporal
+  filter without 4 B-frames, and in AV1 the *Lossless* tune, weighted prediction and the reserved
+  levels.
+- The sign-in screen says where the access token comes from.
+
+### Known issues
+
+- The phone layout was tried on Android, but not on an iPhone.
+- NVENC AV1 has had little testing.
+- The *Compatibility* build (FFmpeg 8.1, for NVIDIA drivers 570 to 609) has two problems that the
+  recommended build does not have. A retry usually works for both:
+  - On Windows, an encode with Detelecine sometimes fails with "ffmpeg crashed".
+  - Encoding a part of a file with several audio tracks can stall now and then. Reframe stops such
+    a job after 10 minutes.
+
 ## [0.11.0] - 2026-12-22
 
 A new look for the whole app, season editing that keeps every edit, and FFmpeg 9.1.
