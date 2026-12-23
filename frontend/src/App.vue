@@ -25,6 +25,7 @@ import { type QuitAnswer, useQuitFlow } from '@/composables/useQuitFlow'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useShortcuts } from '@/composables/useShortcuts'
 import { useTheme } from '@/composables/useTheme'
+import { useUnsavedEdits } from '@/composables/useUnsavedEdits'
 import { platform } from '@/platform'
 import { useQueueStore } from '@/stores/queue'
 import { useSystemStore } from '@/stores/system'
@@ -40,6 +41,7 @@ useTheme()
 useShortcuts()
 useInPlaceReload()
 useOpenPaths()
+useUnsavedEdits()
 onUnmounted(refocusAfterNavigation(useRouter()))
 const quit = useQuitFlow()
 

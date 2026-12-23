@@ -68,6 +68,13 @@ export function inQueue(job: JobSettings, jobs: readonly QueueJob[]): InQueue | 
   return found
 }
 
+/** Whether a job of the queue, an ended one too, has these settings. */
+export function isQueued(job: JobSettings, jobs: readonly QueueJob[]): boolean {
+  return jobs.some(
+    ({ settings }) => settings.source.path === job.source.path && sameSettings(job, settings),
+  )
+}
+
 /** The source paths of the waiting, running and paused jobs. */
 export function queuedSources(jobs: readonly QueueJob[]): Set<string> {
   return new Set(

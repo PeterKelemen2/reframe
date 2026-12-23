@@ -309,6 +309,29 @@ describe.each([
     expect(document.activeElement).toBe(button('a', 'log'))
   })
 
+  it('asks also for a waiting job while the connection is lost: it can be at work', async () => {
+    await show(width, [job('a')])
+    useSystemStore().connection = 'reconnecting'
+    await press(button('a', 'cancel'))
+    expect(queue.cancel).not.toHaveBeenCalled()
+    await answer('Cancel job')
+    expect(queue.cancel).toHaveBeenCalledExactlyOnceWith('a')
+  })
+
+  it('takes an answer to a question that has just closed by itself, and cancels nothing', async () => {
+    await show(width, [running('a')])
+    await press(button('a', 'cancel'))
+    const failed = vi.fn<(event: ErrorEvent) => void>((event) => event.preventDefault())
+    window.addEventListener('error', failed)
+    queue.jobs = [job('a', 'done')]
+    await flushPromises()
+    await answer('Cancel job')
+    window.removeEventListener('error', failed)
+    expect(failed).not.toHaveBeenCalled()
+    expect(queue.cancel).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(question()).toBeNull())
+  })
+
   it('closes the question when the job leaves the queue', async () => {
     await show(width, [running('a'), job('b', 'done')])
     await press(button('a', 'cancel'))
@@ -317,6 +340,64 @@ describe.each([
     await vi.waitFor(() => expect(question()).toBeNull())
     expect(queue.cancel).not.toHaveBeenCalled()
     expect(card('b').contains(document.activeElement)).toBe(true)
+  })
+})
+
+const unavailable = () =>
+  job('a', 'failed', {
+    issues: [
+      {
+        severity: 'error',
+        code: 'encoder.unavailable',
+        path: 'video.encoder',
+        message: 'hevc_nvenc is not available.',
+        fixes: [{ label: 'Use libx265', target: 'job', patch: [] }],
+      },
+    ],
+  } as Partial<QueueJob>)
+const fix = (name: string) => document.querySelector<HTMLElement>(`.encoder-fixes__${name}`)!
+
+describe.each([
+  ['cards', CARDS],
+  ['table', TABLE],
+] as const)('the fixes of a failed job in the %s', (_name, width) => {
+  it('keeps the focus on Check again while it looks and finds nothing new', async () => {
+    await show(width, [unavailable()])
+    let answered: () => void
+    vi.spyOn(useSystemStore(), 'rescanEncoders').mockReturnValue(
+      new Promise((resolve) => (answered = resolve)),
+    )
+    await press(fix('check'))
+    expect(document.activeElement).toBe(fix('check'))
+    expect(fix('check').getAttribute('aria-disabled')).toBe('true')
+    answered!()
+    await flushPromises()
+    expect(document.activeElement).toBe(fix('check'))
+    expect(fix('check').getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('puts the focus on the job when Check again retries it', async () => {
+    await show(width, [job('x'), unavailable()])
+    const system = useSystemStore()
+    vi.spyOn(system, 'rescanEncoders').mockResolvedValue()
+    vi.spyOn(system, 'encoderStatus').mockReturnValue({ state: 'available' } as never)
+    queue.retry.mockImplementationOnce(async () => {
+      queue.jobs = [job('x'), job('a')]
+    })
+    await press(fix('check'))
+    expect(document.activeElement).toBe(button('a', 'start'))
+  })
+
+  it('puts the focus on the job that takes the place of the fixed one', async () => {
+    await show(width, [job('x'), unavailable(), job('y')])
+    queue.retryWith.mockImplementationOnce(async () => {
+      queue.jobs = [job('x'), job('new'), unavailable(), job('y')]
+      await flushPromises()
+      queue.replacementOf.mockImplementation((id) => (id === 'a' ? 'new' : undefined))
+      queue.jobs = [job('x'), job('new'), job('y')]
+    })
+    await press(fix('fix'))
+    expect(document.activeElement).toBe(button('new', 'start'))
   })
 })
 
@@ -367,6 +448,18 @@ describe('when the width changes', () => {
       .querySelector<HTMLElement>('[data-component="job-log"] .p-drawer-close-button')!
       .click()
     await vi.waitFor(() => expect(document.activeElement).toBe(button('a', 'log')))
+  })
+
+  it('focuses the view when the log closes and its job is gone', async () => {
+    await show(CARDS, [job('x'), job('a', 'done')])
+    await press(button('a', 'log'))
+    queue.jobs = [job('x')]
+    await flushPromises()
+    document
+      .querySelector<HTMLElement>('[data-component="job-log"] .p-drawer-close-button')!
+      .click()
+    await vi.waitFor(() => expect(document.querySelector('[data-component="job-log"]')).toBeNull())
+    expect(document.activeElement).toBe(document.querySelector('main h1'))
   })
 
   it('stays as it is while the view is not on screen', async () => {

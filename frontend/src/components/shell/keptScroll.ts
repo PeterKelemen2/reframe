@@ -2,6 +2,7 @@ import { useEventListener, useResizeObserver } from '@vueuse/core'
 import type { Ref } from 'vue'
 
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
+import { isTextField } from '@/editor/focus'
 
 /** The content at the top edge of a scroller: how much of `element` is above it, 0 to 1. */
 interface Anchor {
@@ -81,8 +82,16 @@ export function useKeptScroll(box: Readonly<Ref<HTMLElement | null | undefined>>
         const content = element.getBoundingClientRect()
         const top = scroller.getBoundingClientRect().top
         scroller.scrollTop += content.top + above * content.height - top
-        place.restored = scroller.scrollTop
       }
+    }
+    if (!turned) return
+    const focused = document.activeElement
+    // The place at the top can leave the field that is typed in outside the box.
+    if (focused !== null && isTextField(focused) && root.contains(focused)) {
+      focused.scrollIntoView({ block: 'nearest' })
+    }
+    for (const [scroller, place] of places) {
+      if (place.anchor !== null) place.restored = scroller.scrollTop
     }
   })
 }

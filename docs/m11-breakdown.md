@@ -185,10 +185,8 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | The full phone set in WebKit: 189 passed, 8 skipped (they need Chromium's touch events), 4 failed: three mistakes of the tests (fixed), and the job's menu that a turn puts off the screen (FX1) |
 | 2026-12-23 | **R1 reported**: no blocker, one major (*Back* leaves the app with edits and does not close an overlay), minors about focus, the part and the queue. **FX1 launched** (opus, ports 9000–9019): all of them |
 | 2026-12-23 | **R2 reported**: no blocker, three majors (the group banner takes the editor's room, a scroll that starts on a slider changes the setting, the queue's list has 108 px on a phone on its side), minors in layout, text and docs. The desktop with a mouse: no difference from `main` but the known ones. **Launched**: FX2 (sonnet, ports 9020–9039: layout, text, docs), FX3 (opus, ports 9040–9059: the sliders) |
+| 2026-12-23 | **FX1 merged**: all ten findings of R1. Android's *Back* closes the topmost overlay, leaving with edits asks first, a job's menu is a sheet on a phone. `phone/back`, `queue`, `shell` and `workspace`: 27 passed; the desktop's queue, status bar and flows 2 and 3: 10 passed |
 
 ### Known, for a later task
 
-- At 780×360 the job's menu can be cut off by 2 px at the top.
-- When the phone is turned, the job's open menu goes off the screen in WebKit, and in both engines it is
-  gone a second later: decide with R1's findings (closing it on a turn is the simple way).
-- **R1**: the focus is lost when a fix button of a failed job makes the job go away (before M11 too).
+- The encoder banner's *Check again* (Video) loses the focus while it checks, as a failed job's did. It is so in `main` too, with a mouse as well: left for after M11.

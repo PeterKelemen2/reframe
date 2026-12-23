@@ -25,7 +25,7 @@ import { useTasksStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 import { useUiStore } from '@/stores/ui'
 
-import { inQueue } from './inQueue'
+import { inQueue, isQueued } from './inQueue'
 import { notQueued, type NotQueuedFile, type QueuedNoun, queuedToast } from './queuedToast'
 
 /** A file of the group that cannot be queued as it is. */
@@ -497,7 +497,11 @@ export function useQueueGroup(): QueueGroup {
       }
       const jobs = rows.flatMap((row): JobSettings[] => (row.job ? [row.job] : []))
       if (jobs.length === 0) return false
-      return reportAdded(rows, await queue.add(jobs), groupId, skipped)
+      const added = await queue.add(jobs)
+      if (all.every((row) => row.job != null && isQueued(row.job, queue.jobs))) {
+        editor.groupQueued(resolution)
+      }
+      return reportAdded(rows, added, groupId, skipped)
     } catch (error) {
       // The API client has shown the problem as a toast.
       if (!(error instanceof ApiError)) throw error
