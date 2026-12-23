@@ -144,9 +144,13 @@ async function copyDiagnostics(): Promise<void> {
   }
 }
 
-/** Chromium does not scroll to a box that Tab reaches while all of its text is selected. */
+/**
+ * Chromium does not scroll to a box that Tab reaches while all of its text is selected. A frame
+ * later, after the scroll that Firefox does itself.
+ */
 function showReport(event: FocusEvent): void {
-  if (event.target instanceof Element) event.target.scrollIntoView({ block: 'nearest' })
+  const box = event.target as Element
+  requestAnimationFrame(() => box.scrollIntoView({ block: 'nearest' }))
 }
 </script>
 
