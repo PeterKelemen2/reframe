@@ -55,6 +55,59 @@
       "dependsOn": ["Reframe: server", "Reframe: frontend"],
       "dependsOrder": "parallel",
       "problemMatcher": []
+    },
+    {
+      "label": "Reframe: build the web page",
+      "type": "npm",
+      "script": "build:web",
+      "path": "frontend",
+      "problemMatcher": [],
+      "presentation": { "group": "reframe-phone", "panel": "dedicated", "reveal": "silent" }
+    },
+    {
+      "label": "Reframe: server for a phone",
+      "detail": "Builds the web page and serves it on port 8730 to your network, with a password; its files are in ~/reframe-phone",
+      "type": "shell",
+      "command": "uv",
+      "args": [
+        "run",
+        "reframe-server",
+        "--mode",
+        "web",
+        "--auth",
+        "password",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8730",
+        "--media-root",
+        "${userHome}/reframe-phone/videos",
+        "--output-root",
+        "${userHome}/reframe-phone/videos"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "REFRAME_CONFIG_DIR": "${userHome}/reframe-phone/config",
+          "REFRAME_DATA_DIR": "${userHome}/reframe-phone/data",
+          "REFRAME_CACHE_DIR": "${userHome}/reframe-phone/cache",
+          "REFRAME_STATIC_DIR": "${workspaceFolder}/frontend/dist",
+          "REFRAME_POWER_DRY_RUN": "1"
+        }
+      },
+      "dependsOn": ["Reframe: build the web page"],
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "reframe-phone-server",
+        "pattern": { "regexp": "^(?!)(.)(.)$", "kind": "file", "file": 1, "message": 2 },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Started server process",
+          "endsPattern": "Uvicorn running on"
+        }
+      },
+      "presentation": { "group": "reframe-phone", "panel": "dedicated", "reveal": "always" },
+      "runOptions": { "instanceLimit": 1 }
     }
   ]
 }
