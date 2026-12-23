@@ -2948,6 +2948,29 @@ Checked on 2026-10-15 (Arch Linux, Python 3.14, the pinned BtbN n9.0.2 build of
   latest step. The plain-line output of `tools fetch` therefore never relies on seeing every
   step, and the tests read the events while the task runs.
 
+### FFmpeg builds side by side (C-22)
+
+Checked on 2026-12-23 (Arch Linux with FFmpeg 9.1 in the system) with the pinned 9.1 and 8.1.3 builds and
+with BtbN's `n8.1.2-34-g9b6c8969e0` of 2026-07-31. Tests: `packages/reframe/tests/tools/test_builds.py`,
+`test_build_switch.py`, `test_discovery_builds.py`, `packages/reframe/tests/queue/test_build_hold.py`.
+
+- **A broken library path.** `bin/ffmpeg` and `bin/ffprobe` of 2026-07-31 have `DT_RPATH`
+  `-Wl:../lib`, a linker option that became the path. Without `LD_LIBRARY_PATH` they do not start here:
+  "error while loading shared libraries: libavdevice.so.62: cannot open shared object file". With
+  `LD_LIBRARY_PATH=<build>/lib`, `ldd` shows each FFmpeg library from the build, and an encode names
+  `Lavc62.28.102 libx265`. The pinned builds have `$ORIGIN/../lib`.
+- **The path is relative to the current folder, and it comes first.** The loader splits `-Wl:../lib` at
+  the colon, and `../lib` of a `DT_RPATH` is searched before `LD_LIBRARY_PATH`. Started in a folder whose
+  `../lib` has FFmpeg libraries of the same major version, the build loads those, also with
+  `LD_LIBRARY_PATH`: `libavcodec     62. 28.102 / 62. 28.103` (built with / running with). A process that
+  starts in `/` or in `/usr/bin` of a system with FFmpeg 8.x in `/usr/lib` is such a case. Reframe does not
+  prevent it.
+- **Another build's `lib` first in `LD_LIBRARY_PATH`** also gives wrong libraries, so Reframe puts the
+  build's own before the user's value.
+- **A folder of Reframe 0.12.** `reframe tools fetch` of v0.12.0 wrote `tools/ffmpeg` with a marker without
+  `trust`, `size`, `bin_dir` and `installed_at`. It is found, listed and used without a download, left for
+  the 8.1 build, and used again.
+
 ### Offline downloads and file installs (C-21)
 
 Checked on 2026-11-18 (Arch Linux, Python 3.14) with `reframe.tools.fetch.download` and one

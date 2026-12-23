@@ -28,7 +28,7 @@ from reframe.command.quoting import Shell, command_line, default_shell
 from reframe.definitions import Definitions
 from reframe.errors import ReframeClosedError
 from reframe.events import EventBus
-from reframe.mediatask import CapabilitiesLookup, SourceProber, ToolsLookup
+from reframe.mediatask import CapabilitiesLookup, JobToolsLookup, SourceProber
 from reframe.metadata import header
 from reframe.metadata.own_thread import OwnThread
 from reframe.models.capabilities import CapabilitySnapshot
@@ -167,7 +167,7 @@ class JobRunner:
         *,
         events: EventBus,
         settings: Callable[[], AppSettings],
-        tools: ToolsLookup,
+        tools: JobToolsLookup,
         capabilities: CapabilitiesLookup,
         sources: SourceProber,
         clock: Clock,
@@ -216,7 +216,10 @@ class JobRunner:
 
     async def run(self, job: QueueJob, active: ActiveJob, joblog: JobLog) -> Outcome:
         """Run ``job``. Never raises for an expected failure."""
-        outcome = await self._run(job, active, joblog)
+        try:
+            outcome = await self._run(job, active, joblog)
+        finally:
+            self._tools.release(job.id)
         if outcome.plan is not None and outcome.plan.job_type == "metadata_edit":
             # A metadata edit writes into the source: the queue has nothing to clean up.
             outcome.plan = None
@@ -288,8 +291,11 @@ class JobRunner:
         if isinstance(source, ProbeError):
             issue = _source_issue(source)
             return Outcome(JobState.FAILED, error=issue.message, issues=[issue])
-        tools = await self._until_stopped(self._tools.status(), active)
+        tools = await self._until_stopped(self._tools.acquire(job.id), active)
         caps = self._caps.snapshot
+        if caps.ffmpeg is not None and caps.ffmpeg != tools.ffmpeg.path:
+            joblog.note("Waiting for the encoder detection of this FFmpeg build")
+            caps = await self._until_stopped(self._caps.wait(), active)
         issues = await self._until_stopped(self._validate(settings, source, caps, tools), active)
         if any(issue.code == "encoder.checking" for issue in issues):
             joblog.note("Waiting for the encoder detection")
@@ -651,7 +657,10 @@ class JobRunner:
             )
         joblog.note(f"Checking the output {tmp.name}")
         output = await self._until_stopped(
-            self._sources.probe(tmp, use_cache=False, cancel=active.token), active
+            self._sources.probe(
+                tmp, use_cache=False, cancel=active.token, ffprobe=prepared.tools.ffprobe
+            ),
+            active,
         )
         if active.token.cancelled:
             raise _Stopped
@@ -768,7 +777,10 @@ class JobRunner:
             await self._wait_resumed(active)
             joblog.note(f"Checking the edited source {source.name}")
             output = await self._until_stopped(
-                self._sources.probe(source, use_cache=False, cancel=active.token), active
+                self._sources.probe(
+                    source, use_cache=False, cancel=active.token, ffprobe=prepared.tools.ffprobe
+                ),
+                active,
             )
             if active.token.cancelled:
                 raise _Stopped

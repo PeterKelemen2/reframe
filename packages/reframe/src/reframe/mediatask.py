@@ -31,6 +31,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "CapabilitiesLookup",
+    "JobToolsLookup",
     "MediaTaskContext",
     "SourceAccess",
     "SourceProber",
@@ -51,6 +52,19 @@ class ToolsLookup(Protocol):
     async def status(self) -> ToolSet: ...
 
 
+class JobToolsLookup(ToolsLookup, Protocol):
+    """``Reframe.tools`` for the queue, whose jobs keep the FFmpeg build they start with."""
+
+    async def acquire(self, job_id: str) -> ToolSet:
+        """The tools for every step of the job: their build is neither removed nor replaced
+        until :meth:`release`."""
+        ...
+
+    def release(self, job_id: str) -> None:
+        """The job has ended. Nothing happens when it holds no build."""
+        ...
+
+
 class SourceProber(Protocol):
     """``Reframe.sources``: probe a file (cached)."""
 
@@ -60,7 +74,10 @@ class SourceProber(Protocol):
         *,
         use_cache: bool = True,
         cancel: CancelToken | None = None,
-    ) -> MediaSource | ProbeError: ...
+        ffprobe: ToolInfo | None = None,
+    ) -> MediaSource | ProbeError:
+        """``ffprobe``: this one instead of the one in use."""
+        ...
 
 
 class SourceAccess(SourceProber, Protocol):

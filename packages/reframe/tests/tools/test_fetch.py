@@ -20,6 +20,7 @@ import tomllib
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -27,32 +28,36 @@ import pytest
 
 from reframe import Reframe
 from reframe.events import EventBus
-from reframe.models import Event, TaskInfo, TaskState, ToolInfo, ToolOrigin, ToolSet, ToolStatus
+from reframe.models import Event, TaskInfo, TaskState, ToolOrigin, ToolStatus
 from reframe.models.events import TaskProgressEvent
 from reframe.tasks import TaskManager
 from reframe.tools import ENV_VARS, CancelToken
 from reframe.tools import fetch as fetch_module
+from reframe.tools import install as install_module
+from reframe.tools.archive import Stopped, member_path, safe_extract
+from reframe.tools.builds import (
+    MARKER_NAME,
+    build_dir,
+    foreign_dir,
+    host_platform,
+    read_marker,
+    retry_on_permission,
+)
 from reframe.tools.fetch import (
     DEFAULT_MANIFEST,
-    MARKER_NAME,
     FetchError,
-    host_platform,
-    install_dir_for,
-    installed_build,
     load_manifest,
-    member_path,
     parse_manifest,
     start_fetch,
 )
-from reframe_testing.scripts import load_script
-
-from .fetch_server import (
+from reframe_testing.fetch_server import (
     FAKE_VERSION,
     LINUX_ROOT,
     POSIX_ONLY,
     WINDOWS_ROOT,
     Archive,
     LocalServer,
+    StubStore,
     archive_ext,
     fake_archive,
     foreign_platform,
@@ -64,33 +69,20 @@ from .fetch_server import (
     write_manifest,
     zip_bytes,
 )
+from reframe_testing.scripts import load_script
 
 REPO = Path(__file__).resolve().parents[4]
 REPO_MANIFEST = REPO / "tools" / "ffmpeg.toml"
 
 
-def _toolset() -> ToolSet:
-    def info(name: Any) -> ToolInfo:
-        return ToolInfo(name=name, status=ToolStatus.MISSING)
-
-    return ToolSet(
-        ffmpeg=info("ffmpeg"),
-        ffprobe=info("ffprobe"),
-    )
-
-
 class Fetch:
-    """``start_fetch`` with a task manager, a counting ``rescan`` and the progress messages."""
+    """``start_fetch`` with a task manager, a stub store and the progress messages."""
 
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
-        self.rescans = 0
+        self.store = StubStore(data_dir)
         self.messages: list[str] = []
         self.percents: list[float] = []
-
-    async def rescan(self) -> ToolSet:
-        self.rescans += 1
-        return _toolset()
 
     def _record(self, event: Event) -> None:
         if not isinstance(event, TaskProgressEvent):
@@ -109,8 +101,7 @@ class Fetch:
         tasks = TaskManager(events)
         info = start_fetch(
             tasks,
-            data_dir=self.data_dir,
-            rescan=self.rescan,
+            self.store(),
             build=build,
             platform=platform,
             manifest=manifest,
@@ -141,8 +132,7 @@ def fetch(tmp_path: Path) -> Fetch:
 
 def leftovers(data_dir: Path) -> list[str]:
     """Temporary folders of a fetch that were not removed."""
-    tools = data_dir / "tools"
-    return sorted(p.name for p in tools.glob(".fetch-*")) if tools.exists() else []
+    return sorted(p.name for p in (data_dir / "tools").rglob(".fetch-*") if p.is_dir())
 
 
 def test_packaged_manifest_is_a_copy_of_tools_ffmpeg_toml() -> None:
@@ -181,7 +171,7 @@ def test_the_core_and_the_script_read_the_manifest_alike() -> None:
                 script_entry.ffprobe,
                 script_entry.file_name,
             )
-    assert fetch_module.MARKER_NAME == script.MARKER_NAME
+    assert MARKER_NAME == script.MARKER_NAME
 
 
 def _manifest_data() -> dict[str, Any]:
@@ -264,13 +254,6 @@ def test_host_platform(sys_platform: str, machine: str, expected: str | None) ->
     assert host_platform(sys_platform, machine) == expected
 
 
-def test_install_dir_for(tmp_path: Path) -> None:
-    assert install_dir_for(tmp_path, "linux-x64", "linux-x64") == tmp_path / "tools" / "ffmpeg"
-    other = install_dir_for(tmp_path, "windows-x64", "linux-x64")
-    assert other == tmp_path / "tools" / "ffmpeg-windows-x64"
-    assert install_dir_for(tmp_path, "linux-x64", None).name == "ffmpeg-linux-x64"
-
-
 @pytest.mark.parametrize(
     "name",
     ["", "/etc/passwd", "C:/x", "root\\bin", "root/../x", "root/a:b", "other/x", "root/\x00"],
@@ -298,7 +281,7 @@ def test_a_zip_without_a_top_folder_is_extracted_as_it_is(tmp_path: Path) -> Non
     archive.write_bytes(zip_bytes({"tool.exe": b"MZ", "Plugin/x.csv": b"csv"}))
     dest = tmp_path / "out"
     dest.mkdir()
-    fetch_module.safe_extract(archive, "zip", None, dest, CancelToken())
+    safe_extract(archive, "zip", None, dest, CancelToken())
     assert (dest / "tool.exe").read_bytes() == b"MZ"
     assert (dest / "Plugin" / "x.csv").read_bytes() == b"csv"
 
@@ -307,7 +290,7 @@ def test_a_tar_without_a_top_folder_is_refused(tmp_path: Path) -> None:
     archive = tmp_path / "a.tar.xz"
     archive.write_bytes(_archive_with())
     with pytest.raises(FetchError, match="needs a top folder"):
-        fetch_module.safe_extract(archive, "tar.xz", None, tmp_path, CancelToken())
+        safe_extract(archive, "tar.xz", None, tmp_path, CancelToken())
     assert list(tmp_path.iterdir()) == [archive]
 
 
@@ -315,7 +298,7 @@ def test_a_tar_without_a_top_folder_is_refused(tmp_path: Path) -> None:
 async def test_the_fetch_helper_sees_every_step_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def two_steps(tasks: TaskManager, **kwargs: object) -> TaskInfo:
+    def two_steps(tasks: TaskManager, *args: object, **kwargs: object) -> TaskInfo:
         async def fn(ctx: Any) -> None:
             ctx.progress(10.0, "first step")
             ctx.progress(20.0, "second step")
@@ -343,8 +326,8 @@ async def test_fetch_installs_the_build_and_skips_an_intact_install(
     )
     final, result = await fetch(manifest)
     assert final.state is TaskState.DONE, final.error
-    install = tmp_path / "data" / "tools" / "ffmpeg"
-    assert result.install_dir == install
+    install = tmp_path / "data" / "tools" / "builds" / FAKE_VERSION
+    assert (result.id, result.install_dir) == (FAKE_VERSION, install)
     assert result.ffmpeg == install / "bin" / "ffmpeg"
     assert result.ffprobe == install / "bin" / "ffprobe"
     assert (result.build, result.platform, result.version) == ("default", "linux-x64", FAKE_VERSION)
@@ -355,13 +338,18 @@ async def test_fetch_installs_the_build_and_skips_an_intact_install(
     assert (install / "lib" / "libavfake.so.62").is_symlink()
     assert os.readlink(install / "lib" / "libavfake.so.62") == "libavfake.so.62.1"
     assert (install / "LICENSE.txt").read_text() == "GPL"
-    marker = installed_build(install)
+    marker = read_marker(install)
     assert marker is not None
     assert marker["sha256"] == sha256(data)
     assert marker["version"] == FAKE_VERSION
     assert marker["layout"] == "bundled"
     assert "bin/ffmpeg" in marker["files"]
-    assert fetch.rescans == 1
+    assert (marker["build"], marker["trust"], marker["bin_dir"]) == ("default", "pinned", "bin")
+    assert marker["size"] == sum(
+        p.lstat().st_size for p in install.rglob("*") if not p.is_dir() and p.name != MARKER_NAME
+    )
+    assert datetime.fromisoformat(marker["installed_at"]).tzinfo is not None
+    assert fetch.store.scans == 1
     assert route.requests == 1
     assert leftovers(fetch.data_dir) == []
     assert fetch.messages[0] == "Fetching the FFmpeg build 'default'"
@@ -384,7 +372,7 @@ async def test_fetch_installs_the_build_and_skips_an_intact_install(
     assert final.state is TaskState.DONE, final.error
     assert again.downloaded is False
     assert route.requests == 1
-    assert fetch.rescans == 2
+    assert fetch.store.scans == 2
 
     # A changed file is a damaged install: it is downloaded and replaced.
     (install / "LICENSE.txt").write_text("changed")
@@ -397,11 +385,9 @@ async def test_fetch_installs_the_build_and_skips_an_intact_install(
 
 
 @pytest.mark.anyio
-async def test_another_platform_goes_next_to_the_bundled_folder(
+async def test_a_build_for_another_platform_is_neither_run_nor_used(
     tmp_path: Path, server: LocalServer, fetch: Fetch
 ) -> None:
-    """A foreign platform is downloaded and verified, not run, and installed where discovery
-    never looks; ``rescan`` is not called."""
     other = foreign_platform()
     data = fake_archive(other, tmp_path / "work")
     server.add(f"/a.{'zip' if other == 'windows-x64' else 'tar.xz'}", data)
@@ -412,8 +398,8 @@ async def test_another_platform_goes_next_to_the_bundled_folder(
     install = tmp_path / "data" / "tools" / f"ffmpeg-{other}"
     assert result.install_dir == install
     assert result.platform == other
-    assert fetch.rescans == 0
-    assert not (tmp_path / "data" / "tools" / "ffmpeg").exists()
+    assert fetch.store.scans == 0
+    assert fetch.store.used == []
     assert result.ffmpeg.is_file()
     assert "Checking ffmpeg -version and ffprobe -version" not in fetch.messages
 
@@ -431,7 +417,7 @@ async def test_a_file_url(tmp_path: Path, fetch: Fetch) -> None:
     final, result = await fetch(manifest, platform=other)
     assert final.state is TaskState.DONE, final.error
     assert result.downloaded is True
-    assert installed_build(result.install_dir) is not None
+    assert read_marker(result.install_dir) is not None
 
 
 async def _installed_foreign(
@@ -447,7 +433,7 @@ async def _installed_foreign(
     )
     final, result = await fetch(manifest, platform=other)
     assert final.state is TaskState.DONE, final.error
-    marker = installed_build(result.install_dir)
+    marker = read_marker(result.install_dir)
     assert marker is not None
     return other, result.install_dir, marker
 
@@ -472,7 +458,7 @@ async def test_a_bad_checksum_installs_nothing_and_keeps_the_old_build(
     assert result is None
     assert final.error is not None
     assert f"the SHA-256 is {sha256(data)}, expected {pinned}" in final.error
-    assert installed_build(install) == marker
+    assert read_marker(install) == marker
     assert sorted(p.relative_to(install) for p in install.rglob("*") if p.is_file()) == files
     assert leftovers(fetch.data_dir) == []
 
@@ -493,7 +479,7 @@ async def test_a_longer_download_stops_at_the_pinned_size(
     assert final.error is not None
     assert "larger than the pinned size" in final.error
     assert route.requests == 1  # not retried
-    assert not install_dir_for(fetch.data_dir, other, host_platform()).exists()
+    assert not foreign_dir(fetch.data_dir, other).exists()
     assert leftovers(fetch.data_dir) == []
 
 
@@ -650,11 +636,11 @@ async def test_without_a_network_the_fetch_is_offline_and_installs_nothing(
     assert result is None
     assert len(calls) == attempts
     assert waits == [2.0, 4.0, 8.0][: attempts - 1]
-    assert not (fetch.data_dir / "tools" / "ffmpeg").exists()
+    assert not build_dir(fetch.data_dir, FAKE_VERSION).exists()
     assert leftovers(fetch.data_dir) == []
-    assert fetch.rescans == 0
+    assert fetch.store.scans == 0
     errors = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert [r.name for r in errors] == ["reframe.tools.fetch"]
+    assert [r.name for r in errors] == ["reframe.tools.install"]
     assert (
         errors[0].getMessage()
         == f"FFmpeg download of build 'default' for {host} failed: {final.error}"
@@ -842,12 +828,12 @@ async def test_an_unsafe_or_broken_archive_installs_nothing(
         tmp_path / "m.toml",
         {"default": [Archive(server.url(f"/a.{archive_ext(platform)}"), data, platform)]},
     )
-    host = host_platform()
     final, _ = await fetch(manifest, platform=platform)
     assert final.state is TaskState.FAILED
     assert final.error is not None
     assert message in final.error
-    assert not install_dir_for(fetch.data_dir, platform, host).exists()
+    assert not foreign_dir(fetch.data_dir, platform).exists()
+    assert not build_dir(fetch.data_dir, FAKE_VERSION).exists()
     assert leftovers(fetch.data_dir) == []
     assert not (tmp_path / "data" / "outside").exists()
     assert not (tmp_path / "evil").exists()
@@ -887,7 +873,7 @@ def test_a_link_chain_that_leaves_the_build_folder_is_refused(
     dest = tmp_path / "out"
     dest.mkdir()
     with pytest.raises(FetchError, match="points outside"):
-        fetch_module.safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
+        safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
     assert list(dest.iterdir()) == []
 
 
@@ -909,7 +895,7 @@ def test_a_member_inside_a_linked_folder_is_refused(tmp_path: Path) -> None:
     dest = tmp_path / "out"
     dest.mkdir()
     with pytest.raises(FetchError, match="inside the link"):
-        fetch_module.safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
+        safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
     assert list(dest.iterdir()) == []
 
 
@@ -918,7 +904,7 @@ def test_links_inside_the_build_folder_are_kept(tmp_path: Path) -> None:
     archive.write_bytes(_archive_with(("s/t", ".."), ("s/w", "t/bin/ffmpeg"), ("s/x", "w")))
     dest = tmp_path / "out"
     dest.mkdir()
-    fetch_module.safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
+    safe_extract(archive, "tar.xz", LINUX_ROOT, dest, CancelToken())
     assert os.readlink(dest / LINUX_ROOT / "s" / "x") == "w"
     assert (dest / LINUX_ROOT / "s" / "x").resolve() == (dest / LINUX_ROOT / "bin" / "ffmpeg")
 
@@ -928,7 +914,7 @@ def test_links_inside_the_build_folder_are_kept(tmp_path: Path) -> None:
 async def test_a_build_that_prints_another_version_is_not_installed(
     tmp_path: Path, server: LocalServer, fetch: Fetch
 ) -> None:
-    data = fake_archive("linux-x64", tmp_path / "work", version_ok=False)
+    data = fake_archive("linux-x64", tmp_path / "work", version="n8.0")
     server.add("/a.tar.xz", data)
     manifest = write_manifest(
         tmp_path / "m.toml", {"default": [Archive(server.url("/a.tar.xz"), data, "linux-x64")]}
@@ -938,8 +924,8 @@ async def test_a_build_that_prints_another_version_is_not_installed(
     assert final.error is not None
     assert "the downloaded ffmpeg does not work on this computer" in final.error
     assert "it prints 'ffmpeg version n8.0" in final.error
-    assert not (tmp_path / "data" / "tools" / "ffmpeg").exists()
-    assert fetch.rescans == 0
+    assert not build_dir(fetch.data_dir, FAKE_VERSION).exists()
+    assert fetch.store.scans == 0
     assert leftovers(fetch.data_dir) == []
 
 
@@ -948,7 +934,7 @@ async def test_a_folder_that_fetch_did_not_install_is_never_replaced(
     tmp_path: Path, server: LocalServer, fetch: Fetch
 ) -> None:
     other = foreign_platform()
-    install = install_dir_for(fetch.data_dir, other, host_platform())
+    install = foreign_dir(fetch.data_dir, other)
     install.mkdir(parents=True)
     (install / "my-build.txt").write_text("mine")
     data = fake_archive(other, tmp_path / "work")
@@ -974,7 +960,7 @@ async def test_a_file_at_the_install_path_is_refused(
     tmp_path: Path, server: LocalServer, fetch: Fetch
 ) -> None:
     other = foreign_platform()
-    install = install_dir_for(fetch.data_dir, other, host_platform())
+    install = foreign_dir(fetch.data_dir, other)
     install.parent.mkdir(parents=True)
     install.write_text("a file")
     data = fake_archive(other, tmp_path / "work")
@@ -1037,10 +1023,7 @@ async def test_a_cancel_stops_a_slow_download_at_once(tmp_path: Path, server: Lo
     )
     tasks = TaskManager()
     data_dir = tmp_path / "data"
-    info = start_fetch(
-        tasks, data_dir=data_dir, rescan=lambda: asyncio.sleep(0, _toolset()), platform=other,
-        manifest=manifest,
-    )  # fmt: skip
+    info = start_fetch(tasks, StubStore(data_dir)(), platform=other, manifest=manifest)
     deadline = time.monotonic() + 30
     while route.requests == 0:
         assert time.monotonic() < deadline
@@ -1053,7 +1036,7 @@ async def test_a_cancel_stops_a_slow_download_at_once(tmp_path: Path, server: Lo
     assert final.state is TaskState.CANCELLED
     assert elapsed < 2.5, elapsed
     assert leftovers(data_dir) == []
-    assert not install_dir_for(data_dir, other, host_platform()).exists()
+    assert not foreign_dir(data_dir, other).exists()
 
 
 @POSIX_ONLY
@@ -1070,36 +1053,36 @@ async def test_a_cancel_after_the_swap_finishes_and_says_so(
     )
     tasks = TaskManager()
     loop = asyncio.get_running_loop()
-    in_rescan = asyncio.Event()
-    rescans: list[str] = []
+    in_scan = asyncio.Event()
+    scans: list[str] = []
     task_id: list[str] = []
 
-    async def rescan() -> ToolSet:  # tool discovery takes a moment (ffmpeg -version …)
-        in_rescan.set()
-        await asyncio.sleep(0.3)
-        rescans.append("done")
-        return _toolset()
+    class SlowScan(StubStore):
+        async def scan(self) -> None:
+            in_scan.set()
+            await asyncio.sleep(0.3)
+            scans.append("done")
 
     if when == "during the swap":
-        swap = fetch_module._swap_into_place
+        swap = install_module.swap_into_place
 
         def swap_then_cancel(new: Path, install_dir: Path, aside: Path) -> None:
             swap(new, install_dir, aside)
             loop.call_soon_threadsafe(tasks.cancel, task_id[0])
 
-        monkeypatch.setattr(fetch_module, "_swap_into_place", swap_then_cancel)
+        monkeypatch.setattr(install_module, "swap_into_place", swap_then_cancel)
 
     data_dir = tmp_path / "data"
-    info = start_fetch(tasks, data_dir=data_dir, rescan=rescan, manifest=manifest)
+    info = start_fetch(tasks, SlowScan(data_dir)(), manifest=manifest)
     task_id.append(info.id)
     if when == "during discovery":
-        await asyncio.wait_for(in_rescan.wait(), 60)
+        await asyncio.wait_for(in_scan.wait(), 60)
         tasks.cancel(info.id)  # what Ctrl+C in `reframe tools fetch` does
     final = await asyncio.wait_for(tasks.wait(info.id), 60)
-    marker = installed_build(data_dir / "tools" / "ffmpeg")
+    marker = read_marker(build_dir(data_dir, FAKE_VERSION))
     assert final.state is TaskState.CANCELLED
     assert marker is not None
-    assert rescans == ["done"]
+    assert scans == ["done"]
     assert final.message is not None
     assert final.message.startswith("Installed FFmpeg")
     assert leftovers(data_dir) == []
@@ -1129,10 +1112,7 @@ async def test_a_killed_fetchs_work_folder_is_removed_by_the_next_fetch(
     fresh.mkdir()
     (fresh / "part").write_bytes(b"y")
     tasks = TaskManager()
-    info = start_fetch(
-        tasks, data_dir=data_dir, rescan=lambda: asyncio.sleep(0, _toolset()), platform=other,
-        manifest=manifest,
-    )  # fmt: skip
+    info = start_fetch(tasks, StubStore(data_dir)(), platform=other, manifest=manifest)
     final = await asyncio.wait_for(tasks.wait(info.id), 60)
     assert final.state is TaskState.DONE, final.error
     assert leftovers(data_dir) == [".fetch-running"]
@@ -1143,7 +1123,7 @@ def test_swap_puts_the_old_build_back_when_the_new_one_cannot_move(tmp_path: Pat
     install.mkdir()
     (install / "old.txt").write_text("old")
     with pytest.raises(FetchError, match="cannot replace"):
-        fetch_module._swap_into_place(tmp_path / "missing", install, tmp_path / "aside")
+        install_module.swap_into_place(tmp_path / "missing", install, tmp_path / "aside")
     assert (install / "old.txt").read_text() == "old"
 
 
@@ -1156,34 +1136,32 @@ def test_permission_errors_are_retried() -> None:
         if len(calls) < 3:
             raise PermissionError("in use")
 
-    fetch_module._retry_on_permission(flaky, sleep=waits.append)
+    retry_on_permission(flaky, sleep=waits.append)
     assert len(calls) == 3
     assert waits == [0.5, 1.0]
     with pytest.raises(PermissionError):
-        fetch_module._retry_on_permission(
-            lambda: (_ for _ in ()).throw(PermissionError("x")), sleep=waits.append
-        )
+        retry_on_permission(lambda: (_ for _ in ()).throw(PermissionError("x")), sleep=waits.append)
 
 
-def test_installed_build_and_damaged_markers(tmp_path: Path) -> None:
-    assert installed_build(tmp_path) is None
+def test_damaged_markers(tmp_path: Path) -> None:
+    assert read_marker(tmp_path) is None
     (tmp_path / MARKER_NAME).write_text("[1]")
-    assert installed_build(tmp_path) is None
+    assert read_marker(tmp_path) is None
     (tmp_path / MARKER_NAME).write_text("{not json")
-    assert installed_build(tmp_path) is None
+    assert read_marker(tmp_path) is None
     (tmp_path / MARKER_NAME).write_text(json.dumps({"sha256": "a", "files": {}}))
     entry = load_manifest().get("default")
     assert entry is not None
     pbuild = entry.platforms["linux-x64"]
-    assert not fetch_module.is_installed(tmp_path, pbuild)  # another archive
+    assert not install_module.is_installed(tmp_path, pbuild.sha256)  # another archive
     (tmp_path / MARKER_NAME).write_text(json.dumps({"sha256": pbuild.sha256, "files": {}}))
-    assert not fetch_module.is_installed(tmp_path, pbuild)  # no files recorded
+    assert not install_module.is_installed(tmp_path, pbuild.sha256)  # no files recorded
 
 
 def test_sleep_ends_at_a_cancel() -> None:
     token = CancelToken()
     token.cancel()
-    with pytest.raises(fetch_module._Stopped):
+    with pytest.raises(Stopped):
         fetch_module._sleep(30, token)
     fetch_module._sleep(0.01, CancelToken())
 
@@ -1204,7 +1182,7 @@ async def test_the_script_and_the_core_recognise_each_others_install(
     local = server.url(f"/build.{archive_ext(other)}")
     manifest = write_manifest(tmp_path / "m.toml", {"default": [Archive(local, data, other)]})
     build = script.load_manifest(script_manifest)["default"]
-    install = install_dir_for(fetch.data_dir, other, host_platform())
+    install = foreign_dir(fetch.data_dir, other)
     downloads: list[str] = []
 
     def downloader(source: str, dest: Path) -> None:
@@ -1229,7 +1207,7 @@ async def test_the_script_and_the_core_recognise_each_others_install(
 
 @POSIX_ONLY
 @pytest.mark.anyio
-async def test_facade_fetch_makes_the_build_the_bundled_one(
+async def test_facade_fetch_uses_the_build(
     tmp_path: Path, server: LocalServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """``Reframe.tools.fetch``: after the task, tool discovery picks the fetched build
@@ -1254,10 +1232,11 @@ async def test_facade_fetch_makes_the_build_the_bundled_one(
         assert final.state is TaskState.DONE, final.error
         tools = app.tools.current
         assert tools is not None
-        bundled = tmp_path / "data" / "tools" / "ffmpeg" / "bin"
+        bundled = build_dir(tmp_path / "data", FAKE_VERSION) / "bin"
+        assert app.settings.get().tools.build == FAKE_VERSION
         for name in ("ffmpeg", "ffprobe"):
             found = tools.get(name)
             assert found.status is ToolStatus.FOUND, found.reason
             assert found.origin is ToolOrigin.BUNDLED
             assert found.path == bundled / name
-            assert found.version == FAKE_VERSION
+            assert found.version == found.build_id == FAKE_VERSION

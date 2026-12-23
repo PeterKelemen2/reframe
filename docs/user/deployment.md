@@ -424,7 +424,7 @@ You need the source code of Reframe, uv and Node.js. The packages are not on PyP
    Remove the old folder first, as the second command does. If the folder exists, `cp -r` copies
    into a subfolder, and the server keeps the old page.
 
-The FFmpeg build goes into `~/.local/share/reframe/tools/ffmpeg`. `reframe tools status` shows what
+The FFmpeg build goes into `~/.local/share/reframe/tools/builds`. `reframe tools status` shows what
 Reframe uses.
 
 For VAAPI and QSV:

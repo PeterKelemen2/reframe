@@ -19,6 +19,7 @@ from reframe.models import (
     CapabilitySnapshot,
     EncoderState,
     EncoderStatus,
+    InstalledToolBuild,
     ToolInfo,
     ToolOrigin,
     ToolSet,
@@ -26,6 +27,7 @@ from reframe.models import (
 )
 from reframe.models.migrations import current_version
 from reframe.remote.owner import server_log
+from reframe_testing.builds import BUILD_8, BUILD_9
 
 HOME = "/home/ann"
 
@@ -108,6 +110,29 @@ def test_the_default_report_part_by_part(tmp_path: Path) -> None:
     ]
 
     assert section(text, "Logs")[1] == "  (the folder does not exist yet)"
+
+
+def test_the_ffmpeg_builds_with_how_each_was_checked(tmp_path: Path) -> None:
+    def build(build_id: str, **changes: object) -> InstalledToolBuild:
+        values: dict[str, object] = {
+            "id": build_id, "name": None, "label": None, "version": build_id,
+            "release_series": "9.1", "trust": "release", "size": 1, "path": f"{HOME}/b",
+            "in_use": False, "selected": False, "used_by_jobs": [], "problem": None,
+        }  # fmt: skip
+        return InstalledToolBuild.model_validate(values | changes)
+
+    used = tools()
+    used.ffmpeg.build_id = BUILD_9
+    used.ffprobe.build_id = "file-0123456789ab"
+    builds = [build(BUILD_9, trust="pinned", name="default"), build(BUILD_8)]
+    lines = section(report(tmp_path, tools=used, builds=builds), "Tools")
+    assert f"    build: {BUILD_9} (pinned, default)" in lines
+    assert "    build: file-0123456789ab" in lines  # removed in the meantime
+    assert lines[-3:] == [
+        "  installed FFmpeg builds:",
+        f"    {BUILD_9} (pinned, default)",
+        f"    {BUILD_8} (release)",
+    ]
 
 
 def test_a_running_detection_is_said(tmp_path: Path) -> None:

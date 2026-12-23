@@ -35,6 +35,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from reframe.tools import archive as unpack
 from reframe.tools import fetch
 from reframe.tools.runner import CancelToken
 
@@ -258,7 +259,7 @@ def fetch_git(entry: Mapping[str, Any], work: Path) -> None:
 def fetch_url(entry: Mapping[str, Any], dest: Path) -> None:
     _log(f"downloading {entry['url']}")
     fetch.download(str(entry["url"]), dest, size=MAX_TARBALL, cancel=CancelToken())
-    actual = fetch.sha256_file(dest)
+    actual = unpack.sha256_file(dest)
     if actual != entry["sha256"]:
         dest.unlink()
         raise SourcesError(f"{entry['url']}: the SHA-256 is {actual}, the pin is {entry['sha256']}")
@@ -370,7 +371,7 @@ def is_fetched(entry: Mapping[str, Any], out: Path) -> bool:
     archive = out / str(entry["archive"])
     if not archive.is_file():
         return False
-    return entry["kind"] != "url" or fetch.sha256_file(archive) == str(entry["sha256"])
+    return entry["kind"] != "url" or unpack.sha256_file(archive) == str(entry["sha256"])
 
 
 def load_manifest(path: Path) -> list[dict[str, Any]]:
@@ -523,7 +524,7 @@ def write_texts(out: Path, entries: Iterable[Mapping[str, Any]]) -> dict[str, An
 
 def write_sums(out: Path, entries: Iterable[Mapping[str, Any]]) -> str:
     names = sorted([*(str(entry["archive"]) for entry in entries), TEXTS])
-    lines = [f"{fetch.sha256_file(out / name)}  {name}\n" for name in names]
+    lines = [f"{unpack.sha256_file(out / name)}  {name}\n" for name in names]
     text = "".join(lines)
     partial = out / f"{SUMS}.part"
     partial.write_text(text, encoding="utf-8")

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -365,3 +366,16 @@ def test_the_command_ends_with_one_frame_to_null() -> None:
     assert argv[argv.index("-x265-params:v:0") + 1] == "ref=3"
     assert "-map_chapters" in argv
     assert argv[argv.index("-map_chapters") + 1] == "-1"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+async def test_the_test_encode_runs_with_the_environment_of_the_build(tmp_path: Path) -> None:
+    program = tmp_path / "ffmpeg"
+    program.write_text(f'#!/bin/sh\necho "$LD_LIBRARY_PATH" > {tmp_path}/seen\n', encoding="utf-8")
+    program.chmod(0o755)
+    tools = sc.make_tools()
+    env = {"LD_LIBRARY_PATH": "/build/lib"}
+    ffmpeg = tools.ffmpeg.model_copy(update={"path": program, "env": env})
+    tools = tools.model_copy(update={"ffmpeg": ffmpeg})
+    await dry_run(_job(), sc.make_source(), sc.make_caps(), tools)
+    assert (tmp_path / "seen").read_text(encoding="utf-8") == "/build/lib\n"

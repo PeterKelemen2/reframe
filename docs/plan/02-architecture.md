@@ -121,8 +121,11 @@ older than its NVENC needs) can take another offered build.
 - **Offered builds**: `default` (the build the tests use) and `compat` (an older release
   branch for NVIDIA drivers that the `default` build's NVENC refuses), each with a label, a
   one-line summary and its licence and source links, shown before the download.
-- **Install location**: `<data dir>/tools/ffmpeg/` for a downloaded build (desktop app,
-  `reframe tools fetch`, CI; Docker: `/data/tools/ffmpeg/`, on the bind-mounted `/data`). A
+- **Install location**: `<data dir>/tools/builds/<id>/`, a folder for each build (desktop app,
+  `reframe tools fetch`; Docker: `/data/tools/builds/`, on the bind-mounted `/data`), so several
+  are installed and `AppSettings.tools.build` names the one in use
+  ([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). `<data dir>/tools/ffmpeg/`, where
+  Reframe up to 0.12 and `scripts/fetch-tools.py` (CI) install, is still used and listed. A
   build that someone puts at `<app>/tools/ffmpeg/`, `/usr/lib/Reframe/tools/ffmpeg/` or
   `/opt/reframe/tools/ffmpeg/` is still found as bundled. On Linux the desktop packages ship the pinned libva, which a download copies into
   the build's `lib/`. No package bundles MediaInfo since C-19
@@ -138,14 +141,21 @@ older than its NVENC needs) can take another offered build.
 |---|--------|-------------|
 | 1 | Environment variable: `REFRAME_FFMPEG`, `REFRAME_FFPROBE` | Docker, scripts, CI. Settings shows the value read-only, with a note that the environment sets it |
 | 2 | Path in **Settings → Tools** | Desktop users with their own FFmpeg build |
-| 3 | The downloaded build (`<data dir>/tools/ffmpeg/`), or a build at a bundled location | Default |
-| 4 | `PATH` | Only when no bundled build exists (for example when running from source) |
+| 3 | The installed build that `tools.build` names | The build that a download, `reframe tools use` or a switch in Settings chose |
+| 4 | A build at a bundled location, the last of them `<data dir>/tools/ffmpeg/` | A build of Reframe 0.12 or older, CI |
+| 5 | `PATH` | Only when no bundled build exists (for example when running from source) |
 
 - If only `ffmpeg` is overridden, Reframe looks for `ffprobe` next to it first, so pointing
   to a custom build folder is enough.
 - An override that is missing, broken or too old is **never** replaced by the bundled build
   without telling the user. The tool status shows the reason, and a **Use bundled FFmpeg**
-  fix is offered.
+  fix is offered. The same goes for a `tools.build` that is missing or damaged: its fixes are the
+  other installed builds.
+- A job keeps the build that it started with until it ends, and that build is neither removed nor
+  replaced meanwhile. Another process with a private queue (`reframe encode --in-process` beside a
+  server) is not seen.
+- A Linux build whose own libraries are not found by its library path runs with
+  `LD_LIBRARY_PATH=<build>/lib`.
 - Changing the path triggers a new encoder detection (the capability cache key includes the
   binary, see `C-4`).
 

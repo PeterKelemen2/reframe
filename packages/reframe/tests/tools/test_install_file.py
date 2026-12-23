@@ -16,30 +16,29 @@ import pytest
 
 from reframe import Reframe
 from reframe.events import EventBus
-from reframe.models import TaskInfo, TaskState, ToolInfo, ToolOrigin, ToolSet, ToolStatus
+from reframe.models import TaskInfo, TaskState, ToolOrigin, ToolStatus
 from reframe.models.settings import AppSettings
 from reframe.service import ToolsService
 from reframe.tasks import TaskManager
 from reframe.tools import ENV_VARS
 from reframe.tools import fetch as fetch_module
-from reframe.tools.fetch import (
+from reframe.tools import install as install_module
+from reframe.tools.builds import (
     MARKER_NAME,
-    FetchError,
-    add_libva,
+    build_dir,
     host_platform,
-    install_dir_for,
-    installed_build,
-    offered_builds,
-    packaged_libva,
-    start_fetch,
-    start_install_file,
+    legacy_dir,
+    read_marker,
+    tree_digest,
 )
-
-from .fetch_server import (
+from reframe.tools.fetch import FetchError, start_fetch, start_install_file
+from reframe.tools.install import add_libva, packaged_libva
+from reframe_testing.fetch_server import (
     FAKE_VERSION,
     POSIX_ONLY,
     Archive,
     LocalServer,
+    StubStore,
     archive_ext,
     fake_archive,
     foreign_platform,
@@ -57,24 +56,13 @@ LIBVA_FILES = {
 }
 
 
-def _toolset() -> ToolSet:
-    return ToolSet(
-        ffmpeg=ToolInfo(name="ffmpeg", status=ToolStatus.MISSING),
-        ffprobe=ToolInfo(name="ffprobe", status=ToolStatus.MISSING),
-    )
-
-
 class Runner:
-    """Starts install tasks on one task manager and counts the ``rescan`` calls."""
+    """Starts install tasks on one task manager with a stub store."""
 
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.tasks = TaskManager()
-        self.rescans = 0
-
-    async def rescan(self) -> ToolSet:
-        self.rescans += 1
-        return _toolset()
+        self.store = StubStore(data_dir)
 
     async def wait(self, info: TaskInfo) -> tuple[TaskInfo, Any]:
         assert info.kind == "tools_fetch"
@@ -83,19 +71,14 @@ class Runner:
 
     async def file(self, archive: Path, manifest: Path, **kwargs: Any) -> tuple[TaskInfo, Any]:
         info = start_install_file(
-            self.tasks,
-            data_dir=self.data_dir,
-            rescan=self.rescan,
-            archive=archive,
-            manifest=manifest,
-            **kwargs,
+            self.tasks, self.store(), archive=archive, manifest=manifest, **kwargs
         )
         return await self.wait(info)
 
-    async def fetch(self, manifest: Path, **kwargs: Any) -> tuple[TaskInfo, Any]:
-        info = start_fetch(
-            self.tasks, data_dir=self.data_dir, rescan=self.rescan, manifest=manifest, **kwargs
-        )
+    async def fetch(
+        self, manifest: Path, *, libva: Path | None = None, **kwargs: Any
+    ) -> tuple[TaskInfo, Any]:
+        info = start_fetch(self.tasks, self.store(libva), manifest=manifest, **kwargs)
         return await self.wait(info)
 
 
@@ -105,8 +88,7 @@ def runner(tmp_path: Path) -> Runner:
 
 
 def leftovers(data_dir: Path) -> list[str]:
-    tools = data_dir / "tools"
-    return sorted(p.name for p in tools.glob(".fetch-*")) if tools.exists() else []
+    return sorted(p.name for p in (data_dir / "tools").rglob(".fetch-*") if p.is_dir())
 
 
 def host() -> str:
@@ -171,7 +153,7 @@ async def test_the_right_file_installs_and_discovery_finds_it(
     monkeypatch.setattr(fetch_module, "CHUNK", max(len(data) // 300, 1))
     archive = archive_file(tmp_path, data)
     manifest = manifest_for(tmp_path, data, "linux-x64")
-    caplog.set_level(logging.INFO, logger="reframe.tools.fetch")
+    caplog.set_level(logging.INFO, logger="reframe.tools")
     async with await Reframe.create(
         tmp_path / "config", tmp_path / "data", cache_dir=tmp_path / "cache"
     ) as app:
@@ -183,7 +165,7 @@ async def test_the_right_file_installs_and_discovery_finds_it(
         assert final.state is TaskState.DONE, final.error
         result = app.tasks.value(info.id)
         tools = app.tools.current
-    install = tmp_path / "data" / "tools" / "ffmpeg"
+    install = build_dir(tmp_path / "data", FAKE_VERSION)
     assert (result.build, result.version, result.install_dir) == ("default", FAKE_VERSION, install)
     assert result.downloaded is True
     assert tools is not None
@@ -193,14 +175,16 @@ async def test_the_right_file_installs_and_discovery_finds_it(
         assert found.origin is ToolOrigin.BUNDLED
         assert found.path == install / "bin" / name
         assert found.version == FAKE_VERSION
-    marker = installed_build(install)
+    marker = read_marker(install)
     assert marker is not None
     assert (marker["build"], marker["sha256"]) == ("default", sha256(data))
     assert archive.read_bytes() == data  # the file itself is left as it was
     assert leftovers(tmp_path / "data") == []
 
-    lines = [r.getMessage() for r in caplog.records if r.name == "reframe.tools.fetch"]
-    assert all(r.levelno == logging.INFO for r in caplog.records if r.name == "reframe.tools.fetch")
+    names = ("reframe.tools.fetch", "reframe.tools.install")
+    records = [r for r in caplog.records if r.name in names]
+    lines = [r.getMessage() for r in records]
+    assert all(r.levelno == logging.INFO for r in records)
     assert lines[0] == (
         f"FFmpeg build 'default' ({FAKE_VERSION}, linux-x64, {len(data) / 2**20:.1f} MiB): "
         f"installing from the file {archive} into {install}. Licence GPL-3.0-or-later; "
@@ -225,7 +209,7 @@ async def test_a_wrong_sha256_is_refused_before_extraction(
 ) -> None:
     extracted: list[Path] = []
     monkeypatch.setattr(
-        fetch_module, "safe_extract", lambda archive, *args: extracted.append(archive)
+        install_module, "safe_extract", lambda archive, *args: extracted.append(archive)
     )
     data = fake_archive(foreign_platform(), tmp_path / "work")  # never run
     manifest = manifest_for(tmp_path, data, host())
@@ -242,9 +226,9 @@ async def test_a_wrong_sha256_is_refused_before_extraction(
     assert final.error_code is None
     assert result is None
     assert extracted == []
-    assert not install_dir_for(runner.data_dir, host(), host()).exists()
+    assert not build_dir(runner.data_dir, FAKE_VERSION).exists()
     assert leftovers(runner.data_dir) == []
-    assert runner.rescans == 0
+    assert runner.store.scans == 0
     (error,) = [r for r in caplog.records if r.levelno == logging.ERROR]
     assert error.getMessage() == (f"FFmpeg install from the file {archive} failed: {final.error}")
 
@@ -307,13 +291,13 @@ async def test_a_renamed_file_installs_with_its_build_and_an_installed_one_is_ch
     final, result = await runner.file(renamed, manifest, build="default")
     assert final.state is TaskState.DONE, final.error
     assert result.downloaded is True
-    assert runner.rescans == 1
+    assert runner.store.scans == 1
 
     # Installed and intact: nothing is extracted again, but the file is still checked.
     final, again = await runner.file(renamed, manifest, build="default")
     assert final.state is TaskState.DONE, final.error
     assert again.downloaded is False
-    marker = installed_build(result.install_dir)
+    marker = read_marker(result.install_dir)
     broken = archive_file(tmp_path, bytes([data[0] ^ 1]) + data[1:], name="broken.tar.xz")
     final, _ = await runner.file(broken, manifest, build="default")
     assert final.state is TaskState.FAILED
@@ -322,7 +306,7 @@ async def test_a_renamed_file_installs_with_its_build_and_an_installed_one_is_ch
         f"broken.tar.xz is not the archive of the FFmpeg build 'default' for linux-x64 ({NAME}), "
         "or it is damaged: the SHA-256 is"
     )
-    assert installed_build(result.install_dir) == marker
+    assert read_marker(result.install_dir) == marker
 
 
 def test_packaged_libva_is_the_first_app_root_with_one(tmp_path: Path) -> None:
@@ -350,9 +334,7 @@ def test_add_libva_keeps_the_links_of_the_bundled_layout(tmp_path: Path) -> None
     ]
     assert os.readlink(root / "lib" / "libva.so.2") == "libva.so.2.2400.0"
     assert (root / "lib" / "libva-drm.so.2").read_bytes() == b"libva-drm 2.24"
-    assert {
-        rel: value for rel, value in fetch_module.tree_digest(root).items() if "libva" in rel
-    } == LIBVA_FILES
+    assert {rel: value for rel, value in tree_digest(root).items() if "libva" in rel} == LIBVA_FILES
 
 
 @POSIX_ONLY
@@ -436,7 +418,7 @@ async def test_a_broken_packaged_libva_fails_the_fetch_before_the_download(
     assert final.error.startswith(f"the packaged libva in {libva} is broken: its links loop")
     assert result is None
     assert route.requests == 0
-    assert not (runner.data_dir / "tools" / "ffmpeg").exists()
+    assert not build_dir(runner.data_dir, FAKE_VERSION).exists()
     assert leftovers(runner.data_dir) == []
 
 
@@ -468,7 +450,7 @@ async def test_a_fetch_with_a_packaged_libva_puts_it_into_the_builds_lib(
     for soname in ("libva.so.2", "libva-drm.so.2"):
         assert (lib / soname).is_symlink()
         assert (lib / soname).resolve().is_file()
-    marker = installed_build(result.install_dir)
+    marker = read_marker(result.install_dir)
     assert marker is not None
     assert LIBVA_FILES.items() <= marker["files"].items()
     assert (lib / "libavfake.so.62").is_symlink()  # the build's own files are still there
@@ -516,33 +498,41 @@ async def test_the_tools_service_installs_a_file_with_the_packaged_libva(
     archive = archive_file(tmp_path, data)
     manifest = manifest_for(tmp_path, data, "linux-x64")
     tasks = TaskManager()
+    settings = AppSettings()
+
+    async def choose(build_id: str) -> None:
+        settings.tools.build = build_id
+
     service = ToolsService(
         EventBus(),
-        AppSettings,
+        lambda: settings,
         bundled_roots=[app_tools, data_dir / "tools"],
         tasks=tasks,
         data_dir=data_dir,
+        choose=choose,
     )
     info = service.install_file(archive, manifest=manifest)
     final = await asyncio.wait_for(tasks.wait(info.id), 120)
     assert final.state is TaskState.DONE, final.error
-    lib = data_dir / "tools" / "ffmpeg" / "lib"
+    install = build_dir(data_dir, FAKE_VERSION)
+    lib = install / "lib"
     assert (lib / "libva.so.2").read_bytes() == b"libva 2.24"
     assert (lib / "libva-drm.so.2").read_bytes() == b"libva-drm 2.24"
     tools = service.current
     assert tools is not None
-    assert tools.ffmpeg.path == data_dir / "tools" / "ffmpeg" / "bin" / "ffmpeg"
+    assert tools.ffmpeg.path == install / "bin" / "ffmpeg"
     await service.close()
 
 
 def _marker(data_dir: Path, build: str, version: str) -> None:
-    install = install_dir_for(data_dir, host(), host())
+    install = legacy_dir(data_dir)
     install.mkdir(parents=True)
     marker = {"build": build, "version": version, "platform": host(), "files": {}}
     (install / MARKER_NAME).write_text(json.dumps(marker), encoding="utf-8")
 
 
-def test_the_offered_builds_and_the_installed_one(tmp_path: Path) -> None:
+@pytest.mark.anyio
+async def test_the_offered_builds_and_the_installed_one(tmp_path: Path) -> None:
     data = b"x" * 1000
     url = f"https://downloads.example/a.{archive_ext(host())}"
     other = f"https://downloads.example/a.{archive_ext(foreign_platform())}"
@@ -555,7 +545,7 @@ def test_the_offered_builds_and_the_installed_one(tmp_path: Path) -> None:
         },
         offered=("default", "compat"),
     )
-    builds = offered_builds(tmp_path / "data", manifest=manifest)
+    builds = await _service(tmp_path, tmp_path / "data").builds(manifest=manifest)
     assert [b.name for b in builds.builds] == ["default", "compat"]
     default, compat = builds.builds
     assert (default.label, default.summary, default.version) == (
@@ -571,13 +561,15 @@ def test_the_offered_builds_and_the_installed_one(tmp_path: Path) -> None:
     assert builds.installed is None
 
 
-def test_an_installed_build_whose_pin_changed_is_outdated(tmp_path: Path) -> None:
+@pytest.mark.anyio
+async def test_an_installed_build_whose_pin_changed_is_outdated(tmp_path: Path) -> None:
     data_dir = tmp_path / "data"
+    service = _service(tmp_path, data_dir)
     _marker(data_dir, "default", FAKE_VERSION)
     url = f"https://downloads.example/a.{archive_ext(host())}"
     archives = {"default": [Archive(url, b"x", host())]}
     same = write_manifest(tmp_path / "same.toml", archives, offered=("default",))
-    installed = offered_builds(data_dir, manifest=same).installed
+    installed = (await service.builds(manifest=same)).installed
     assert installed is not None
     assert (installed.name, installed.version, installed.outdated) == (
         "default",
@@ -587,7 +579,7 @@ def test_an_installed_build_whose_pin_changed_is_outdated(tmp_path: Path) -> Non
     repinned = write_manifest(
         tmp_path / "new.toml", archives, version="n9.0.3-1-gabcdef-20261130", offered=("default",)
     )
-    installed = offered_builds(data_dir, manifest=repinned).installed
+    installed = (await service.builds(manifest=repinned)).installed
     assert installed is not None
     assert (installed.name, installed.version, installed.outdated) == (
         "default",
@@ -606,13 +598,20 @@ def _kill_during_the_swap(install: Path) -> Path:
     return work / "previous"
 
 
-def _service(tmp_path: Path, data_dir: Path) -> ToolsService:
+def _service(tmp_path: Path, data_dir: Path, build: str | None = None) -> ToolsService:
+    settings = AppSettings()
+    settings.tools.build = build
+
+    async def choose(build_id: str) -> None:
+        raise AssertionError(f"{build_id} was chosen")
+
     return ToolsService(
         EventBus(),
-        AppSettings,
+        lambda: settings,
         bundled_roots=[tmp_path / "app" / "tools", data_dir / "tools"],
         tasks=TaskManager(),
         data_dir=data_dir,
+        choose=choose,
     )
 
 
@@ -637,20 +636,20 @@ async def test_the_build_that_a_killed_swap_left_aside_is_put_back_at_start(
     )
     assert final.state is TaskState.DONE, final.error
     install = result.install_dir
-    marker = installed_build(install)
+    marker = read_marker(install)
     previous = _kill_during_the_swap(install)
-    caplog.set_level(logging.WARNING, logger="reframe.tools.fetch")
+    caplog.set_level(logging.WARNING, logger="reframe.tools.builds")
     caplog.clear()
 
-    service = _service(tmp_path, runner.data_dir)
+    service = _service(tmp_path, runner.data_dir, FAKE_VERSION)
     service.start()
     tools = await service.status()
     await service.close()
-    assert installed_build(install) == marker
+    assert read_marker(install) == marker
     assert not previous.exists()
     assert tools.ffmpeg.status is ToolStatus.FOUND, tools.ffmpeg.reason
     assert tools.ffmpeg.path == install / "bin" / "ffmpeg"
-    warnings = [r for r in caplog.records if r.name == "reframe.tools.fetch"]
+    warnings = [r for r in caplog.records if r.name == "reframe.tools.builds"]
     assert [(r.levelno, r.getMessage()) for r in warnings] == [
         (
             logging.WARNING,
@@ -682,12 +681,13 @@ async def test_a_build_left_aside_stays_there_unless_it_is_intact_and_missing(
         (previous / MARKER_NAME).write_text(json.dumps(marker | {"platform": "linux-arm64"}))
     else:
         install.mkdir()  # an empty folder at the install path: left as it is
-    service = _service(tmp_path, runner.data_dir)
+    service = _service(tmp_path, runner.data_dir, FAKE_VERSION)
     tools = await service.status()
     await service.close()
     assert previous.is_dir()
     assert install.is_dir() is (damage == "installed")
-    assert tools.ffmpeg.status is ToolStatus.MISSING
+    expected = ToolStatus.BROKEN if damage == "installed" else ToolStatus.MISSING
+    assert tools.ffmpeg.status is expected
 
 
 @pytest.mark.anyio
@@ -703,7 +703,7 @@ async def test_a_fetch_puts_the_build_left_aside_back_before_it_removes_old_work
     final, result = await runner.fetch(manifest, platform=other)
     assert final.state is TaskState.DONE, final.error
     install = result.install_dir
-    marker = installed_build(install)
+    marker = read_marker(install)
     previous = _kill_during_the_swap(install)
     old = time.time() - 7 * 3600
     for path in [previous.parent, *previous.parent.rglob("*")]:
@@ -716,5 +716,5 @@ async def test_a_fetch_puts_the_build_left_aside_back_before_it_removes_old_work
     assert final.state is TaskState.DONE, final.error
     assert again.downloaded is False
     assert route.requests == 1
-    assert installed_build(install) == marker
+    assert read_marker(install) == marker
     assert not previous.exists()

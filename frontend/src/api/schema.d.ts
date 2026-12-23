@@ -261,7 +261,7 @@ export interface paths {
         put?: never;
         /**
          * Fetch Tools
-         * @description Download, check and install an offered FFmpeg build, then run discovery again: a task
+         * @description Download, check and install an offered FFmpeg build beside the others and use it: a task
          *     whose result is a ``ToolFetchResult``. A build that is not offered is refused (422,
          *     ``tools.build_not_offered``). A download server that cannot be reached ends the task
          *     ``failed`` with ``error_code`` ``tools.fetch_offline``.
@@ -282,8 +282,8 @@ export interface paths {
         };
         /**
          * Tool Builds
-         * @description The FFmpeg builds the user may download or install from a file, and the build
-         *     installed in the data folder (``outdated`` when this release pins another version).
+         * @description The FFmpeg builds the user may download or install from a file, and the installed build
+         *     that the settings choose (``outdated`` when this release pins another version).
          */
         get: operations["system_tool_builds"];
         put?: never;
@@ -306,12 +306,76 @@ export interface paths {
         /**
          * Install Tools File
          * @description Install an FFmpeg archive file from the server's disk, checked like a download (size
-         *     and SHA-256 against the manifest), then run discovery again: a task whose result is a
+         *     and SHA-256 against the manifest), and use it: a task whose result is a
          *     ``ToolFetchResult``. Web mode: the path must be inside a media root. A build that is not
          *     offered is refused (422, ``tools.build_not_offered``).
          */
         post: operations["system_install_tools_file"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/installed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Installed Builds
+         * @description Every installed FFmpeg build, the newest release first. Waits for a tool discovery that
+         *     is running.
+         */
+        get: operations["system_installed_builds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/installed/{build_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Build
+         * @description Use an installed FFmpeg build; running jobs go on with theirs. A task whose result is a
+         *     ``ToolBuildSwitch``. Refused with 404 (``tools.build_not_installed``) or 409
+         *     (``tools.build_damaged``, ``tools.path_overrides_build``).
+         */
+        post: operations["system_use_build"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/installed/{build_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Build
+         * @description Delete an installed FFmpeg build. Refused with 404 (``tools.build_not_installed``) or 409
+         *     (``tools.build_in_use``, ``tools.build_used_by_job``, ``tools.build_busy``).
+         */
+        delete: operations["system_remove_build"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4706,25 +4770,77 @@ export interface components {
         };
         /**
          * InstalledToolBuild
-         * @description The build that a download or a file install put in ``<data dir>/tools/ffmpeg``.
+         * @description An FFmpeg build in Reframe's data folder. Several can be installed; one is in use.
          */
         InstalledToolBuild: {
             /**
-             * Name
-             * @description The manifest's build name it was installed as.
+             * Id
+             * @description What ``AppSettings.tools.build`` names: the FFmpeg version with its date
+             *     (``n9.1-7-gb19b76de55-20261130``), or ``file-`` and 12 digits of the archive's SHA-256.
              */
-            name: string;
+            id: string;
+            /**
+             * Name
+             * @description The manifest's build name (``default``); ``None`` for a build that is no pin.
+             */
+            name: string | null;
+            /**
+             * Label
+             * @description The pin's label ("Recommended"); ``None`` without one.
+             */
+            label: string | null;
             /**
              * Version
              * @description Its FFmpeg version string.
              */
             version: string;
             /**
+             * Release Series
+             * @description The FFmpeg release series (``8.1``); ``None`` when the version does not tell it.
+             */
+            release_series: string | null;
+            /**
+             * Trust
+             * @enum {string}
+             */
+            trust: "pinned" | "release" | "unknown";
+            /**
              * Outdated
              * @description ``True`` when this release's manifest pins another version for that build name.
              * @default false
              */
             outdated: boolean;
+            /**
+             * Size
+             * @description Bytes on disk.
+             */
+            size: number;
+            /**
+             * Path
+             * Format: path
+             * @description The build's folder.
+             */
+            path: string;
+            /**
+             * In Use
+             * @description Reframe uses this build now.
+             */
+            in_use: boolean;
+            /**
+             * Selected
+             * @description The settings choose this build. An environment variable or a Settings path still wins.
+             */
+            selected: boolean;
+            /**
+             * Used By Jobs
+             * @description The ids of the running and paused jobs that use this build until they end.
+             */
+            used_by_jobs: string[];
+            /**
+             * Problem
+             * @description Why the build is damaged and cannot be used.
+             */
+            problem: string | null;
         };
         /**
          * JobDraft
@@ -7231,11 +7347,12 @@ export interface components {
         };
         /**
          * ToolBuilds
-         * @description The builds the user may install, and the one installed in the data folder.
+         * @description The builds the user may install, and the one that is chosen.
          */
         ToolBuilds: {
             /** Builds */
             builds?: components["schemas"]["ToolBuildOffer"][];
+            /** @description The build that the settings choose, or the one in ``<data dir>/tools/ffmpeg``. */
             installed?: components["schemas"]["InstalledToolBuild"] | null;
         };
         /**
@@ -7299,7 +7416,8 @@ export interface components {
             /**
              * Env
              * @description Extra environment variables to set when running this tool (for example
-             *     ``LIBVA_DRIVERS_PATH`` for the bundled FFmpeg on Linux).
+             *     ``LIBVA_DRIVERS_PATH`` for the bundled FFmpeg on Linux, and ``LD_LIBRARY_PATH`` for a build
+             *     that does not find its own libraries).
              */
             env?: {
                 [key: string]: string;
@@ -7322,6 +7440,12 @@ export interface components {
              * @default false
              */
             bundled: boolean;
+            /**
+             * Build Id
+             * @description The installed build that the tool belongs to (:attr:`InstalledToolBuild.id`); ``None``
+             *     for any other FFmpeg.
+             */
+            build_id?: string | null;
             /** Fixes */
             fixes?: components["schemas"]["Fix"][];
         };
@@ -7333,14 +7457,21 @@ export interface components {
         ToolOrigin: "env" | "settings" | "bundled" | "path";
         /**
          * ToolPaths
-         * @description Tool path overrides (``None`` = no override). A path may name the binary or its folder.
-         *     The "Use bundled" fix removes the key.
+         * @description Which FFmpeg to use. ``ffmpeg`` and ``ffprobe`` are path overrides (``None`` = no
+         *     override): a path may name the binary or its folder, and the "Use bundled" fix removes the
+         *     key.
          */
         ToolPaths: {
             /** Ffmpeg */
             ffmpeg?: string | null;
             /** Ffprobe */
             ffprobe?: string | null;
+            /**
+             * Build
+             * @description The id of the installed build in use, unless an override decides. ``None``: a build at a
+             *     bundled location, else the FFmpeg on ``PATH``.
+             */
+            build?: string | null;
         };
         /**
          * ToolSet
@@ -8759,6 +8890,95 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TaskAccepted"];
                 };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_installed_builds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstalledToolBuild"][];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_use_build: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAccepted"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_remove_build: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An expected failure */
             "4XX": {

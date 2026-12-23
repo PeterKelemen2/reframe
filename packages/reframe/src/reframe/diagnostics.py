@@ -11,7 +11,7 @@ import os
 import platform
 import re
 import sys
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -23,7 +23,7 @@ from reframe.applog import BACKUP_COUNT, LOG_FILE, SERVER_LOG
 from reframe.models.capabilities import CapabilitySnapshot
 from reframe.models.settings import AppSettings
 from reframe.models.text import json_text
-from reframe.models.tools import ToolSet
+from reframe.models.tools import InstalledToolBuild, ToolSet
 from reframe.tools.discovery import TOOL_NAMES
 
 __all__ = ["build_report", "home_relative"]
@@ -130,13 +130,22 @@ def _value(value: object) -> str:
     return json_text(value, ensure_ascii=False)
 
 
-def _tools(tools: ToolSet) -> Iterable[str]:
+def _build(build_id: str, installed: Mapping[str, InstalledToolBuild]) -> str:
+    build = installed.get(build_id)
+    if build is None:
+        return build_id
+    return f"{build_id} ({', '.join(filter(None, (build.trust, build.name)))})"
+
+
+def _tools(tools: ToolSet, builds: Sequence[InstalledToolBuild]) -> Iterable[str]:
+    installed = {build.id: build for build in builds}
     for name in TOOL_NAMES:
         info = tools.get(name)
         yield f"  {name}: {info.status.value}"
         details: list[tuple[str, object]] = [
             ("origin", info.origin.value if info.origin is not None else None),
             ("path", str(info.path) if info.path is not None else None),
+            ("build", _build(info.build_id, installed) if info.build_id is not None else None),
             ("version", info.version),
             ("release", info.release),
             ("reason", info.reason),
@@ -147,6 +156,9 @@ def _tools(tools: ToolSet) -> Iterable[str]:
             ),
         ]
         yield from (f"    {label}: {value}" for label, value in details if value is not None)
+    if installed:
+        yield "  installed FFmpeg builds:"
+        yield from (f"    {_build(build_id, installed)}" for build_id in installed)
 
 
 def _encoders(snapshot: CapabilitySnapshot) -> Iterable[str]:
@@ -226,12 +238,13 @@ def build_report(
     encoders: CapabilitySnapshot,
     settings: AppSettings,
     logs: Path,
+    builds: Sequence[InstalledToolBuild] = (),
     server: Mapping[str, str] | None = None,
     home: str | None = None,
 ) -> str:
-    """The report. ``server``: lines the server adds after the version (its mode, the login
-    kind), in their order. ``logs``: the logs folder. Reads the folder and the OS release
-    file: call it off the event loop."""
+    """The report. ``builds``: the installed FFmpeg builds. ``server``: lines the server adds
+    after the version (its mode, the login kind), in their order. ``logs``: the logs folder.
+    Reads the folder and the OS release file: call it off the event loop."""
     head = [
         ("Reframe", __version__),
         *(server or {}).items(),
@@ -244,7 +257,7 @@ def build_report(
         *(f"{label}: {value}" for label, value in head),
         "",
         "Tools",
-        *_tools(tools),
+        *_tools(tools, builds),
         "",
         "Encoders",
         *_encoders(encoders),

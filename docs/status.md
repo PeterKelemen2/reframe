@@ -67,7 +67,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | C-19 Probe without MediaInfo | Done on Linux (2026-11-15) | M10. A sampled bitrate estimate for Matroska, shown as `≈` with **Measure**. MediaInfo is in no package. Few samples on variable audio can be far off. [0081](decisions/0081-probe-without-mediainfo.md) |
 | C-20 Language data table | Done on Linux (2026-11-15) | M10. Generated tables, checked in CI; the language libraries are dev tools only. [0082](decisions/0082-own-language-data-table.md) |
 | C-21 FFmpeg builds to choose and the build-mismatch cause | Done on Linux (2026-11-18) | M10. Offered builds, install from an archive file, the packaged libva copied into the build, the mismatch hint. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0101](decisions/0101-nvenc-session-limit-and-older-build-hint.md) |
-| C-22 FFmpeg builds side by side | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
+| C-22 FFmpeg builds side by side | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Built, and "Done when" passes on Linux: a folder for each build, `tools.build`, a job keeps its build, `reframe tools list`, `use`, `remove`. Missing: an install and a switch on Windows while `ffmpeg.exe` runs |
 | C-23 The list of FFmpeg releases | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
 | C-24 Any FFmpeg archive | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
 | C-25 The FFmpeg version of a job | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
@@ -243,8 +243,9 @@ uv run reframe encode FILE|DIR… [--preset NAME] [-o OUT] [-r]   # one job per 
 uv run reframe name PATH… [--template T]                # name source, parsed fields, output name
 uv run reframe batch DIR… [--preset NAME] [--level L] [--dry-run] [-r] [--json]   # season mode: groups, the resolution matrix, encode
 uv run python -m reframe.tools       # which ffmpeg / ffprobe is used, and why
-uv run reframe tools status [--json]   # the same, plus the fetched build; exit 4 without ffmpeg / ffprobe
-uv run reframe tools fetch [--build NAME] [--file ARCHIVE] [--platform P]   # an offered FFmpeg build into <data dir>/tools/ffmpeg
+uv run reframe tools status [--json]   # the same, plus the number of installed builds; exit 4 without ffmpeg / ffprobe
+uv run reframe tools fetch [--build NAME] [--file ARCHIVE] [--platform P]   # an offered FFmpeg build into <data dir>/tools/builds/<id>
+uv run reframe tools list|use ID|remove ID   # the installed FFmpeg builds
 uv run reframe presets list [--json]   # built-in and user presets, * = default
 uv run reframe presets export [NAME…] [-o FILE]   # no names: every user preset
 uv run reframe presets import FILE|- [--on-conflict rename|replace|skip]   # - reads stdin

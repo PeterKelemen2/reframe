@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import logging
 import os
 import sys
 from collections import OrderedDict
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 from types import TracebackType
 
@@ -30,9 +31,10 @@ from reframe.errors import ReframeClosedError
 from reframe.events import EventBus
 from reframe.jobs import JobService
 from reframe.jsonpatch import JsonPatchError, apply_patch
-from reframe.mediatask import MediaTaskContext
+from reframe.mediatask import MediaTaskContext, TaskFailed
+from reframe.models.capabilities import CapabilitySnapshot, EncoderState
 from reframe.models.events import AppWarningEvent, ToolsChangedEvent
-from reframe.models.issues import JsonPatchOp, Severity, ValidationIssue
+from reframe.models.issues import Fix, JsonPatchOp, RemoveOp, Severity, ValidationIssue
 from reframe.models.job import JobSettings
 from reframe.models.media import MediaSource, SubtitleFileInfo
 from reframe.models.naming import NamingOptions
@@ -40,7 +42,15 @@ from reframe.models.preset import FieldChange, Preset, PresetFile
 from reframe.models.settings import AppSettings, LogLevel, WhenDone
 from reframe.models.tasks import TaskInfo
 from reframe.models.template import JobTemplate
-from reframe.models.tools import ToolBuilds, ToolInfo, ToolSet
+from reframe.models.text import shown
+from reframe.models.tools import (
+    InstalledToolBuild,
+    ToolBuildOffer,
+    ToolBuilds,
+    ToolBuildSwitch,
+    ToolInfo,
+    ToolSet,
+)
 from reframe.platform.power import PowerService, create_power_service
 from reframe.presets import (
     ConflictPolicy,
@@ -61,21 +71,46 @@ from reframe.probe.cache import CacheKey
 from reframe.probe.prober import stat_regular
 from reframe.queue import QueueService
 from reframe.settings import MAX_DEPTH, SettingsStore, SettingsUpdate, too_deep, validation_detail
-from reframe.tasks import TaskManager
-from reframe.tools import CancelToken, discover_tools
-from reframe.tools.fetch import (
+from reframe.tasks import TaskContext, TaskManager
+from reframe.tools import ENV_VARS, TOOL_NAMES, CancelToken, discover_tools
+from reframe.tools.builds import (
+    BUILD_BUSY,
+    BUILD_DAMAGED,
+    BUILD_IN_USE,
+    BUILD_NOT_INSTALLED,
+    BUILD_USED_BY_JOB,
+    PATH_OVERRIDES_BUILD,
+    build_dir,
+    delete_build,
+    find_build,
     host_platform,
-    install_dir_for,
-    offered_builds,
-    packaged_libva,
-    restore_previous_build,
+    legacy_build,
+    list_builds,
+    restore_interrupted,
+    set_aside,
+)
+from reframe.tools.fetch import (
+    FetchError,
+    build_offers,
+    describe_build,
+    known_archive,
+    load_manifest,
     start_fetch,
     start_install_file,
+)
+from reframe.tools.install import (
+    PLACE_PERCENT,
+    BuildStore,
+    KnownArchive,
+    Placed,
+    packaged_libva,
+    to_the_end,
 )
 from reframe.validation.fs import has_nul
 
 __all__ = [
     "PROBE_CONCURRENCY",
+    "HeldBuilds",
     "ImportResult",
     "JobService",
     "PresetService",
@@ -94,6 +129,8 @@ log = logging.getLogger(__name__)
 
 #: Returns the current settings. Every service reads them through this one callable.
 SettingsGetter = Callable[[], AppSettings]
+#: The ids of the jobs of another process that use a build.
+HeldBuilds = Callable[[str], Awaitable[Sequence[str]]]
 
 #: Sources that :meth:`SourceService.get` keeps in memory (the disk cache keeps all).
 KNOWN_SOURCES = 1024
@@ -104,13 +141,16 @@ PROBE_CONCURRENCY = 4
 
 
 class ToolsService:
-    """Which external tools Reframe uses, and re-scans.
+    """Which external tools Reframe uses, the FFmpeg builds that are installed, and re-scans.
 
     Discovery runs in the background: :meth:`start` returns at once, :meth:`status` waits for
     it, :attr:`current` does not. Every finished discovery publishes ``tools.changed``. The
-    first one puts back a downloaded build that an install killed during its swap left aside.
-    :meth:`fetch` downloads a pinned FFmpeg build into ``<data dir>/tools/ffmpeg``,
-    :meth:`install_file` installs one from its archive file.
+    first one puts back a build that an install killed during its swap left aside.
+
+    Each build has a folder of its own, and a switch (:meth:`use`) changes only the setting. A
+    job holds the build it started with (:meth:`acquire`), so no install and no removal touches
+    the folder until it ends. The holds, the switch, the removal and the last step of an install
+    exclude each other.
     """
 
     def __init__(
@@ -121,16 +161,28 @@ class ToolsService:
         bundled_roots: Sequence[Path],
         tasks: TaskManager,
         data_dir: Path,
+        choose: Callable[[str], Awaitable[str | None]],
+        encoders: Callable[[], CapabilityService] | None = None,
     ) -> None:
+        """``choose`` sets ``AppSettings.tools.build`` and returns why it could not be saved.
+        ``encoders``: the detection that tells which encoders a switch loses."""
         self._events = events
         self._settings = settings
         self._bundled_roots = list(bundled_roots)
         self._tasks = tasks
         self._data_dir = data_dir
+        self._choose = choose
+        self._encoders = encoders
         self._task: asyncio.Task[ToolSet] | None = None
         self._current: ToolSet | None = None
         self._closed = False
         self._restore: asyncio.Future[None] | None = None
+        self._lock = asyncio.Lock()
+        """Held while a job takes its build, and while the build in use, or a build's folder,
+        changes."""
+        self._holds: dict[str, frozenset[str]] = {}
+        """The builds that each running or paused job uses."""
+        self._removals: set[asyncio.Task[InstalledToolBuild | ValidationIssue]] = set()
 
     @property
     def current(self) -> ToolSet | None:
@@ -139,16 +191,14 @@ class ToolsService:
 
     def start(self) -> None:
         """Start a discovery in the background unless one is running. Returns at once."""
-        if self._closed:
-            raise ReframeClosedError
+        self._check_open()
         if self._task is None:
             self._start()
 
     async def status(self) -> ToolSet:
         """The discovery result; waits for a running discovery (starts one if none ran)."""
         while True:
-            if self._closed:
-                raise ReframeClosedError
+            self._check_open()
             task = self._task
             if task is None:
                 task = self._start()
@@ -163,13 +213,27 @@ class ToolsService:
     async def rescan(self) -> ToolSet:
         """Run discovery again. A discovery that is still running is cancelled first: its
         result would be stale."""
-        if self._closed:
-            raise ReframeClosedError
+        self._check_open()
         old = self._task
         if old is not None and not old.done():
             old.cancel()
         self._start()
         return await self.status()
+
+    async def acquire(self, job_id: str) -> ToolSet:
+        """The tools for a job that starts. Until :meth:`release` their build is neither removed
+        nor replaced."""
+        async with self._lock:
+            tools = await self.status()
+            # No await from here on: nothing can come between the read and the hold.
+            ids = {info.build_id for info in (tools.ffmpeg, tools.ffprobe)} - {None}
+            if ids:
+                self._holds[job_id] = frozenset(build_id for build_id in ids if build_id)
+            return tools
+
+    def release(self, job_id: str) -> None:
+        """The job has ended. Nothing happens when it holds no build."""
+        self._holds.pop(job_id, None)
 
     def fetch(
         self,
@@ -177,58 +241,98 @@ class ToolsService:
         build: str = "default",
         platform: str | None = None,
         manifest: Path | None = None,
+        use: bool = True,
+        held: HeldBuilds | None = None,
     ) -> TaskInfo:
         """Download the FFmpeg build ``build`` of the manifest for ``platform`` (``None``: this
-        one), check it, install it as the bundled build in ``<data dir>/tools/ffmpeg`` and run
-        discovery again. Returns at once; the task result is
-        :class:`~reframe.models.ToolFetchResult`. ``manifest``: another manifest file. A
-        server that cannot be reached ends the task with ``error_code`` ``tools.fetch_offline``."""
-        if self._closed:
-            raise ReframeClosedError
+        one), check it, install it into a folder of its own and, with ``use``, use it. Returns at
+        once; the task result is :class:`~reframe.models.ToolFetchResult`. ``manifest``: another
+        manifest file. ``held``: the jobs of another process that use a build. A server that
+        cannot be reached ends the task with ``error_code`` ``tools.fetch_offline``."""
+        self._check_open()
         return start_fetch(
             self._tasks,
-            data_dir=self._data_dir,
-            rescan=self.rescan,
+            self._store(held),
             build=build,
             platform=platform,
             manifest=manifest,
-            libva=self._libva(),
+            use=use,
         )
 
-    async def builds(self, *, manifest: Path | None = None) -> ToolBuilds:
-        """The offered FFmpeg builds of the manifest and the build installed in the data
-        folder (``outdated`` when this release pins another version under its name)."""
-        return await asyncio.to_thread(offered_builds, self._data_dir, manifest=manifest)
-
     def install_file(
-        self, archive: Path, *, build: str | None = None, manifest: Path | None = None
+        self,
+        archive: Path,
+        *,
+        build: str | None = None,
+        manifest: Path | None = None,
+        use: bool = True,
+        held: HeldBuilds | None = None,
     ) -> TaskInfo:
-        """Install the FFmpeg archive file ``archive`` as the downloaded build: checked like a
-        download (size and SHA-256 against the manifest entry of ``build`` for this platform;
-        ``None``: the offered build whose archive has that file name), then discovery runs
-        again. Returns at once; the task result is :class:`~reframe.models.ToolFetchResult`."""
-        if self._closed:
-            raise ReframeClosedError
+        """Install the FFmpeg archive file ``archive``: checked like a download (size and SHA-256
+        against the manifest entry of ``build`` for this platform; ``None``: the offered build
+        whose archive has that file name), then as :meth:`fetch` does."""
+        self._check_open()
         return start_install_file(
             self._tasks,
-            data_dir=self._data_dir,
-            rescan=self.rescan,
+            self._store(held),
             archive=archive,
             build=build,
             manifest=manifest,
-            libva=self._libva(),
+            use=use,
         )
 
-    def _restore_build(self) -> None:
-        """Put back the downloaded build that a killed install left aside (worker thread)."""
-        host = host_platform()
-        if host is not None:
-            restore_previous_build(install_dir_for(self._data_dir, host, host), host)
+    async def builds(self, *, manifest: Path | None = None) -> ToolBuilds:
+        """The offered FFmpeg builds of the manifest, and the installed build that the settings
+        choose, or the one that needs no setting (``outdated`` when this release pins another
+        version under its name)."""
 
-    def _libva(self) -> Path | None:
-        """The libva that the Linux app packages for a downloaded build."""
-        linux = sys.platform.startswith("linux")
-        return packaged_libva(self._bundled_roots, self._data_dir) if linux else None
+        chosen = self._settings().tools.build
+
+        def read() -> tuple[list[ToolBuildOffer], InstalledToolBuild | None]:
+            pins = load_manifest(manifest)
+            if chosen is None:
+                build = legacy_build(self._data_dir)
+            else:
+                build = find_build(self._data_dir, chosen)
+            return build_offers(pins), None if build is None else describe_build(build, pins)
+
+        offers, installed = await asyncio.to_thread(read)
+        return ToolBuilds(
+            builds=offers, installed=None if installed is None else self._flagged(installed)
+        )
+
+    async def installed(self) -> list[InstalledToolBuild]:
+        """Every installed FFmpeg build, the newest release first. Waits for a running
+        discovery, which tells the build in use."""
+        await self.status()
+        found = await asyncio.to_thread(self._describe)
+        return [self._flagged(info) for info in found]
+
+    async def use(self, build_id: str) -> TaskInfo | ValidationIssue:
+        """Use the installed build ``build_id`` from now on; running jobs go on with theirs. A
+        task whose result is a :class:`~reframe.models.ToolBuildSwitch`. It ends when the
+        encoders of the build are known; a cancel after the switch does not undo it."""
+        self._check_open()
+        issue = await self._use_refusal(build_id, run=True)
+        if issue is not None:
+            return issue
+
+        async def work(ctx: TaskContext) -> ToolBuildSwitch:
+            return await self._use(ctx, build_id)
+
+        return self._tasks.start("tools_use", work, message=f"Switching to FFmpeg {build_id}")
+
+    async def remove(self, build_id: str) -> InstalledToolBuild | ValidationIssue:
+        """Delete an installed build. The build in use, the one that the settings choose, and one
+        that a running or paused job uses stay. Once begun, the removal ends even when the
+        caller is cancelled."""
+        self._check_open()
+        task = asyncio.get_running_loop().create_task(
+            self._remove(build_id), name="reframe-tools-remove"
+        )
+        self._removals.add(task)
+        task.add_done_callback(self._removals.discard)
+        return await asyncio.shield(task)
 
     async def close(self) -> None:
         """Cancel a running discovery (its version-check processes are killed)."""
@@ -237,6 +341,235 @@ class ToolsService:
         if task is not None and not task.done():
             task.cancel()
             await asyncio.wait({task})
+        if self._removals:
+            await asyncio.wait(self._removals)
+
+    def _check_open(self) -> None:
+        if self._closed:
+            raise ReframeClosedError
+
+    def _store(self, held: HeldBuilds | None) -> BuildStore:
+        linux = sys.platform.startswith("linux")
+        return BuildStore(
+            data_dir=self._data_dir,
+            place=functools.partial(self._place, held=held),
+            libva=packaged_libva(self._bundled_roots, self._data_dir) if linux else None,
+        )
+
+    def _known_archive(self, sha256: str) -> KnownArchive | None:
+        """The build that an archive with this SHA-256 is. Blocking, without the network."""
+        return known_archive(sha256, load_manifest())
+
+    def _describe(self) -> list[InstalledToolBuild]:
+        """The installed builds, before :meth:`_flagged` (worker thread)."""
+        pins = load_manifest()
+        return [describe_build(build, pins) for build in list_builds(self._data_dir)]
+
+    def _flagged(self, info: InstalledToolBuild) -> InstalledToolBuild:
+        """``info`` with who uses the build at this moment."""
+        tools = self._current
+        in_use = tools is not None and info.id in (tools.ffmpeg.build_id, tools.ffprobe.build_id)
+        return info.model_copy(
+            update={
+                "in_use": in_use,
+                "selected": self._settings().tools.build == info.id,
+                "used_by_jobs": self._jobs_using(info.id),
+            }
+        )
+
+    def _jobs_using(self, build_id: str) -> list[str]:
+        return [job_id for job_id, held in self._holds.items() if build_id in held]
+
+    def _override(self) -> tuple[str, list[Fix]] | None:
+        """What decides the path of a tool before any installed build, and its fixes."""
+        variables = [name for name in ENV_VARS.values() if os.environ.get(name, "").strip()]
+        if variables:
+            one = len(variables) == 1
+            return (
+                f"{' and '.join(variables)} {'decides' if one else 'decide'} which FFmpeg is "
+                f"used: change or unset {'it' if one else 'them'} and restart Reframe.",
+                [],
+            )
+        paths_set = self._settings().tools
+        fixes = [
+            Fix(
+                label=f"Remove the {name} path",
+                patch=[RemoveOp(path=f"/tools/{name}")],
+                target="settings",
+            )
+            for name in TOOL_NAMES
+            if str(getattr(paths_set, name) or "").strip()
+        ]
+        if not fixes:
+            return None
+        return "A path in Settings > Tools decides which FFmpeg is used: remove it first.", fixes
+
+    async def _use_refusal(self, build_id: str, *, run: bool) -> ValidationIssue | None:
+        """Why the build cannot be used. ``run``: also try whether its programs start."""
+        build = await asyncio.to_thread(find_build, self._data_dir, build_id)
+        if build is None:
+            return _not_installed(build_id)
+        override = self._override()
+        if override is not None:
+            message, fixes = override
+            return _build_issue(PATH_OVERRIDES_BUILD, message, fixes)
+        problem = await asyncio.to_thread(build.problem)
+        if problem is not None:
+            problem = f"The FFmpeg build {build_id} is damaged: {problem} Install it again."
+        elif run:
+            problem = await self._try_build(build_id)
+        return None if problem is None else _build_issue(BUILD_DAMAGED, problem)
+
+    async def _try_build(self, build_id: str) -> str | None:
+        """Why the programs of the installed build ``build_id`` do not run."""
+        variables = set(ENV_VARS.values())
+        tools = await discover_tools(
+            {"build": build_id},
+            environ={name: value for name, value in os.environ.items() if name not in variables},
+            bundled_roots=[],
+            data_dir=self._data_dir,
+        )
+        failing = next((i for i in (tools.ffmpeg, tools.ffprobe) if not i.usable), None)
+        return None if failing is None else failing.reason or failing.status.value
+
+    async def _available_encoders(self, ctx: TaskContext) -> tuple[ToolSet, list[str]]:
+        """The tools now, and the encoders that are available with them."""
+        tools = await self.status()
+        if self._encoders is None or not tools.ffmpeg.usable:
+            return tools, []
+        encoders = self._encoders()
+        encoders.follow(tools.ffmpeg)
+        if encoders.detecting:
+            ctx.progress(_progress(ctx), "Checking the encoders of the FFmpeg in use")
+        return tools, _available(await encoders.settled())
+
+    async def _lost_encoders(self, ctx: TaskContext, before: list[str]) -> list[str]:
+        if self._encoders is None or not before:
+            return []
+        ctx.progress(_progress(ctx), "Checking the encoders of the new FFmpeg")
+        now = _available(await self._encoders().settled())
+        return [encoder for encoder in before if encoder not in now]
+
+    async def _switch(self, build_id: str, *, use: bool) -> ToolBuildSwitch | None:
+        """Choose the build (with ``use``) and run discovery, with the lock held. ``None`` when
+        the same FFmpeg is still used."""
+        previous = None if self._current is None else self._current.ffmpeg.build_id
+        not_saved = await self._choose(build_id) if use else None
+        tools = await self.rescan()
+        if self._encoders is not None:
+            # Before a job can start: it must not be checked against the old build's encoders.
+            self._encoders().follow(tools.ffmpeg)
+        if tools.ffmpeg.build_id != build_id or previous == build_id:
+            return None
+        log.info("FFmpeg %s is in use (before: %s)", build_id, previous or "no installed build")
+        return ToolBuildSwitch(
+            build=build_id, previous=previous, lost_encoders=[], not_saved=not_saved
+        )
+
+    async def _use(self, ctx: TaskContext, build_id: str) -> ToolBuildSwitch:
+        while True:
+            tools, before = await self._available_encoders(ctx)
+            async with self._lock:
+                if self._current is not tools:
+                    continue  # another switch or a re-scan came first
+                issue = await self._use_refusal(build_id, run=False)
+                if issue is not None:
+                    raise TaskFailed(issue.message, code=issue.code)
+                switch, _ = await to_the_end(self._switch(build_id, use=True), ctx.cancel)
+                break
+        used = None if self._current is None else self._current.ffmpeg
+        if switch is None and used is not None and used.build_id != build_id:
+            raise TaskFailed(f"FFmpeg {build_id} was chosen, but {used.path} is used")
+        if switch is None:
+            return ToolBuildSwitch(build=build_id, previous=build_id, lost_encoders=[])
+        try:
+            if ctx.cancelled:
+                raise asyncio.CancelledError
+            lost = await self._lost_encoders(ctx, before)
+        except asyncio.CancelledError:
+            if ctx.cancelled:
+                ctx.progress(100.0, f"FFmpeg {build_id} is in use; its encoders were not compared")
+            raise
+        return switch.model_copy(update={"lost_encoders": lost})
+
+    async def _place(
+        self,
+        ctx: TaskContext,
+        build_id: str,
+        put: Callable[[], Awaitable[None]] | None,
+        *,
+        use: bool,
+        held: HeldBuilds | None = None,
+    ) -> Placed:
+        """:class:`~reframe.tools.install.PlaceBuild`."""
+        folder = build_dir(self._data_dir, build_id)
+        while True:
+            before: list[str] = []
+            override = self._override() if use else None
+            if use and override is None:
+                tools, before = await self._available_encoders(ctx)
+            else:
+                tools = await self.status()
+            others = await held(build_id) if held is not None and put is not None else []
+            async with self._lock:
+                if self._current is tools:
+                    if put is None:
+                        await asyncio.to_thread(self._still_installed, build_id)
+                    else:
+                        jobs = len(self._jobs_using(build_id)) + len(others)
+                        if jobs and await asyncio.to_thread(lambda: folder.exists()):
+                            message = _used_by_jobs(build_id, "replaced", jobs)
+                            raise FetchError(message, code=BUILD_USED_BY_JOB)
+                        await put()
+                    ctx.progress(_progress(ctx), "Running tool discovery")
+                    switch, _ = await to_the_end(self._switch(build_id, use=use), ctx.cancel)
+                    break
+            # A switch or a re-scan came first: what was compared is out of date.
+        if switch is not None and not ctx.cancelled:
+            lost = await self._lost_encoders(ctx, before)
+            switch = switch.model_copy(update={"lost_encoders": lost})
+        return Placed(switch=switch, not_used=None if override is None else override[0])
+
+    def _still_installed(self, build_id: str) -> None:
+        if find_build(self._data_dir, build_id) is None:
+            raise FetchError(f"FFmpeg {build_id} was removed in the meantime")
+
+    async def _remove(self, build_id: str) -> InstalledToolBuild | ValidationIssue:
+        async with self._lock:
+            await self.status()
+            found = await asyncio.to_thread(self._describe)
+            info = next((info for info in found if info.id == build_id), None)
+            if info is None:
+                return _not_installed(build_id)
+            info = self._flagged(info)
+            if info.used_by_jobs:
+                message = _used_by_jobs(build_id, "removed", len(info.used_by_jobs))
+                return _build_issue(BUILD_USED_BY_JOB, message)
+            if info.in_use or info.selected:
+                why = "is in use" if info.in_use else "is the build that the settings choose"
+                return _build_issue(
+                    BUILD_IN_USE, f"FFmpeg {build_id} {why}: use another build first."
+                )
+            try:
+                aside = await asyncio.to_thread(set_aside, info.path)
+            except OSError as exc:
+                return _build_issue(
+                    BUILD_BUSY,
+                    f"FFmpeg {build_id} cannot be removed: {exc.strerror or exc}. Close the "
+                    "programs that use it and try again.",
+                )
+            log.info("Removed FFmpeg %s from %s", build_id, info.path)
+            now = self._flagged(info)
+            if (now.in_use or now.selected) and not self._closed:
+                await self.rescan()  # a settings change chose the build in the meantime
+        await asyncio.to_thread(delete_build, aside)
+        return info
+
+    def _restore_build(self) -> None:
+        """Put back the builds that a killed install left aside (worker thread)."""
+        host = host_platform()
+        if host is not None:
+            restore_interrupted(self._data_dir, host)
 
     def _start(self) -> asyncio.Task[ToolSet]:
         task = asyncio.get_running_loop().create_task(
@@ -249,10 +582,41 @@ class ToolsService:
         if self._restore is None:
             self._restore = asyncio.ensure_future(asyncio.to_thread(self._restore_build))
         await asyncio.wait({self._restore})  # a cancel of this wait leaves the restore running
-        tools = await discover_tools(self._settings().tools, bundled_roots=self._bundled_roots)
+        tools = await discover_tools(
+            self._settings().tools, bundled_roots=self._bundled_roots, data_dir=self._data_dir
+        )
         self._current = tools
         self._events.publish(ToolsChangedEvent(tools=tools))
         return tools
+
+
+def _progress(ctx: TaskContext) -> float | None:
+    """The progress of an install's last steps; a switch alone has none."""
+    return PLACE_PERCENT if ctx.kind == "tools_fetch" else None
+
+
+def _available(snapshot: CapabilitySnapshot) -> list[str]:
+    return [
+        status.id for status in snapshot.encoders.values() if status.state is EncoderState.AVAILABLE
+    ]
+
+
+def _build_issue(code: str, message: str, fixes: Sequence[Fix] = ()) -> ValidationIssue:
+    return ValidationIssue(
+        severity=Severity.ERROR, code=code, path="tools.build", message=message, fixes=list(fixes)
+    )
+
+
+def _not_installed(build_id: str) -> ValidationIssue:
+    return _build_issue(BUILD_NOT_INSTALLED, f"No FFmpeg build {shown(build_id)} is installed.")
+
+
+def _used_by_jobs(build_id: str, what: str, count: int) -> str:
+    if count == 1:
+        jobs, end = "a job that is running or paused uses it", "it has ended"
+    else:
+        jobs, end = f"{count} jobs that are running or paused use it", "they have ended"
+    return f"FFmpeg {build_id} cannot be {what}: {jobs}. Try again when {end}."
 
 
 class SourceService:
@@ -300,8 +664,10 @@ class SourceService:
         *,
         use_cache: bool = True,
         cancel: CancelToken | None = None,
+        ffprobe: ToolInfo | None = None,
     ) -> MediaSource | ProbeError:
-        """Probe one file. Waits for tool discovery if it is still running.
+        """Probe one file. Waits for tool discovery if it is still running, unless ``ffprobe``
+        names the program to use.
 
         Never raises for problems with the file or the tool: a missing file is
         ``ProbeErrorKind.NOT_FOUND`` (also when ffprobe is missing too), an unusable ffprobe is
@@ -312,7 +678,10 @@ class SourceService:
         self._enter(token)
         try:
             try:
-                prober = await self._get_prober()
+                if ffprobe is None:
+                    prober = await self._get_prober()
+                else:
+                    prober = self._prober_for(ffprobe)
             except ReframeClosedError:
                 return ProbeError(
                     _absolute(path),
@@ -923,6 +1292,8 @@ class Reframe:
             bundled_roots=roots,
             tasks=self.tasks,
             data_dir=data_dir,
+            choose=self._choose_build,
+            encoders=lambda: self.capabilities,
         )
         self.capabilities = CapabilityService(
             self.events, self.tools, self.settings_snapshot, cache_dir=cache_dir / "capabilities"
@@ -1018,14 +1389,27 @@ class Reframe:
         """The current settings (a copy). The one place where the services read them."""
         return self.settings.get()
 
+    async def _choose_build(self, build_id: str) -> str | None:
+        """Set the FFmpeg build in use; why it could not be saved."""
+        update = await self.settings.update(
+            [{"op": "add", "path": "/tools/build", "value": build_id}]
+        )
+        problems = [issue.message for issue in update.issues]
+        problems += [
+            f"{warning.message} {warning.detail or ''}".strip() for warning in update.warnings
+        ]
+        return " ".join(problems) or None
+
     async def diagnostics(self, *, server: Mapping[str, str] | None = None) -> str:
         """The diagnostics report (:func:`reframe.diagnostics.build_report`); ``server``: the
         lines the server adds after the version. Waits for a running tool discovery, never for
         an encoder detection: the report says that one is running."""
         tools = await self.tools.status()
+        builds = await self.tools.installed()
         return await asyncio.to_thread(
             build_report,
             tools=tools,
+            builds=builds,
             encoders=self.capabilities.snapshot,
             settings=self.settings.get(),
             logs=applog.logs_dir(self.data_dir),

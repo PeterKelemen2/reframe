@@ -8,7 +8,7 @@ import { useSystemStore } from '@/stores/system'
 import { useTasksStore } from '@/stores/tasks'
 import { useToastStore } from '@/stores/toasts'
 
-import { mountSettings, refusal, systemInfo, toolBuilds } from './testing'
+import { installedBuild, mountSettings, refusal, systemInfo, toolBuilds } from './testing'
 import ToolsSection from './ToolsSection.vue'
 
 const mounted: VueWrapper[] = []
@@ -73,9 +73,9 @@ function installedThenFinds(
       result: {
         build: 'default',
         version: 'n9.0.2-17-g2a571b6068-20260930',
-        install_dir: '<data>/tools/ffmpeg',
-        ffmpeg: '<data>/tools/ffmpeg/bin/ffmpeg',
-        ffprobe: '<data>/tools/ffmpeg/bin/ffprobe',
+        install_dir: '<data>/tools/builds/n9.0.2-17-g2a571b6068-20260930',
+        ffmpeg: '<data>/tools/builds/n9.0.2-17-g2a571b6068-20260930/bin/ffmpeg',
+        ffprobe: '<data>/tools/builds/n9.0.2-17-g2a571b6068-20260930/bin/ffprobe',
       },
     })
   })
@@ -544,7 +544,7 @@ describe('the installed build and the build mismatch', () => {
   it('names the installed build and offers the pinned one when it is outdated', async () => {
     const { wrapper, system, server } = await mountTools(systemInfo({ mode: 'desktop' }))
     server.builds = toolBuilds({
-      installed: { name: 'default', version: 'n9.0.1-old', outdated: true },
+      installed: installedBuild({ version: 'n9.0.1-old', outdated: true }),
     })
     await system.loadBuilds()
     await flushPromises()
@@ -562,10 +562,22 @@ describe('the installed build and the build mismatch', () => {
     expect(system.fetchTools).toHaveBeenCalledExactlyOnceWith('default', {})
   })
 
+  it('names an installed build that is no pinned one by its id', async () => {
+    const { wrapper, system, server } = await mountTools(systemInfo({ mode: 'desktop' }))
+    const id = 'n7.1.5-12-g1fdbca85aa-20260731'
+    server.builds = toolBuilds({
+      installed: installedBuild({ id, version: id, name: null, label: null, trust: 'release' }),
+    })
+    await system.loadBuilds()
+    await flushPromises()
+    expect(wrapper.find('[data-field="installed-build"]').text()).toContain(id)
+    expect(wrapper.find('[data-field="outdated"]').exists()).toBe(false)
+  })
+
   it('toasts a download of the pinned build that cannot reach the server', async () => {
     const { wrapper, system, server } = await mountTools(systemInfo({ mode: 'desktop' }))
     server.builds = toolBuilds({
-      installed: { name: 'default', version: 'n9.0.1-old', outdated: true },
+      installed: installedBuild({ version: 'n9.0.1-old', outdated: true }),
     })
     server.on(
       'POST /api/system/tools/fetch',

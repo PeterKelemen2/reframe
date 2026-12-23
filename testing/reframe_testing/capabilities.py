@@ -47,7 +47,7 @@ def tool_set(ffmpeg: ToolInfo) -> ToolSet:
 
 
 class StubTools:
-    """The part of ``ToolsService`` that the capability service uses.
+    """The part of ``ToolsService`` that the capability service and the queue use.
 
     ``gate`` (when set) holds :meth:`status` until it is set, like a slow tool discovery.
     """
@@ -56,6 +56,8 @@ class StubTools:
         self.tools = tools
         self.gate: asyncio.Event | None = None
         self.calls = 0
+        self.held: set[str] = set()
+        """The jobs that hold their build."""
 
     @property
     def current(self) -> ToolSet | None:
@@ -66,6 +68,14 @@ class StubTools:
         if self.gate is not None:
             await self.gate.wait()
         return self.tools
+
+    async def acquire(self, job_id: str) -> ToolSet:
+        tools = await self.status()
+        self.held.add(job_id)
+        return tools
+
+    def release(self, job_id: str) -> None:
+        self.held.discard(job_id)
 
 
 class FixedCaps:
@@ -93,6 +103,7 @@ class StubSources:
         *,
         use_cache: bool = True,
         cancel: CancelToken | None = None,
+        ffprobe: ToolInfo | None = None,
     ) -> MediaSource | ProbeError:
         if isinstance(self.outcome, MediaSource):
             return self.outcome.model_copy(deep=True)

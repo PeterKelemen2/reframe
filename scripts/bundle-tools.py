@@ -25,7 +25,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from reframe.tools import fetch
+from reframe.tools import builds, fetch
 from reframe.tools.discovery import LIBVA_DRIVER_DIRS
 from reframe.tools.runner import CancelToken
 
@@ -148,11 +148,11 @@ def libraries(manifest: Path, platform: str) -> list[Library]:
 
 
 def _is_laid_out(folder: Path, library: Library) -> bool:
-    marker = fetch.installed_build(folder)
+    marker = builds.read_marker(folder)
     if marker is None or marker.get("sha256") != library.sha256:
         return False
     files = marker.get("files")
-    return isinstance(files, dict) and bool(files) and fetch.tree_digest(folder) == files
+    return isinstance(files, dict) and bool(files) and builds.tree_digest(folder) == files
 
 
 def _made_here(folder: Path) -> bool:
@@ -160,7 +160,7 @@ def _made_here(folder: Path) -> bool:
     folder here, so one an earlier layout left must go too."""
     if folder.name in RETIRED_FOLDERS and not any(folder.iterdir()):
         return True
-    marker = fetch.installed_build(folder)
+    marker = builds.read_marker(folder)
     return marker is not None and marker.get("layout") == "bundled"
 
 
@@ -261,9 +261,9 @@ def _lay_out(library: Library, dest: Path) -> None:
             "url": library.url,
             "sha256": library.sha256,
             "layout": "bundled",
-            "files": fetch.tree_digest(new),
+            "files": builds.tree_digest(new),
         }
-        (new / fetch.MARKER_NAME).write_text(json.dumps(marker, indent=1), encoding="utf-8")
+        (new / builds.MARKER_NAME).write_text(json.dumps(marker, indent=1), encoding="utf-8")
         if folder.exists():
             shutil.rmtree(folder)
         new.rename(folder)

@@ -7,6 +7,7 @@ import asyncio
 import sys
 from collections.abc import Sequence
 
+from reframe import paths
 from reframe.models.tools import ToolInfo, ToolOrigin, ToolSet, ToolStatus
 from reframe.tools.discovery import TOOL_NAMES, discover_tools
 
@@ -30,6 +31,8 @@ def status_lines(tools: ToolSet) -> list[str]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    from reframe.settings import SettingsStore
+
     parser = argparse.ArgumentParser(prog="python -m reframe.tools", description=__doc__)
     parser.add_argument("--json", action="store_true", help="print the result as JSON")
     parser.add_argument("--require", default="", help="comma-separated tools that must be found")
@@ -45,7 +48,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error(f"unknown tool(s): {', '.join(unknown)}")
     required = [name for name in TOOL_NAMES if name in requested]
 
-    tools = asyncio.run(discover_tools())
+    tools = asyncio.run(discover_tools(SettingsStore(paths.config_dir()).load().tools))
     if args.json:
         print(tools.model_dump_json(indent=2))
     else:

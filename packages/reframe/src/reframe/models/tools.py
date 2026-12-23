@@ -19,6 +19,8 @@ from reframe.models.text import DisplayText
 __all__ = [
     "InstalledToolBuild",
     "ToolBuildOffer",
+    "ToolBuildSwitch",
+    "ToolBuildTrust",
     "ToolBuilds",
     "ToolFetchResult",
     "ToolInfo",
@@ -31,6 +33,11 @@ __all__ = [
 #: The external tools Reframe uses.
 ToolName = Literal["ffmpeg", "ffprobe"]
 
+#: What an installed build's archive was checked against. ``pinned``: a SHA-256 inside Reframe,
+#: which is tested with this build. ``release``: the checksums of its own release. ``unknown``:
+#: nothing.
+ToolBuildTrust = Literal["pinned", "release", "unknown"]
+
 
 class ToolOrigin(StrEnum):
     """Where the tool path came from, in discovery order."""
@@ -40,7 +47,8 @@ class ToolOrigin(StrEnum):
     SETTINGS = "settings"
     """A path in Settings → Tools."""
     BUNDLED = "bundled"
-    """The pinned build that ships with Reframe (or that ``reframe tools fetch`` installed)."""
+    """A build that Reframe installed (:attr:`ToolInfo.build_id` says which), or one at a bundled
+    location."""
     PATH = "path"
     """Found on ``PATH`` (only used when there is no bundled build of the tool)."""
 
@@ -88,7 +96,8 @@ class ToolInfo(ReframeModel):
     """FFmpeg: the version of each library, by name."""
     env: dict[str, str] = Field(default_factory=dict)
     """Extra environment variables to set when running this tool (for example
-    ``LIBVA_DRIVERS_PATH`` for the bundled FFmpeg on Linux)."""
+    ``LIBVA_DRIVERS_PATH`` for the bundled FFmpeg on Linux, and ``LD_LIBRARY_PATH`` for a build
+    that does not find its own libraries)."""
     env_var: str | None = None
     """The environment variable that overrides this tool (``REFRAME_FFMPEG``)."""
     next_to_ffmpeg: bool = False
@@ -96,6 +105,9 @@ class ToolInfo(ReframeModel):
     bundled: bool = False
     """A bundled build of the tool's family (FFmpeg: ffmpeg and ffprobe) exists, so without a
     Settings path discovery uses it. Also set while an override is in use."""
+    build_id: str | None = None
+    """The installed build that the tool belongs to (:attr:`InstalledToolBuild.id`); ``None``
+    for any other FFmpeg."""
     fixes: list[Fix] = Field(default_factory=list)
 
     @property
@@ -115,22 +127,40 @@ class ToolSet(ReframeModel):
         return info
 
 
-class ToolFetchResult(ReframeModel):
-    """The pinned FFmpeg build, downloaded, checked (size and SHA-256) and installed as the
-    bundled build in ``<data dir>/tools/ffmpeg``, where tool discovery finds it."""
+class ToolBuildSwitch(ReframeModel):
+    """Another installed build is in use."""
 
     build: str
-    """The manifest's build name (``default``)."""
+    """The id of the build in use from now on."""
+    previous: str | None
+    """The id of the build in use before; ``None`` when it was no installed build."""
+    lost_encoders: list[str]
+    """The encoders that were available with the FFmpeg used before and are not with this one."""
+    not_saved: DisplayText | None = None
+    """Why the settings could not be saved: the switch lasts only until Reframe ends."""
+
+
+class ToolFetchResult(ReframeModel):
+    """An FFmpeg build that was checked and installed into a folder of its own."""
+
+    id: str
+    """The build's id (:attr:`InstalledToolBuild.id`)."""
+    build: str
+    """The manifest's build name (``default``); empty for a build that is no pin."""
     platform: str
-    """``linux-x64`` or ``windows-x64``."""
+    """``linux-x64``, ``linux-arm64`` or ``windows-x64``."""
     version: str
-    """The pinned FFmpeg version string."""
+    """The version that the build prints."""
     install_dir: Path
-    """``<data dir>/tools/ffmpeg``."""
     ffmpeg: Path
     ffprobe: Path
     downloaded: bool = True
     """``False``: the build was already installed and every file still had its hash."""
+    switch: ToolBuildSwitch | None = None
+    """The change of the build in use; ``None`` when the same FFmpeg is still used."""
+    not_used: DisplayText | None = None
+    """Why the build is installed and chosen but not used: an environment variable or a Settings
+    path decides."""
 
 
 class ToolBuildOffer(ReframeModel):
@@ -161,18 +191,39 @@ class ToolBuildOffer(ReframeModel):
 
 
 class InstalledToolBuild(ReframeModel):
-    """The build that a download or a file install put in ``<data dir>/tools/ffmpeg``."""
+    """An FFmpeg build in Reframe's data folder. Several can be installed; one is in use."""
 
-    name: str
-    """The manifest's build name it was installed as."""
+    id: str
+    """What ``AppSettings.tools.build`` names: the FFmpeg version with its date
+    (``n9.1-7-gb19b76de55-20261130``), or ``file-`` and 12 digits of the archive's SHA-256."""
+    name: str | None
+    """The manifest's build name (``default``); ``None`` for a build that is no pin."""
+    label: DisplayText | None
+    """The pin's label ("Recommended"); ``None`` without one."""
     version: str
     """Its FFmpeg version string."""
+    release_series: str | None
+    """The FFmpeg release series (``8.1``); ``None`` when the version does not tell it."""
+    trust: ToolBuildTrust
     outdated: bool = False
     """``True`` when this release's manifest pins another version for that build name."""
+    size: int
+    """Bytes on disk."""
+    path: Path
+    """The build's folder."""
+    in_use: bool
+    """Reframe uses this build now."""
+    selected: bool
+    """The settings choose this build. An environment variable or a Settings path still wins."""
+    used_by_jobs: list[str]
+    """The ids of the running and paused jobs that use this build until they end."""
+    problem: DisplayText | None
+    """Why the build is damaged and cannot be used."""
 
 
 class ToolBuilds(ReframeModel):
-    """The builds the user may install, and the one installed in the data folder."""
+    """The builds the user may install, and the one that is chosen."""
 
     builds: list[ToolBuildOffer] = Field(default_factory=list)
     installed: InstalledToolBuild | None = None
+    """The build that the settings choose, or the one in ``<data dir>/tools/ffmpeg``."""
