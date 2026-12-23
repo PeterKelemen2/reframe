@@ -6,7 +6,7 @@
 #   scripts/remote-tests.sh HOST e2e PROJECTS PARTS [ARG…]  the browser tests in PARTS at once
 #   scripts/remote-tests.sh HOST stop                       stop the containers of these tests
 #   scripts/remote-tests.sh HOST clean                      remove everything it made there
-# REMOTE_TESTS_CPUS (default 16) and REMOTE_TESTS_MEMORY (default 3500m) limit the container.
+# REMOTE_TESTS_CPUS (default 16) and REMOTE_TESTS_MEMORY (default 4500m) limit the container.
 # REMOTE_TESTS_GPU=1 gives it the NVIDIA card.
 # setup, run and e2e exit with 75, before they change anything, when the computer is not free.
 set -euo pipefail
@@ -17,11 +17,11 @@ host=$1 action=$2
 shift 2
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 playwright="$(sed -n 's/.*"@playwright\/test": "\([0-9.]*\)".*/\1/p' "$root/frontend/package.json")"
-cpus=${REMOTE_TESTS_CPUS:-16} memory=${REMOTE_TESTS_MEMORY:-3500m} gpu=${REMOTE_TESTS_GPU:-}
+cpus=${REMOTE_TESTS_CPUS:-16} memory=${REMOTE_TESTS_MEMORY:-4500m} gpu=${REMOTE_TESTS_GPU:-}
 gpu_options=
 [ -z "$gpu" ] || gpu_options='--gpus all -e NVIDIA_DRIVER_CAPABILITIES=compute,video,utility'
 # The other programs on the host keep about 1 GB when the container uses all of its memory.
-min_available_kb=4500000
+min_available_kb=5500000
 
 # The keep-alive ends a lost connection within a minute; ssh alone waits for many.
 on_host() { ssh -o BatchMode=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$host" "$@"; }

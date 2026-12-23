@@ -366,7 +366,7 @@ The rules for every agent. `HOST` is in the brief; it is never in a committed fi
 2. One test container at a time, for all agents together. Hold one lock from `setup` to the end of
    `run` or `e2e`:
    `flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scripts/remote-tests.sh HOST run "COMMAND"'`
-3. Keep the script's limits: 16 CPU threads, 3.5 GB of memory, low CPU priority. If a run ends for lack
+3. Keep the script's limits: 16 CPU threads, 4.5 GB of memory, low CPU priority. If a run ends for lack
    of memory, use fewer workers.
 4. **At most 4 pytest workers** for the whole suite (7 ran out of memory, see `remote-tests.md`), 8 Vitest workers or 3 browsers, and
    never two of these suites at the same time.
