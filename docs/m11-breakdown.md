@@ -180,9 +180,13 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **D merged**, wave 2 done: 2790 unit tests, `phone/` with flow 3: 55 tests, all pass (one more after a fix of its helper). Desktop shots: the same two known differences |
 | 2026-12-23 | **Wave 3 launched**: G (ports 8920–8939), H (8940–8959) |
 | 2026-12-23 | **H merged**: the gate has 67 screens at phone size, all pass after three fixes (PrimeVue's `Select` had no Tab or arrow keys on Android; a menu's `aria-level`; the diagnostics report out of sight on focus). `phone/widths`: no screen scrolls sideways at 412, 360, 320 and 820 px. 2685 unit and 109 server tests (the counts above are of both). CI runs the phone projects in two parts |
+| 2026-12-23 | **G merged**, wave 3 done: 44×44 px targets, 16 px field text and what only a hover showed (`phone/targets`, 6 tests). 2686 unit tests; the gate and `phone/` pass at phone size, the gate in desktop Chromium too. Desktop shots: the same two known differences |
+| 2026-12-23 | **Wave 4 launched**: R1 (ports 8960–8979), R2 (8980–8999), report only |
 
 ### Known, for a later task
 
+- At 780×360 the job's menu can be cut off by 2 px at the top.
 - **R1**: the focus is lost when a fix button of a failed job makes the job go away (before M11 too).
 - **R2**: the encoders' table in Settings is `display: block` on a phone: does a screen reader still
   read it as a table? The same for the output tracks and the chapters.
+- **R2**: on a tablet *Language* and *Name* in a track's metadata are not in line.
