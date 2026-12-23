@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LoaderCircle } from '@lucide/vue'
 import Button from 'primevue/button'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -6,6 +7,7 @@ import { useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
 import type { Fix, QueueJob, ValidationIssue } from '@/api/types'
+import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { useQueueStore } from '@/stores/queue'
 import { useSystemStore } from '@/stores/system'
 
@@ -75,18 +77,22 @@ async function otherFfmpeg(): Promise<void> {
     :aria-label="t('queue.encoderFixes', { job: sourceName(job) })"
     data-field="encoder-fixes"
   >
-    <Button
+    <FocusSafeButton
       v-for="fix in fixes"
       :key="fix.label"
       class="encoder-fixes__fix"
       size="small"
       outlined
       :label="fix.label"
-      :loading="busy === fix"
+      :aria-busy="busy === fix || undefined"
       :disabled="busy !== null"
       @click="apply(fix)"
-    />
-    <Button
+    >
+      <template v-if="busy === fix" #icon>
+        <LoaderCircle class="encoder-fixes__spin" :size="16" aria-hidden="true" />
+      </template>
+    </FocusSafeButton>
+    <FocusSafeButton
       class="encoder-fixes__choose"
       size="small"
       severity="secondary"
@@ -104,16 +110,20 @@ async function otherFfmpeg(): Promise<void> {
       :label="t('video.banner.otherFfmpeg')"
       @click="otherFfmpeg"
     />
-    <Button
+    <FocusSafeButton
       class="encoder-fixes__check"
       size="small"
       severity="secondary"
       outlined
       :label="t('video.banner.checkAgain')"
-      :loading="busy === 'check'"
+      :aria-busy="busy === 'check' || undefined"
       :disabled="busy !== null"
       @click="checkAgain"
-    />
+    >
+      <template v-if="busy === 'check'" #icon>
+        <LoaderCircle class="encoder-fixes__spin" :size="16" aria-hidden="true" />
+      </template>
+    </FocusSafeButton>
   </div>
 </template>
 
@@ -126,5 +136,15 @@ async function otherFfmpeg(): Promise<void> {
 
 .encoder-fixes > * {
   min-height: var(--rf-touch-target);
+}
+
+.encoder-fixes__spin {
+  animation: encoder-fixes-spin 1s linear infinite;
+}
+
+@keyframes encoder-fixes-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>

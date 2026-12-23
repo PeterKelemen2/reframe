@@ -16,6 +16,7 @@ import {
 import { useI18n } from 'vue-i18n'
 
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 
 import { type JobAction, sourceName } from './format'
 import type { JobRow } from './useJobActions'
@@ -119,13 +120,13 @@ watch(
   },
   { flush: 'post' },
 )
-// A turned phone moves it too, often off the screen. Without touch, PrimeVue closes the menu.
-useEventListener(window, 'resize', async () => {
-  await nextTick()
-  if (!isOpen.value) return
-  root.value?.scrollIntoView({ block: 'nearest' })
-  align()
+// On a touch screen PrimeVue leaves an open menu where the button was. The phone's sheet has no
+// such place.
+const phone = usePhoneLayout()
+useEventListener(window, 'resize', () => {
+  if (!phone.value) menu.value?.hide()
 })
+watch(phone, () => menu.value?.hide())
 </script>
 
 <template>

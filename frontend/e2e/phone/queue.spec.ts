@@ -187,10 +187,38 @@ test('the menu moves, duplicates, removes and edits a job', async ({ page }) => 
   await expect(page.locator('.editor-tabs')).toBeVisible()
 })
 
-test('an open menu stays at its card when a job above it leaves and when the phone is turned', async ({
+test('on a phone the menu is a sheet at the bottom, also after a turn', async ({ page }) => {
+  const [id] = await queueOf(page, ['turned'])
+  const more = jobCard(page, id!).locator('[data-action="more"]')
+  const menu = page.locator('.job-menu__list')
+  for (const size of [
+    { width: 780, height: 360 },
+    { width: 412, height: 839 },
+  ]) {
+    // oxlint-disable eslint/no-await-in-loop -- one size after the other
+    await more.tap()
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize(size)
+    await expect
+      .poll(async () => {
+        const box = await menu.boundingBox()
+        return box === null ? null : Math.round(size.height - box.y - box.height)
+      })
+      .toBe(8)
+    await expect(menu).toBeInViewport({ ratio: 1 })
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(more).toBeFocused()
+    // oxlint-enable eslint/no-await-in-loop
+  }
+})
+
+test('on a tablet the open menu stays at its card when a job above it leaves, and a turn closes it', async ({
   page,
 }) => {
   const [first, second] = await queueOf(page, ['above', 'below'])
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await expect(page.locator('.nav-rail')).toBeVisible()
   const more = jobCard(page, second!).locator('[data-action="more"]')
   await more.tap()
   const menu = page.locator('.job-menu__list')
@@ -203,22 +231,15 @@ test('an open menu stays at its card when a job above it leaves and when the pho
       Math.abs(button.y - list.y - list.height),
     )
   }
-  /** How far the menu lies beside its button. */
-  const sideways = async () => {
-    const [button, list] = [(await more.boundingBox())!, (await menu.boundingBox())!]
-    return Math.max(list.x - button.x - button.width, button.x - list.x - list.width, 0)
-  }
-  expect(await gap()).toBeLessThan(8)
+  await expect.poll(gap).toBeLessThan(8)
   await queueAction(page.request, 'delete', `/api/queue/${first}`)
   await expect(jobCard(page, first!)).toHaveCount(0)
   await expect(menu).toBeVisible()
   await expect.poll(gap).toBeLessThan(8)
 
-  // PrimeVue closes an open menu on a resize, but not on a touch screen.
-  await page.setViewportSize({ width: 780, height: 360 })
-  await expect(menu).toBeVisible()
-  await expect(menu).toBeInViewport({ ratio: 1 })
-  await expect.poll(sideways).toBeLessThan(8)
+  await page.setViewportSize({ width: 900, height: 700 })
+  await expect(menu).toHaveCount(0)
+  await expect(more).toBeFocused()
 })
 
 test('the focus stays on the job when a turn swaps the cards for the table', async ({ page }) => {

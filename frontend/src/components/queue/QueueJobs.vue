@@ -40,7 +40,7 @@ const { editing, act, edit, move, reorder } = useJobActions(focus, (jobId, opene
 )
 
 defineExpose({
-  /** Focuses the job's *Log* button: the one that opened the log can be gone. */
+  /** Focuses the job's *Log* button; `false` when the job is gone. */
   focusLog: (jobId: string) => focus.focusButton(jobId, ['log']),
 })
 </script>

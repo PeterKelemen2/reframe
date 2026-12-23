@@ -22,7 +22,7 @@ const unavailable = computed(() => encoderUnavailable(props.job))
 </script>
 
 <template>
-  <div class="job-problem" data-field="problem">
+  <div class="job-problem" data-field="problem" :data-problem-of="job.id">
     <p v-if="job.error" class="job-problem__error" data-field="error">
       <component :is="SEVERITY_ICON.error" :size="16" aria-hidden="true" />
       <span>{{ job.error }}</span>

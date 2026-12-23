@@ -1,12 +1,14 @@
 import { nextTick, type Ref, watch, type WatchSource } from 'vue'
 
 import { focusLost } from '@/components/shell/focus'
+import { useQueueStore } from '@/stores/queue'
 
 import { MENU_ACTIONS } from './useJobText'
 
 /** A job's button and where it was: its job, its action, its place in the job and in the list. */
 interface Place {
   jobId: string
+  /** `null`: a fix of the job's problem. */
   name: string | null
   index: number
   row: number
@@ -46,6 +48,7 @@ function standIn(name: string | null): string | null {
  * the focused button goes away, the focus goes to the button that took its place.
  */
 export function useJobFocus(root: Readonly<Ref<HTMLElement | null>>, changes: WatchSource[]) {
+  const queue = useQueueStore()
   let focused: Place | null = null
   /** The button whose menu or question has the focus now. */
   let held: Place | null = null
@@ -60,17 +63,22 @@ export function useJobFocus(root: Readonly<Ref<HTMLElement | null>>, changes: Wa
   }
 
   function placeOf(button: Element | null | undefined): Place | null {
-    const group = button?.closest('[data-job]')
-    const jobId = group?.getAttribute('data-job')
-    if (!button || !group || !jobId || !root.value?.contains(group)) return null
-    const index = buttonsOf(group).indexOf(button as HTMLButtonElement)
-    if (index < 0) return null
-    return { jobId, name: buttonName(button), index, row: groups().indexOf(group) }
+    if (!button || !root.value?.contains(button)) return null
+    // The table shows a job's problem, with its fixes, outside the job's own row.
+    const fixed = button.closest('[data-problem-of]')?.getAttribute('data-problem-of')
+    const jobId = fixed ?? button.closest('[data-job]')?.getAttribute('data-job')
+    const all = groups()
+    const row = all.findIndex((found) => found.getAttribute('data-job') === jobId)
+    if (!jobId || row < 0) return null
+    if (fixed) return { jobId, name: null, index: 0, row }
+    const index = buttonsOf(all[row]).indexOf(button as HTMLButtonElement)
+    return index < 0 ? null : { jobId, name: buttonName(button), index, row }
   }
 
   function refocus(before: Place): void {
     const all = groups()
-    const same = all.find((found) => found.getAttribute('data-job') === before.jobId)
+    const jobId = queue.replacementOf(before.jobId) ?? before.jobId
+    const same = all.find((found) => found.getAttribute('data-job') === jobId)
     // A removed job's place goes to the job after it, else to the new last one.
     const buttons = buttonsOf(same ?? all[Math.min(before.row, all.length - 1)])
     const named = (name: string | null) =>
@@ -130,14 +138,15 @@ export function useJobFocus(root: Readonly<Ref<HTMLElement | null>>, changes: Wa
     if (focusLost() || document.activeElement?.closest(OVERLAY)) refocus(before)
   }
 
-  /** Focuses the first of the job's buttons in `names` that can be used. */
-  function focusButton(jobId: string, names: string[]): void {
+  /** Focuses the first of the job's buttons in `names` that can be used; `false` when none can. */
+  function focusButton(jobId: string, names: string[]): boolean {
     for (const name of names) {
       const button = find(jobId, name)
       if (button === undefined) continue
       button.focus()
-      return
+      return true
     }
+    return false
   }
 
   return { hold, release, focusButton }

@@ -9,6 +9,7 @@ import { platform } from '@/platform'
 import { useEditorStore } from '@/stores/editor'
 import { useQueueStore } from '@/stores/queue'
 import { SourceOpenError } from '@/stores/sources'
+import { useSystemStore } from '@/stores/system'
 import { TaskLostError } from '@/stores/tasks'
 import { useUiStore } from '@/stores/ui'
 
@@ -44,6 +45,10 @@ export interface JobRow {
 
 function encodes(job: QueueJob | undefined): boolean {
   return job?.state === 'running' || job?.state === 'paused'
+}
+
+function cancellable(job: QueueJob | undefined): boolean {
+  return job?.state === 'waiting' || encodes(job)
 }
 
 /** The queue's jobs as rows. */
@@ -82,6 +87,7 @@ export function useJobActions(focus: JobFocus, openLog: (id: string, opener: HTM
   const queue = useQueueStore()
   const editor = useEditorStore()
   const ui = useUiStore()
+  const system = useSystemStore()
   const router = useRouter()
   const { ask, close } = useQueueConfirm()
 
@@ -119,7 +125,8 @@ export function useJobActions(focus: JobFocus, openLog: (id: string, opener: HTM
 
   /** Cancels a waiting job at once; an encode that would start again from the beginning asks. */
   function cancel(job: QueueJob): void {
-    if (!encodes(job)) {
+    // Without the live connection a job shown as waiting can be at work.
+    if (!encodes(job) && system.connection === 'open') {
       void run(() => queue.cancel(job.id))
       return
     }
@@ -132,7 +139,7 @@ export function useJobActions(focus: JobFocus, openLog: (id: string, opener: HTM
       rejectLabel: t('queue.cancelJob.reject'),
       accept: () => {
         questionEnded(job.id)
-        if (encodes(queue.byId(job.id))) void run(() => queue.cancel(job.id))
+        if (cancellable(queue.byId(job.id))) void run(() => queue.cancel(job.id))
       },
       reject: () => questionEnded(job.id),
       onHide: () => questionEnded(job.id),
@@ -143,7 +150,7 @@ export function useJobActions(focus: JobFocus, openLog: (id: string, opener: HTM
   watch(
     () => queue.jobs,
     () => {
-      if (asked === null || encodes(queue.byId(asked))) return
+      if (asked === null || cancellable(queue.byId(asked))) return
       const jobId = asked
       close()
       questionEnded(jobId)
