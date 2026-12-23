@@ -493,8 +493,8 @@ details[open] > summary::before {
     margin-inline-start: calc((var(--rf-touch-target) - var(--p-radiobutton-width)) / 2);
   }
 
-  /* One that starts its row stays in line with the text above it: its target reaches into the
-     padding there. */
+  /* One that starts its row stays in line with the text above it: its target grows towards its
+     label, not into the edge, which may clip it. */
   .p-checkbox:first-child,
   .p-radiobutton:first-child {
     margin-inline-start: 0;
@@ -513,6 +513,12 @@ details[open] > summary::before {
     height: var(--rf-touch-target);
     border-radius: 0;
     transform: translate(-50%, -50%);
+  }
+
+  .p-checkbox:first-child .p-checkbox-input,
+  .p-radiobutton:first-child .p-radiobutton-input {
+    left: 0;
+    transform: translateY(-50%);
   }
 
   /* At the ends of the track the handle's target reaches half past it. */
