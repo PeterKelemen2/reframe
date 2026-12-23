@@ -265,6 +265,27 @@ but builds are installed, the reason says so and has the same fixes.
 | `tools.archive_source` | a task | the source code |
 | `tools.archive_unsafe`, `tools.archive_too_large`, `tools.archive_invalid` | a task | an unsafe member; over the limit when unpacked; not an archive or a damaged one |
 
+### What C-22 left for wave 2
+
+- **An install**: make an `ArchiveSource`, then `use_installed(...)`, `work_folder(...)` and
+  `install_archive(...)`, all inside `run_install(...)` (`tools/install.py`). `_install_pin` in
+  `tools/fetch.py` is the model. A task starter takes a `BuildStore` from `ToolsService._store(held)`.
+- `known_archive(sha256, pins)` in `fetch.py` is behind `ToolsService._known_archive`; C-23 adds its list
+  there. `KnownArchive.source` is only `Build` until then. C-24 passes `_known_archive` on as `known`.
+- **CLI**: `run_tools_install_release` and `run_tools_install_file` in `cli.py` print "not built yet".
+  Both use `run_install_task(console, start, what=…, native=…, use=…, hint=…)`, which handles a server
+  beside the command, the lock and Ctrl+C. `reframe tools install` is `hidden=True`; C-23 shows it.
+- `held=` on `fetch` and `install_file` (the jobs of another process that hold a build) stays on every new
+  way to install.
+- **Tests**: `reframe_testing/fetch_server.py` and `reframe_testing/builds.py` (`install_fake_build`,
+  `BUILD_7`, `BUILD_8`, `BUILD_9`).
+- **C-25**: `ToolInfo.build_id` is in the tool set that the runner gets from `acquire(job.id)`.
+- **S-9**: in web mode `PUT /settings` refuses `/tools/build` (403 `settings.tools_forbidden`), so the
+  *Use* fix of a missing build fails there.
+- **For the reviews**: while a path override decides, the chosen build cannot be removed and the CLI cannot
+  unselect it. A job added in the milliseconds between a switch and the new detection is validated with
+  the old encoder list.
+
 ### The release list (C-23, `tools/releases.py`, `models/releases.py`)
 
 ```python
@@ -429,3 +450,5 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-23 | The PC as a test computer: half of the Python suite, 3985 passed, 14 skipped, no process killed |
 | 2026-12-23 | **NVENC on Windows with driver 566.36** (GTX 1070, BtbN's win64 `gpl-shared` zips, SHA-256 checked, FFmpeg alone, not through Reframe): 9.1-7 of 2026-11-30 refuses ("610.00 or newer", API 13.1 needed, 12.2 found), 8.1.2-34 of 2026-07-31 refuses ("570.0 or newer", 13.0 needed), **7.1.5-12 of 2026-07-31 encodes** H.264 and H.265 (100 of 100 frames each). That 7.1 build has no `av1_nvenc` at all ("Unknown encoder"). For Q-10's records and its note; demo item 4 on Windows is still to be done through Reframe |
 | 2026-12-23 | **C-22's suite in three parts** (server two, PC one, 37de0532): 8778 tests in 7 min instead of 10, but three failed on the server for lack of memory. `main`'s code runs out in the same file, `test_shared_queue_real.py`, with 4 workers. From now on that file runs alone and the PC takes half of the rest |
+| 2026-12-24 | **C-22 merged** (101581e6): 8754 passed, 25 skipped, 0 failed on the server, no process killed; 2733 frontend tests; lint, types and both builds. Four deliberate faults of the lead were caught. On the GTX 1050 Ti: 9.1 without NVENC, 8.1 with it, and the switch back names the lost encoders. Open: the Windows VM. Not explained: one failed test at 3 % of a run that was stopped, which did not come back in 93 starts of the suite |
+| 2026-12-24 | **Wave 2 launched**: C-23, C-24, C-25. The PC is the owner's until they say it is free: the server alone |
