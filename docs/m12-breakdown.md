@@ -1,0 +1,410 @@
+# M12 task breakdown: FFmpeg builds (C-22 to C-25, S-9, F-25, Q-10, D-12)
+
+Working notes of the lead for the branch `m12-ffmpeg-builds` (from `main` 191bfc6d). The spec is
+[05-core.md](plan/05-core.md) §C-22 to §C-25, [06-web-app.md](plan/06-web-app.md) §S-9 and §F-25,
+[09-quality-and-release.md](plan/09-quality-and-release.md) §Q-10,
+[07-desktop-app.md](plan/07-desktop-app.md) §D-12 and [08-roadmap.md](plan/08-roadmap.md) §M12. The
+owner's decisions are [0139](decisions/0139-choose-any-ffmpeg-build.md) and
+[0146](decisions/0146-desktop-identifier.md). If the lead's context is summarised, this file and
+[status.md](status.md) are the source of truth.
+
+**Not in this run**: a merge into `main`, a push, a version change, a release; master builds, other
+providers in the list, 7z, a build per job, automatic updates or background checks, anything about
+FFmpeg in presets, M13.
+
+## Tasks and waves
+
+At most three agents at once, each in its own worktree.
+
+| Wave | Task | Model, effort | Starts after |
+|------|------|---------------|--------------|
+| 0 | Lead: this file, the test server's guards, the baseline | – | |
+| 1 | C-22 builds side by side | opus, xhigh | 0 |
+| 1 | D-12 desktop identifier | sonnet, high | 0 |
+| 2 | C-23 release list and install | opus, high | C-22 |
+| 2 | C-24 any archive | opus, high | C-22 |
+| 2 | C-25 FFmpeg version of a job | sonnet, medium | C-22 |
+| 3 | S-9 server routes | sonnet, high | C-23, C-24 |
+| 3 | Q-10 tests with 8.1 and 7.1, manifest notes, weekly CI job | sonnet, high | C-23 |
+| 4 | F-25a Settings → Tools | opus, high | S-9, Q-10 |
+| 4 | F-25b first-run link, encoder hint, version in the job details | sonnet, medium | S-9, Q-10, C-25 |
+| 5 | F-25c Playwright demo, F-16 gate, 360 px, remaining help pages | sonnet, high | F-25a, F-25b |
+| 6 | R1 review: core, server, CLI | opus, xhigh | 5 |
+| 6 | R2 review: UI, desktop, docs, each "Done when" | opus, high | 5 |
+| 7 | Fixes | sonnet high; opus high for concurrency, security or a design fault | 6 |
+
+Merge with `--no-ff`, C-23 before C-24. The lead regenerates `frontend/src/api/schema.d.ts`
+(`scripts/gen-api.sh`) after each merge that changes a model or a route.
+
+## Done when (the plan's lines, word for word)
+
+**C-22**
+1. Two builds are installed; switching both ways downloads nothing, and discovery finds the right one.
+2. A 2-pass job during which the build is switched runs both passes with the first build (fake
+   tools); on the Windows VM a build is installed and switched while `ffmpeg.exe` runs.
+3. A data folder of 0.11 with a build in `tools/ffmpeg` works with no download.
+4. The 8.1 build of 2026-07-31 (linux-x64) starts and encodes.
+5. Removing the build in use, or the build of a running job, is refused.
+
+**C-23**: a recorded API answer gives the expected list for the three platforms; a wrong
+checksum, a `digest` that differs, a missing `checksums.sha256` and a redirect to another host each
+install nothing and say why; a real 8.1 build installs and encodes; the pinned builds install with
+the API blocked.
+
+**C-24**: archives made by the tests cover each message; BtbN's shared and static archives, a
+gyan.dev zip and a jellyfin-ffmpeg portable archive install without changes on their system; a
+renamed archive of a pinned build is recognised.
+
+**C-25**: a finished job shows its FFmpeg version after a restart, also after the build in use has
+changed; a job from an older queue shows none.
+
+**S-9**: the routes are in the OpenAPI document and the generated types; tests install, use and
+remove a build from a local server; a web client cannot install an unknown archive, not even one in
+a media folder.
+
+**F-25**: the demo of [M12](plan/08-roadmap.md#m12--ffmpeg-builds-0130), items 1, 3, 5 and 6, runs as a
+Playwright test with a local release server.
+
+**Q-10**: the results for 8.1 and 7.1 are recorded, and the weekly job has run once on GitHub.
+
+**D-12**: on Linux and on the Windows VM, an installed 0.12.0 with the tray on, a dark theme and a
+moved window is updated and keeps all three; on Windows, an install in a folder of the user's choice
+is updated in that folder and is listed once under the installed apps; the updater offers the version.
+
+## Who owns which files
+
+Core paths are relative to `packages/reframe/src/reframe/`, server paths to
+`packages/reframe-server/src/reframe_server/`. A test file belongs to the owner of the code it tests.
+Anything else goes to the lead in the report.
+
+| Task | Owns | Must not touch |
+|------|------|----------------|
+| C-22 | `tools/**` (new: `builds.py`, `install.py`, `archive.py`), `ToolsService` and the wiring of `Reframe` in `service.py`, `models/{tools,settings}.py`, `queue/{runner,service}.py` (the hold only), `mediatask.py` (`ToolsLookup`), `capabilities/service.py`, `diagnostics.py`, the `tools` commands and the build hints in `cli.py`, new `remote/tools.py`, server `routers/system.py`, `autofetch.py`, `scripts/{fetch-tools,bundle-tools,sources-fetch,nvenc-report}.py` where a moved name needs it, `docker/**` comments that become false, `frontend/src/**` only where a changed type stops the type check | `desktop/**` |
+| D-12 | `desktop/**` (not `desktop/spike/**`), `docs/release.md`, the script that writes the release notes if one needs it, `docs/user/**` sentences that name the old folder | `packages/**`, `frontend/**` |
+| C-23 | new `tools/releases.py`; `tools/ffmpeg.toml` (both copies) and the manifest parser and `download()` in `tools/fetch.py`; in `service.py` only `ToolsService.releases`, `install`, `builds` and `_known_archive`; new `models/releases.py`, `ToolBuildOffer.notes` in `models/tools.py`; in `cli.py` only `tools list --available` and `tools install VERSION`; `scripts/fetch-tools.py` (it reads the manifest too) | `tools/archive.py`, `ToolsService.install_file` |
+| C-24 | `tools/archive.py`; `start_install_file` and `choose_build` in `tools/fetch.py`; in `service.py` only `ToolsService.install_file`; new `models/archives.py`; `TaskInfo.error_data` in `models/tasks.py` and `tasks.py`; in `cli.py` only `tools install --file` | `tools/releases.py`, the manifest, `download()` |
+| C-25 | `models/plan.py`, `command/builder.py`, `queue/{runner,logs}.py` | `service.py`, `cli.py` but for the one line that prints a job's version, if there is one |
+| S-9 | `packages/reframe-server/**`, §S-2's table in `06-web-app.md` | `packages/reframe/**` |
+| Q-10 | tests that a build breaks, `testdata/README.md`, the `notes` of `tools/ffmpeg.toml` (both copies), `.github/workflows/**`, `docs/user/ffmpeg.md` (the tested drivers) | `packages/reframe-server/**` |
+| F-25a | `frontend/src/components/settings/**`, `frontend/src/stores/system.ts`, `frontend/src/platform/**` where the file choice needs it, its messages, `docs/user/{ffmpeg,settings}.md` | the files of F-25b |
+| F-25b | `FirstRunScreen.vue`, the encoder banner and hint in `components/video/**` and `components/shell/**`, the job details in `components/queue/**`, their messages, `docs/user/{queue,troubleshooting}.md` | the files of F-25a |
+| F-25c | `frontend/e2e/**`, the test release server, the remaining pages of `docs/user/**` | `frontend/src/**` (report it) |
+
+**C-23 and C-24 in `cli.py`**: C-22 leaves a `tools install` command with `VERSION` and `--file` as
+its two ways in, each calling a function of its own (`run_tools_install_release`,
+`run_tools_install_file`) that prints "not built yet" and exits 1. C-23 and C-24 each fill their
+function and their help text.
+
+**Shared** (the lead resolves conflicts): `docs/status.md` (the row of the task's step), the check
+boxes of the task's step in the plan, `docs/user/command-line.md` (the paragraph of the task's
+command), the "Not exposed" table of §S-2 (a member whose route comes with S-9 is listed there with
+"S-9 adds the route"; S-9 takes these rows out).
+
+`frontend/src/api/schema.d.ts` is not in an agent's commit in wave 2; the lead regenerates it.
+
+## Contracts
+
+Checked against the code of 191bfc6d. Only keyword-only parameters with defaults and optional fields
+may be added. Expected failures are data: a refusal is a `ValidationIssue`, a failed install is a
+task with `error_code`.
+
+### Ids, folders and the marker (C-22, `tools/builds.py`)
+
+- **Build id**: the version that `ffmpeg -version` prints, of the form
+  `n<major>.<minor>[.<patch>][-<commits>-g<hex>]-<yyyymmdd>` (`n9.1-7-gb19b76de55-20261130`), or
+  `file-<first 12 digits of the archive's SHA-256>`. One compiled pattern and
+  `is_build_id(text) -> bool`; nothing else becomes a folder name. `ToolPaths.build` is `str | None`
+  without a pattern, so a bad value never makes the settings file unreadable: discovery reports it as
+  a missing build.
+- **Folders**: `<data dir>/tools/builds/<id>/`. `<data dir>/tools/ffmpeg/` with a marker is the build
+  of the marker's `version`; it is listed, can be used and removed, and is never moved or replaced.
+  An install of a version that is already there intact, in either place, installs nothing. A build
+  for another platform still goes to `tools/ffmpeg-<platform>`.
+- **Marker** `.fetch-tools.json`: today's fields, and `trust` (missing: `pinned`), `installed_at`,
+  `size` (bytes on disk). `build` is the pin's name, or `""`. For a file build `version` is what
+  FFmpeg prints, and the id is the folder's name.
+- **Broken library path**: a Linux build with FFmpeg's libraries in `lib/` whose `ffmpeg` does not
+  name `$ORIGIN` in its library path. It is read from the file. It is not enough to see if the build
+  starts: with FFmpeg of the same major version in the system it starts with the system's libraries.
+  Such a build gets `LD_LIBRARY_PATH=<build>/lib`, before a value that the user already has.
+- **Removal**: rename the folder to a `.remove-*` name next to it, then delete. A folder that cannot
+  be renamed (Windows, a program still runs) is refused and stays whole. A left-over `.remove-*` goes
+  with the next install, as `.fetch-*` does.
+
+### One install path (C-22, `tools/install.py`)
+
+`tools/install.py` takes a checked archive and leaves a checked build in its own folder: unpack in a
+`.fetch-*` work folder, add the packaged libva, check both `-version` outputs (with the library path
+where it is needed), write the marker, move into place. Pins, listed releases and files all use it.
+What differs comes in as data:
+
+```python
+@dataclass(frozen=True, slots=True)
+class ArchiveSource:
+    """What is known of an archive before it is unpacked."""
+    archive: Path                    # already downloaded or copied, and checked
+    sha256: str
+    format: str                      # "tar.xz", "zip", …
+    root: str | None                 # the folder in the archive that becomes the build
+    ffmpeg: str                      # relative to the root
+    ffprobe: str
+    build_id: str
+    version: str | None              # what -version must print; None: any FFmpeg from 7.0 on
+    trust: ToolBuildTrust
+    name: str = ""                   # the pin's name
+    url: str = ""
+
+@dataclass(frozen=True, slots=True)
+class KnownArchive:
+    """A build that an archive's SHA-256 identifies."""
+    source: Build | ToolRelease      # the pin or the listed release
+    trust: ToolBuildTrust
+```
+
+`archive.py` has the unpacking code of today's `fetch.py` (`member_path`, `safe_extract`, …), moved
+unchanged. C-24 extends it.
+
+**Is a SHA-256 known?** `ToolsService._known_archive(sha256: str) -> KnownArchive | None` (blocking,
+no network). C-22 builds it for the manifest, C-23 adds the cached list. C-24 gets it as the parameter
+`known: Callable[[str], KnownArchive | None]` of `start_install_file` and does not know where the
+answer comes from.
+
+### Models (`models/tools.py`)
+
+```python
+ToolBuildTrust = Literal["pinned", "release", "unknown"]
+
+class InstalledToolBuild(ReframeModel):
+    id: str
+    name: str | None                 # the pin's name ("default"), None for the other two levels
+    label: DisplayText | None        # the pin's label
+    version: str
+    release_series: str | None       # "8.1"
+    trust: ToolBuildTrust
+    outdated: bool = False           # this release pins another version under its name
+    size: int                        # bytes on disk
+    path: Path                       # its folder
+    in_use: bool                     # discovery uses it now
+    selected: bool                   # the settings choose it (an override can still win)
+    used_by_jobs: list[str]          # ids of running and paused jobs
+    problem: DisplayText | None      # damaged: why
+
+class ToolBuildSwitch(ReframeModel):
+    build: str                       # the id now in use
+    previous: str | None             # the id before, None when it was no installed build
+    lost_encoders: list[str]         # available before, not available now
+```
+
+- `ToolInfo.build_id: str | None`: the installed build that the tool belongs to. `origin` stays
+  `bundled` for it.
+- `ToolFetchResult` gets `id`, `switch: ToolBuildSwitch | None` and `not_used: DisplayText | None`
+  (installed, but an environment variable or a Settings path decides).
+- `ToolBuilds.installed` stays what the first-run screen and Settings read today: the build that the
+  settings choose, or the one in `tools/ffmpeg`. The whole list is `installed()`.
+- `AppSettings.tools.build: str | None`. A new field needs no migration.
+
+### `ToolsService`
+
+```python
+def fetch(*, build="default", platform=None, manifest=None, use=True) -> TaskInfo
+def install_file(archive, *, build=None, manifest=None, use=True,
+                 allow_unknown=False, sha256=None) -> TaskInfo          # C-24: the last two
+async def installed() -> list[InstalledToolBuild]                       # newest first
+async def use(build_id: str) -> TaskInfo | ValidationIssue              # task "tools_use" → ToolBuildSwitch
+async def remove(build_id: str) -> InstalledToolBuild | ValidationIssue
+async def releases(*, refresh=False) -> ToolReleaseList                 # C-23
+def install(release_id: str, *, use=True) -> TaskInfo                   # C-23
+async def acquire(job_id: str) -> ToolSet                               # the queue's runner
+def release(job_id: str) -> None
+```
+
+- `use=True` is what `fetch` does today: the new build becomes the one in use. It also sets
+  `tools.build` while an override decides, and says so in `not_used`. An explicit `use()` is refused
+  then.
+- `use()` refuses first; then the task saves the setting, runs discovery and waits for the encoder
+  detection (or its cached result). A switch that took effect stays, also when the task is cancelled
+  while the detection runs. A save that fails is reported, and the switch lasts until Reframe ends.
+- **How a job holds its build**: the runner calls `acquire(job.id)` in place of `status()` when it
+  prepares a job, and `release(job.id)` when the job has ended in any way. The read of the tool set
+  and the hold are one step, so that no removal comes between. A paused job keeps its hold. The runner
+  uses this tool set for every step, as today.
+- `remove()` and an install that would replace a damaged build check the holds and the build in use
+  under one lock with `use()` and `acquire()`.
+- Another process with a private queue (`reframe encode --in-process` beside a server) has no hold.
+  That is a known limit; it goes into `known-limits.md`.
+
+### Discovery
+
+Environment, Settings path, `tools.build`, a build at a bundled location (`tools/ffmpeg` in the data
+folder is the last of these), `PATH`. A `tools.build` that is missing or damaged is `missing` or
+`broken` with a reason and fixes: *Use* for each other installed build (a patch of `/tools/build`) and
+the way to install it again. It never falls through. When `tools.build` is not set and nothing is found
+but builds are installed, the reason says so and has the same fixes.
+
+### Codes
+
+| Code | Where | When |
+|------|-------|------|
+| `tools.build_not_installed` | `use`, `remove` | no installed build has this id |
+| `tools.build_damaged` | `use` | its files are missing or it does not run |
+| `tools.build_in_use` | `remove` | it is the build in use, or the one the settings choose |
+| `tools.build_used_by_job` | `remove`, an install that would replace it | a running or paused job uses it |
+| `tools.build_busy` | `remove`, an install that would replace it | the folder cannot be moved: a program uses it |
+| `tools.path_overrides_build` | `use` | an environment variable or a Settings path decides; the message names it |
+| `tools.fetch_offline` | a task | as today |
+| `tools.list_offline`, `tools.list_rate_limited` | the list's `problem`, a task | GitHub cannot be reached; it refuses until the time in the message |
+| `tools.list_unreadable` | the list's `problem`, a task | the answer has another form, or no archive of the expected name |
+| `tools.release_unknown` | a task | the list has no such version |
+| `tools.checksum_missing`, `tools.checksum_mismatch`, `tools.host_refused` | a task | no `checksums.sha256` or no line for the archive; the archive, `checksums.sha256` and GitHub's `digest` do not agree; a URL or a redirect leaves GitHub's hosts |
+| `tools.archive_unknown` | a task, with `error_data` | the SHA-256 is not known and the caller did not allow it |
+| `tools.archive_incomplete` | a task | no `ffmpeg` or no `ffprobe` |
+| `tools.archive_ambiguous` | a task | more than one folder has both |
+| `tools.archive_wrong_system` | a task | for another system or processor |
+| `tools.archive_too_old` | a task | FFmpeg before 7.0 |
+| `tools.archive_7z` | a task | unpack it and set its path |
+| `tools.archive_source` | a task | the source code |
+| `tools.archive_unsafe`, `tools.archive_too_large`, `tools.archive_invalid` | a task | an unsafe member; over the limit when unpacked; not an archive or a damaged one |
+
+### The release list (C-23, `tools/releases.py`, `models/releases.py`)
+
+```python
+class ToolBuildNote(ReframeModel):
+    text: DisplayText
+    nvenc_tested_driver: str | None  # NVENC of this build was tried with this NVIDIA driver
+
+class ToolRelease(ReframeModel):
+    id: str                          # the version it prints: the name's version and the release's date
+    branch: str                      # "8.1"
+    release_version: str              # "8.1.4"
+    date: date
+    size: int
+    license: str
+    archive_url: str
+    sha256: str | None               # GitHub's digest
+    notes: list[ToolBuildNote]
+
+class ToolReleaseList(ReframeModel):
+    newest: list[ToolRelease]        # one per branch, newest branch first
+    older: list[ToolRelease]         # the month-end builds that are not in newest, newest first
+    fetched_at: AwareDatetime | None # None: there is no list
+    problem: ValidationIssue | None  # why the list is old or empty
+```
+
+- A build that is also a pin is in neither list; the pins come from `builds()`. `ToolBuildOffer` gets
+  `notes` and `date`.
+- One request: `https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases?per_page=100`. The old
+  name `BtbN/FFmpeg-Builds` redirects, and the redirect costs a second request of the 60. Send
+  `Accept-Encoding: gzip`: the answer is 4.3 MB without it, 0.25 MB with it. The release `latest` is
+  skipped. Checked on 2026-12-23: 38 releases, each with 49 files.
+- The cache is `<cache dir>/tools/releases.json`: the parsed list with every platform's archives, for
+  1 hour. `installed()` and `builds()` never read the network.
+- `API_URL` and `ALLOWED_HOSTS` are module constants. Tests replace them. F-25c's browser test starts the
+  server through a launcher in `testing/reframe_testing/` that replaces them and `DEFAULT_MANIFEST`. The
+  product has no variable or option for it: it would let somebody send a download elsewhere.
+
+### Manifest notes (`tools/ffmpeg.toml`, both copies)
+
+```toml
+[[notes]]
+branches = ["8.1", "9.0"]            # release branches
+platforms = ["windows-x64"]          # optional; missing: all
+builds = ["n7.1.5-1-g…-20260731"]    # optional: only these ids
+text = "…"                           # one or two short sentences
+nvenc_tested_driver = "580.159"      # optional; only after a test on a card
+```
+
+`schema_version` stays 1. `scripts/fetch-tools.py` accepts the table. A note also shows on a pin of its
+branch. No note names a driver that was not tried: a branch's *minimum* driver is known from FFmpeg's
+own text only.
+
+### An unknown archive (C-24, `models/archives.py`)
+
+`TaskInfo.error_data: JsonValue = None`; for `tools.archive_unknown` it is
+`UnknownArchive {file_name: str, size: int, sha256: str}`. The caller asks, then calls `install_file`
+again with `allow_unknown=True` and that `sha256`: another file under the same name is refused, so what
+is installed is what the user agreed to. The CLI's `--allow-unknown` needs no SHA-256.
+
+### Command line
+
+| Command | Task |
+|---------|------|
+| `reframe tools list [--json]`, `use ID`, `remove ID` | C-22 |
+| `reframe tools list --available [--all] [--refresh]`, `reframe tools install VERSION [--no-use]` | C-23 |
+| `reframe tools install --file ARCHIVE [--allow-unknown] [--no-use]` | C-24 |
+| `reframe tools fetch` | as today, options unchanged |
+
+When a server owns the data folder (`remote.owner.find_owner(start=False)`), `use` and `remove` go
+through its routes. An install downloads and installs in the command's own process with `use=False`, then
+switches through the server. When a process without a server holds `queue.lock`, `use` and `remove` are
+refused and name it. Nobody holds it: they are done directly.
+
+### Routes that C-22 needs for the command line
+
+S-9 finishes the rest; its routes are added here before wave 3.
+
+| Route | Answer |
+|-------|--------|
+| `GET /api/system/tools/installed` | `list[InstalledToolBuild]` |
+| `POST /api/system/tools/installed/{id}/use` | 202, task `tools_use` |
+| `DELETE /api/system/tools/installed/{id}` | 204 |
+
+A refusal is a problem with the issue's code: 404 for `tools.build_not_installed`, else 409.
+
+### D-12
+
+- Old and new names: `org.reframe.desktop`, `hu.petidev.reframe.desktop`. The move runs before Tauri
+  makes a window or reads a setting, only for a folder whose new name does not exist.
+- The Windows VM is the lead's: the agent writes and unit-tests the Windows parts on Linux and gives the
+  lead the steps for the VM.
+
+## The test server
+
+The rules for every agent. `HOST` is in the brief; it is never in a committed file.
+
+1. Only `scripts/remote-tests.sh`, and nothing outside `~/reframe-tests`. No installs, no driver change,
+   no restart, no other container stopped.
+2. One test container at a time, for all agents together. Hold one lock from `setup` to the end of
+   `run` or `e2e`:
+   `flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scripts/remote-tests.sh HOST run "COMMAND"'`
+3. Keep the script's limits: 16 CPU threads, 3.5 GB of memory, low CPU priority. If a run ends for lack
+   of memory, use fewer workers.
+4. **At most 7 pytest workers** (10 fill the 3.5 GB, see Progress), 8 Vitest workers or 3 browsers, and
+   never two of these suites at the same time.
+5. GPU tests one at a time (`-n 0`) with `REMOTE_TESTS_GPU=1`. First check with `nvidia-smi` that nothing
+   else encodes.
+6. A command that is killed or times out here leaves its container running there. Use a background
+   command for a long run. If yours was killed, take the lock again and run
+   `scripts/remote-tests.sh HOST stop` before anything else.
+7. `setup` copies the last commit of the worktree. Commit first, and check the commit it prints.
+8. Read pytest's skipped count: tests that skip because a tool is missing are not a pass.
+9. Exit code 75 is the script's refusal: wait, then try again.
+
+On the laptop (8 threads, 11 GB of memory, often little free): lint, format and type checks, single test
+files, builds, and the desktop's Rust tests. One heavy command at a time, under
+`flock /tmp/reframe-local.lock`.
+
+## Rules for every agent
+
+- First `git merge --ff-only m12-ffmpeg-builds`, then `uv sync`, `npm ci --prefer-offline` in `frontend/`
+  if needed, and `cp -a <main checkout>/testdata/media testdata/`.
+- CLAUDE.md applies. Load the `code-comments` skill before writing code and `user-docs` before changing
+  `docs/user/` or `README.md`.
+- Build what the step says and nothing more. Reuse what is there.
+- While working, run only the tests of what you changed. Run the suite of your area on the server once
+  before you report. The lead runs the full suites after merges.
+- Check FFmpeg, archive and GitHub behaviour with the real tools and record it. GitHub allows 60 API
+  requests per hour without a login: use recorded answers in tests.
+- Each new test must fail when the code it covers is broken; try it once.
+- Never use the owner's real Reframe data folder, settings or queue: use temporary homes and
+  `scripts/dev-server.py`. Stop only processes you started, by pid.
+- An edit outside the owned files goes into the report, not into the diff.
+- Update the step's row in `docs/status.md`, its boxes in the plan and the help pages it makes wrong, in
+  the same commit as the step.
+- Commit with the step ID as scope. Never merge into another branch, never push.
+- Report: what was checked and how, what was not checked, and problems found outside the task.
+
+## Progress
+
+| Date | What |
+|------|------|
+| 2026-12-23 | **Wave 0**: the test server's guards and the NVIDIA option, tried (`remote-tests.md`). |
