@@ -367,7 +367,7 @@ Two since 2026-12-23. Their SSH names are in the brief and never in a committed 
 | PC (tests run in 7 min for half of the Python suite, `-n 4`) | 4 | `/tmp/reframe-remote-2.lock` | Windows 10, with `REMOTE_TESTS_WSL=Debian`. The owner may play on it: stop the tests there when they say so |
 
 The PC has a GTX 1070 with driver 566.36: the machine for the Windows half of demo item 4 and of Q-10's
-third box. WSL uses the Windows driver, so the Linux half stays open. Its system disk has about 8 GB free.
+third box. WSL uses the Windows driver, so the Linux half stays open. Its WSL disk is on D:, because the system disk is nearly full: put nothing on C:.
 
 The rules for every agent, for each of the two:
 
