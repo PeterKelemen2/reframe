@@ -680,7 +680,7 @@ onMounted(async () => {
 
     <Popover
       ref="popover"
-      class="matrix-popover"
+      class="matrix-popover rf-sheet-top"
       :pt="{ root: { 'aria-labelledby': titleId } }"
       @show="popoverOpen = true"
       @hide="popoverOpen = false"
@@ -903,5 +903,32 @@ onMounted(async () => {
 
 .matrix__variable {
   font-family: var(--rf-font-mono);
+}
+
+/* The group's issues may fill a phone's screen: the table keeps a few rows of its own, and the
+   dialog scrolls. */
+:root[data-layout='phone'] .matrix__table {
+  flex: none;
+  height: min(20rem, 60dvh);
+}
+
+/* The file's column stays in sight while the others scroll: it must leave them room. */
+:root[data-layout='phone'] .matrix__label {
+  max-width: 28vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (pointer: coarse) {
+  .matrix__file,
+  .matrix__cell,
+  .matrix__edit {
+    min-height: var(--rf-touch-target);
+  }
+
+  .matrix__edit {
+    justify-content: center;
+    min-width: var(--rf-touch-target);
+  }
 }
 </style>

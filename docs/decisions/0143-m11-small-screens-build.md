@@ -92,6 +92,19 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **The login form is at the top** on a phone, not centred: the on-screen keyboard covers the lower
   half (item 3).
 
+## Task D: the overlays
+
+- **On a phone a popover and a menu are a sheet** at the bottom of the screen, or at the top for those
+  with a field to type in and those opened from the header or the matrix (`rf-sheet-top`): the
+  on-screen keyboard covers the bottom. PrimeVue places them once, beside their button, and on a touch
+  screen it keeps them there when the phone is turned, which can leave them off the screen. A style
+  sheet cannot move a place that was written into the element, only replace it.
+- **A job card's menu is not a sheet**: it follows its card while the queue changes. Turning the
+  phone with it open leaves it where it was.
+- **The big dialogs take the whole screen** (`rf-dialog-full`): the file browser, the defaults, the
+  season matrix, the bulk edit, the language picker and the crop check. A question stays a small
+  dialog with a margin.
+
 ## Consequences
 
 - A small desktop browser window, or one zoomed in, gets the phone layout too (0132 item 4).

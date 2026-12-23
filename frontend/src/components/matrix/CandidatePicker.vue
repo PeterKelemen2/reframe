@@ -182,4 +182,14 @@ function reset(): void {
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
 }
+
+:root[data-layout='phone'] .candidate-picker__option {
+  flex-wrap: wrap;
+}
+
+@media (pointer: coarse) {
+  .candidate-picker__option {
+    min-height: var(--rf-touch-target);
+  }
+}
 </style>

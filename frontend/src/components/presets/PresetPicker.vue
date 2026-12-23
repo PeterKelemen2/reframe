@@ -307,7 +307,12 @@ function toggleMenu(event: Event): void {
       </template>
     </Button>
     <Menu ref="actionsMenu" :model="menuItems" popup class="preset-picker__menu" />
-    <Popover ref="listPopover" class="preset-picker__popover" @show="listShown" @hide="listHidden">
+    <Popover
+      ref="listPopover"
+      class="preset-picker__popover rf-sheet-top"
+      @show="listShown"
+      @hide="listHidden"
+    >
       <div :id="listId" @focusout="keepGuardsOut">
         <Listbox
           class="preset-picker__list"
@@ -349,7 +354,7 @@ function toggleMenu(event: Event): void {
     </Popover>
     <Popover
       ref="changesPopover"
-      class="preset-picker__popover"
+      class="preset-picker__popover rf-sheet-top"
       @show="changesShown"
       @hide="changesOpen = false"
     >
@@ -504,7 +509,7 @@ function toggleMenu(event: Event): void {
   display: grid;
   gap: var(--rf-space-3);
   max-width: min(32rem, 90vw);
-  max-height: 60vh;
+  max-height: 60dvh;
   overflow: auto;
 }
 
@@ -523,5 +528,19 @@ function toggleMenu(event: Event): void {
 .preset-picker__locked {
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
+}
+
+/* In the phone's popover, a sheet; the list leaves the filter in sight. */
+:root[data-layout='phone'] .preset-picker__list {
+  width: auto;
+}
+
+:root[data-layout='phone'] .preset-picker__list :deep(.p-listbox-list-container) {
+  max-height: min(24rem, calc(100dvh - 10rem)) !important;
+}
+
+:root[data-layout='phone'] .preset-picker__changes {
+  max-width: none;
+  max-height: none;
 }
 </style>

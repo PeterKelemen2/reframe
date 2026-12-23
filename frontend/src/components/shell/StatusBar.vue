@@ -565,6 +565,14 @@ const queueSummary = computed(() => {
   gap: var(--rf-space-2);
 }
 
+:root[data-layout='phone'] .status-bar__changes {
+  max-width: none;
+}
+
+:root[data-layout='phone'] .status-bar__changes-actions > .p-button {
+  flex: 1 1 auto;
+}
+
 /* The primary add and the menu of its other ways read as one button. */
 .status-bar__split {
   display: inline-flex;

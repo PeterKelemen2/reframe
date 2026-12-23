@@ -317,7 +317,7 @@ function reset(): void {
     <span :id="describedId" class="rf-sr-only">{{ description }}</span>
     <Popover
       ref="popover"
-      class="range-popover"
+      class="range-popover rf-sheet-top"
       :pt="{ root: { 'aria-labelledby': titleId } }"
       @show="shownPopover"
       @hide="hidden"
@@ -565,6 +565,21 @@ function reset(): void {
   column-gap: var(--rf-space-2);
 }
 
+.range-popover__body :deep(:is(.p-inputtext, .p-select, .p-button)) {
+  min-height: var(--rf-touch-target);
+}
+
+.range-popover__body :deep(.p-select) {
+  align-items: center;
+}
+
+/* The words are as good a target as the button. */
+.range-popover__mode > label {
+  display: flex;
+  align-items: center;
+  min-height: var(--rf-touch-target);
+}
+
 .range-popover__reason {
   grid-column: 2;
   color: var(--rf-color-text-muted);
@@ -572,5 +587,14 @@ function reset(): void {
 
 .range-popover__reset {
   justify-self: start;
+}
+
+:root[data-layout='phone'] .range-popover__body {
+  width: auto;
+}
+
+/* The base label column is 8rem at least: too much for *Start* and *End* beside a timecode. */
+:root[data-layout='phone'] .range-popover__body :deep(.rf-field--inline) {
+  grid-template-columns: minmax(3rem, max-content) minmax(0, 1fr);
 }
 </style>

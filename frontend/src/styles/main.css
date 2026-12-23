@@ -298,3 +298,123 @@ details[open] > summary::before {
 .p-tooltip-text {
   white-space: pre-line;
 }
+
+/*
+ * The phone's overlays. PrimeVue sizes and places them with inline styles and its own
+ * stylesheet, hence the `!important`.
+ */
+
+/* A dialog keeps a margin at the edges, clear of a notch and the home bar, and only its content
+   scrolls. `rf-dialog-full` has the whole screen instead. The large preview lays itself out. */
+:root[data-layout='phone'] .p-dialog:not(.p-dialog-maximized, .preview-dialog) {
+  max-width: calc(100% - 2rem - var(--rf-safe-left) - var(--rf-safe-right));
+  max-height: calc(100dvh - 2rem - var(--rf-safe-top) - var(--rf-safe-bottom)) !important;
+  margin: 0;
+}
+
+:root[data-layout='phone'] :where(.p-dialog:not(.preview-dialog)) > .p-dialog-header {
+  gap: var(--rf-space-2);
+  padding: var(--rf-space-3) var(--rf-space-4);
+}
+
+:root[data-layout='phone'] .p-dialog-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:root[data-layout='phone'] :where(.p-dialog:not(.preview-dialog)) > .p-dialog-content {
+  min-height: 0;
+  padding: 0 var(--rf-space-4) var(--rf-space-3);
+  overflow-wrap: break-word;
+}
+
+:root[data-layout='phone'] .p-dialog-footer {
+  flex-wrap: wrap;
+  padding: var(--rf-space-3) var(--rf-space-4);
+}
+
+:root[data-layout='phone'] .p-dialog-footer > .p-button {
+  flex: 1 1 auto;
+}
+
+:root[data-layout='phone'] .p-dialog.rf-dialog-full {
+  width: 100% !important;
+  max-width: 100%;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  border: 0;
+  border-radius: 0;
+}
+
+:root[data-layout='phone'] .rf-dialog-full > .p-dialog-header {
+  padding-top: calc(var(--rf-space-3) + var(--rf-safe-top));
+  padding-inline: calc(var(--rf-space-4) + var(--rf-safe-left))
+    calc(var(--rf-space-4) + var(--rf-safe-right));
+}
+
+:root[data-layout='phone'] .rf-dialog-full > .p-dialog-content {
+  padding-inline: calc(var(--rf-space-3) + var(--rf-safe-left))
+    calc(var(--rf-space-3) + var(--rf-safe-right));
+}
+
+:root[data-layout='phone'] .rf-dialog-full > .p-dialog-content:last-child {
+  padding-bottom: calc(var(--rf-space-3) + var(--rf-safe-bottom));
+}
+
+:root[data-layout='phone'] .rf-dialog-full > .p-dialog-footer {
+  padding: var(--rf-space-3) calc(var(--rf-space-3) + var(--rf-safe-right))
+    calc(var(--rf-space-3) + var(--rf-safe-bottom)) calc(var(--rf-space-3) + var(--rf-safe-left));
+  border-top: 1px solid var(--rf-color-border);
+}
+
+/* A popover and a menu are a sheet at an edge of the screen. PrimeVue places them once, beside
+   their button, and leaves them there when a touch screen is turned. A job's menu stays beside
+   its button: it follows the card when the queue changes. */
+:root[data-layout='phone']
+  :is(.p-popover, .p-menu-overlay:where(:not(.job-menu__list)), .p-contextmenu) {
+  position: fixed;
+  top: auto !important;
+  bottom: calc(var(--rf-safe-bottom) + 0.5rem);
+  inset-inline: calc(var(--rf-safe-left) + 0.5rem) calc(var(--rf-safe-right) + 0.5rem) !important;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 34rem;
+  max-height: calc(100dvh - 1rem - var(--rf-safe-top) - var(--rf-safe-bottom));
+  margin: 0 auto !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+:root[data-layout='phone'] .p-popover::before,
+:root[data-layout='phone'] .p-popover::after {
+  display: none;
+}
+
+/* One with a field to type in, or opened from the header: at the top, where the on-screen
+   keyboard does not cover it. */
+:root[data-layout='phone'] .p-popover.rf-sheet-top {
+  top: calc(var(--rf-safe-top) + 0.5rem) !important;
+  bottom: auto;
+}
+
+/* 0 on a desktop, whose controls keep their sizes. */
+@media (pointer: coarse) {
+  :is(.p-dialog, .p-drawer, .p-popover) :is(.p-button, .p-togglebutton) {
+    min-height: var(--rf-touch-target);
+  }
+
+  :is(.p-dialog, .p-drawer, .p-popover) .p-button-icon-only {
+    min-width: var(--rf-touch-target);
+  }
+
+  .p-menu-overlay .p-menu-item-link,
+  .p-contextmenu .p-contextmenu-item-link {
+    box-sizing: border-box;
+    min-height: var(--rf-touch-target);
+  }
+
+  .p-select-option,
+  .p-listbox-option {
+    min-height: var(--rf-touch-target);
+  }
+}

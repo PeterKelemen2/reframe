@@ -108,11 +108,11 @@ async function saveAsNew(details: PresetDetailsInput): Promise<void> {
     :visible="defaults.visible"
     modal
     :header="title"
-    class="defaults-dialog"
+    class="defaults-dialog rf-dialog-full"
     :style="{
       width: 'min(84rem, calc(100vw - 2rem))',
-      height: 'min(60rem, calc(100vh - 2rem))',
-      maxHeight: 'calc(100vh - 2rem)',
+      height: 'min(60rem, calc(100dvh - 2rem))',
+      maxHeight: 'calc(100dvh - 2rem)',
     }"
     :draggable="false"
     :close-on-escape="false"
@@ -307,6 +307,14 @@ async function saveAsNew(details: PresetDetailsInput): Promise<void> {
 
 .defaults-confirm__text {
   margin: 0;
+}
+
+:root[data-layout='phone'] .defaults-dialog__footer {
+  flex: 1;
+}
+
+:root[data-layout='phone'] .defaults-dialog__footer > .p-button {
+  flex: 1 1 auto;
 }
 
 @media (width < 48rem), (height < 40rem) {

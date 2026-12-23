@@ -210,7 +210,7 @@ const canQueue = computed(() => question.value !== null && question.value.valid 
 .queue-group-dialog__files {
   display: grid;
   gap: var(--rf-space-2);
-  max-height: 40vh;
+  max-height: 40dvh;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -238,5 +238,10 @@ const canQueue = computed(() => question.value !== null && question.value.valid 
 
 .queue-group-dialog__files .queue-group-dialog__error {
   color: var(--p-status-error-color);
+}
+
+/* One scroll on a phone: the dialog's content, not the list inside it. */
+:root[data-layout='phone'] .queue-group-dialog__files {
+  max-height: none;
 }
 </style>

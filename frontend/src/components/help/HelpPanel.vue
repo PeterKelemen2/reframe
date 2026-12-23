@@ -300,6 +300,29 @@ function onVisible(visible: boolean): void {
   }
 }
 
+/* On a phone, also on its side, Help has the whole screen, over the bar at the bottom. */
+:root[data-layout='phone'] .p-drawer-right .help-panel.p-drawer {
+  width: 100vw;
+  height: 100dvh;
+  border-width: 0;
+}
+
+:root[data-layout='phone'] .help-panel .p-drawer-header {
+  padding: calc(var(--rf-space-3) + var(--rf-safe-top))
+    calc(var(--rf-space-3) + var(--rf-safe-right)) var(--rf-space-3)
+    calc(var(--rf-space-4) + var(--rf-safe-left));
+}
+
+:root[data-layout='phone'] .help-panel .p-drawer-content {
+  padding: 0 var(--rf-safe-right) var(--rf-safe-bottom) var(--rf-safe-left);
+}
+
+/* A table with long words is wider than a phone: it scrolls in a box of its own, not the page. */
+:root[data-layout='phone'] .help-panel__article > table {
+  display: block;
+  overflow-x: auto;
+}
+
 .help-panel .p-drawer-content {
   container-type: inline-size;
   flex: 1 1 0;
@@ -522,7 +545,7 @@ function onVisible(visible: boolean): void {
   }
 
   .help-panel__finder {
-    max-height: 60vh;
+    max-height: 60dvh;
     border-inline-end: 0;
     border-bottom: 1px solid var(--rf-color-border);
   }
@@ -537,6 +560,13 @@ function onVisible(visible: boolean): void {
 
   .help-panel__article {
     padding: var(--rf-space-4);
+  }
+}
+
+@media (pointer: coarse) {
+  .help-panel__page,
+  .help-panel__result {
+    min-height: var(--rf-touch-target);
   }
 }
 </style>

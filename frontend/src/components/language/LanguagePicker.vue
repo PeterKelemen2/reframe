@@ -268,7 +268,7 @@ function onDialogKey(event: KeyboardEvent): void {
       v-model:visible="open"
       modal
       :header="label ?? t('language.picker.title')"
-      class="language-picker-dialog"
+      class="language-picker-dialog rf-dialog-full"
       :style="{ width: 'min(34rem, calc(100vw - 2rem))' }"
       :draggable="false"
       :close-on-escape="false"
@@ -461,7 +461,7 @@ function onDialogKey(event: KeyboardEvent): void {
 }
 
 .language-picker__list {
-  max-height: min(26rem, 55vh);
+  max-height: min(26rem, 55dvh);
   overflow: auto;
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-md);
@@ -555,5 +555,44 @@ function onDialogKey(event: KeyboardEvent): void {
   padding: var(--rf-space-4);
   color: var(--rf-color-text-muted);
   text-align: center;
+}
+
+/* A narrow track or rule column is less than the trigger's usual width. */
+:root[data-layout='phone'] .language-picker {
+  min-width: 0;
+}
+
+:root[data-layout='phone'] .language-picker__trigger {
+  min-width: min(14rem, 100%);
+}
+
+/* On a phone the search stays at the top and the list takes the rest of the screen. */
+:root[data-layout='phone'] .language-picker__panel {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+:root[data-layout='phone'] .language-picker__list {
+  flex: 1 1 auto;
+  height: 0;
+  min-height: 10rem;
+  max-height: none;
+}
+
+@media (pointer: coarse) {
+  .language-picker__trigger,
+  .language-picker__option {
+    min-height: var(--rf-touch-target);
+  }
+}
+</style>
+
+<!-- Not scoped: the dialog's content is PrimeVue's. -->
+<style>
+:root[data-layout='phone'] .language-picker-dialog .p-dialog-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
 }
 </style>

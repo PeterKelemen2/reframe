@@ -813,12 +813,12 @@ above with no sideways scroll (Playwright), and the F-16 gate passes on the card
       ([decision 0142](../decisions/0142-phone-layout-choices.md)).
 - [x] On a phone the Workspace has a switch *Sources* / *Edit* / *Preview* and shows one part at a
       time.
-- [ ] In the phone layout, *Help* covers the whole screen, the navigation bar too, also when the
+- [x] In the phone layout, *Help* covers the whole screen, the navigation bar too, also when the
       phone is on its side. An X in the top right corner closes it and stays in sight while a page
       scrolls.
 - [x] A compact workspace header: the file, the preset and the editor tabs leave most of the
       height to the open tab. The status bar keeps the issues and *Add to queue*.
-- [ ] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
+- [x] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
       A wide table (tracks, the season matrix) may scroll inside its own box, never the page.
 - [ ] Every editor tab can be opened and read; none loses an edit when the width changes, for
       example when the phone is turned.

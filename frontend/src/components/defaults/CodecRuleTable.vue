@@ -561,4 +561,35 @@ function dropSide(index: number): 'before' | 'after' | null {
   padding-top: 0;
   padding-bottom: var(--rf-space-2);
 }
+
+/* The table scrolls sideways on a phone; what spans it (a rule's other fields, its issues) keeps
+   to the width that shows. */
+:root[data-layout='phone'] .rule-table__scroll {
+  container-type: inline-size;
+}
+
+:root[data-layout='phone'] :is(.rule-table__issues, .rule-table__extras) td[colspan] > * {
+  position: sticky;
+  left: 0;
+  box-sizing: border-box;
+  max-width: calc(100cqi - 2 * var(--rf-space-2));
+}
+
+:root[data-layout='phone'] :is(.rule-table__issues, .rule-table__extras) td:first-child {
+  display: none;
+}
+
+:root[data-layout='phone'] :is(.rule-table__issues, .rule-table__extras) td[colspan] {
+  padding-inline: var(--rf-space-2);
+}
+
+@media (pointer: coarse) {
+  .rule-table__handle,
+  .rule-table__lock {
+    justify-content: center;
+    align-items: center;
+    min-width: var(--rf-touch-target);
+    min-height: var(--rf-touch-target);
+  }
+}
 </style>

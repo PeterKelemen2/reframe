@@ -152,4 +152,8 @@ function issuesOf(field: NameField): ValidationIssue[] {
 .name-fields__issue {
   color: var(--p-status-error-color);
 }
+
+:root[data-layout='phone'] .name-fields {
+  width: auto;
+}
 </style>

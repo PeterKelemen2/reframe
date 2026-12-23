@@ -79,7 +79,7 @@ function apply(): void {
   <Dialog
     v-model:visible="visible"
     modal
-    class="bulk-edit"
+    class="bulk-edit rf-dialog-full"
     :header="t('tracks.bulk.title', { count: indexes.length }, indexes.length)"
     :style="{ width: 'min(36rem, calc(100vw - 2rem))' }"
     data-dialog="bulk-edit"
