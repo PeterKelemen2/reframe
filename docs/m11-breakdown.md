@@ -182,6 +182,8 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **H merged**: the gate has 67 screens at phone size, all pass after three fixes (PrimeVue's `Select` had no Tab or arrow keys on Android; a menu's `aria-level`; the diagnostics report out of sight on focus). `phone/widths`: no screen scrolls sideways at 412, 360, 320 and 820 px. 2685 unit and 109 server tests (the counts above are of both). CI runs the phone projects in two parts |
 | 2026-12-23 | **G merged**, wave 3 done: 44×44 px targets, 16 px field text and what only a hover showed (`phone/targets`, 6 tests). 2686 unit tests; the gate and `phone/` pass at phone size, the gate in desktop Chromium too. Desktop shots: the same two known differences |
 | 2026-12-23 | **Wave 4 launched**: R1 (ports 8960–8979), R2 (8980–8999), report only |
+| 2026-12-23 | The full phone set in WebKit: 189 passed, 8 skipped (they need Chromium's touch events), 4 failed: three mistakes of the tests (fixed), and the job's menu that a turn puts off the screen (FX1) |
+| 2026-12-23 | **R1 reported**: no blocker, one major (*Back* leaves the app with edits and does not close an overlay), minors about focus, the part and the queue. **FX1 launched** (opus, ports 9000–9019): all of them |
 
 ### Known, for a later task
 
