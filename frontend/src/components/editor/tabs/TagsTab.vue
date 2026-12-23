@@ -215,4 +215,8 @@ function sourceText(name: TagName): string {
 .tags-tab__value dd[data-state='unknown'] {
   color: var(--rf-color-text-muted);
 }
+
+:root[data-layout='phone'] .tags-tab {
+  padding: var(--rf-space-1) 0 0;
+}
 </style>

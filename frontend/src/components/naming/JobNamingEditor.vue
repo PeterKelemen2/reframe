@@ -852,4 +852,23 @@ function useDefaultFolder(): void {
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
 }
+
+/* A phone: the field takes the line, and the whole path is read: no pointer rests on it. */
+:root[data-layout='phone'] .job-naming__row {
+  flex-wrap: wrap;
+}
+
+:root[data-layout='phone'] .job-naming__grow {
+  flex-basis: 100%;
+}
+
+:root[data-layout='phone'] .job-naming__origin {
+  white-space: normal;
+}
+
+:root[data-layout='phone'] .job-naming__path {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  direction: ltr;
+}
 </style>

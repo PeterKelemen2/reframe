@@ -105,4 +105,12 @@ const selected = computed(
   position: sticky;
   top: 0;
 }
+
+:root[data-layout='phone'] .filters-tab {
+  padding: var(--rf-space-1) 0 0;
+}
+
+:root[data-layout='phone'] .filters-tab__help {
+  position: static;
+}
 </style>

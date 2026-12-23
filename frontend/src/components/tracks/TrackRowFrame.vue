@@ -214,4 +214,22 @@ const unplaced = computed<ValidationIssue[]>(() =>
   gap: var(--rf-space-1);
   margin-inline-start: auto;
 }
+
+/* A phone: the number and the buttons are one line, the source takes the whole next one. */
+:root[data-layout='phone'] .track-row__badge,
+:root[data-layout='phone'] .track-row__gaps,
+:root[data-layout='phone'] .track-row__buttons {
+  height: auto;
+  min-height: max(var(--rf-control-height), var(--rf-touch-target));
+  margin-top: 0;
+}
+
+:root[data-layout='phone'] .track-row__badge {
+  margin-inline-start: var(--output-tracks-lead, 0rem);
+}
+
+:root[data-layout='phone'] .track-row__lead {
+  order: 1;
+  flex-basis: 100%;
+}
 </style>

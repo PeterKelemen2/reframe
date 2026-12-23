@@ -350,4 +350,32 @@ const overrideItems = computed(() => {
   outline: 1px solid var(--rf-field-tone);
   outline-offset: 0;
 }
+
+/* A phone's editor. A switch stays beside its label: under it, each one takes a row more.
+   `.editor-tabs` keeps this from Settings and the dialogs. */
+:root[data-layout='phone'] .editor-tabs .rf-field:has(.rf-field__control > .p-toggleswitch) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: var(--rf-touch-target);
+}
+
+:root[data-layout='phone']
+  .editor-tabs
+  .rf-field:has(.rf-field__control > .p-toggleswitch)
+  .rf-field__issues {
+  grid-column: 1 / -1;
+}
+
+/* Nothing is cut: choices wrap, and the background makes wrapped lines one block. */
+:root[data-layout='phone'] .editor-tabs .rf-field__control :deep(.p-selectbutton) {
+  flex-wrap: wrap;
+  max-width: 100%;
+  border-radius: var(--p-togglebutton-border-radius);
+  background: var(--p-togglebutton-background);
+}
+
+:root[data-layout='phone'] .editor-tabs .rf-field__control :deep(.p-select-label) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 </style>
