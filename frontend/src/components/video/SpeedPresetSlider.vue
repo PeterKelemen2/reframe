@@ -89,8 +89,8 @@ function reset(): void {
       <output class="speed-preset__value" data-speed-value>{{ shown }}</output>
     </div>
     <div class="speed-preset__ends" aria-hidden="true">
-      <span>{{ t('video.speed.faster') }}</span>
-      <span>{{ t('video.speed.slowerShort') }}</span>
+      <span>{{ t('video.speed.speedEnd') }}</span>
+      <span>{{ t('video.speed.compressionEnd') }}</span>
     </div>
     <span :id="endsId" hidden>{{
       t('video.slider.ends', { start: t('video.speed.faster'), end: t('video.speed.slower') })

@@ -64,7 +64,7 @@ describe('SpeedPresetSlider', () => {
   it('names its ends in short, and in full for the handle', async () => {
     const wrapper = await mount(SpeedPresetSlider, { setting: X265_PRESETS, modelValue: null })
     const ends = wrapper.findAll('.speed-preset__ends span').map((end) => end.text())
-    expect(ends).toEqual(['Faster', 'Better compression'])
+    expect(ends).toEqual(['Speed', 'Compression'])
     const described = wrapper.find('.p-slider-handle').attributes('aria-describedby')
     expect(wrapper.find(`[id="${described}"]`).text()).toBe(
       'Low end: Faster. High end: Slower, better compression.',

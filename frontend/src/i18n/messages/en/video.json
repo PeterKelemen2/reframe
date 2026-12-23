@@ -83,7 +83,8 @@
     "encoderDefault": "The encoder's default",
     "faster": "Faster",
     "slower": "Slower, better compression",
-    "slowerShort": "Better compression",
+    "speedEnd": "Speed",
+    "compressionEnd": "Compression",
     "useDefault": "Use the encoder's default"
   },
   "slider": {
