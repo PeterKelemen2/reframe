@@ -146,7 +146,9 @@ watch(
             class="workspace__title"
             :class="{ 'rf-sr-only': title === null }"
             data-field="title"
-            :title="identity !== null ? (name ?? undefined) : undefined"
+            :title="
+              identity !== null ? (name ?? undefined) : phone ? (title ?? undefined) : undefined
+            "
           >
             {{ title ?? t('shell.workspace.noSource') }}
           </h1>
@@ -484,34 +486,54 @@ kbd {
   block-size: auto;
 }
 
-/* A phone on its side: the header is one row. */
-@container workspace (width >= 40rem) {
-  :root[data-layout='phone'] .workspace__header {
-    display: flex;
-    flex-wrap: nowrap;
+/* A phone on its side has no height for a second row: the header is one. */
+@media (height < 30rem) {
+  @container workspace (width >= 40rem) {
+    :root[data-layout='phone'] .workspace__header {
+      display: flex;
+      flex-wrap: nowrap;
+      column-gap: var(--rf-space-1);
+    }
+
+    :root[data-layout='phone'] .workspace__header--empty {
+      justify-content: center;
+    }
+
+    :root[data-layout='phone'] .workspace__parts {
+      flex: none;
+    }
+
+    /* The title gives way: the selects keep their value's first word. */
+    :root[data-layout='phone'] .workspace__title {
+      flex: 1 1 0;
+      min-width: 3rem;
+    }
+
+    :root[data-layout='phone'] .undo-buttons {
+      flex: none;
+    }
+
+    :root[data-layout='phone'] .range-selector {
+      flex: 0 1 auto;
+      min-width: 7rem;
+    }
+
+    /* A grid, so that the picker is never narrower than its trigger's 7rem and its buttons,
+       however long the preset's name is. */
+    :root[data-layout='phone'] .preset-picker {
+      display: grid;
+      flex: 0 1 auto;
+      grid-auto-flow: column;
+      grid-template-columns: minmax(7rem, 1fr);
+      min-width: min-content;
+    }
   }
 
-  :root[data-layout='phone'] .workspace__header--empty {
-    justify-content: center;
-  }
-
-  :root[data-layout='phone'] .workspace__parts {
-    flex: none;
-    width: 14rem;
-  }
-
-  :root[data-layout='phone'] .workspace__title {
-    flex: 1 1 0;
-    min-width: 5rem;
-  }
-
-  :root[data-layout='phone'] .undo-buttons {
-    flex: none;
-  }
-
-  :root[data-layout='phone'] .range-selector,
-  :root[data-layout='phone'] .preset-picker {
-    flex: 0 1 auto;
+  /* No room for the duration too; the range says it. */
+  @container workspace (40rem <= width < 46rem) {
+    :root[data-layout='phone'] .workspace__duration {
+      display: none;
+    }
   }
 }
 </style>

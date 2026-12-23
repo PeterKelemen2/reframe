@@ -229,6 +229,12 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
 :root[data-layout='phone'] .shell-toasts {
   right: calc(var(--rf-safe-right) + var(--rf-space-3)) !important;
   width: min(25rem, 100vw - var(--rf-safe-left) - var(--rf-safe-right) - 2 * var(--rf-space-3));
+  /* A stack that is higher than the room above its place scrolls instead of leaving the screen. */
+  max-height: calc(
+    100dvh - var(--rf-safe-top) - var(--shell-status-bar-height, 0px) -
+      var(--shell-nav-bar-height, 0px) - 2 * var(--rf-space-3)
+  );
+  overflow-y: auto;
 }
 
 .shell-toasts--aside {

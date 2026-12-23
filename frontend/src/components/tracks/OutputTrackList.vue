@@ -21,6 +21,7 @@ import Section from '@/components/base/Section.vue'
 import { vTooltip } from '@/components/base/tooltip'
 import { type SourceStream, streamLabel } from '@/components/media/streams'
 import { useJobSource } from '@/components/summary/useJobSource'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { type DefaultsTarget, useDefaultsStore } from '@/stores/defaults'
 import { useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
@@ -46,6 +47,7 @@ import SubtitleTrackRow from './SubtitleTrackRow.vue'
 const props = defineProps<{ list: TrackList }>()
 
 const { t } = useI18n()
+const phone = usePhoneLayout()
 const editor = useEditorStore()
 const system = useSystemStore()
 const { source } = useJobSource()
@@ -330,7 +332,15 @@ const MORE_PT = {
           </template>
         </div>
         <!-- Not every browser sends pointer events to a disabled button: the wrapper has the tooltip. -->
-        <span v-tooltip.top="fixedList ? t('tracks.output.fileScopeHelp') : undefined">
+        <span
+          v-tooltip.top="
+            fixedList
+              ? phone
+                ? t('tracks.output.fileScopeHelpPhone')
+                : t('tracks.output.fileScopeHelp')
+              : undefined
+          "
+        >
           <Button
             size="small"
             severity="secondary"
@@ -406,6 +416,10 @@ const MORE_PT = {
         data-role="file-scope"
       >
         {{ t('tracks.output.fileScope') }}
+      </p>
+      <!-- The add button's tooltip, for a finger: a tap on it opens the file browser. -->
+      <p v-if="list === 'subtitles' && !inGroup" class="output-tracks__external-help">
+        {{ t('tracks.external.addHelp') }}
       </p>
       <BulkEditDialog
         v-model:visible="bulkVisible"
@@ -499,6 +513,19 @@ const MORE_PT = {
 
 .output-tracks__external[aria-disabled='true'] > * {
   opacity: var(--p-disabled-opacity);
+}
+
+.output-tracks__external-help {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .output-tracks__external-help {
+    display: block;
+    margin: 0;
+    color: var(--rf-color-text-muted);
+    font-size: var(--rf-font-size-xs);
+  }
 }
 
 /* The actions do not fit beside the title in a narrow panel: they go below it and wrap. */

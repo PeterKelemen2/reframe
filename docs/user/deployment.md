@@ -263,7 +263,7 @@ printf '%s\n' "$PASSWORD" | docker compose exec -T reframe reframe-server --set-
   restarts.
 - A login lasts 30 days. A restart of the server signs everyone out.
 - After 5 wrong passwords in one minute from one address, the server makes that address wait.
-- With a password, the **Sign out** button (an arrow icon) is near the bottom of the left bar.
+- With a password, sign out with the **Sign out** button (an arrow icon).
 
 To use a token instead of a password, set `REFRAME_AUTH=token`, and `REFRAME_TOKEN` to a secret of
 your own. The sign-in screen then asks for the **Access token**. The server does not print the

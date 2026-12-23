@@ -91,7 +91,7 @@ browser. See [Queue](queue.md#when-the-queue-is-done).
 | **Density** | **Comfortable** or **Compact** spacing. | **Comfortable** |
 | **Language** | At present, only English. | |
 
-**Appearance** in the left bar has the same **Theme** and **Density**.
+**Appearance**, beside the views, has the same **Theme** and **Density**.
 
 ## Diagnostics
 
@@ -138,9 +138,9 @@ After an update, Reframe can ask for a newer FFmpeg build. See
 
 ## The Activity view
 
-Click **Activity** in the left bar to see what happened in this session, newest first: jobs, queue
-changes, tool checks, warnings, notifications and background tasks. **Warnings** says why the
-computer did not sleep or shut down.
+Click **Activity** to see what happened in this session, newest first: jobs, queue changes, tool
+checks, warnings, notifications and background tasks. **Warnings** says why the computer did not
+sleep or shut down.
 
 The list is not a log file. A restart of the app, or a reload of the web page, empties it.
 

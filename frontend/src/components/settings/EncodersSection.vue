@@ -328,7 +328,8 @@ async function useTyped(): Promise<void> {
 
 :root[data-layout='phone'] .encoders-section__table tbody tr {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  /* One width in every row, so that the states stand in line. */
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
   gap: var(--rf-space-1) var(--rf-space-3);
   padding-block: var(--rf-space-2);
   border-bottom: 1px solid var(--rf-color-border);
@@ -355,7 +356,10 @@ async function useTyped(): Promise<void> {
   white-space: normal;
 }
 
+/* The header cell names the column for a screen reader: the empty text after the slash keeps
+   this copy silent, where the browser knows that form. */
 :root[data-layout='phone'] .encoders-section__table td[data-label]::before {
   content: attr(data-label);
+  content: attr(data-label) / '';
 }
 </style>

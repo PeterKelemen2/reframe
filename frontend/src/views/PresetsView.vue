@@ -391,6 +391,13 @@ const renameInitial = computed<PresetDetailsInput>(() => ({
   margin: 0;
 }
 
+/* About the arrow keys: a finger has none. */
+@media (pointer: coarse) {
+  .presets-view__keys {
+    display: none;
+  }
+}
+
 /* Tree above details, and the view is the one scroller of both. */
 @media (width < 60rem) {
   .presets-view {

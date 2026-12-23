@@ -7,7 +7,7 @@ the same ones.
 ## Choose a preset
 
 1. Open a source (see [Open files and folders](sources.md)).
-2. Click the button next to **Preset** at the top of the **Workspace**.
+2. Click the preset's name at the top of the **Workspace**.
 3. Click a preset, or type part of its name in **Find a preset** first.
 
 The first source that you open gets your default preset. While a source is open, the next one gets
@@ -17,8 +17,8 @@ A new preset replaces all your changes except the range (the part of the file th
 get your old settings back, use **Undo**. In a group, the preset replaces the shared settings, and
 the [exceptions for one file](batch.md#exceptions-for-one-file) stay.
 
-You can also open **Presets** in the left bar, select a preset and click **Use for the open job**,
-or double-click the preset.
+You can also open **Presets**, select a preset and click **Use for the open job**, or double-click
+the preset.
 
 ## Which one to choose
 
@@ -54,8 +54,8 @@ To go back to the values of the preset, do one of these:
 
 ## Save your settings as a preset
 
-1. Click the **…** button next to the preset name (**Preset actions**), then **Save as new
-   preset…**.
+1. Click the **…** button next to the preset name (**Preset actions**), or **Modified**, then
+   **Save as new preset…**.
 2. Type a **Name**, and optionally a **Description**.
 3. Choose or type a **Category** (a heading in the list of presets). An empty field means
    **Custom**.
@@ -103,7 +103,7 @@ See [Crop, size and filters](picture.md#remove-black-bars).
 
 ## Manage your presets
 
-Open **Presets** in the left bar and select a preset. A star marks the default, and a lock marks a
+Open **Presets** and select a preset. A star marks the default, and a lock marks a
 built-in preset.
 
 | To | Do this |
@@ -127,13 +127,12 @@ of Settings → Output** to set it. See [Name templates](output-and-naming.md#na
 
 Use a preset file to move your presets to another computer.
 
-To export, open **Presets** in the left bar. Select a preset and click **Export**, or click **Export
-user presets** for all your own. Reframe saves a `.json` file. In the web app, the browser downloads
-it.
+To export, open **Presets**. Select a preset and click **Export**, or click **Export user presets**
+for all your own. Reframe saves a `.json` file. In the web app, the browser downloads it.
 
 To import:
 
-1. Open **Presets** in the left bar and click **Import…**.
+1. Open **Presets** and click **Import…**.
 2. Choose a preset file that Reframe made.
 3. If a preset has the name or id (hidden identifier) of one that you have, choose what to do. Then
    click **Import**.

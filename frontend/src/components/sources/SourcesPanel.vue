@@ -24,6 +24,7 @@ import { focusLost } from '@/components/shell/focus'
 import { fileName } from '@/components/shell/format'
 import { useKeptScroll } from '@/components/shell/keptScroll'
 import { createTypeahead } from '@/components/shell/typeahead'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useQueueGroup } from '@/composables/useQueueGroup'
 import { platform } from '@/platform'
 import { useEditorStore } from '@/stores/editor'
@@ -35,6 +36,7 @@ import { type PanelItem, panelItems } from './panel'
 import SourceItem from './SourceItem.vue'
 
 const { t } = useI18n()
+const phone = usePhoneLayout()
 const sources = useSourcesStore()
 const editor = useEditorStore()
 const ui = useUiStore()
@@ -174,7 +176,10 @@ function groupHelp(item: GroupItem): { term: string; text: string }[] {
   const { level } = item.group
   return [
     { term: t(`sources.group.level.${level}`), text: t(`sources.group.levelHelp.${level}`) },
-    { term: t('sources.group.editing'), text: t('sources.group.help.editingText') },
+    {
+      term: t('sources.group.editing'),
+      text: t(`sources.group.help.editingText${phone.value ? 'Phone' : ''}`),
+    },
     ...(nearCount(item) > 0
       ? [{ term: t('sources.group.help.nearTerm'), text: t('sources.group.help.nearText') }]
       : []),
@@ -415,6 +420,11 @@ const menu = useTemplateRef<InstanceType<typeof ContextMenu>>('menu')
 const menuNode = ref<Node | null>(null)
 /** Opened with its button, the menu has *Remove* too: that button takes the remove button's place. */
 const menuFromButton = ref(false)
+const menuOpen = ref(false)
+/** The row whose ⋯ button has its menu open. */
+const openedByButton = computed(() =>
+  menuOpen.value && menuFromButton.value ? (menuNode.value?.key ?? null) : null,
+)
 const apply = ref<{ groupId: string; name: string; key: string } | null>(null)
 const applyOpen = ref(false)
 
@@ -577,6 +587,7 @@ function menuShown(): void {
 }
 
 function menuHidden(): void {
+  menuOpen.value = false
   const node = menuNode.value
   setTimeout(() => {
     const active = document.activeElement
@@ -745,6 +756,7 @@ onBeforeUnmount(() => stopDrops?.())
             @remove="askRemove(sourceKey(item.entry.id))"
             @reprobe="reprobe(item.entry)"
             @menu="openMenuFromButton"
+            :menu-id="openedByButton === sourceKey(item.entry.id) ? `${id}-menu` : undefined"
           />
         </li>
         <li
@@ -778,8 +790,10 @@ onBeforeUnmount(() => stopDrops?.())
               rounded
               size="small"
               tabindex="-1"
-              :aria-label="t('sources.panel.menu')"
+              :aria-label="t('sources.panel.menuOf', { name: item.group.name })"
               aria-haspopup="menu"
+              :aria-expanded="openedByButton === groupKey(item.group.id)"
+              :aria-controls="openedByButton === groupKey(item.group.id) ? `${id}-menu` : undefined"
               data-action="group-menu"
               @click.stop="openMenuFromButton"
             >
@@ -867,6 +881,7 @@ onBeforeUnmount(() => stopDrops?.())
               @remove="askRemove(sourceKey(row.entry.id))"
               @reprobe="reprobe(row.entry)"
               @menu="openMenuFromButton"
+              :menu-id="openedByButton === sourceKey(row.entry.id) ? `${id}-menu` : undefined"
             />
           </li>
         </template>
@@ -886,8 +901,9 @@ onBeforeUnmount(() => stopDrops?.())
       class="sources-menu"
       :model="menuItems"
       :ariaLabel="t('sources.panel.menu')"
-      :pt="{ item: { 'aria-level': undefined } }"
+      :pt="{ root: { id: `${id}-menu` }, item: { 'aria-level': undefined } }"
       data-menu="sources"
+      @before-show="menuOpen = true"
       @show="menuShown"
       @hide="menuHidden"
     />

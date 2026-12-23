@@ -235,8 +235,10 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.nav-sheet__item:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .nav-sheet__item:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .nav-sheet__item[aria-current='page'] {

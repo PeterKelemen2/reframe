@@ -337,6 +337,33 @@ describe('the sources panel', () => {
     expect(ui.part).toBe('edit')
   })
 
+  it('names each row’s ⋯ button by its file or group, and says whether its menu is open', async () => {
+    await mountPanel(withShow)
+    const source = $('[data-key="source:movie.mkv"] [data-action="source-menu"]') as HTMLElement
+    const group = $('[data-action="group-menu"]') as HTMLElement
+    expect(source.getAttribute('aria-label')).toBe('Actions for movie.mkv')
+    expect(group.getAttribute('aria-label')).toBe('Actions for Show S01')
+    for (const button of [source, group]) {
+      expect(button.getAttribute('aria-haspopup')).toBe('menu')
+      expect(button.getAttribute('aria-expanded')).toBe('false')
+    }
+
+    source.click()
+    await flushPromises()
+    expect(source.getAttribute('aria-expanded')).toBe('true')
+    expect(group.getAttribute('aria-expanded')).toBe('false')
+    const menu = source.getAttribute('aria-controls')
+    expect(menu).not.toBeNull()
+    expect(document.getElementById(menu!)).not.toBeNull()
+
+    $('[data-menu="sources"] [role="menubar"]')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    )
+    await flushPromises()
+    expect(source.getAttribute('aria-expanded')).toBe('false')
+    expect(source.hasAttribute('aria-controls')).toBe(false)
+  })
+
   it('moves with the arrow keys, Home and End, and chooses with Enter', async () => {
     const { select } = await mountPanel(withShow)
     expect(item('movie.mkv').tabIndex).toBe(0)

@@ -1,7 +1,7 @@
 # Preview
 
-The preview is the column on the right of the **Workspace**. It shows single frames of the source
-and the output, and can encode a short clip.
+**Preview** in the **Workspace** shows single frames of the source and the output, and can encode a
+short clip.
 
 ## Look at a frame
 

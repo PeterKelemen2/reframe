@@ -90,4 +90,16 @@ async function closeLog(): Promise<void> {
   overflow: auto;
   padding: 0 var(--rf-space-4) var(--rf-space-4);
 }
+
+/* A phone has no height for a header that stays: the view is the one scroller. Positioned, so
+   that screen-reader-only text stays in the scrolled box. */
+:root[data-layout='phone'] .queue-view {
+  position: relative;
+  overflow-y: auto;
+}
+
+:root[data-layout='phone'] .queue-view__body {
+  flex: none;
+  overflow: visible;
+}
 </style>

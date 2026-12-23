@@ -31,7 +31,12 @@ const props = defineProps<{
   /** The one-frame test of this filter's text; `null` when it was not checked. */
   check: CustomCheck | null
 }>()
-const emit = defineEmits<{ select: []; typed: [text: string] }>()
+const emit = defineEmits<{
+  select: []
+  /** A click on the row itself, not on its switch or a field. */
+  choose: []
+  typed: [text: string]
+}>()
 
 const { t } = useI18n()
 const editor = useEditorStore()
@@ -98,6 +103,13 @@ const customIssues = computed<ValidationIssue[]>(() => [
   ...(props.check?.errors ?? []),
 ])
 
+function clicked(event: MouseEvent): void {
+  emit('select')
+  // The switch's label is the switch.
+  const own = 'label, input, button, a, .p-toggleswitch, .filter-row__settings'
+  if ((event.target as Element).closest(own) === null) emit('choose')
+}
+
 function toggle(on: boolean): void {
   if (on) editor.patch(turnOnOps(props.filter, system.capabilities))
   else editor.patch([{ op: 'remove', path: `/filters/${props.filter.id}` }])
@@ -143,7 +155,7 @@ function setCustom(value: string | undefined): void {
     :role="disabled ? 'group' : undefined"
     :aria-label="disabled ? filter.label : undefined"
     @focusin="emit('select')"
-    @click="emit('select')"
+    @click="clicked"
   >
     <Field :label="filter.label" :path="base" :issues="toggleIssues">
       <template #default="{ id, labelId }">

@@ -207,9 +207,9 @@ Reframe never writes over a file that is open in the group.
 
 ## Add the group to the queue
 
-Click **Add 12 episodes to queue**, or right-click the group row and choose **Add group to queue**.
-Reframe first detects the crop, if necessary. **Cancel** stops this, and nothing goes into the
-queue.
+Click **Add 12 episodes to queue**, or choose **Add group to queue** in the group row's menu
+(right-click, or its **…** button). Reframe first detects the crop, if necessary. **Cancel** stops
+this, and nothing goes into the queue.
 
 If some files have errors or get other tracks than the shown episode, Reframe asks you what to do:
 

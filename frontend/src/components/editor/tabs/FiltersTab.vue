@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import ColourBox from '@/components/filters/ColourBox.vue'
@@ -8,6 +8,7 @@ import FilterRow from '@/components/filters/FilterRow.vue'
 import { filtersInOrder } from '@/components/filters/filters'
 import { useCustomCheck } from '@/components/filters/useCustomCheck'
 import { useJobSource } from '@/components/summary/useJobSource'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
 
@@ -16,6 +17,8 @@ const editor = useEditorStore()
 const system = useSystemStore()
 const checks = useCustomCheck()
 const { source } = useJobSource()
+const phone = usePhoneLayout()
+const help = useTemplateRef<InstanceType<typeof FilterHelp>>('help')
 
 const filters = computed(() => filtersInOrder(system.definitions))
 const noVideo = computed(() => source.value !== null && (source.value.video ?? []).length === 0)
@@ -25,6 +28,13 @@ const selectedId = ref<string | null>(null)
 const selected = computed(
   () => filters.value.find((filter) => filter.id === selectedId.value) ?? filters.value[0] ?? null,
 )
+
+/** A phone has the help below the whole list: a tapped filter brings it into sight. */
+async function showHelp(): Promise<void> {
+  if (!phone.value) return
+  await nextTick()
+  ;(help.value?.$el as HTMLElement | undefined)?.scrollIntoView({ block: 'start' })
+}
 </script>
 
 <template>
@@ -49,12 +59,18 @@ const selected = computed(
             :disabled="disabled"
             :check="checks.of(filter.id, editor.job.filters?.[filter.id]?.custom ?? '')"
             @select="selectedId = filter.id"
+            @choose="showHelp"
             @typed="checks.changed(filter.id, $event)"
           >
             <ColourBox v-if="filter.id === 'colorspace'" :filter="filter" :disabled="disabled" />
           </FilterRow>
         </div>
-        <FilterHelp v-if="selected !== null" class="filters-tab__help" :filter="selected" />
+        <FilterHelp
+          v-if="selected !== null"
+          ref="help"
+          class="filters-tab__help"
+          :filter="selected"
+        />
       </div>
     </template>
   </section>

@@ -291,8 +291,15 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
 }
 
 /* As in the table: the danger shows under the pointer and the focus only. */
-.queue-card__action[data-action='cancel']:is(:hover, :focus-visible) {
+.queue-card__action[data-action='cancel']:focus-visible {
   color: var(--p-status-error-color);
+}
+
+/* A tapped button would keep its hover colour. */
+@media (hover: hover) {
+  .queue-card__action[data-action='cancel']:hover {
+    color: var(--p-status-error-color);
+  }
 }
 
 .queue-card__more {

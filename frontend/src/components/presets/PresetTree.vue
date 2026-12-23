@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { Preset } from '@/api/types'
 import { createTypeahead } from '@/components/shell/typeahead'
+import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import type { PresetCategory } from '@/stores/presets'
 
 /**
@@ -28,6 +29,7 @@ const emit = defineEmits<{
 }>()
 
 const { t, n } = useI18n()
+const phone = usePhoneLayout()
 
 /** `position` and `size`: the item's place among its siblings; the tree is not nested. */
 type Item =
@@ -85,7 +87,7 @@ const tabKey = computed(() => {
 // A preset chosen elsewhere (the details, a duplicate, an import) is shown.
 watch(
   () => props.selectedId,
-  (selected) => {
+  (selected, previous) => {
     if (selected === null) return
     const category = categoryOf(selected)
     if (category !== undefined && collapsed.value.has(category.name)) {
@@ -94,6 +96,8 @@ watch(
       collapsed.value = next
     }
     focusKey.value = presetKey(selected)
+    // A phone's tree is part of the page: a scroll to it as the view opens cuts the heading.
+    if (phone.value && previous === undefined) return
     void nextTick(() => elements.get(presetKey(selected))?.scrollIntoView?.({ block: 'nearest' }))
   },
   { immediate: true },
