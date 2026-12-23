@@ -282,6 +282,12 @@ but builds are installed, the reason says so and has the same fixes.
 - **C-25**: `ToolInfo.build_id` is in the tool set that the runner gets from `acquire(job.id)`.
 - **S-9**: in web mode `PUT /settings` refuses `/tools/build` (403 `settings.tools_forbidden`), so the
   *Use* fix of a missing build fails there.
+- **From C-25, for F-25b**: `QueueJob.plan.ffmpeg_version` and `.ffmpeg_build_id` (null: not known, no
+  installed build). A waiting job that is retried keeps the plan of its last run until it starts: show the
+  version only for a job that has started. A metadata edit has the version too, but FFmpeg does not write
+  its file: show none there.
+- **S-9 sets `API_VERSION` to 2** (server and `remote/owner.py`): the command line of 0.12 refuses jobs
+  with fields it does not know, and the version says so before (decision 0042).
 - **For the reviews**: while a path override decides, the chosen build cannot be removed and the CLI cannot
   unselect it. A job added in the milliseconds between a switch and the new detection is validated with
   the old encoder list.
@@ -452,3 +458,4 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-23 | **C-22's suite in three parts** (server two, PC one, 37de0532): 8778 tests in 7 min instead of 10, but three failed on the server for lack of memory. `main`'s code runs out in the same file, `test_shared_queue_real.py`, with 4 workers. From now on that file runs alone and the PC takes half of the rest |
 | 2026-12-24 | **C-22 merged** (101581e6): 8754 passed, 25 skipped, 0 failed on the server, no process killed; 2733 frontend tests; lint, types and both builds. Four deliberate faults of the lead were caught. On the GTX 1050 Ti: 9.1 without NVENC, 8.1 with it, and the switch back names the lost encoders. Open: the Windows VM. Not explained: one failed test at 3 % of a run that was stopped, which did not come back in 93 starts of the suite |
 | 2026-12-24 | **Wave 2 launched**: C-23, C-24, C-25. The PC is the owner's until they say it is free: the server alone |
+| 2026-12-24 | **C-25 merged**: the version and the build's id in the job's plan and at the start of its log |

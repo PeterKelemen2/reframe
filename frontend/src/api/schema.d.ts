@@ -3755,6 +3755,18 @@ export interface components {
              *     the outcome (2-pass statistics). A file that does not exist is skipped.
              */
             temp_files?: string[];
+            /**
+             * Ffmpeg Version
+             * @description The version of the FFmpeg that the plan was made for, as it prints it; ``None`` when it
+             *     is not known.
+             */
+            ffmpeg_version?: string | null;
+            /**
+             * Ffmpeg Build Id
+             * @description The installed build of that FFmpeg (:attr:`InstalledToolBuild.id`); ``None`` for any
+             *     other FFmpeg.
+             */
+            ffmpeg_build_id?: string | null;
         };
         /**
          * EncoderDefault
