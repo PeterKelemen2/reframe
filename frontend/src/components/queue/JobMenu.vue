@@ -89,8 +89,15 @@ function toggle(event: Event): void {
   menu.value?.toggle(event)
 }
 
+// There the menu is a sheet, at no place of its button's.
+const phone = usePhoneLayout()
+
 function opened(): void {
   isOpen.value = true
+  // A turn of the phone scrolls the cards behind the sheet, and PrimeVue closes a menu on that.
+  if (phone.value) {
+    ;(menu.value as unknown as { unbindScrollListener(): void }).unbindScrollListener()
+  }
   emit('open')
 }
 
@@ -120,9 +127,7 @@ watch(
   },
   { flush: 'post' },
 )
-// On a touch screen PrimeVue leaves an open menu where the button was. The phone's sheet has no
-// such place.
-const phone = usePhoneLayout()
+// On a touch screen PrimeVue leaves an open menu where the button was.
 useEventListener(window, 'resize', () => {
   if (!phone.value) menu.value?.hide()
 })

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { reactive } from 'vue'
 
 import type { JobSettings, QueueJob } from '@/api/types'
+import { setPhoneLayout } from '@/composables/usePhoneLayout'
 import { useSystemStore } from '@/stores/system'
 import QueueView from '@/views/QueueView.vue'
 
@@ -49,6 +50,7 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount()
   document.body.replaceChildren()
   vi.unstubAllGlobals()
+  setPhoneLayout(false)
 })
 
 async function show(width: number, jobs: QueueJob[]) {
@@ -254,6 +256,24 @@ describe('the queue as cards', () => {
       { name: 'edit', disabled: false },
       { name: 'duplicate', disabled: false },
     ])
+  })
+
+  it('keeps the menu, a sheet on a phone, when the cards behind it scroll', async () => {
+    setPhoneLayout(true)
+    await show(CARDS, [job('a')])
+    const cards = document.querySelector<HTMLElement>('.queue-cards')!
+    cards.style.overflow = 'auto'
+    const scrolled = async () => {
+      await openMenu('a')
+      cards.dispatchEvent(new Event('scroll'))
+      await flushPromises()
+      return button('a', 'more').getAttribute('aria-expanded')
+    }
+    expect(await scrolled()).toBe('true')
+    // Beside its button, as on a tablet, it would be left behind.
+    setPhoneLayout(false)
+    await flushPromises()
+    expect(await scrolled()).toBe('false')
   })
 
   it('closes the menu of a job that leaves the queue, and focuses the next job', async () => {
