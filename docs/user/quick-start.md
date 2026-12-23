@@ -16,7 +16,7 @@ upload files: your videos must be in a media folder on the server. See
 1. In the **Workspace**, under **Sources**, click **Open files…** and choose your video. In the web
    app, choose a place under **Places**, select the file and click **Open**.
 2. On the **Summary** tab, check the **Tracks** card: these tracks will be in the output.
-3. Optional: to use other settings, click the button next to **Preset** and choose a preset.
+3. Optional: to use other settings, click the preset's name and choose another preset.
 4. Optional: check the picture in **Preview**.
 5. Check the **Output** path in the status bar at the bottom, or the **Output** card on the
    **Summary** tab. This is the file that Reframe writes.
@@ -82,7 +82,7 @@ Make your changes before you click **Add to queue**.
 | Only change names, languages or flags of an MKV file | **Summary** tab, **Edit in place**, then **Remux only** | [Change a file without an encode](remux-and-edit.md#edit-in-place) |
 | Save to another folder | **Summary** tab, **Choose folder…** | [Output file and name](output-and-naming.md) |
 | Encode a whole season | **Open folder…** in **Sources** | [Encode a season](batch.md) |
-| Use the same settings again | the **…** button next to **Preset**, then **Save as new preset…** | [Presets](presets.md) |
+| Use the same settings again | the **…** button or **Modified** next to the preset's name, then **Save as new preset…** | [Presets](presets.md) |
 
 ## If something stops you
 

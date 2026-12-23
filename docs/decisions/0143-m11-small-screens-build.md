@@ -112,8 +112,9 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **The FFmpeg command ends the video options** on a phone, instead of staying at the bottom, where
   it left about one row for them on a phone on its side. The one component is teleported there, so
   a turn of the window keeps whether it is open.
-- **Track, output and chapter tables are restacked** with `display: block` or grid. Some browsers
-  then no longer announce them as tables; every field in them has its own name.
+- **Track, output and chapter tables are restacked** with `display: block` or grid. In Chromium's
+  accessibility tree they are still table, row, header and cell; Safari was not checked. Every field
+  in them has its own name.
 
 ## Task F: touch on the picture
 

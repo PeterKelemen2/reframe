@@ -1,6 +1,6 @@
 # Open files and folders
 
-A source is a video that is open in **Sources**, on the left of the **Workspace**.
+A source is a video that is open in **Sources** in the **Workspace**.
 
 ## Open files
 
@@ -90,11 +90,13 @@ group**, see [Encode a season](batch.md).
 
 ## Remove a file
 
-1. Point to the file and click its × button, or select the file and press Delete.
+1. Point to the file and click its × button, or select the file and press Delete. On a phone or a
+   touch screen, tap the file's **…** button, then **Remove**.
 2. Click **Remove** to confirm, or **Keep** to cancel.
 
 This does not delete the file from your disk, and it does not remove jobs from the queue. To remove
-all files of a group, select the group row and press Delete.
+all files of a group, select the group row and press Delete, or use its **…** button, then
+**Remove**.
 
 ## Copy settings to another file
 
@@ -102,12 +104,12 @@ You can copy one part of the settings from one file to another: dimensions, filt
 subtitles, chapter options, tags or output naming.
 
 1. Open the first file on its own, or edit a group.
-2. Right-click the file, or the group row, and click a copy item, for example **Copy audio
-   settings**. The copy items are dimmed on every other row.
+2. Right-click the file or the group row, or tap its **…** button, and click a copy item, for
+   example **Copy audio settings**. The copy items are dimmed on every other row.
 3. If you still need the first file, add it to the queue. Its settings are lost when another file
    opens.
-4. Right-click the other file or group, and click the paste item, for example **Paste audio
-   settings**.
+4. Right-click the other file or group, or tap its **…** button, and click the paste item, for
+   example **Paste audio settings**.
 
 Reframe opens the target and fits the copied settings to its tracks. **Undo** takes the paste back.
 A new copy replaces the old one. A reload of the web app clears it.
