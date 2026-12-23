@@ -9,8 +9,9 @@ import { useI18n } from 'vue-i18n'
 import type { FrameLink } from '@/api/types'
 import CropLoupe from '@/components/crop/CropLoupe.vue'
 import CropOverlay from '@/components/dimensions/CropOverlay.vue'
+import type { Edge } from '@/components/dimensions/grid'
 import { useCropStore } from '@/stores/crop'
-import { usePreviewStore, type ViewMode } from '@/stores/preview'
+import { type SourcePoint, usePreviewStore, type ViewMode } from '@/stores/preview'
 
 import ScrollStage from './ScrollStage.vue'
 import SplitCompare from './SplitCompare.vue'
@@ -97,14 +98,39 @@ function seek(): void {
   if (seekValue.value !== null) void preview.seek(seekValue.value)
 }
 
+/** Where a finger that drags a crop edge is, in the window. */
+const finger = ref<{ x: number; y: number } | null>(null)
+
+/** The point of the crop line next to the finger, which can be a target's length beside it. */
+function onEdge(edge: Edge, point: SourcePoint): SourcePoint {
+  const { rect, sourceSize: size } = crop
+  if (rect === null || size === null) return point
+  switch (edge) {
+    case 'top':
+      return { ...point, y: rect.top }
+    case 'bottom':
+      return { ...point, y: size.height - rect.bottom }
+    case 'left':
+      return { ...point, x: rect.left }
+    case 'right':
+      return { ...point, x: size.width - rect.right }
+  }
+}
+
 function pointerAt(event: PointerEvent): void {
+  const touch = event.pointerType === 'touch'
+  const edge = (event.target as HTMLElement).dataset.cropTarget as Edge | undefined
+  // A finger elsewhere on the picture scrolls the page.
+  if (touch && edge === undefined) return
+  finger.value = touch ? { x: event.clientX, y: event.clientY } : null
   const frame = preview.current
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
   if (frame === null || box.width === 0 || box.height === 0) return
-  preview.pointer = {
+  const point = {
     x: ((event.clientX - box.left) / box.width) * frame.width,
     y: ((event.clientY - box.top) / box.height) * frame.height,
   }
+  preview.pointer = touch && edge !== undefined ? onEdge(edge, point) : point
 }
 
 // A render repeats the source's notes (how an HDR picture is mapped).
@@ -204,11 +230,12 @@ const notes = computed(() => [
           <div
             class="frame-viewer__overlay"
             data-layer="overlay"
+            @pointerdown="pointerAt"
             @pointermove="pointerAt"
             @pointerleave="preview.pointer = null"
           >
             <CropOverlay />
-            <CropLoupe />
+            <CropLoupe :finger="finger" />
           </div>
         </div>
         <div
@@ -256,6 +283,7 @@ const notes = computed(() => [
           :after="preview.output"
           :geometry="crop.geometry?.geometry ?? null"
           :layout="preview.viewMode === 'side' ? 'side' : 'split'"
+          :zoomed="preview.zoom !== 'fit'"
           @failed="failed"
           @loaded="preview.imageLoaded"
         />
@@ -364,6 +392,7 @@ const notes = computed(() => [
 
 .frame-viewer__controls :deep([data-field='view-mode'] .p-togglebutton) {
   flex: 1 1 auto;
+  min-height: var(--rf-touch-target);
 }
 
 .frame-viewer__state {
@@ -430,6 +459,11 @@ const notes = computed(() => [
   gap: var(--rf-space-2);
 }
 
+.frame-viewer__seek :deep(:is(.p-button, .p-inputtext)),
+.frame-viewer__state .p-button {
+  min-height: var(--rf-touch-target);
+}
+
 .frame-viewer__seek label {
   font-size: var(--rf-font-size-sm);
 }
@@ -443,5 +477,38 @@ const notes = computed(() => [
   padding-left: var(--rf-space-4);
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-sm);
+}
+
+/* The height is the picture's: a long title takes its second line beside the zoom, not above it. */
+:root[data-layout='phone'] .frame-viewer {
+  gap: var(--rf-space-2);
+}
+
+:root[data-layout='phone'] .frame-viewer__head {
+  flex-wrap: nowrap;
+}
+
+:root[data-layout='phone'] .frame-viewer__title {
+  line-height: var(--rf-line-height-tight);
+}
+
+:root[data-layout='phone'] .zoom-select {
+  flex: none;
+}
+
+/* A phone on its side: the title, the zoom and the views share one row. */
+@container (width >= 40rem) {
+  :root[data-layout='phone'] .frame-viewer {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--rf-space-4);
+  }
+
+  :root[data-layout='phone'] .frame-viewer > * {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-layout='phone'] .frame-viewer > :is(.frame-viewer__head, .frame-viewer__controls) {
+    grid-column: auto;
+  }
 }
 </style>

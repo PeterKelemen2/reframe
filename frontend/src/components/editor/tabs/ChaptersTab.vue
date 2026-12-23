@@ -573,4 +573,55 @@ th {
 th.chapters-tab__number {
   text-align: end;
 }
+
+:root[data-layout='phone'] .chapters-tab {
+  padding: var(--rf-space-1) 0 0;
+}
+
+/* A phone held upright: a chapter's name goes under its times, or it lies outside the box. */
+@container editor-panels (width < 30rem) {
+  :root[data-layout='phone'] .chapters-tab__table,
+  :root[data-layout='phone'] .chapters-tab__table thead,
+  :root[data-layout='phone'] .chapters-tab__table tbody {
+    display: block;
+  }
+
+  :root[data-layout='phone'] .chapters-tab__table :deep(tr) {
+    display: grid;
+    grid-template-columns: 2rem repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+
+  /* The name's field says what it is; the header stays for a screen reader. */
+  :root[data-layout='phone'] .chapters-tab__table th:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* One line between two chapters: a border of each cell would break it where they differ. */
+  :root[data-layout='phone'] .chapters-tab__table :deep(td) {
+    border: 0;
+  }
+
+  :root[data-layout='phone'] .chapters-tab__table :deep(tr.chapter-row + tr.chapter-row) {
+    border-top: 1px solid var(--rf-color-border);
+  }
+
+  :root[data-layout='phone'] .chapters-tab__table :deep(td.chapter-row__number) {
+    width: auto;
+  }
+
+  :root[data-layout='phone'] .chapters-tab__table :deep(td.chapter-row__name) {
+    grid-column: 2 / -1;
+    min-width: 0;
+    padding-bottom: var(--rf-space-2);
+  }
+
+  :root[data-layout='phone'] .chapters-tab__table :deep(td.chapter-row__name input) {
+    min-height: var(--rf-touch-target);
+  }
+}
 </style>

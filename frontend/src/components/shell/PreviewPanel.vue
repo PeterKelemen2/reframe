@@ -2,10 +2,10 @@
 import { Maximize2, PanelRightClose, PanelRightOpen, PictureInPicture2 } from '@lucide/vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
-import vTooltip from 'primevue/tooltip'
 import { computed, onScopeDispose, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { vTooltip } from '@/components/base/tooltip'
 import PreviewClip from '@/components/clip/PreviewClip.vue'
 import type { EditorTabId } from '@/components/editor/tabs/registry'
 import FrameViewer from '@/components/media/FrameViewer.vue'
@@ -39,6 +39,17 @@ watch(
     if (id === null) enlarged.value = false
   },
 )
+
+/** The large preview on a phone, clear of a notch and the home bar. */
+const WHOLE_SCREEN = {
+  width: '100vw',
+  height: '100dvh',
+  maxHeight: 'none',
+  margin: '0',
+  padding: 'var(--rf-safe-top) var(--rf-safe-right) var(--rf-safe-bottom) var(--rf-safe-left)',
+  border: '0',
+  borderRadius: '0',
+}
 
 /** The view a tab shows; on the other tabs the panel shows the view the user chose. */
 const TAB_VIEWS: Partial<Record<EditorTabId, ViewMode>> = { dimensions: 'source', filters: 'split' }
@@ -197,10 +208,10 @@ async function openWindow(): Promise<void> {
     <Dialog
       v-model:visible="enlarged"
       modal
-      maximizable
+      :maximizable="!phone"
       class="preview-dialog"
       :header="t('shell.preview.title')"
-      :style="{ width: 'min(100rem, calc(100vw - 2rem))' }"
+      :style="phone ? WHOLE_SCREEN : { width: 'min(100rem, calc(100vw - 2rem))' }"
       data-dialog="preview"
     >
       <div class="preview-dialog__content" @keydown="stepOnArrowKeys">
@@ -270,6 +281,12 @@ async function openWindow(): Promise<void> {
   gap: var(--rf-space-3);
 }
 
+/* The whole width again: the phone's dialog has no room for the padding of a desktop's. */
+:root[data-layout='phone'] .preview-dialog__content {
+  container-type: inline-size;
+  margin-inline: calc(var(--rf-space-3) - var(--p-overlay-modal-padding));
+}
+
 .preview-panel__content {
   display: grid;
   flex: 1;
@@ -298,6 +315,10 @@ async function openWindow(): Promise<void> {
 }
 
 :root[data-layout='phone'] .preview-panel__content {
+  /* Less than the panel shows at once: a finger beside the picture still scrolls the panel. */
+  --picture-height: 40dvh;
+  --stage-height: 40dvh;
+
   padding: var(--rf-space-1) var(--rf-space-3) var(--rf-space-3);
 }
 

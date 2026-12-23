@@ -81,7 +81,21 @@ Built by a task, used by the later ones:
 - **A card (A).** `.queue-cards` in place of the table, `[data-job]` with `[data-state]` on the card,
   `data-action="…"` on its buttons as in the table, `data-action="more"` on the *⋯* button; the
   menu's items have the same `data-action`, and `data-move="up"` / `"down"`.
-- **A tooltip's content by touch (F).** Written here by F; G uses it.
+- **A tooltip's content by touch (F).** Replace `import vTooltip from 'primevue/tooltip'` with
+  `import { vTooltip } from '@/components/base/tooltip'`; the template stays as it is (the global
+  directive of `setup.ts` is still PrimeVue's). A mouse gets PrimeVue's tooltip as before. A finger:
+  1. *Text or an icon*: `<span v-tooltip.top="path">Inter….mkv</span>`. A tap shows it and a screen
+     reader speaks it; a second tap, a tap elsewhere, Escape, a scroll or a turn closes it. Where a
+     mouse has a `title`, keep that and add the modifier `touch`:
+     `<span v-tooltip.top.touch="name" :title="name">`. Text inside a button, link, label or row that
+     does something (`role="treeitem"`) opens nothing, the tap is the control's: show the content as
+     text there, or put it in the menu.
+  2. *A disabled control that says why*: `<Button v-tooltip.top="reason" disabled />`, or on a
+     `<span>` around it. A tap on it shows the reason. A screen reader does not hear it there, so
+     a reason that matters is better as text (`aria-describedby`).
+  3. *An icon button*: `<Button v-tooltip.left="name" :aria-label="name" />`. A tap runs the action
+     and leaves no tooltip. Nothing else is needed where the icon is clear (X, undo, ⋯); where it is
+     not, show the word beside the icon on a touch screen.
 
 ## Done when
 
@@ -160,6 +174,9 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **C merged**: queue controls, job log, Settings, Presets, Activity, first run, login, boot and error screens. `phone/` 14 passed in Chromium. |
 | 2026-12-23 | **A and B merged**, wave 1 done: 2761 unit tests; `phone/` and flow 3, 29 passed in Chromium. The 161 desktop shots match the baseline (Settings: only its *Last check* times) |
 | 2026-12-23 | **Wave 2 launched**: D (ports 8860–8879), E (8880–8899), F (8900–8919) |
+| 2026-12-23 | The whole Chromium suite on wave 1: 144 passed |
+| 2026-12-23 | **E merged**: the eight tabs. `phone/tabs` and `phone/views`, 14 passed |
+| 2026-12-23 | **F merged**: touch on the picture, the tooltip. `phone/touch-picture`, `workspace`, `tabs` and flow 3, 29 passed. Desktop shots: the group's programme strip has a time column 2 px narrower (the gap mark now fits its box, as F fixed); Settings only its check times |
 
 ### For G: information only a pointer sees
 
@@ -174,14 +191,23 @@ Found by the tasks; G shows each as text or through F's mechanism.
 - `SourceItem.vue`: the source's path, a near match's difference. `SourcesPanel.vue`,
   `GroupBanner.vue`: a group's name that is cut off.
 - `StatusBar.vue` at 820 px: the output path.
+- The editor's tabs: `TrackRowFrame.vue` (why the row's buttons are disabled), `OutputTrackList.vue`
+  (why *Add track* is disabled, *Add external subtitle*, *Clear selection*), `SubtitleTrackRow.vue`
+  (the file's path), `TrackTable.vue` (the bitrate's source, *Count events*), `ScanControl.vue`,
+  `Field.vue` (what the override dot means).
+- `base/`: `LanguageChip.vue` (its tooltip also stays on the field after a tap), `RoleBadge.vue`,
+  `CodecLabel.vue`, `StatusDot.vue`.
 - The header's preset and range names when cut off: no tooltip at all, a tap opens the choice.
 
 ### Known, for a later task
 
-- **F**: a season's programme strip is 2 to 4 px wider than its box, on the desktop too
-  (`ProgrammeStrip.vue`, the width of the gap mark).
+- **G**: `setup.ts` registers PrimeVue's own tooltip for every component without its own import. A
+  screen reader does not hear a disabled button's reason from a tooltip.
+
 - **H**: at phone size the gate reports a focus trap on *When done* in the queue
   (`span.p-select-label`); Tab leaves it. Find out if the gate or the page is wrong.
+- **H**: `openTab` (`e2e/a11y/steps.ts`) cannot open a second file on a phone: `openApp` waits for the
+  sources, which are hidden then.
 - **R1**: the focus is lost when a fix button of a failed job makes the job go away (before M11 too).
 - **R2**: the encoders' table in Settings is `display: block` on a phone: does a screen reader still
-  read it as a table?
+  read it as a table? The same for the output tracks and the chapters.

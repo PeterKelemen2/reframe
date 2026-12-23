@@ -34,6 +34,7 @@ const OWN_SCROLLERS = [
   '.rule-table__scroll',
   '.defaults-preview__scroll',
   '.help-panel__article > table',
+  '.track-table__scroll',
 ]
 
 /** What of the page is wider than the screen: a scroller, or an element cut off or pushed out. */

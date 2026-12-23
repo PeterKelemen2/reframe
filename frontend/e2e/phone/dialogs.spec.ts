@@ -42,7 +42,8 @@ async function expectOverlayNarrow(page: Page, where: string): Promise<void> {
 
 /** Scrolls to the control, and checks that a finger can hit it. */
 async function expectReachable(control: Locator): Promise<void> {
-  await control.scrollIntoViewIfNeeded()
+  // `scrollIntoViewIfNeeded` leaves a control that is cut by a pixel or two where it is.
+  await control.evaluate((e) => Reflect.get(e, 'scrollIntoView').call(e, { block: 'center' }))
   // Not 1: a row at the end of a scrolled list can be a fraction of a pixel short.
   await expect(control).toBeInViewport({ ratio: 0.98 })
   await control.tap({ trial: true })

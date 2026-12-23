@@ -32,7 +32,7 @@ defineExpose({ focus: () => root.value?.focus() })
 <style scoped>
 .scroll-stage {
   overflow: auto;
-  max-height: 70vh;
+  max-height: var(--stage-height, 70vh);
 }
 
 .scroll-stage:focus-visible {

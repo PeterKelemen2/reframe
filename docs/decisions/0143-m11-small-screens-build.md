@@ -101,11 +101,44 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **The preset search and the season matrix's popovers are at the top** (`rf-sheet-top`): the
   on-screen keyboard covers the bottom. The range is not: its sheet would cover its own button,
   which closes it.
-- **A job card's menu is not a sheet**: it follows its card while the queue changes. Turning the
-  phone with it open leaves it where it was.
+- **A job card's menu is not a sheet**: it follows its card while the queue changes, and when the
+  phone is turned.
 - **The big dialogs take the whole screen** (`rf-dialog-full`): the file browser, the defaults, the
   season matrix, the bulk edit, the language picker and the crop check. A question stays a small
   dialog with a margin.
+
+## Task E: the editor's tabs
+
+- **The FFmpeg command ends the video options** on a phone, instead of staying at the bottom, where
+  it left about one row for them on a phone on its side. The one component is teleported there, so
+  a turn of the window keeps whether it is open.
+- **Track, output and chapter tables are restacked** with `display: block` or grid. Some browsers
+  then no longer announce them as tables; every field in them has its own name.
+
+## Task F: touch on the picture
+
+- **Which drags are whose.** A crop handle takes a drag in every direction. The split and the
+  programme strip's time (the ruler and the frames) take a sideways drag only, up and down scrolls the
+  preview. A frame at 100 % or 200 % pans in its box; there the split has a grip on its line, 44 px
+  wide. The lanes take no drag. Two fingers zoom the page everywhere.
+- **Each crop handle has a target of 44 px beside the handle's own box**, on a touch screen only. The
+  four stand around one cross, clamped to the picture: where the crop lines are too close or at the
+  edge, targets and handles move apart instead of lying on each other. A finger moves the edge by as
+  much as it moves itself, because it can be 44 px from the line.
+- **A picture less than 132 px wide** (a portrait video on a phone on its side) has no room for the
+  four targets beside each other. 100 % has.
+- **The magnified view stays near the finger, never under it**: above it, else beside or below it. It
+  is laid over the page there, because the picture's box is smaller than both.
+- **A finger does not use the split's range input**: iOS Safari moves one only by its thumb, which is
+  not visible here. It stays for the keyboard, screen readers and the mouse.
+- **A second finger does nothing during a drag. A `pointercancel` or a turn ends the drag** and
+  keeps the last crop, as one undo step.
+- **A tooltip opens with a tap through one directive** that wraps PrimeVue's (`base/tooltip.ts`), so
+  that it looks the same and a template does not change. It also keeps a tooltip that a tap opened
+  while its component renders again, which PrimeVue closes. Not chosen: an ⓘ button beside each text,
+  which would change the desktop, and a listener for the whole page, which would change every place at
+  once.
+- **The large preview covers the whole screen on a phone.**
 
 ## Consequences
 

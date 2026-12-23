@@ -72,4 +72,9 @@ const bodyId = `${useId()}-body`
 .naming-disclosure__body {
   min-width: 0;
 }
+
+:root[data-layout='phone'] .naming-disclosure__toggle {
+  min-height: var(--rf-touch-target);
+  text-align: start;
+}
 </style>

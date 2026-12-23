@@ -7,6 +7,7 @@ import { useI18n } from 'vue-i18n'
 import { listText } from '@/api/text'
 import { useLanguageColor } from '@/components/base/languageColor'
 import LanguageChip from '@/components/base/LanguageChip.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import { rangeSpan } from '@/components/range/range'
 import { useRange } from '@/components/range/useRange'
 import { useJobSource } from '@/components/summary/useJobSource'
@@ -224,14 +225,14 @@ const gutter = computed(() => {
 const tail = computed(() => {
   if (!hasGaps.value) return undefined
   const longest = Math.max(...lanes.value.map((lane) => gapText(lane)?.length ?? 0))
-  return `calc(${longest} * var(--strip-char))`
+  return `calc(${longest} * var(--strip-char-full))`
 })
 
 /** The same column in a narrow strip, where each lane has its short gap mark. */
 const tailMark = computed(() => {
   if (!hasGaps.value) return undefined
   const longest = Math.max(...lanes.value.map((lane) => gapMark(lane)?.length ?? 0))
-  return `calc(${longest} * var(--strip-char))`
+  return `calc(${longest} * var(--strip-char-full))`
 })
 
 function laneLabel(lane: Lane): string {
@@ -276,7 +277,8 @@ function describe(lane: Lane): string {
 /**
  * On hover: the track's name and roles, then the files without it. A title, not a tooltip: one
  * would follow the lane while the preview column scrolls under a resting pointer. The lane's
- * description says the same to a screen reader.
+ * description says the same to a screen reader. A finger opens it where a lane is no button; a
+ * button shows the track, whose row has all of it.
  */
 function tip(lane: Lane): string {
   const roles = lane.roles.map((role) => roleName(lane, role)).join(', ')
@@ -426,6 +428,7 @@ function pickLane(index: number): void {
 const frameStop = computed(() =>
   Math.min(preview.index ?? 0, Math.max(0, preview.strip.length - 1)),
 )
+const frameTrack = useTemplateRef<HTMLElement>('frameTrack')
 const frameButtons = useTemplateRef<HTMLButtonElement[]>('frameButtons')
 
 /** Each frame dot is a 24 px target: a narrow ruler shows every few, so no two overlap. */
@@ -452,6 +455,54 @@ function dotShown(index: number): boolean {
 function dotAt(seconds: number, index: number): string {
   if (duration.value !== null) return at(seconds)
   return `${((index + 0.5) / preview.strip.length) * 100}%`
+}
+
+/** Shows the frame nearest to the pointer, also one whose dot gave way to its neighbours. */
+function frameAt(event: MouseEvent): void {
+  const box = frameTrack.value?.getBoundingClientRect() ?? null
+  const count = preview.strip.length
+  if (box === null || box.width === 0 || count === 0) return
+  const total = duration.value ?? count
+  const wanted = ((event.clientX - box.left) / box.width) * total
+  const away = preview.strip.map((frame, index) =>
+    Math.abs((duration.value === null ? index + 0.5 : frame.timestamp) - wanted),
+  )
+  const nearest = away.indexOf(Math.min(...away))
+  if (nearest !== preview.index) preview.select(nearest)
+}
+
+// A finger is wider than the dots, so it takes the ruler and the frames as one slider.
+let scrub: { pointer: number; x: number; y: number; moving: boolean } | null = null
+// The click after a finger's press says `mouse` in WebKit.
+let byFinger = false
+
+function endScrub(event: PointerEvent): void {
+  if (event.pointerId === scrub?.pointer) scrub = null
+}
+
+const scrubbing = {
+  pointerdown(event: PointerEvent): void {
+    byFinger = event.pointerType === 'touch'
+    if (!byFinger || scrub !== null) return
+    scrub = { pointer: event.pointerId, x: event.clientX, y: event.clientY, moving: false }
+  },
+  pointermove(event: PointerEvent): void {
+    if (scrub === null || event.pointerId !== scrub.pointer) return
+    if (!scrub.moving) {
+      // A finger that goes up or down is about to scroll the page.
+      const across = Math.abs(event.clientX - scrub.x)
+      if (across === 0 || across < Math.abs(event.clientY - scrub.y)) return
+      scrub.moving = true
+    }
+    frameAt(event)
+  },
+  pointerup: endScrub,
+  pointercancel: endScrub,
+  lostpointercapture: endScrub,
+  click(event: MouseEvent): void {
+    const onDot = event.target instanceof Element && event.target.closest('button') !== null
+    if (!onDot && byFinger) frameAt(event)
+  },
 }
 
 async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
@@ -547,7 +598,12 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
         aria-hidden="true"
       >
         <span class="programme-strip__gutter" />
-        <div ref="track" class="programme-strip__track programme-strip__ruler" data-row="ruler">
+        <div
+          ref="track"
+          class="programme-strip__track programme-strip__ruler"
+          data-row="ruler"
+          v-on="scrubbing"
+        >
           <template v-for="tick in rulerTicks" :key="tick.seconds">
             <span
               class="programme-strip__tick"
@@ -594,6 +650,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
               left: at(segment.start),
               width: `calc(${at(segment.end)} - ${at(segment.start)})`,
             }"
+            v-tooltip.top.touch="segment.title ?? undefined"
             :title="segment.title ?? undefined"
             data-field="chapter"
             >{{ numbered(segment.start, segment.end) ? segment.number : '' }}</span
@@ -609,7 +666,13 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
         <span class="programme-strip__gutter rf-mono" aria-hidden="true">{{
           t('strip.row.frames')
         }}</span>
-        <div class="programme-strip__track" role="group" :aria-label="t('strip.frames')">
+        <div
+          ref="frameTrack"
+          class="programme-strip__track"
+          role="group"
+          :aria-label="t('strip.frames')"
+          v-on="scrubbing"
+        >
           <button
             v-for="(frame, index) in preview.strip"
             v-show="dotShown(index)"
@@ -652,6 +715,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
           ref="laneButtons"
           :key="lane.path"
           :type="props.passive ? undefined : 'button'"
+          v-tooltip.top.touch="tip(lane)"
           :title="tip(lane)"
           class="programme-strip__lane"
           :class="{
@@ -746,13 +810,16 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
 <style scoped>
 .programme-strip {
   --strip-gap: var(--rf-space-2);
-  /* A lane is a button: never under the 24 px target size. */
-  --strip-lane: max(1.5rem, 24px);
+  /* A lane is a button: never under the 24 px target size, or a finger's on a touch screen. */
+  --strip-lane: max(1.5rem, 24px, var(--rf-touch-target));
+  --strip-frames: max(1.5rem, var(--rf-touch-target));
   --strip-bar: 0.625rem;
   --strip-ink: var(--rf-color-text);
   --strip-ground: var(--rf-color-booth);
   --strip-label: 0.6875rem;
   --strip-char: calc(var(--strip-label) * 0.6);
+  /* Some screens put each character on a whole pixel. */
+  --strip-char-full: round(up, calc(var(--strip-label) * 0.6), 1px);
 
   container: programme-strip / inline-size;
   display: grid;
@@ -936,7 +1003,13 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
 }
 
 [data-row='frames'] .programme-strip__track {
-  height: 1.5rem;
+  height: var(--strip-frames);
+}
+
+/* A finger that goes along the time moves through the frames; up and down it scrolls the page. */
+.programme-strip__ruler,
+[data-row='frames'] .programme-strip__track {
+  touch-action: pan-y pinch-zoom;
 }
 
 .programme-strip__dot {
@@ -945,11 +1018,11 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   display: grid;
   place-items: center;
   width: 1.5rem;
-  height: 1.5rem;
+  height: var(--strip-frames);
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: 0.75rem;
   background: transparent;
   cursor: pointer;
   transform: translateX(-50%);
@@ -991,6 +1064,18 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   max-height: var(--strip-lanes-height, calc(var(--strip-lane) * 8));
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* The lanes are as wide as the page: a finger that starts on them must scroll the page too. */
+@media (pointer: coarse) {
+  .programme-strip__lanes {
+    overscroll-behavior: auto;
+  }
+}
+
+/* The last letter of a lane's label is not cut there either. */
+:root[data-layout='phone'] .programme-strip {
+  --strip-char: var(--strip-char-full);
 }
 
 .programme-strip__lane {
@@ -1224,6 +1309,10 @@ button.programme-strip__lane:hover {
 
 .programme-strip--docked .programme-strip__row--frames {
   z-index: 2;
+}
+
+.programme-strip--docked .programme-strip__ruler {
+  height: var(--strip-frames);
 }
 
 /* Its name sits on the ruler line beside the dots, below the tick labels. */

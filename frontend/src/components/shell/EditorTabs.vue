@@ -206,6 +206,11 @@ useKeptScroll(computed(() => panels.value?.$el))
   overflow: auto;
 }
 
+/* The side margin of the phone's other views. */
+:root[data-layout='phone'] .editor-tabs__panels {
+  padding-inline: var(--rf-space-3);
+}
+
 /* Firefox gives the scroller a Tab stop of its own; PrimeVue's panels have no outline. Inside, as
    the column around it clips. */
 .editor-tabs__panels:focus-visible {

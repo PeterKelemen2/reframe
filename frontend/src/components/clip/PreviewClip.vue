@@ -315,6 +315,14 @@ watch(
   gap: var(--rf-space-2);
 }
 
+.preview-clip :deep(:is(.p-button, .p-select)) {
+  min-height: var(--rf-touch-target);
+}
+
+.preview-clip :deep(.p-select) {
+  align-items: center;
+}
+
 .preview-clip__bar {
   width: 6rem;
   height: 0.375rem;
@@ -337,7 +345,7 @@ watch(
 .preview-clip__video {
   display: block;
   width: 100%;
-  max-height: 60vh;
+  max-height: var(--picture-height, 60vh);
   background: #000;
 }
 

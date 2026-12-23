@@ -130,7 +130,7 @@ function setNumber(pointer: string, value: number | null | undefined): void {
             data-control="size-box"
             @update:model-value="setBox"
           />
-          <template v-if="size.mode === 'fit' && box === CUSTOM">
+          <span v-if="size.mode === 'fit' && box === CUSTOM" class="size-section__box">
             <InputNumber
               :model-value="size.width"
               :locale="locale"
@@ -154,7 +154,7 @@ function setNumber(pointer: string, value: number | null | undefined): void {
               data-input="height"
               @update:model-value="setNumber('/dimensions/size/height', $event)"
             />
-          </template>
+          </span>
           <InputNumber
             v-else-if="size.mode === 'width'"
             :locale="locale"
@@ -223,5 +223,16 @@ function setNumber(pointer: string, value: number | null | undefined): void {
 
 .size-section__row :deep(.p-inputnumber-input) {
   width: 6rem;
+}
+
+.size-section__box {
+  display: contents;
+}
+
+/* A phone: width × height stay on one line. */
+:root[data-layout='phone'] .size-section__box {
+  display: flex;
+  align-items: center;
+  gap: var(--rf-space-2);
 }
 </style>
