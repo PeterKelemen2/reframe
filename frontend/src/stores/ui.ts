@@ -1,9 +1,10 @@
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { nextTick, ref, watch } from 'vue'
 
 import { EDITOR_TABS, type EditorTabId } from '@/components/editor/tabs/registry'
 
 import { useEditorStore } from './editor'
+import { useSourcesStore } from './sources'
 
 /** Which tab shows the field at a validation path (`video.encoder`, `audio[2].bitrate`). */
 const TAB_OF_SECTION: Record<string, EditorTabId> = {
@@ -57,12 +58,46 @@ export const useUiStore = defineStore('ui', () => {
   /** Kept in every layout, so that a window that becomes narrow shows the part in use. */
   const part = ref<WorkspacePart>('sources')
   const editor = useEditorStore()
-  watch(
-    () => editor.session,
-    () => {
-      part.value = editor.target === null ? 'sources' : 'edit'
-    },
-  )
+  const sources = useSourcesStore()
+  /** +1 for each part that the user chooses. */
+  let choices = 0
+  /** The last thing the user asked to open, while it is on its way: `choices` at that moment. */
+  let opening: { choices: number } | null = null
+
+  watch([() => editor.session, () => editor.target?.sourceId], ([session, now], [last, before]) => {
+    if (session === last) return
+    if (now === undefined) {
+      part.value = 'sources'
+      return
+    }
+    // A group whose shown file was removed goes on with another one: the user opened nothing.
+    const removed =
+      editor.target?.kind === 'group' &&
+      before !== undefined &&
+      !sources.entries.some((entry) => entry.id === before)
+    if (!removed && (opening === null || opening.choices === choices)) part.value = 'edit'
+  })
+
+  function choosePart(chosen: WorkspacePart): void {
+    choices += 1
+    part.value = chosen
+  }
+
+  /**
+   * Runs `open` and shows the editor when it resolves to `true`, or once it gave a new target:
+   * not when the user has chosen a part in the meantime.
+   */
+  async function openInEditor(open: () => Promise<boolean>): Promise<void> {
+    const mine = { choices }
+    opening = mine
+    try {
+      if ((await open()) && mine.choices === choices) part.value = 'edit'
+      // The new target's watch comes first.
+      await nextTick()
+    } finally {
+      if (opening === mine) opening = null
+    }
+  }
 
   /** Switches to the tab of `path`; the element registered for `path` then shows itself. */
   function reveal(path: string): void {
@@ -100,6 +135,8 @@ export const useUiStore = defineStore('ui', () => {
   return {
     activeTab,
     part,
+    choosePart,
+    openInEditor,
     revealed,
     lastRevealed,
     reveal,

@@ -226,6 +226,68 @@ for (const [tab, scroller] of [
     })
   })
 
+test('removing the shown episode stays in Sources, with the focus on the next one', async ({
+  page,
+}) => {
+  await editSeason(page)
+  await showPart(page, 'sources')
+  const episodes = page.locator('.sources-panel__tree [aria-level="2"]')
+  const second = await episodes.nth(1).getAttribute('data-key')
+  await waitForStore(page, 'editor', 'loading', false)
+  await episodes.first().locator('[data-action="source-menu"]').tap()
+  await page.getByRole('menuitem', { name: 'Remove' }).tap()
+  await page.locator('[data-action="confirm-remove"]').tap()
+  await expect(episodes).toHaveCount(11)
+  // The group goes on with its next episode.
+  await waitForStore(page, 'editor', 'target.sourceId', second!.replace('source:', ''))
+  await expect(pressed(page)).toHaveText('Sources')
+  await expect(page.locator(`[data-key="${second}"]`)).toBeFocused()
+})
+
+test('a file that opens slowly does not take back the part chosen since', async ({ page }) => {
+  await openFile(page, 'letterbox.mkv')
+  await openFile(page, 'multitrack.mkv')
+  let answer: () => void
+  const held = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  await page.route('**/api/jobs/draft', async (route) => {
+    await held
+    await route.continue()
+  })
+  await showPart(page, 'sources')
+  await page.getByRole('treeitem', { name: 'letterbox' }).tap()
+  await showPart(page, 'preview')
+  answer!()
+  await waitForStore(page, 'editor', 'loading', false)
+  await expect(page.locator('[data-field="title"]')).toHaveText('letterbox.mkv')
+  await expect(pressed(page)).toHaveText('Preview')
+  // Without another choice it shows the editor.
+  await showPart(page, 'sources')
+  await page.getByRole('treeitem', { name: 'multitrack' }).tap()
+  await expect(pressed(page)).toHaveText('Edit')
+})
+
+test('the field that is typed in stays on the screen when the phone is turned', async ({
+  page,
+}) => {
+  await openFile(page, 'multitrack.mkv')
+  await showTab(page, 'Tags')
+  const field = page.locator('[data-tag] input').nth(6)
+  // At the lower edge, where the content at the upper edge leaves no room for it on the side.
+  await field.evaluate((node) => {
+    const scroll = Reflect.get(node, 'scrollIntoView') as (options: object) => void
+    scroll.call(node, { block: 'end' })
+  })
+  await field.tap()
+  await expect(field).toBeInViewport({ ratio: 0.95 })
+  await page.setViewportSize(ON_ITS_SIDE)
+  await expect(field).toBeFocused()
+  await expect(field).toBeInViewport({ ratio: 0.95 })
+  await page.setViewportSize(PORTRAIT)
+  await expect(field).toBeInViewport({ ratio: 0.95 })
+})
+
 test('a request on its way is not stopped, and not sent twice', async ({ page }) => {
   await openFile(page, 'multitrack.mkv')
   let asked = 0

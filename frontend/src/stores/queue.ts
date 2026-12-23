@@ -333,6 +333,13 @@ export const useQueueStore = defineStore('queue', () => {
     return added
   }
 
+  /** The new job of each `retryWith`, by the id of the job that it replaced. */
+  const replacements = new Map<string, string>()
+
+  function replacementOf(jobId: string): string | undefined {
+    return replacements.get(jobId)
+  }
+
   /**
    * Replaces a failed job with its settings after `fix` (one of its issues' fixes): the new job
    * takes its place and is checked as any added job, then the failed one is removed.
@@ -341,13 +348,14 @@ export const useQueueStore = defineStore('queue', () => {
     const job = byId(jobId)
     if (job === undefined) return
     const settings = applyOps(job.settings, fix.patch)
-    await adds(
+    const [added] = await adds(
       async () =>
         unwrap(
           await api.POST('/api/queue', { body: { jobs: [settings], position: job.position } }),
         ),
       (answer) => answer,
     )
+    if (added !== undefined) replacements.set(jobId, added.id)
     await remove(jobId)
   }
 
@@ -433,6 +441,7 @@ export const useQueueStore = defineStore('queue', () => {
     cancel,
     retry,
     retryWith,
+    replacementOf,
     duplicate,
     remove,
     reorder,

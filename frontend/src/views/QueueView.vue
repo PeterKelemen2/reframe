@@ -7,6 +7,7 @@ import QueueConfirm from '@/components/queue/QueueConfirm.vue'
 import QueueControls from '@/components/queue/QueueControls.vue'
 import QueueJobs from '@/components/queue/QueueJobs.vue'
 import WhenDoneSelect from '@/components/queue/WhenDoneSelect.vue'
+import { focusView } from '@/components/shell/focus'
 import { useSettingsStore } from '@/stores/settings'
 
 const { t } = useI18n()
@@ -26,9 +27,8 @@ async function closeLog(): Promise<void> {
   logJob.value = null
   await nextTick()
   // The button can be gone: the queue shows cards instead of the table, or the job was removed.
-  // A removed job leaves the focus where the drawer left it.
   if (opener?.isConnected) opener.focus()
-  else if (jobId !== null) jobs.value?.focusLog(jobId)
+  else if (jobId !== null && jobs.value?.focusLog(jobId) === false) focusView()
   opener = null
 }
 </script>

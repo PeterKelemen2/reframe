@@ -40,6 +40,14 @@ html {
   scrollbar-color: var(--p-surface-400) transparent;
 }
 
+/* A pull at the top of a view would reload the page, and the edits with it. */
+@media (pointer: coarse) {
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+}
+
 html.reframe-dark {
   scrollbar-color: var(--p-surface-600) transparent;
 }
@@ -368,10 +376,8 @@ details[open] > summary::before {
 }
 
 /* A popover and a menu are a sheet at an edge of the screen. PrimeVue places them once, beside
-   their button, and leaves them there when a touch screen is turned. A job's menu stays beside
-   its button: it follows the card when the queue changes. */
-:root[data-layout='phone']
-  :is(.p-popover, .p-menu-overlay:where(:not(.job-menu__list)), .p-contextmenu) {
+   their button, and leaves them there when a touch screen is turned. */
+:root[data-layout='phone'] :is(.p-popover, .p-menu-overlay, .p-contextmenu) {
   position: fixed;
   top: auto !important;
   bottom: calc(var(--rf-safe-bottom) + 0.5rem);

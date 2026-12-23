@@ -837,6 +837,28 @@ describe('the editor store, group target', () => {
   })
 
   describe('presets and merges', () => {
+    it('knows whether a group has edits that only the page has', async () => {
+      const editor = await edited()
+      expect(editor.groupChanged).toBe(false)
+      editor.setNameField('e2', 'episode', '2')
+      expect(editor.groupChanged).toBe(true)
+      editor.undo()
+      expect(editor.groupChanged).toBe(false)
+      editor.redo()
+
+      const matrix = await editor.resolveNow()
+      editor.setNameField('e3', 'episode', '3')
+      editor.groupQueued(matrix)
+      expect(editor.groupChanged, 'an edit after the files were queued').toBe(true)
+      editor.undo()
+      expect(editor.groupChanged).toBe(false)
+      editor.redo()
+
+      // The group's edits stay on the page while another file is open.
+      await useSourcesStore().select('other')
+      expect(editor.groupChanged).toBe(true)
+    })
+
     it('a preset replaces the template in one undo step and keeps the overrides', async () => {
       const editor = await edited()
       editor.setNameField('e2', 'episode', '2')
@@ -858,6 +880,7 @@ describe('the editor store, group target', () => {
       expect(editor.presetId).toBe('saved')
       expect(documentOf(editor)).toEqual(before)
       expect(editor.canUndo).toBe(false)
+      expect(editor.groupChanged).toBe(false)
     })
 
     it('merges into a group never edited: a template from the job’s preset, one step of that group', async () => {

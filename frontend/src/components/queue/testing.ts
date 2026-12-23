@@ -10,6 +10,7 @@ import { createMemoryHistory } from 'vue-router'
 
 import { createAppI18n } from '@/i18n'
 import { createAppRouter } from '@/router'
+import { useSystemStore } from '@/stores/system'
 
 import type {
   EventOf,
@@ -77,6 +78,7 @@ export function queueDouble() {
     cancel: vi.fn<(id: string) => Promise<void>>(async () => {}),
     retry: vi.fn<(id: string) => Promise<void>>(async () => {}),
     retryWith: vi.fn<(id: string, fix: Fix) => Promise<void>>(async () => {}),
+    replacementOf: vi.fn<(id: string) => string | undefined>(),
     duplicate: vi.fn<(id: string) => Promise<void>>(async () => {}),
     remove: vi.fn<(id: string) => Promise<void>>(async () => {}),
     reorder: vi.fn<(ids: string[]) => Promise<void>>(async () => {}),
@@ -102,6 +104,7 @@ export function resetQueue(queue: QueueDouble): void {
   queue.power = null
   queue.logTicks = {}
   queue.loaded = true
+  queue.replacementOf.mockReset()
 }
 
 // jsdom has neither; PrimeVue's overlays watch sizes with one, and Select reads the other.
@@ -125,6 +128,7 @@ export async function mountQueue<C extends Component>(
 ) {
   const pinia = createPinia()
   setActivePinia(pinia)
+  useSystemStore().connection = 'open'
   const router = createAppRouter(createMemoryHistory())
   await router.push(options.path ?? '/queue')
   await router.isReady()

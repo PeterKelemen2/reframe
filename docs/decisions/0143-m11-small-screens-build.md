@@ -101,8 +101,8 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
 - **The preset search and the season matrix's popovers are at the top** (`rf-sheet-top`): the
   on-screen keyboard covers the bottom. The range is not: its sheet would cover its own button,
   which closes it.
-- **A job card's menu is not a sheet**: it follows its card while the queue changes, and when the
-  phone is turned.
+- **A job card's menu is a sheet too.** On a tablet, which has cards but no sheets, it stays beside
+  its button while the queue changes, and a turn closes it, as a resize does with a mouse.
 - **The big dialogs take the whole screen** (`rf-dialog-full`): the file browser, the defaults, the
   season matrix, the bulk edit, the language picker and the crop check. A question stays a small
   dialog with a margin.
@@ -162,6 +162,24 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
   Tab could not leave a drop-down list (WCAG 2.1.2). PrimeVue 4 has no release after 4.5.5, and
   version 5 has another licence. Keys without a code, from the on-screen keyboard, are left to
   PrimeVue.
+
+## Review R1
+
+- **Android's *Back* closes the topmost overlay** (`components/base/backButton.ts`), only on a touch
+  screen. It uses Chrome's `CloseWatcher`, not entries in the history, which would race with the
+  router. There is one watcher at a time, made again for the overlay below: Chrome closes several
+  that were made without a tap in between as one. Without `CloseWatcher` (Safari, Firefox) *Back*
+  does what it did.
+- **It clicks the X of a dialog or a drawer**, and sends an Escape only to a popover, a menu or a
+  list, stopped at its edge. PrimeVue's dialogs and drawers all listen on the document and do not
+  look which one is on top, so one Escape would close them all.
+- **The Escape key closes a watcher too**, after the page got the key. The watcher then does
+  nothing, else one key would close two layers. The tests use this: an Escape that the page is not
+  shown as a key is what *Back* does.
+- **The browser asks before the page goes** while the editor has edits that neither the queue nor a
+  group has (`composables/useUnsavedEdits.ts`), only on a touch screen. For a group, *Add to queue*
+  counts when every file went in. Safari on iOS has no such question.
+- **No pull-to-refresh**: `overscroll-behavior: none` on the page.
 
 ## Consequences
 
