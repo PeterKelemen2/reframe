@@ -871,4 +871,13 @@ function useDefaultFolder(): void {
   white-space: normal;
   direction: ltr;
 }
+
+/* A finger has no title to read a cut path. */
+@media (pointer: coarse) {
+  .job-naming__path {
+    overflow-wrap: anywhere;
+    white-space: normal;
+    direction: ltr;
+  }
+}
 </style>

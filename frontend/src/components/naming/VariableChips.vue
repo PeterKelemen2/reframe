@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import vTooltip from 'primevue/tooltip'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import HelpButton from '@/components/base/HelpButton.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import type { NamingVariable } from '@/stores/system'
 
 /** The template variables as buttons with their value for the current source; a click inserts one. */
@@ -14,6 +15,10 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ insert: [name: string] }>()
+
+// With a touch screen the help button says the same, and a chip's tooltip under a resting
+// pointer covers the chips above it.
+const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false
 
 const { t } = useI18n()
 
@@ -59,11 +64,24 @@ function label(variable: NamingVariable): string {
 <template>
   <div class="naming-chips">
     <div v-for="entry in groups" :key="entry.group" class="naming-chips__group">
-      <span class="naming-chips__title">{{ entry.title }}</span>
+      <span class="naming-chips__title">
+        {{ entry.title }}
+        <!-- What the chips' tooltips say, for a finger: a tap on a chip inserts it. -->
+        <HelpButton
+          class="naming-chips__help"
+          :label="entry.title"
+          :terms="
+            entry.variables.map((variable) => ({
+              term: braced(variable.name),
+              text: variable.description,
+            }))
+          "
+        />
+      </span>
       <ul class="naming-chips__list">
         <li v-for="variable in entry.variables" :key="variable.name">
           <button
-            v-tooltip.top="variable.description"
+            v-tooltip.top="touch ? null : variable.description"
             type="button"
             class="naming-chip"
             :data-variable="variable.name"
@@ -101,6 +119,35 @@ function label(variable: NamingVariable): string {
   font-size: var(--rf-font-size-sm);
 }
 
+:deep(.naming-chips__help) {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .naming-chips__title {
+    display: flex;
+    align-items: center;
+  }
+
+  :deep(.naming-chips__help) {
+    display: inline-flex;
+  }
+
+  /* No pointer rests on a chip to read a cut value: it wraps. */
+  .naming-chip {
+    flex-wrap: wrap;
+    align-content: center;
+    border-radius: var(--rf-radius-md);
+    text-align: start;
+  }
+
+  .naming-chip__value {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 .naming-chips__list {
   display: flex;
   flex-wrap: wrap;
@@ -131,8 +178,10 @@ function label(variable: NamingVariable): string {
   cursor: pointer;
 }
 
-.naming-chip:hover:not(:disabled) {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .naming-chip:hover:not(:disabled) {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .naming-chip:focus-visible {
@@ -163,11 +212,10 @@ function label(variable: NamingVariable): string {
   font-style: italic;
 }
 
-/* No pointer rests on a phone's chip to read a cut value: it wraps. */
+/* The same in a narrow window with a mouse. */
 :root[data-layout='phone'] .naming-chip {
   flex-wrap: wrap;
   align-content: center;
-  min-height: max(1.75rem, var(--rf-touch-target));
   border-radius: var(--rf-radius-md);
   text-align: start;
 }

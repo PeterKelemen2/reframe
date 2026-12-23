@@ -6,7 +6,6 @@ import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -19,6 +18,7 @@ import type {
   SubtitleStream,
 } from '@/api/types'
 import Section from '@/components/base/Section.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import { type SourceStream, streamLabel } from '@/components/media/streams'
 import { useJobSource } from '@/components/summary/useJobSource'
 import { type DefaultsTarget, useDefaultsStore } from '@/stores/defaults'

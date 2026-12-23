@@ -1,7 +1,7 @@
 import Tooltip, { type TooltipOptions } from 'primevue/tooltip'
 import type { ObjectDirective } from 'vue'
 
-type Value = string | TooltipOptions | undefined
+type Value = string | TooltipOptions | null | undefined
 
 interface Host {
   el: HTMLElement
@@ -35,7 +35,7 @@ let open: { host: Host; end: AbortController } | null = null
 
 function textOf(value: Value): string {
   if (typeof value === 'string') return value
-  return value === undefined || value.disabled ? '' : (value.value ?? '')
+  return !value || value.disabled ? '' : (value.value ?? '')
 }
 
 function controlAt(event: Event): Element | null {

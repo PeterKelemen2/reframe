@@ -1,12 +1,18 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mountBase } from '@/components/base/testing'
 
 import { VARIABLES } from './testing/samples'
 import VariableChips from './VariableChips.vue'
 
+function yearChip() {
+  const wrapper = mountBase(VariableChips, { props: { variables: VARIABLES, values: null } })
+  return wrapper.get('[data-variable="year"]')
+}
+
 afterEach(() => {
   document.body.innerHTML = ''
+  vi.restoreAllMocks()
 })
 
 describe('VariableChips', () => {
@@ -26,5 +32,13 @@ describe('VariableChips', () => {
     const wrapper = mountBase(VariableChips, { props: { variables: VARIABLES, values: null } })
     await wrapper.get('[data-variable="year"]').trigger('click')
     expect(wrapper.emitted('insert')).toEqual([['year']])
+  })
+
+  it('puts no tooltip on a chip of a touch screen, where the help button lists them', () => {
+    expect(yearChip().attributes('data-pd-tooltip')).toBe('true')
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: query === '(pointer: coarse)' }) as MediaQueryList,
+    )
+    expect(yearChip().attributes('data-pd-tooltip')).toBeUndefined()
   })
 })

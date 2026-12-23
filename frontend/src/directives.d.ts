@@ -1,9 +1,9 @@
-import type Tooltip from 'primevue/tooltip'
+import type { vTooltip } from '@/components/base/tooltip'
 
-// `setup.ts` registers PrimeVue's tooltip directive for every component; this types `v-tooltip`
-// in templates.
+// `setup.ts` registers the tooltip directive for every component; this types `v-tooltip` in
+// templates.
 declare module 'vue' {
   interface GlobalDirectives {
-    vTooltip: typeof Tooltip
+    vTooltip: typeof vTooltip
   }
 }

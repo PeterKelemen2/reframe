@@ -4,6 +4,7 @@ import { useLocalStorage } from '@vueuse/core'
 import { computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { vTooltip } from '@/components/base/tooltip'
 import FileOnlyNote from '@/components/batch/FileOnlyNote.vue'
 import GroupBanner from '@/components/batch/GroupBanner.vue'
 import ScopeChangeDialog from '@/components/batch/ScopeChangeDialog.vue'
@@ -141,6 +142,7 @@ watch(
         <div class="workspace__source">
           <!-- Without a source the empty state below is the title the eye reads. -->
           <h1
+            v-tooltip.bottom.touch="identity !== null ? (name ?? undefined) : (title ?? undefined)"
             class="workspace__title"
             :class="{ 'rf-sr-only': title === null }"
             data-field="title"
@@ -270,7 +272,7 @@ watch(
 .workspace__columns--preview-collapsed {
   --workspace-preview-gain: 23rem;
 
-  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr) 3rem;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr) max(3rem, var(--rf-touch-target));
 }
 
 /* Below 1440 px the side columns give way, so that all eight tabs fit beside the open preview. */
@@ -282,7 +284,7 @@ watch(
   .workspace__columns--preview-collapsed {
     --workspace-preview-gain: 18rem;
 
-    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr) 3rem;
+    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr) max(3rem, var(--rf-touch-target));
   }
 }
 
@@ -297,7 +299,7 @@ watch(
   .workspace__columns--preview-collapsed {
     --workspace-preview-gain: 17rem;
 
-    grid-template-columns: 13rem minmax(0, 1fr) 3rem;
+    grid-template-columns: 13rem minmax(0, 1fr) max(3rem, var(--rf-touch-target));
   }
 }
 

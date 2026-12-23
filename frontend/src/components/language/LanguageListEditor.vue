@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, GripVertical, Trash2 } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import LanguageChip from '@/components/base/LanguageChip.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import { useSystemStore } from '@/stores/system'
 
 import { type Container, describeTag, writtenAs } from './catalog'

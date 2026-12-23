@@ -186,8 +186,10 @@ const lines = computed(() =>
   border-top: 1px solid var(--rf-color-border);
 }
 
-.activity-view__entry:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .activity-view__entry:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 /* Time and icon sit on the first line of the text. */

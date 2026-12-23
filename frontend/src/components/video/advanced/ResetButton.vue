@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { RotateCcw } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
 import { useI18n } from 'vue-i18n'
+
+import { vTooltip } from '@/components/base/tooltip'
 
 /** ↺ of one advanced option. */
 defineProps<{ label: string; disabled: boolean }>()

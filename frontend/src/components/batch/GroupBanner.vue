@@ -462,6 +462,14 @@ const detectingOver = computed(() => detection.value !== null && mode.value !== 
   white-space: nowrap;
 }
 
+/* A finger has no title to read a cut name. */
+@media (pointer: coarse) {
+  .group-banner__name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
+
 .group-banner__count {
   flex: none;
   color: var(--rf-color-text-muted);

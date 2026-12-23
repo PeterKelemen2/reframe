@@ -1036,8 +1036,10 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   background: var(--rf-color-text-muted);
 }
 
-.programme-strip__dot:hover::before {
-  background: var(--strip-ink);
+@media (hover: hover) {
+  .programme-strip__dot:hover::before {
+    background: var(--strip-ink);
+  }
 }
 
 .programme-strip__dot.is-current {
@@ -1095,8 +1097,10 @@ button.programme-strip__lane {
   cursor: pointer;
 }
 
-button.programme-strip__lane:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  button.programme-strip__lane:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 /* The open file's tint in the sources list: the whole row, never a stripe. */
@@ -1268,7 +1272,7 @@ button.programme-strip__lane:hover {
   display: inline-flex;
   align-items: center;
   gap: var(--rf-space-1);
-  min-height: 1.5rem;
+  min-height: max(1.5rem, var(--rf-touch-target));
   margin: 0;
   padding: 0;
   border: 0;

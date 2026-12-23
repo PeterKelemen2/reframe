@@ -8,6 +8,7 @@ import { useI18n } from 'vue-i18n'
 import type { SubtitleOutputTrack, SubtitleStream } from '@/api/types'
 import Field from '@/components/base/Field.vue'
 import { findLanguage, isUndetermined } from '@/components/base/languages'
+import { vTooltip } from '@/components/base/tooltip'
 import { streamLabel } from '@/components/media/streams'
 import { fileName } from '@/components/shell/format'
 import { useEditorStore } from '@/stores/editor'
@@ -157,7 +158,13 @@ const formatOptions = computed(() =>
           stacked
         >
           <template #default="{ id }">
-            <span :id="id" class="track-field__external" :title="external.path" data-role="file">
+            <span
+              :id="id"
+              v-tooltip.top.touch="external.path"
+              class="track-field__external"
+              :title="external.path"
+              data-role="file"
+            >
               {{ fileName(external.path) }}
             </span>
           </template>
@@ -316,7 +323,7 @@ const formatOptions = computed(() =>
 
 /* A label with a help button is taller: every label gets its height, so the controls line up. */
 .track-fields :deep(.rf-field__label) {
-  min-height: 1.75rem;
+  min-height: var(--rf-field-label-height);
 }
 
 .track-fields__note {

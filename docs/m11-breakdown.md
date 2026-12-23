@@ -181,33 +181,7 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **Wave 3 launched**: G (ports 8920–8939), H (8940–8959) |
 | 2026-12-23 | **H merged**: the gate has 67 screens at phone size, all pass after three fixes (PrimeVue's `Select` had no Tab or arrow keys on Android; a menu's `aria-level`; the diagnostics report out of sight on focus). `phone/widths`: no screen scrolls sideways at 412, 360, 320 and 820 px. 2685 unit and 109 server tests (the counts above are of both). CI runs the phone projects in two parts |
 
-### For G: information only a pointer sees
-
-Found by the tasks; G shows each as text or through F's mechanism.
-
-- `QueueControls.vue`: the help of *Start all* and *Stop*.
-- `PresetDetails.vue`: why *Update* is disabled.
-- `VariableChips.vue`: what each variable is.
-- `ParsedNamePanel.vue`: the value that a reset returns to.
-- `QueueCards.vue`: the source's path and the output's folder.
-- `WorkspaceView.vue`: the file name behind a parsed title, and a title that is cut off.
-- `SourceItem.vue`: the source's path, a near match's difference. `SourcesPanel.vue`,
-  `GroupBanner.vue`: a group's name that is cut off.
-- `StatusBar.vue` at 820 px: the output path.
-- The editor's tabs: `TrackRowFrame.vue` (why the row's buttons are disabled), `OutputTrackList.vue`
-  (why *Add track* is disabled, *Add external subtitle*, *Clear selection*), `SubtitleTrackRow.vue`
-  (the file's path), `TrackTable.vue` (the bitrate's source, *Count events*), `ScanControl.vue`,
-  `Field.vue` (what the override dot means).
-- `base/`: `LanguageChip.vue` (its tooltip also stays on the field after a tap), `RoleBadge.vue`,
-  `CodecLabel.vue`, `StatusDot.vue`.
-- Dialogs: `FileBrowserDialog.vue` (a root's path), `CodecRuleTable.vue` (why the last rule is
-  locked), `ResolutionMatrix.vue` (a column's heading, a cell's message).
-- The header's preset and range names when cut off: no tooltip at all, a tap opens the choice.
-
 ### Known, for a later task
-
-- **G**: `setup.ts` registers PrimeVue's own tooltip for every component without its own import. A
-  screen reader does not hear a disabled button's reason from a tooltip.
 
 - **R1**: the focus is lost when a fix button of a failed job makes the job go away (before M11 too).
 - **R2**: the encoders' table in Settings is `display: block` on a phone: does a screen reader still

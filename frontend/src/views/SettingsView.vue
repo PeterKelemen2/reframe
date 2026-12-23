@@ -202,9 +202,11 @@ watch([() => route.hash, ready, menuEntry], focusHash)
   text-decoration: none;
 }
 
-.settings-view__link:hover {
-  background: var(--rf-color-surface-hover);
-  color: var(--rf-color-text);
+@media (hover: hover) {
+  .settings-view__link:hover {
+    background: var(--rf-color-surface-hover);
+    color: var(--rf-color-text);
+  }
 }
 
 .settings-view__body {
@@ -290,5 +292,13 @@ watch([() => route.hash, ready, menuEntry], focusHash)
 
 :root[data-layout='phone'] .settings-view__section :deep(.rf-field--inline .rf-field__issues) {
   grid-column: 1 / -1;
+}
+
+@media (pointer: coarse) {
+  .settings-view__link {
+    display: flex;
+    align-items: center;
+    min-height: var(--rf-touch-target);
+  }
 }
 </style>

@@ -329,8 +329,10 @@ defineExpose({ focusPreset })
   padding-left: calc(var(--rf-space-2) + 16px + var(--rf-space-2));
 }
 
-.preset-tree__row:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .preset-tree__row:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 /* The chosen preset: the whole row is tinted. */
@@ -372,5 +374,11 @@ defineExpose({ focusPreset })
 :root[data-layout='phone'] .preset-tree__name {
   overflow-wrap: anywhere;
   white-space: normal;
+}
+
+@media (pointer: coarse) {
+  .preset-tree__row {
+    min-height: var(--rf-touch-target);
+  }
 }
 </style>

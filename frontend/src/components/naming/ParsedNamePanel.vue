@@ -2,12 +2,12 @@
 import { RotateCcw } from '@lucide/vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import vTooltip from 'primevue/tooltip'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { NameResult, Schemas, ValidationIssue } from '@/api/types'
 import Field from '@/components/base/Field.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import { formatList } from '@/components/shell/format'
 
 import { type OverrideField, OVERRIDE_FIELDS } from './fields'
@@ -252,6 +252,7 @@ function issuesOf(field: OverrideField): ValidationIssue[] {
             <Button
               v-if="overridden(field)"
               v-tooltip.top="t('naming.parsed.resetTo', { value: parsed(field) || '—' })"
+              :aria-describedby="`${id}-parsed`"
               text
               rounded
               size="small"
@@ -265,6 +266,10 @@ function issuesOf(field: OverrideField): ValidationIssue[] {
               </template>
             </Button>
           </div>
+          <!-- The reset's tooltip, for a finger: a tap on the button resets. -->
+          <p v-if="overridden(field)" :id="`${id}-parsed`" class="parsed-name__parsed">
+            {{ t('naming.parsed.resetTo', { value: parsed(field) || '—' }) }}
+          </p>
         </template>
       </Field>
     </div>
@@ -424,5 +429,18 @@ function issuesOf(field: OverrideField): ValidationIssue[] {
   display: flex;
   align-items: center;
   gap: var(--rf-space-1);
+}
+
+.parsed-name__parsed {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .parsed-name__parsed {
+    display: block;
+    color: var(--rf-color-text-muted);
+    font-size: var(--rf-font-size-sm);
+    overflow-wrap: anywhere;
+  }
 }
 </style>

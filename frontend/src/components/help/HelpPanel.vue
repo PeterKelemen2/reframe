@@ -415,9 +415,11 @@ function onVisible(visible: boolean): void {
   cursor: pointer;
 }
 
-.help-panel__page:hover,
-.help-panel__result:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .help-panel__page:hover,
+  .help-panel__result:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .help-panel__page[aria-current='page'] {
@@ -567,6 +569,19 @@ function onVisible(visible: boolean): void {
   .help-panel__page,
   .help-panel__result {
     min-height: var(--rf-touch-target);
+  }
+
+  /* A table's link to a page is not part of a sentence: its whole cell follows it. */
+  .help-panel__article td:has(> a:only-child) {
+    position: relative;
+    height: var(--rf-touch-target);
+    vertical-align: middle;
+  }
+
+  .help-panel__article td > a:only-child::after {
+    position: absolute;
+    inset: 0;
+    content: '';
   }
 }
 </style>

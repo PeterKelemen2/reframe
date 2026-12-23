@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Trash2 } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
 import { computed, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ValidationIssue } from '@/api/types'
 import IssueList from '@/components/base/IssueList.vue'
 import { SEVERITY_ICON, useSeverityLabel } from '@/components/base/severity'
+import { vTooltip } from '@/components/base/tooltip'
 import { useTrackGaps } from '@/components/strip/useTrackGaps'
 import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'

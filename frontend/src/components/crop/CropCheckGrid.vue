@@ -238,8 +238,10 @@ function show(index: number): void {
   cursor: pointer;
 }
 
-.crop-check__frame:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .crop-check__frame:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .crop-check__frame:focus-visible {

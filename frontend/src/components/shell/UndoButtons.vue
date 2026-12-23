@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Redo2, Undo2 } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { vTooltip } from '@/components/base/tooltip'
 import { useUndo } from '@/composables/useUndo'
 
 /** The editor's undo and redo, for the pointer: the keys are `Ctrl+Z` and `Ctrl+Y`. */

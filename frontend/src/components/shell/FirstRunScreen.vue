@@ -371,6 +371,13 @@ async function continueToWorkspace(): Promise<void> {
   gap: var(--rf-space-2);
 }
 
+/* Scrolled into view, a 44 px button keeps clear of the edge: no fraction of it is cut. */
+@media (pointer: coarse) {
+  .first-run__actions .p-button {
+    scroll-margin-block: var(--rf-space-1);
+  }
+}
+
 .first-run__spin {
   animation: first-run-spin 1s linear infinite;
 }

@@ -4,11 +4,11 @@ import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable, { type DataTableRowReorderEvent } from 'primevue/datatable'
 import ProgressBar from 'primevue/progressbar'
-import vTooltip from 'primevue/tooltip'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { QueueJob } from '@/api/types'
+import { vTooltip } from '@/components/base/tooltip'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { fileName } from '@/components/shell/format'
 
@@ -290,8 +290,10 @@ function onReorder(event: DataTableRowReorderEvent): void {
   border-bottom: none;
 }
 
-.queue-table :deep(.p-datatable-tbody > tr:hover) {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .queue-table :deep(.p-datatable-tbody > tr:hover) {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .queue-table :deep(.queue-table__handle) {

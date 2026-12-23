@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, useId, useTemplateRef, watchPostEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ValidationIssue } from '@/api/types'
+import { vTooltip } from '@/components/base/tooltip'
 import { useReveal } from '@/composables/useReveal'
 import { useEditorStore } from '@/stores/editor'
 import { useValidationStore } from '@/stores/validation'
@@ -142,6 +142,10 @@ const overrideItems = computed(() => {
         role="img"
         :aria-label="t('base.field.overridden')"
       />
+      <!-- What the dot means, for a finger. -->
+      <span v-if="overridden" class="rf-field__override-text" aria-hidden="true">
+        {{ t('base.field.overridden') }}
+      </span>
       <template v-else-if="overrideMenuShown">
         <Button
           v-tooltip.top="t('base.field.overridden')"
@@ -192,6 +196,18 @@ const overrideItems = computed(() => {
 </template>
 
 <style scoped>
+.rf-field__override-text {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .rf-field__override-text {
+    display: inline;
+    color: var(--rf-color-text-muted);
+    font-size: var(--rf-font-size-xs);
+  }
+}
+
 .rf-field {
   position: relative;
   display: grid;
