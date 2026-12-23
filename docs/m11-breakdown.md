@@ -179,6 +179,7 @@ light and dark, in the lead's scratch folder. Two runs of the same build differ 
 | 2026-12-23 | **F merged**: touch on the picture, the tooltip. `phone/touch-picture`, `workspace`, `tabs` and flow 3, 29 passed. Desktop shots: the group's programme strip has a time column 2 px narrower (the gap mark now fits its box, as F fixed); Settings only its check times |
 | 2026-12-23 | **D merged**, wave 2 done: 2790 unit tests, `phone/` with flow 3: 55 tests, all pass (one more after a fix of its helper). Desktop shots: the same two known differences |
 | 2026-12-23 | **Wave 3 launched**: G (ports 8920–8939), H (8940–8959) |
+| 2026-12-23 | **H merged**: the gate has 67 screens at phone size, all pass after three fixes (PrimeVue's `Select` had no Tab or arrow keys on Android; a menu's `aria-level`; the diagnostics report out of sight on focus). `phone/widths`: no screen scrolls sideways at 412, 360, 320 and 820 px. 2685 unit and 109 server tests (the counts above are of both). CI runs the phone projects in two parts |
 
 ### For G: information only a pointer sees
 
@@ -208,10 +209,6 @@ Found by the tasks; G shows each as text or through F's mechanism.
 - **G**: `setup.ts` registers PrimeVue's own tooltip for every component without its own import. A
   screen reader does not hear a disabled button's reason from a tooltip.
 
-- **H**: at phone size the gate reports a focus trap on *When done* in the queue
-  (`span.p-select-label`); Tab leaves it. Find out if the gate or the page is wrong.
-- **H**: `openTab` (`e2e/a11y/steps.ts`) cannot open a second file on a phone: `openApp` waits for the
-  sources, which are hidden then.
 - **R1**: the focus is lost when a fix button of a failed job makes the job go away (before M11 too).
 - **R2**: the encoders' table in Settings is `display: block` on a phone: does a screen reader still
   read it as a table? The same for the output tracks and the chapters.
