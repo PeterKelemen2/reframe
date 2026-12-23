@@ -118,8 +118,12 @@ Give each computer a part of the suite and a lock of its own. The parts are thos
 (`.test_durations`):
 
 ```sh
-scripts/remote-tests.sh HOST run 'uv run pytest -q -n 4 -m "not needs_gpu and not benchmark" --splits 2 --group 1'
+scripts/remote-tests.sh HOST run 'uv run pytest -q -n 4 -m "not needs_gpu and not benchmark" --ignore=packages/reframe/tests/remote/test_shared_queue_real.py --splits 2 --group 1'
 ```
+
+Run `packages/reframe/tests/remote/test_shared_queue_real.py` on its own with `-n 1`, on the faster
+computer: four of its encodes at once need more than 4.5 GB. Use the same `--ignore` for each part, or
+the parts do not fit together. The tests of all the runs must add up to those of the whole suite.
 
 ## NVIDIA
 

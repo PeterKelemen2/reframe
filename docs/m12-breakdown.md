@@ -388,6 +388,10 @@ The rules for every agent, for each of the two:
 7. `setup` copies the last commit of the worktree. Commit first, and check the commit it prints.
 8. Read pytest's skipped count: tests that skip because a tool is missing are not a pass.
 9. Exit code 75 is the script's refusal: wait, then try again.
+10. The whole Python suite runs on both computers at the same time, from one commit: the PC takes group 2
+    of `--splits 2`, the server group 1 and then `test_shared_queue_real.py` on its own with `-n 1`
+    (commands: `remote-tests.md`, "Two computers at once"). It counts only if both print the same commit,
+    `oom_kill` is 0 everywhere and the counts add up.
 
 On the laptop (8 threads, 11 GB of memory, often little free): lint, format and type checks, single test
 files, builds, and the desktop's Rust tests. One heavy command at a time, under
@@ -424,3 +428,4 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-23 | The second test computer works through WSL (`remote-tests.md`, "A Windows computer") |
 | 2026-12-23 | The PC as a test computer: half of the Python suite, 3985 passed, 14 skipped, no process killed |
 | 2026-12-23 | **NVENC on Windows with driver 566.36** (GTX 1070, BtbN's win64 `gpl-shared` zips, SHA-256 checked, FFmpeg alone, not through Reframe): 9.1-7 of 2026-11-30 refuses ("610.00 or newer", API 13.1 needed, 12.2 found), 8.1.2-34 of 2026-07-31 refuses ("570.0 or newer", 13.0 needed), **7.1.5-12 of 2026-07-31 encodes** H.264 and H.265 (100 of 100 frames each). That 7.1 build has no `av1_nvenc` at all ("Unknown encoder"). For Q-10's records and its note; demo item 4 on Windows is still to be done through Reframe |
+| 2026-12-23 | **C-22's suite in three parts** (server two, PC one, 37de0532): 8778 tests in 7 min instead of 10, but three failed on the server for lack of memory. `main`'s code runs out in the same file, `test_shared_queue_real.py`, with 4 workers. From now on that file runs alone and the PC takes half of the rest |
