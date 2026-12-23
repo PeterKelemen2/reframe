@@ -827,11 +827,11 @@ Done when: a Playwright project at phone size runs flow 3 and opens every view, 
 that the F-16 gate knows; at 320 px (WCAG 1.4.10) no page scrolls sideways.
 
 ### F-23 Touch
-- [ ] Buttons and fields are at least 44×44 px on a touch screen.
-- [ ] Nothing needs a hover: what only a tooltip says today can also be reached by touch.
+- [x] Buttons and fields are at least 44×44 px on a touch screen.
+- [x] Nothing needs a hover: what only a tooltip says today can also be reached by touch.
 - [x] The crop handles, the range and the before/after split work with a finger, and a drag on
       them does not scroll the page.
-- [ ] Focusing a field does not zoom the page (iOS Safari).
+- [x] Focusing a field does not zoom the page (iOS Safari).
 
 Done when: the phone-size project runs with touch input and passes, and the M11 demo works by hand
 on one Android phone (Chrome) and one iPhone (Safari); what could not be checked is listed in

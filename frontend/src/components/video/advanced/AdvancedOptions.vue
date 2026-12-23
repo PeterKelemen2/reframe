@@ -289,8 +289,10 @@ onUpdated(() => {
   cursor: pointer;
 }
 
-.advanced-options__category:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .advanced-options__category:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 /* The tint alone is too faint to tell the selection: the border is the mark. */

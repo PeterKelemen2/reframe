@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Ban, Pause, Play, Square, StepForward } from '@lucide/vue'
-import vTooltip from 'primevue/tooltip'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
+import { vTooltip } from '@/components/base/tooltip'
+import HelpButton from '@/components/base/HelpButton.vue'
 import type { StatusTone } from '@/components/base/types'
 import StatusDot from '@/components/base/StatusDot.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
@@ -40,6 +41,13 @@ const canStart = computed(
   () => state.value.mode === 'only' || (state.value.mode === 'stopped' && queue.counts.waiting > 0),
 )
 const open = computed(() => queue.counts.waiting + queue.counts.running + queue.counts.paused)
+/** The tooltips of *Start all* and *Stop*, for a finger: a tap on a button runs it. */
+const terms = computed(() => [
+  ...(state.value.mode === 'only'
+    ? [{ term: t('queue.controls.startAll'), text: t('queue.controls.startAllHelp') }]
+    : []),
+  { term: t('queue.controls.stop'), text: t('queue.controls.stopHelp') },
+])
 
 async function run(action: () => Promise<unknown>): Promise<void> {
   busy.value = true
@@ -125,6 +133,7 @@ function cancelAll(): void {
       >
         <template #icon><Ban :size="16" aria-hidden="true" /></template>
       </FocusSafeButton>
+      <HelpButton class="queue-controls__help" :label="t('queue.controls.label')" :terms="terms" />
     </div>
   </div>
 </template>
@@ -146,6 +155,17 @@ function cancelAll(): void {
   display: flex;
   flex-wrap: wrap;
   gap: var(--rf-space-2);
+}
+
+:deep(.queue-controls__help) {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  :deep(.queue-controls__help) {
+    display: inline-flex;
+    align-self: center;
+  }
 }
 
 :root[data-layout='phone'] .queue-controls__buttons > * {

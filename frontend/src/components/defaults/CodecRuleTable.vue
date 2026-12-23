@@ -12,11 +12,11 @@ import {
 import Button from 'primevue/button'
 import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AudioCodecRule, ValidationIssue } from '@/api/types'
+import { vTooltip } from '@/components/base/tooltip'
 import { describeTag } from '@/components/language/catalog'
 import LanguagePicker from '@/components/language/LanguagePicker.vue'
 import { useDefaultsStore } from '@/stores/defaults'

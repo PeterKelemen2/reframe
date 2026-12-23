@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { ChevronRight } from '@lucide/vue'
-import vTooltip from 'primevue/tooltip'
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AudioStream, Schemas, SubtitleStream } from '@/api/types'
 import CodecLabel from '@/components/base/CodecLabel.vue'
+import HelpButton from '@/components/base/HelpButton.vue'
 import KeyValue from '@/components/base/KeyValue.vue'
 import LanguageChip from '@/components/base/LanguageChip.vue'
 import RoleBadge from '@/components/base/RoleBadge.vue'
+import { vTooltip } from '@/components/base/tooltip'
 import { useJobSource } from '@/components/summary/useJobSource'
 import { type ScanRun, useScansStore } from '@/stores/scans'
 import { useTasksStore } from '@/stores/tasks'
@@ -254,6 +255,17 @@ function kbps(bitrate: Bitrate): string {
     ? t('tracks.units.kbpsEstimated', { value })
     : t('tracks.units.kbps', { value })
 }
+
+/** The table has a scan to offer. */
+const scannable = computed(
+  () =>
+    scanSource.value !== null &&
+    props.streams.some((stream) =>
+      props.kind === 'audio'
+        ? measurable(stream as AudioStream)
+        : (stream as SubtitleStream).event_count == null,
+    ),
+)
 
 /** No rate, or only an estimate: a scan measures the exact one. */
 function measurable(stream: AudioStream): boolean {
@@ -594,6 +606,13 @@ function tagsOf(stream: SourceStream): [string, string][] {
                       @cancel="cancel"
                       @leave="focusRow(stream)"
                     />
+                    <!-- The button's tooltip, for a finger: a tap on the button measures. -->
+                    <HelpButton
+                      v-if="scanSource !== null"
+                      class="track-table__loudness-help"
+                      :label="t('media.loudness.title')"
+                      :text="t('media.loudness.help')"
+                    />
                   </KeyValue>
                 </template>
                 <template v-else>
@@ -684,12 +703,35 @@ function tagsOf(stream: SourceStream): [string, string][] {
         </tbody>
       </table>
     </div>
+    <!-- The scan buttons' tooltip, for a finger: a tap on one starts the scan. -->
+    <p v-if="scannable" class="track-table__help">
+      {{ kind === 'audio' ? t('media.scan.measureHelp') : t('media.scan.countHelp') }}
+    </p>
   </div>
 </template>
 
 <style scoped>
 .track-table {
   container: track-table / inline-size;
+}
+
+.track-table__help,
+:deep(.track-table__loudness-help) {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .track-table__help {
+    display: block;
+    margin: var(--rf-space-1) 0 0;
+    color: var(--rf-color-text-muted);
+    font-size: var(--rf-font-size-xs);
+  }
+
+  :deep(.track-table__loudness-help) {
+    display: inline-flex;
+    vertical-align: middle;
+  }
 }
 
 /* A narrow table keeps language, codec, channels and roles in sight: the rate, bitrate and
@@ -747,7 +789,12 @@ tbody + tbody .track-table__row td {
   cursor: pointer;
 }
 
-.track-table__row:hover,
+@media (hover: hover) {
+  .track-table__row:hover {
+    background: var(--rf-color-surface-hover);
+  }
+}
+
 .track-table__row--open {
   background: var(--rf-color-surface-hover);
 }

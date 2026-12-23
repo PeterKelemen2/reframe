@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { FilePenLine } from '@lucide/vue'
 import ProgressBar from 'primevue/progressbar'
-import vTooltip from 'primevue/tooltip'
 import { useI18n } from 'vue-i18n'
 
 import type { QueueJob } from '@/api/types'
+import { vTooltip } from '@/components/base/tooltip'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { fileName } from '@/components/shell/format'
 

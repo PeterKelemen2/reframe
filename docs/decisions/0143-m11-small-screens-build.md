@@ -140,6 +140,14 @@ it is built and tested. The lead of the M11 run made the choices below; each tas
   once.
 - **The large preview covers the whole screen on a phone.**
 
+## Task G: the rest of touch
+
+- **The 44 px targets and the 16 px field text are general rules** in `styles/main.css` under
+  `pointer: coarse`. The font size needs `!important`: PrimeVue adds its styles after ours. What is
+  smaller on purpose is listed in `e2e/phone/targets.spec.ts`.
+- **What only a pointer saw is shown on a touch screen only**, as text or behind an ⓘ button, so that
+  the desktop does not change. `setup.ts` registers our `v-tooltip` in place of PrimeVue's.
+
 ## Consequences
 
 - A small desktop browser window, or one zoomed in, gets the phone layout too (0132 item 4).

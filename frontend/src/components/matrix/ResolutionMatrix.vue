@@ -204,6 +204,10 @@ function headingTitle(column: MatrixColumn): string | undefined {
     : t('matrix.column.subtitleDefaults')
 }
 
+const defaultsNotes = computed(() => [
+  ...new Set(columns.value.flatMap((column) => headingTitle(column) ?? [])),
+])
+
 /** `Audio 2 (eng DTS-HD MA→AAC 2.0)`: a column in a sentence. */
 function columnName(index: number): string {
   const heading = headings.value[index]
@@ -478,8 +482,10 @@ onMounted(async () => {
           : t('matrix.noProblems', { label: shownLabel })
       }}
     </p>
+    <!-- The column headings' `title`, for a finger: a tap on a heading sorts. -->
+    <p v-for="note in defaultsNotes" :key="note" class="matrix__defaults">{{ note }}</p>
     <DataTable
-      v-else
+      v-if="shownRows.length > 0"
       :value="shownRows"
       data-key="path"
       lazy
@@ -765,11 +771,13 @@ onMounted(async () => {
   cursor: pointer;
 }
 
-.matrix__file:hover,
-.matrix__cell:hover,
-.matrix__edit:hover {
-  border-color: var(--rf-color-border);
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .matrix__file:hover,
+  .matrix__cell:hover,
+  .matrix__edit:hover {
+    border-color: var(--rf-color-border);
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .matrix__cell {
@@ -777,6 +785,19 @@ onMounted(async () => {
   align-items: flex-start;
   gap: 0;
   max-width: 20rem;
+}
+
+.matrix__defaults {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .matrix__defaults {
+    display: block;
+    margin: 0;
+    color: var(--rf-color-text-muted);
+    font-size: var(--rf-font-size-xs);
+  }
 }
 
 .matrix__heading {
@@ -891,6 +912,13 @@ onMounted(async () => {
 .matrix__table :deep(tr:hover) .matrix__naming,
 .matrix__table :deep(tr:focus-within) .matrix__naming {
   visibility: visible;
+}
+
+/* Without a pointer no row can be hovered: every row shows them. */
+@media (hover: none) {
+  .matrix__naming {
+    visibility: visible;
+  }
 }
 
 .matrix__field[data-notable] {

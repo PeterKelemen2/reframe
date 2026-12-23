@@ -516,7 +516,14 @@ const menuItems = computed<MenuItem[]>(() => {
   if (node.kind === 'group' && node.groupId !== null) found = groupMenu(node.groupId)
   else if (entryId !== undefined) found = sourceMenu(node, entryId)
   if (!menuFromButton.value) return found
+  // The row's `title`, for a finger: a tap on the row chooses it.
+  const path = sources.entries.find((other) => other.id === entryId)?.path
+  const where: MenuItem[] =
+    node.kind === 'group' || path === undefined
+      ? []
+      : [{ label: path, disabled: true, class: 'sources-menu__path' }, { separator: true }]
   return [
+    ...where,
     ...found,
     { separator: true },
     { label: t('sources.panel.confirmRemove'), command: () => askRemove(node.key) },
@@ -1001,8 +1008,10 @@ onBeforeUnmount(() => stopDrops?.())
   transition: background-color var(--rf-duration);
 }
 
-.sources-panel__source:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .sources-panel__source:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 /* The open file: the whole row tinted. */
@@ -1041,6 +1050,14 @@ onBeforeUnmount(() => stopDrops?.())
   font-weight: var(--rf-font-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A tap on the row folds it, so a finger cannot ask for a cut name. */
+@media (pointer: coarse) {
+  .sources-panel__group-name {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
 
 .sources-panel__group-count {
@@ -1098,6 +1115,13 @@ onBeforeUnmount(() => stopDrops?.())
 
 .sources-panel__group-actions {
   margin-inline-start: auto;
+}
+
+/* The help's button must not lie on *Edit group* under it. */
+@media (pointer: coarse) {
+  .sources-panel__group-meta .sources-panel__group-help {
+    margin: 0;
+  }
 }
 
 /* In the 13rem column the badge cannot share the level's line: it starts the next one, under
@@ -1193,5 +1217,18 @@ onBeforeUnmount(() => stopDrops?.())
 .sources-menu.p-contextmenu {
   overflow-y: auto;
   max-height: calc(100dvh - 1rem);
+}
+
+/* A note, not a choice: as readable as the rest, and whole. */
+.sources-menu .sources-menu__path.p-disabled {
+  max-width: 24rem;
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
+  opacity: 1;
+  overflow-wrap: anywhere;
+}
+
+.sources-menu__path .p-contextmenu-item-label {
+  white-space: normal;
 }
 </style>

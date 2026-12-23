@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { CircleQuestionMark, LogOut } from '@lucide/vue'
 import Button from 'primevue/button'
-import vTooltip from 'primevue/tooltip'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 
+import { vTooltip } from '@/components/base/tooltip'
 import { useHelpStore } from '@/stores/help'
 
 import ConnectionStatus from './ConnectionStatus.vue'
@@ -118,9 +118,11 @@ button.nav-rail__link {
   cursor: pointer;
 }
 
-.nav-rail__link:hover {
-  background: var(--rf-color-surface-hover);
-  color: var(--rf-color-text);
+@media (hover: hover) {
+  .nav-rail__link:hover {
+    background: var(--rf-color-surface-hover);
+    color: var(--rf-color-text);
+  }
 }
 
 /* The view shown: the whole item tinted, in ink on paper or paper on ink. */

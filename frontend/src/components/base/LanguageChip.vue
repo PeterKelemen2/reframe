@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import vTooltip from 'primevue/tooltip'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { vTooltip } from '@/components/base/tooltip'
 import { useSystemStore } from '@/stores/system'
 
 import { useLanguageColor } from './languageColor'

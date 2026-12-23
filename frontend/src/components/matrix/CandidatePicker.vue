@@ -171,8 +171,10 @@ function reset(): void {
   cursor: pointer;
 }
 
-.candidate-picker__option:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .candidate-picker__option:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .candidate-picker__tag {

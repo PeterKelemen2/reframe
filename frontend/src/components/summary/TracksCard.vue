@@ -428,8 +428,10 @@ function flagLabel(flag: Flag): string {
   cursor: pointer;
 }
 
-.summary-track:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .summary-track:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .summary-track:focus-visible {
@@ -615,6 +617,12 @@ function flagLabel(flag: Flag): string {
   .summary-track__mark {
     forced-color-adjust: none;
     background: CanvasText;
+  }
+}
+
+@media (pointer: coarse) {
+  .summary-track {
+    min-height: var(--rf-touch-target);
   }
 }
 </style>

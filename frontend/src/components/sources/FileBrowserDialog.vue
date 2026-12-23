@@ -574,8 +574,10 @@ const summary = computed(() => {
   cursor: pointer;
 }
 
-.file-browser__root:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .file-browser__root:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .file-browser__root[aria-current] {
@@ -635,9 +637,11 @@ const summary = computed(() => {
   font-weight: var(--rf-font-weight-medium);
 }
 
-.file-browser__crumb:hover {
-  background: var(--rf-color-surface-hover);
-  color: var(--rf-color-text);
+@media (hover: hover) {
+  .file-browser__crumb:hover {
+    background: var(--rf-color-surface-hover);
+    color: var(--rf-color-text);
+  }
 }
 
 .file-browser__location {
@@ -691,8 +695,10 @@ const summary = computed(() => {
   user-select: none;
 }
 
-.file-browser__entry:hover {
-  background: var(--rf-color-surface-hover);
+@media (hover: hover) {
+  .file-browser__entry:hover {
+    background: var(--rf-color-surface-hover);
+  }
 }
 
 .file-browser__entry--selected,

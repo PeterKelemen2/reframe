@@ -299,4 +299,11 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
   background: var(--rf-color-surface-hover);
   color: var(--rf-color-text);
 }
+
+/* PrimeVue pulls the button past the toast's edge, which clips that part of its target. */
+@media (pointer: coarse) {
+  .shell-toasts .p-toast-message .p-toast-close-button {
+    margin: 0;
+  }
+}
 </style>

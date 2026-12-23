@@ -10,7 +10,6 @@ import Button from 'primevue/button'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import Popover from 'primevue/popover'
-import vTooltip from 'primevue/tooltip'
 import {
   computed,
   nextTick,
@@ -24,6 +23,7 @@ import {
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 
+import { vTooltip } from '@/components/base/tooltip'
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
 import { type ChangesQuestion, useQueueActions } from '@/composables/useQueueActions'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
@@ -713,6 +713,12 @@ const queueSummary = computed(() => {
 
   :root[data-layout='phone'] .status-bar__add {
     padding-inline: var(--rf-space-3);
+  }
+}
+
+@media (pointer: coarse) {
+  .status-bar__queue {
+    min-height: var(--rf-touch-target);
   }
 }
 </style>

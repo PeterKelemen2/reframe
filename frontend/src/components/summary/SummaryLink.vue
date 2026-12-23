@@ -71,4 +71,11 @@ button.summary-link:focus-visible {
   outline-offset: 2px;
   border-radius: var(--rf-radius-sm);
 }
+
+@media (pointer: coarse) {
+  button.summary-link {
+    justify-content: center;
+    min-width: var(--rf-touch-target);
+  }
+}
 </style>

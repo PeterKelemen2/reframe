@@ -311,7 +311,8 @@ const queued = computed(() => sourceQueued(queuedSources(queue.jobs), props.entr
 
 /* In the 13rem column a difference with its track's full name took four lines under every near
    member: two are kept, the rest is in its title and in the matrix. */
-@media (60rem <= width < 75rem) {
+/* A finger has no title to read: the whole difference shows. */
+@media (60rem <= width < 75rem) and (pointer: fine) {
   .source-item__difference {
     display: -webkit-box;
     overflow: hidden;

@@ -397,18 +397,105 @@ details[open] > summary::before {
   bottom: auto;
 }
 
-/* 0 on a desktop, whose controls keep their sizes. */
+/*
+ * Touch: every control is a target of 44 px or more. The room is taken in the layout, so that no
+ * two targets lie on each other. A desktop keeps its sizes.
+ */
 @media (pointer: coarse) {
-  :is(.p-dialog, .p-drawer, .p-popover) :is(.p-button, .p-togglebutton) {
+  /* Not the frame dots of the programme strip, which act as one slider. */
+  button:not(.programme-strip__dot),
+  summary,
+  .p-button,
+  .p-togglebutton,
+  .p-inputtext,
+  .p-textarea,
+  .p-select,
+  .p-multiselect,
+  .p-tab {
+    min-width: var(--rf-touch-target);
     min-height: var(--rf-touch-target);
   }
 
-  :is(.p-dialog, .p-drawer, .p-popover) .p-button-icon-only {
-    min-width: var(--rf-touch-target);
+  .p-select-label,
+  .p-multiselect-label-container {
+    align-self: center;
   }
 
-  .p-menu-overlay .p-menu-item-link,
-  .p-contextmenu .p-contextmenu-item-link {
+  /* A check box, a radio and a switch keep their look: the input around them is the target. A
+     check box or radio needs no room towards its label, which is a target of the same control. */
+  .p-checkbox {
+    margin-block: calc((var(--rf-touch-target) - var(--p-checkbox-height)) / 2);
+    margin-inline-start: calc((var(--rf-touch-target) - var(--p-checkbox-width)) / 2);
+  }
+
+  .p-radiobutton {
+    margin-block: calc((var(--rf-touch-target) - var(--p-radiobutton-height)) / 2);
+    margin-inline-start: calc((var(--rf-touch-target) - var(--p-radiobutton-width)) / 2);
+  }
+
+  .p-toggleswitch {
+    margin-block: calc((var(--rf-touch-target) - var(--p-toggleswitch-height)) / 2);
+    margin-inline: max(0px, (var(--rf-touch-target) - var(--p-toggleswitch-width)) / 2);
+  }
+
+  .p-checkbox .p-checkbox-input,
+  .p-radiobutton .p-radiobutton-input,
+  .p-toggleswitch .p-toggleswitch-input {
+    inset: 50% auto auto 50%;
+    width: max(100%, var(--rf-touch-target));
+    height: var(--rf-touch-target);
+    border-radius: 0;
+    transform: translate(-50%, -50%);
+  }
+
+  /* At the ends of the track the handle's target reaches half past it. */
+  .p-slider-horizontal {
+    margin: calc(var(--rf-touch-target) / 2);
+  }
+
+  .p-slider-handle::after {
+    position: absolute;
+    width: var(--rf-touch-target);
+    height: var(--rf-touch-target);
+    content: '';
+  }
+
+  /* The stacked arrows would be two 44 px targets in one field's height: side by side. */
+  .p-inputnumber.p-inputnumber-stacked .p-inputnumber-button-group {
+    position: static;
+    flex: none;
+    flex-direction: row-reverse;
+    height: auto;
+  }
+
+  .p-inputnumber.p-inputnumber-stacked .p-inputnumber-button {
+    width: var(--rf-touch-target);
+    border: 1px solid var(--p-inputtext-border-color);
+    border-inline-start: 0;
+    border-radius: 0;
+  }
+
+  .p-inputnumber.p-inputnumber-stacked .p-inputnumber-increment-button {
+    border-start-end-radius: var(--p-inputtext-border-radius);
+    border-end-end-radius: var(--p-inputtext-border-radius);
+  }
+
+  .p-inputnumber.p-inputnumber-stacked .p-inputnumber-input {
+    flex: 1 1 auto;
+    width: 1%;
+    min-width: 0;
+    padding-inline-end: var(--p-inputtext-padding-x);
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  /* It lies over the lower edge of the selected tab. */
+  .p-tablist-active-bar {
+    pointer-events: none;
+  }
+
+  .p-menu-item-link,
+  .p-contextmenu-item-link {
     box-sizing: border-box;
     min-height: var(--rf-touch-target);
   }
@@ -416,5 +503,26 @@ details[open] > summary::before {
   .p-select-option,
   .p-listbox-option {
     min-height: var(--rf-touch-target);
+  }
+
+  .p-datatable-sortable-column {
+    height: var(--rf-touch-target);
+  }
+
+  /* A help or override button makes its label row higher: the rows beside it follow, so that
+     the fields stay in line. */
+  :root[data-layout='desktop'] .rf-field--inline,
+  :has(> .rf-field > .rf-field__label > button) {
+    --rf-field-label-height: var(--rf-touch-target);
+  }
+
+  /* iOS Safari zooms the page into a focused field with smaller text than this. Over each
+     component's own size, the compact density's too. */
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  textarea,
+  select,
+  .p-select-label,
+  .p-multiselect-label {
+    font-size: max(16px, 1rem) !important;
   }
 }
