@@ -477,7 +477,7 @@ async def test_a_longer_download_stops_at_the_pinned_size(
     final, _ = await fetch(manifest, platform=other)
     assert final.state is TaskState.FAILED
     assert final.error is not None
-    assert "larger than the pinned size" in final.error
+    assert "larger than the expected size" in final.error
     assert route.requests == 1  # not retried
     assert not foreign_dir(fetch.data_dir, other).exists()
     assert leftovers(fetch.data_dir) == []

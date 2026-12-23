@@ -9,9 +9,12 @@ URL may also be a ``file:`` URL or an ``http:`` URL on the loopback address (tes
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import datetime as dt
 import errno
 import hashlib
 import http.client
+import io
 import logging
 import platform as platform_module
 import posixpath
@@ -25,12 +28,16 @@ import tomllib
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import BinaryIO
 
 from reframe import __version__
+from reframe.models.releases import ToolBuildNote
 from reframe.models.tasks import TaskInfo
+from reframe.models.text import shown
 from reframe.models.tools import InstalledToolBuild, ToolBuildOffer, ToolFetchResult
 from reframe.tasks import TaskContext, TaskManager
 from reframe.tools.archive import (
@@ -48,6 +55,7 @@ from reframe.tools.builds import (
     build_dir,
     foreign_dir,
     host_platform,
+    is_build_id,
 )
 from reframe.tools.install import (
     ArchiveSource,
@@ -66,22 +74,32 @@ from reframe.tools.versions import MIN_FFMPEG
 
 __all__ = [
     "DEFAULT_MANIFEST",
+    "DOWNLOADED_PERCENT",
     "FETCH_OFFLINE",
+    "HOST_REFUSED",
+    "OFFLINE_ALTERNATIVES",
     "Build",
+    "BuildNote",
     "FetchError",
+    "HttpStatusError",
     "PlatformBuild",
     "build_offers",
     "choose_build",
     "describe_build",
     "download",
+    "download_bytes",
     "host_platform",
     "known_archive",
     "load_manifest",
+    "load_notes",
+    "notes_for",
     "parse_manifest",
+    "parse_notes",
     "pin_source",
     "safe_extract",
     "start_fetch",
     "start_install_file",
+    "transfer_progress",
     "verify_file",
 ]
 
@@ -103,6 +121,8 @@ CONNECT_ATTEMPTS = 2
 SOCKET_TIMEOUT = 20.0
 #: ``TaskInfo.error_code`` of a download that cannot reach the server.
 FETCH_OFFLINE = "tools.fetch_offline"
+#: ``TaskInfo.error_code`` of a URL or a redirect to a host that is not allowed.
+HOST_REFUSED = "tools.host_refused"
 #: What to do instead, appended to the message of :data:`FETCH_OFFLINE`.
 OFFLINE_ALTERNATIVES = (
     "Without a connection, install the build from its archive file (downloaded on another "
@@ -112,10 +132,11 @@ OFFLINE_ALTERNATIVES = (
 #: Transfer progress is logged at every this many percent.
 LOG_PROGRESS_STEP = 10
 
-#: The progress range of the transfer (percent of the task).
-_DOWNLOAD = (0.0, 85.0)
+#: The task's progress at the end of the transfer.
+DOWNLOADED_PERCENT = 85.0
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_BRANCH_RE = re.compile(r"^\d+\.\d+$")
 _RELEASE_VERSION_RE = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?$")
 #: Socket errors of a computer without a network (the Windows codes too).
 _OFFLINE_ERRNOS = frozenset(
@@ -140,6 +161,15 @@ class _Mismatch(FetchError):
     def __init__(self, path: Path, why: str) -> None:
         super().__init__(f"{path.name}: {why}")
         self.why = why
+
+
+class HttpStatusError(FetchError):
+    """The server answered with an HTTP error status."""
+
+    def __init__(self, message: str, *, status: int, headers: Mapping[str, str]) -> None:
+        super().__init__(message)
+        self.status = status
+        self.headers = headers
 
 
 def _not_the_archive(source: Path, build: Build, pbuild: PlatformBuild, why: str) -> FetchError:
@@ -188,6 +218,30 @@ class Build:
     """The user may choose it (the first-run screen, Settings → Tools)."""
     label: str = ""
     summary: str = ""
+
+    @property
+    def branch(self) -> str:
+        """The FFmpeg release branch: ``9.1``."""
+        return ".".join(self.release_version.split(".")[:2])
+
+
+@dataclass(frozen=True, slots=True)
+class BuildNote:
+    """What to know about some builds before an install (``[[notes]]``)."""
+
+    text: str
+    branches: tuple[str, ...]
+    platforms: tuple[str, ...] = PLATFORMS
+    builds: tuple[str, ...] = ()
+    """The build ids it is for; empty: every build of the branches."""
+    nvenc_tested_driver: str | None = None
+
+    def fits(self, build_id: str, branch: str, platform: str) -> bool:
+        return (
+            branch in self.branches
+            and platform in self.platforms
+            and (not self.builds or build_id in self.builds)
+        )
 
 
 def _get_str(table: Mapping[str, object], key: str, where: str) -> str:
@@ -320,11 +374,72 @@ def parse_manifest(data: Mapping[str, object]) -> dict[str, Build]:
     return builds
 
 
+def _get_list(
+    table: Mapping[str, object], key: str, where: str, valid: Callable[[str], object], what: str
+) -> tuple[str, ...]:
+    """The list ``key`` of ``valid`` strings; empty when it is not there."""
+    values = table.get(key, [])
+    if not isinstance(values, list) or (key in table and not values):
+        raise FetchError(f"{where}.{key}: expected a non-empty list")
+    for value in values:
+        if not isinstance(value, str) or not valid(value):
+            raise FetchError(f"{where}.{key}: expected {what}, got {value!r}")
+    return tuple(values)
+
+
+def parse_notes(data: Mapping[str, object]) -> list[BuildNote]:
+    """The notes of a manifest's parsed TOML. :raises FetchError:"""
+    tables = data.get("notes", [])
+    if not isinstance(tables, list):
+        raise FetchError("notes: expected an array of tables")
+    notes = []
+    for number, table in enumerate(tables):
+        where = f"notes[{number}]"
+        if not isinstance(table, dict):
+            raise FetchError(f"{where}: expected a table")
+        branches = _get_list(table, "branches", where, _BRANCH_RE.match, "a release branch (X.Y)")
+        if not branches:
+            raise FetchError(f"{where}.branches: missing")
+        platforms = _get_list(
+            table, "platforms", where, PLATFORMS.__contains__, f"one of {PLATFORMS}"
+        )
+        driver = "nvenc_tested_driver"
+        notes.append(
+            BuildNote(
+                text=_get_str(table, "text", where),
+                branches=branches,
+                platforms=platforms or PLATFORMS,
+                builds=_get_list(table, "builds", where, is_build_id, "a build id"),
+                nvenc_tested_driver=_get_str(table, driver, where) if driver in table else None,
+            )
+        )
+    return notes
+
+
+def notes_for(
+    notes: Iterable[BuildNote], build_id: str, branch: str, platform: str
+) -> list[ToolBuildNote]:
+    return [
+        ToolBuildNote(text=note.text, nvenc_tested_driver=note.nvenc_tested_driver)
+        for note in notes
+        if note.fits(build_id, branch, platform)
+    ]
+
+
 def load_manifest(path: Path | None = None) -> dict[str, Build]:
     """The builds of the manifest ``path`` (default: :data:`DEFAULT_MANIFEST`).
 
     :raises FetchError: the file cannot be read, is not TOML, or has a bad field.
     """
+    return _load(path, parse_manifest)
+
+
+def load_notes(path: Path | None = None) -> list[BuildNote]:
+    """The notes of the manifest ``path``, as :func:`load_manifest` reads its builds."""
+    return _load(path, parse_notes)
+
+
+def _load[T](path: Path | None, parse: Callable[[Mapping[str, object]], T]) -> T:
     path = DEFAULT_MANIFEST if path is None else Path(path)
     try:
         with path.open("rb") as f:
@@ -334,7 +449,7 @@ def load_manifest(path: Path | None = None) -> dict[str, Build]:
     except tomllib.TOMLDecodeError as e:
         raise FetchError(f"the manifest {path} is not valid TOML: {e}") from e
     try:
-        return parse_manifest(data)
+        return parse(data)
     except FetchError as e:
         raise FetchError(f"{path}: {e}") from e
 
@@ -352,52 +467,118 @@ def download(
     progress: _Progress | None = None,
     attempts: int = ATTEMPTS,
     timeout: float = SOCKET_TIMEOUT,
+    hosts: frozenset[str] | None = None,
 ) -> None:
     """Download ``url`` to ``dest`` (worker thread). Errors in the middle of the transfer and
     HTTP 429 / 5xx are retried with back-off, a refused or timed-out connection once, and no
     name resolution, an unreachable network and a TLS failure never. A response longer than
     ``size`` stops at once (a wrong or hostile server cannot fill the disk) and is not retried.
     A server that cannot be reached at all is a :class:`FetchError` with the code
-    :data:`FETCH_OFFLINE`."""
+    :data:`FETCH_OFFLINE`. With ``hosts``, no request goes to another host or without HTTPS,
+    not even after a redirect: that is a :class:`FetchError` with the code
+    :data:`HOST_REFUSED`."""
+    try:
+        _get(
+            url,
+            lambda: dest.open("wb"),
+            limit=size,
+            limit_text=f"expected size of {size} bytes",
+            cancel=cancel,
+            progress=progress,
+            attempts=attempts,
+            timeout=timeout,
+            hosts=hosts,
+        )
+    except BaseException:
+        dest.unlink(missing_ok=True)
+        raise
+
+
+def download_bytes(
+    url: str,
+    *,
+    limit: int,
+    cancel: CancelToken,
+    hosts: frozenset[str],
+    headers: Mapping[str, str] | None = None,
+    attempts: int = ATTEMPTS,
+) -> bytes:
+    """The answer of ``url``, of at most ``limit`` bytes, with the rules of :func:`download`."""
+    buffer = io.BytesIO()
+
+    def sink() -> AbstractContextManager[BinaryIO]:
+        buffer.seek(0)
+        buffer.truncate()
+        return contextlib.nullcontext(buffer)
+
+    _get(
+        url,
+        sink,
+        limit=limit,
+        limit_text=f"limit of {limit} bytes",
+        cancel=cancel,
+        attempts=attempts,
+        hosts=hosts,
+        headers=headers,
+    )
+    return buffer.getvalue()
+
+
+def _get(
+    url: str,
+    sink: Callable[[], AbstractContextManager[BinaryIO]],
+    *,
+    limit: int,
+    limit_text: str,
+    cancel: CancelToken,
+    progress: _Progress | None = None,
+    attempts: int = ATTEMPTS,
+    timeout: float = SOCKET_TIMEOUT,
+    hosts: frozenset[str] | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> None:
+    """:func:`download` into ``sink()``, which gives an empty file for each attempt."""
     for attempt in range(1, attempts + 1):
         error: Exception
         connected = False
         try:
-            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            request = urllib.request.Request(
+                url, headers={"User-Agent": USER_AGENT, **(headers or {})}
+            )
+            with _open(request, timeout, hosts) as response:
                 connected = True
-                with dest.open("wb") as f:
+                with sink() as f:
                     written = 0
                     # read1 returns what has arrived, so a slow server does not keep a cancel
                     # waiting for a whole block.
                     while chunk := response.read1(CHUNK):
                         check_cancel(cancel)
                         written += len(chunk)
-                        if written > size:
-                            raise FetchError(
-                                f"{url}: the download is larger than the pinned size of "
-                                f"{size} bytes"
-                            )
+                        if written > limit:
+                            raise FetchError(f"{url}: the download is larger than the {limit_text}")
                         f.write(chunk)
                         if progress is not None:
                             progress(written)
                     check_cancel(cancel)
             return
         except FetchError, Stopped:
-            dest.unlink(missing_ok=True)
             raise
         except urllib.error.HTTPError as e:
-            limit = attempts if e.code == 429 or e.code >= 500 else 1
-            error = e
             e.close()  # an HTTPError holds the response body open
+            if hosts is not None and 300 <= e.code < 400:
+                # urllib follows no redirect to a file or in a loop.
+                raise FetchError(
+                    f"{url} redirects to an address that is refused", code=HOST_REFUSED
+                ) from None
+            limit_attempts = attempts if e.code == 429 or e.code >= 500 else 1
+            error = e
         except ValueError as e:  # a URL that urllib cannot open
-            limit = 1
+            limit_attempts = 1
             error = e
         except (OSError, http.client.HTTPException) as e:  # URLError is an OSError
-            limit = attempts if connected else _connect_attempts(e, attempts)
+            limit_attempts = attempts if connected else _connect_attempts(e, attempts)
             error = e
-        dest.unlink(missing_ok=True)
-        if attempt >= limit:
+        if attempt >= limit_attempts:
             why = _offline_reason(error)
             if why is not None:
                 host = urllib.parse.urlsplit(url).hostname or url
@@ -405,8 +586,52 @@ def download(
                     f"cannot reach the download server {host} ({why}; {attempt} attempt(s))",
                     code=FETCH_OFFLINE,
                 )
-            raise FetchError(f"the download failed after {attempt} attempt(s): {url}: {error}")
+            message = f"the download failed after {attempt} attempt(s): {url}: {error}"
+            if isinstance(error, urllib.error.HTTPError):
+                raise HttpStatusError(message, status=error.code, headers=dict(error.headers))
+            raise FetchError(message)
         _sleep(2.0**attempt, cancel)
+
+
+def _open(
+    request: urllib.request.Request, timeout: float, hosts: frozenset[str] | None
+) -> http.client.HTTPResponse:
+    if hosts is None:
+        response: http.client.HTTPResponse = urllib.request.urlopen(request, timeout=timeout)
+    else:
+        opener = urllib.request.build_opener(_HostGuard(hosts))
+        response = opener.open(request, timeout=timeout)
+    return response
+
+
+class _HostGuard(urllib.request.BaseHandler):
+    """Refuses a request to a host that is not in ``hosts`` before it is sent. urllib runs it
+    for each request, also for the one that follows a redirect."""
+
+    def __init__(self, hosts: frozenset[str]) -> None:
+        self.hosts = hosts
+
+    def http_request(self, request: urllib.request.Request) -> urllib.request.Request:
+        url = request.full_url
+        if not _is_allowed(url, self.hosts):
+            target = urllib.parse.urlsplit(url)
+            raise FetchError(
+                f"the download was refused: {shown(f'{target.scheme}://{target.netloc}')} is not "
+                "an HTTPS address of GitHub",
+                code=HOST_REFUSED,
+            )
+        return request
+
+    https_request = ftp_request = file_request = data_request = http_request
+
+
+def _is_allowed(url: str, hosts: frozenset[str]) -> bool:
+    parts = urllib.parse.urlsplit(url)
+    if parts.hostname not in hosts:
+        return False
+    if parts.scheme == "http":  # tests with a local server
+        return parts.hostname in LOOPBACK_HOSTS
+    return parts.scheme == "https" and parts.netloc.lower() == parts.hostname
 
 
 def _connect_attempts(error: BaseException, attempts: int) -> int:
@@ -515,6 +740,30 @@ def _start_line(build: Build, pbuild: PlatformBuild, source: Path | None, instal
     )
 
 
+def transfer_progress(
+    what: str, size: int, message: str, report: Callable[[float | None, str], None]
+) -> _Progress:
+    """A callback for the bytes that have arrived, of ``size``: it reports the task's progress
+    with ``message`` and logs ``what`` at every :data:`LOG_PROGRESS_STEP` percent."""
+    last = logged = 0
+    report(0.0, message)
+
+    def progress(done: int) -> None:
+        nonlocal last, logged
+        part = min(done / size, 1.0)
+        percent = DOWNLOADED_PERCENT * part
+        if int(percent) != last:
+            last = int(percent)
+            report(percent, message)
+        step = int(100 * part)
+        step -= step % LOG_PROGRESS_STEP
+        if step > logged:
+            logged = step
+            log.info("%s %d %% (%s of %s)", what, step, _mebibytes(done), _mebibytes(size))
+
+    return progress
+
+
 def _transfer(
     build: Build,
     pbuild: PlatformBuild,
@@ -532,33 +781,15 @@ def _transfer(
         (work / "archive").mkdir()
         archive = work / "archive" / source.name
         message = f"Checking {source.name}"
-    report(0.0, message)
-    start, end = _DOWNLOAD
-    last = logged = 0
-
-    def progress(done: int) -> None:
-        nonlocal last, logged
-        part = min(done / pbuild.size, 1.0)
-        percent = start + (end - start) * part
-        if int(percent) != last:
-            last = int(percent)
-            report(percent, message)
-        step = int(100 * part)
-        step -= step % LOG_PROGRESS_STEP
-        if step > logged:
-            logged = step
-            log.info(
-                "FFmpeg build %r: %s %d %% (%s of %s)",
-                build.name,
-                "downloaded" if source is None else "copied",
-                step,
-                _mebibytes(done),
-                _mebibytes(pbuild.size),
-            )
-
+    progress = transfer_progress(
+        f"FFmpeg build {build.name!r}: {'downloaded' if source is None else 'copied'}",
+        pbuild.size,
+        message,
+        report,
+    )
     if source is None:
         download(pbuild.url, archive, size=pbuild.size, cancel=cancel, progress=progress)
-        report(end, "Checking the size and SHA-256")
+        report(DOWNLOADED_PERCENT, "Checking the size and SHA-256")
         verify_file(archive, pbuild.sha256, pbuild.size, cancel)
         return archive
     try:
@@ -755,6 +986,11 @@ def start_install_file(
 
 def known_archive(sha256: str, builds: Mapping[str, Build]) -> KnownArchive | None:
     """The pin for this computer whose archive has this SHA-256; an offered one first."""
+    pin = _known_pin(sha256, builds)
+    return None if pin is None else KnownArchive(pin, "pinned")
+
+
+def _known_pin(sha256: str, builds: Mapping[str, Build]) -> Build | None:
     host = host_platform()
     if host is None:
         return None
@@ -762,7 +998,7 @@ def known_archive(sha256: str, builds: Mapping[str, Build]) -> KnownArchive | No
     for build in pins:
         pbuild = build.platforms.get(host)
         if pbuild is not None and pbuild.sha256 == sha256:
-            return KnownArchive(build, "pinned")
+            return build
     return None
 
 
@@ -776,9 +1012,9 @@ def describe_build(
 ) -> InstalledToolBuild:
     """``build`` for a client. Reads the build's folder: call it from a worker thread."""
     name, trust = build.name or None, build.trust
-    known = known_archive(build.sha256, pins) if build.sha256 else None
-    if known is not None:  # maybe under another name than when it was installed
-        name, trust = known.source.name, known.trust
+    pin = _known_pin(build.sha256, pins) if build.sha256 else None
+    if pin is not None:  # maybe under another name than when it was installed
+        name, trust = pin.name, "pinned"
     pinned = None if name is None else pins.get(name)
     release = build.release
     return InstalledToolBuild(
@@ -798,7 +1034,9 @@ def describe_build(
     )
 
 
-def build_offers(pins: Mapping[str, Build], *, platform: str | None = None) -> list[ToolBuildOffer]:
+def build_offers(
+    pins: Mapping[str, Build], notes: Sequence[BuildNote] = (), *, platform: str | None = None
+) -> list[ToolBuildOffer]:
     """The builds of ``pins`` that the user may choose, for ``platform`` (default: this one)."""
     host = host_platform() if platform is None else platform
 
@@ -815,9 +1053,23 @@ def build_offers(pins: Mapping[str, Build], *, platform: str | None = None) -> l
             size=None if archive is None else archive.size,
             archive_url=None if archive is None else archive.url,
             sha256=None if archive is None else archive.sha256,
+            date=_build_date(build.version),
+            notes=[]
+            if archive is None
+            else notes_for(notes, build.version, build.branch, archive.platform),
         )
 
     return [offer(build) for build in pins.values() if build.offered]
+
+
+def _build_date(version: str) -> dt.date | None:
+    """The date at the end of a build's version."""
+    if not is_build_id(version):
+        return None
+    try:
+        return dt.date.fromisoformat(version[-8:])
+    except ValueError:
+        return None
 
 
 def _source_links(build: Build) -> list[str]:

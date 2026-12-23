@@ -216,6 +216,7 @@ row whose member a route reaches or that no longer exists
 |--------|-------------------------|
 | `Reframe.create`, `Reframe.close`, `queue.close`, `power.close`, `tasks.close`, `tools.close`, `capabilities.close`, `sources.close`, `events.close` | The app's lifespan creates and closes the facade; a desktop client stops the server with `POST /api/system/shutdown` |
 | `tools.acquire`, `tools.release` | The queue holds the FFmpeg build of each running or paused job; `GET /api/system/tools/installed` shows the jobs in `used_by_jobs` |
+| `tools.releases`, `tools.install` | S-9 adds the route |
 | `tools.start`, `capabilities.start`, `tools.current`, `capabilities.detecting`, `events.closed` | Lifecycle state. `GET /api/system` waits for a running discovery; `GET /api/system/encoders` and the `tools.changed` / `capabilities.changed` events show the rest |
 | `Reframe.settings_snapshot` | The same settings as `settings.get` (`GET /api/settings`) |
 | `capabilities.definitions` | The same definitions as `jobs.definitions` (`GET /api/definitions`) |

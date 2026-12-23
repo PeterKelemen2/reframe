@@ -39,6 +39,7 @@ from reframe.models.job import JobSettings
 from reframe.models.media import MediaSource, SubtitleFileInfo
 from reframe.models.naming import NamingOptions
 from reframe.models.preset import FieldChange, Preset, PresetFile
+from reframe.models.releases import ToolReleaseList
 from reframe.models.settings import AppSettings, LogLevel, WhenDone
 from reframe.models.tasks import TaskInfo
 from reframe.models.template import JobTemplate
@@ -95,6 +96,7 @@ from reframe.tools.fetch import (
     describe_build,
     known_archive,
     load_manifest,
+    load_notes,
     start_fetch,
     start_install_file,
 )
@@ -105,6 +107,12 @@ from reframe.tools.install import (
     Placed,
     packaged_libva,
     to_the_end,
+)
+from reframe.tools.releases import (
+    ReleaseCatalog,
+    release_list,
+    start_install_release,
+    to_release,
 )
 from reframe.validation.fs import has_nul
 
@@ -163,9 +171,11 @@ class ToolsService:
         data_dir: Path,
         choose: Callable[[str], Awaitable[str | None]],
         encoders: Callable[[], CapabilityService] | None = None,
+        cache_dir: Path | None = None,
     ) -> None:
         """``choose`` sets ``AppSettings.tools.build`` and returns why it could not be saved.
-        ``encoders``: the detection that tells which encoders a switch loses."""
+        ``encoders``: the detection that tells which encoders a switch loses. ``cache_dir``: the
+        folder of the release list (default: in the user's cache folder)."""
         self._events = events
         self._settings = settings
         self._bundled_roots = list(bundled_roots)
@@ -173,6 +183,7 @@ class ToolsService:
         self._data_dir = data_dir
         self._choose = choose
         self._encoders = encoders
+        self._catalog = ReleaseCatalog(cache_dir or paths.cache_dir() / "tools")
         self._task: asyncio.Task[ToolSet] | None = None
         self._current: ToolSet | None = None
         self._closed = False
@@ -294,11 +305,42 @@ class ToolsService:
                 build = legacy_build(self._data_dir)
             else:
                 build = find_build(self._data_dir, chosen)
-            return build_offers(pins), None if build is None else describe_build(build, pins)
+            offers = build_offers(pins, load_notes(manifest))
+            return offers, None if build is None else describe_build(build, pins)
 
         offers, installed = await asyncio.to_thread(read)
         return ToolBuilds(
             builds=offers, installed=None if installed is None else self._flagged(installed)
+        )
+
+    async def releases(self, *, refresh: bool = False) -> ToolReleaseList:
+        """The released FFmpeg builds for this computer that are no pinned ones. Asks GitHub when
+        the last answer is more than an hour old, or with ``refresh``. When GitHub gives no
+        list, the old one comes with the ``problem``."""
+        self._check_open()
+        index, problem = await self._catalog.load(refresh=refresh)
+
+        def chosen() -> ToolReleaseList:
+            return release_list(
+                index, problem, platform=host_platform(), pins=load_manifest(), notes=load_notes()
+            )
+
+        return await asyncio.to_thread(chosen)
+
+    def install(
+        self, release_id: str, *, use: bool = True, held: HeldBuilds | None = None
+    ) -> TaskInfo:
+        """Download the build ``release_id`` of :meth:`releases`, check it against the checksums
+        of its release, and install it as :meth:`fetch` does; the id of a pinned build fetches
+        that one, without the list. The task fails with ``error_code`` ``tools.release_unknown``
+        when there is no such build."""
+        self._check_open()
+        platform = host_platform()
+        for pin in load_manifest().values():
+            if pin.offered and pin.version == release_id and platform in pin.platforms:
+                return self.fetch(build=pin.name, use=use, held=held)
+        return start_install_release(
+            self._tasks, self._store(held), self._catalog, release_id, use=use
         )
 
     async def installed(self) -> list[InstalledToolBuild]:
@@ -358,7 +400,12 @@ class ToolsService:
 
     def _known_archive(self, sha256: str) -> KnownArchive | None:
         """The build that an archive with this SHA-256 is. Blocking, without the network."""
-        return known_archive(sha256, load_manifest())
+        pin = known_archive(sha256, load_manifest())
+        platform = host_platform()
+        if pin is not None or platform is None:
+            return pin
+        build = self._catalog.known(sha256, platform)
+        return None if build is None else KnownArchive(to_release(build, load_notes()), "release")
 
     def _describe(self) -> list[InstalledToolBuild]:
         """The installed builds, before :meth:`_flagged` (worker thread)."""
@@ -1294,6 +1341,7 @@ class Reframe:
             data_dir=data_dir,
             choose=self._choose_build,
             encoders=lambda: self.capabilities,
+            cache_dir=cache_dir / "tools",
         )
         self.capabilities = CapabilityService(
             self.events, self.tools, self.settings_snapshot, cache_dir=cache_dir / "capabilities"

@@ -130,9 +130,23 @@ On Windows, an encode with the Detelecine filter sometimes fails with "ffmpeg cr
 **Compatibility** (and with the FFmpeg 9.0 of Reframe 0.10). Run the job again, or use
 **Recommended** (FFmpeg 9.1), which does not have this problem.
 
-With an NVIDIA driver older than 570, no build can use NVENC. For example, Debian 13 has
-driver 550. Update the driver to 570 or newer, or use your own FFmpeg that was built for your
-driver.
+With an NVIDIA driver older than 570, neither build can use NVENC. For example, Debian 13 has
+driver 550. Update the driver to 570 or newer, install
+[an FFmpeg 7.1 release](#install-another-ffmpeg-release), or use your own FFmpeg that was built for
+your driver.
+
+## Install another FFmpeg release
+
+Reframe is not tested with these builds. On the command line:
+
+```sh
+reframe tools list --available        # the newest build of each FFmpeg branch from 7.0 on
+reframe tools list --available --all  # also the last build of each month
+reframe tools install VERSION         # an id from the list
+```
+
+The list shows the known problems of a build, and the NVIDIA driver it needs. Reframe checks the
+download against the checksums that the release gives. For the two builds above, it has its own.
 
 ## Change to another installed build
 
@@ -172,8 +186,9 @@ On Linux, the cause can also be the VA-API library (libva) of your system: it is
 than the build needs. Another build does not help then. Install or update libva, or use your own
 FFmpeg.
 
-When the **Compatibility** build already shows this warning, no other build helps, and the hint says
-so: update the driver, or use your own FFmpeg.
+When the **Compatibility** build already shows this warning, **Recommended** does not help either.
+Update the driver, use your own FFmpeg, or install
+[an FFmpeg release that needs an older driver](#install-another-ffmpeg-release).
 
 An encoder that works only in 8-bit is not this warning: you can still use it for 8-bit video.
 

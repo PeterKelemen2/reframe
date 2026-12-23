@@ -188,6 +188,8 @@ def strategy_for(tp: Any, metadata: Sequence[Any] = ()) -> Strategy:
         return _paths()
     if tp is AwareDatetime or tp is dt.datetime:
         return _datetimes()
+    if tp is dt.date:
+        return st.dates()
     if isinstance(tp, type) and issubclass(tp, BaseModel):
         return st.deferred(lambda: model_strategy(tp))
     raise NotImplementedError(f"no strategy for {tp!r}")

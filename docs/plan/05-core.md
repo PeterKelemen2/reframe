@@ -983,22 +983,22 @@ Done when:
 
 ## C-23 The list of FFmpeg releases
 
-- [ ] Read BtbN's releases from GitHub's API and list the `gpl-shared` archives for this computer
+- [x] Read BtbN's releases from GitHub's API and list the `gpl-shared` archives for this computer
       from FFmpeg 7.0 on: the newest build of each release branch, and the month-end builds. Names
       that do not have the expected form are skipped. No master builds.
-- [ ] The list is cached in the cache folder for 1 hour. When GitHub cannot be reached or refuses
+- [x] The list is cached in the cache folder for 1 hour. When GitHub cannot be reached or refuses
       (60 requests per hour), the old list is used with its date; without one there is a clear
       problem (`tools.list_offline`, `tools.list_rate_limited` with the time when it works again).
       Nothing asks GitHub in the background.
-- [ ] Install a listed build: only HTTPS and only GitHub's hosts, also after a redirect. The SHA-256
+- [x] Install a listed build: only HTTPS and only GitHub's hosts, also after a redirect. The SHA-256
       comes from the release's `checksums.sha256`; if GitHub gives a `digest`, it must be the same.
       Nothing is unpacked before the check. Then `ffmpeg -version` and `ffprobe -version` must print
       the expected version.
-- [ ] A build that is also a pin is shown once, as the pin.
-- [ ] The manifest gets notes per release branch, with a text and optionally the builds they are for.
+- [x] A build that is also a pin is shown once, as the pin.
+- [x] The manifest gets notes per release branch, with a text and optionally the builds they are for.
       First notes: the range stall (8.1, 9.0), the Detelecine crash on Windows, the NVIDIA driver
       that a branch needs. A note about a driver is added only after a test on a card.
-- [ ] CLI: `reframe tools list --available [--all]`, `reframe tools install VERSION`.
+- [x] CLI: `reframe tools list --available [--all]`, `reframe tools install VERSION`.
 
 Done when: a recorded API answer gives the expected list for the three platforms; a wrong
 checksum, a `digest` that differs, a missing `checksums.sha256` and a redirect to another host each

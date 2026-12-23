@@ -161,12 +161,17 @@ See [Presets](presets.md).
 | `reframe tools fetch --file ARCHIVE` | Install a build that you downloaded before |
 | `reframe tools fetch --platform windows-x64` | Get the build for another computer (also `linux-x64`) |
 | `reframe tools list` | List the installed builds. `*` marks the one in use. |
+| `reframe tools list --available` | List the builds you can download, with their known problems. Add `--all` for older ones. |
+| `reframe tools install VERSION` | Download, install and use a build of that list. Add `--no-use` to keep the FFmpeg in use. |
 | `reframe tools use ID` | Use another installed build |
 | `reframe tools remove ID` | Delete an installed build, without asking |
 | `reframe encoders` | Show which encoders work on this computer |
 
 `presets list`, `tools status`, `tools list` and `encoders` also accept `--json`. `reframe version` shows the
 version of Reframe. [Getting FFmpeg](ffmpeg.md) explains the builds.
+
+`reframe tools list --available` asks GitHub at most once an hour; `--refresh` asks at once. If
+GitHub does not answer, it shows the last list with its date.
 
 ## With the app
 

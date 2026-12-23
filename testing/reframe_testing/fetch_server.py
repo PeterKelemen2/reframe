@@ -94,11 +94,14 @@ def zip_bytes(files: Mapping[str, bytes], *, symlink: str | None = None) -> byte
     return buf.getvalue()
 
 
-def fake_archive(platform: str, work: Path, *, version: str = FAKE_VERSION) -> bytes:
+def fake_archive(
+    platform: str, work: Path, *, version: str = FAKE_VERSION, root: str | None = None
+) -> bytes:
     """A small build for ``platform`` in the layout of the BtbN archives. ``version``: what the
-    Linux ffmpeg and ffprobe print."""
+    Linux ffmpeg and ffprobe print. ``root``: the top folder (default: the one of
+    :func:`write_manifest`)."""
+    root = root or ROOTS[platform]
     if platform == "windows-x64":
-        root = WINDOWS_ROOT
         return zip_bytes(
             {
                 f"{root}/bin/ffmpeg.exe": b"MZ fake ffmpeg",
@@ -107,7 +110,6 @@ def fake_archive(platform: str, work: Path, *, version: str = FAKE_VERSION) -> b
                 f"{root}/LICENSE.txt": b"GPL",
             }
         )
-    root = LINUX_ROOT
     says = ft.Rule(argv_has=["-version"], actions=[ft.version(version)])
     tools = ft.make_fake_tools(work / "launchers", ft.Scenario([says]), platform="linux")
     return tar_xz(
@@ -228,7 +230,13 @@ class Route:
     """Seconds before each 64 KiB block."""
     extra: bytes = b""
     """Bytes sent after ``data`` (a response longer than the pinned size)."""
+    redirect: str | None = None
+    """Answer every request with a redirect to this URL."""
+    fail_headers: dict[str, str] = field(default_factory=dict)
+    """Headers of the answers of ``fail``."""
     requests: int = 0
+    asked: dict[str, str] = field(default_factory=dict)
+    """The headers of the last request, their names in lower case."""
 
 
 class LocalServer:
@@ -245,8 +253,19 @@ class LocalServer:
                     self.send_error(404)
                     return
                 route.requests += 1
+                route.asked = {name.lower(): value for name, value in self.headers.items()}
+                if route.redirect is not None:
+                    self.send_response(302)
+                    self.send_header("Location", route.redirect)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 if route.fail:
-                    self.send_error(route.fail.pop(0))
+                    self.send_response(route.fail.pop(0))
+                    for name, value in route.fail_headers.items():
+                        self.send_header(name, value)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
                     return
                 body = route.data + route.extra
                 self.send_response(200)

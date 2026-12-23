@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from reframe.mediatask import TaskFailed
+from reframe.models.releases import ToolRelease
 from reframe.models.tools import ToolBuildSwitch, ToolBuildTrust, ToolFetchResult, ToolName
 from reframe.tasks import TaskContext
 from reframe.tools.archive import FetchError, Stopped, check_cancel, safe_extract, sha256_file
@@ -131,7 +132,8 @@ class ArchiveSource:
 class KnownArchive:
     """A build that an archive's SHA-256 identifies."""
 
-    source: Build
+    source: Build | ToolRelease
+    """The pin, or the listed release."""
     trust: ToolBuildTrust
 
 
