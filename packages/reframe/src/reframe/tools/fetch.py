@@ -37,7 +37,7 @@ from typing import BinaryIO
 from reframe import __version__
 from reframe.mediatask import TaskFailed
 from reframe.models.archives import UnknownArchive
-from reframe.models.releases import ToolBuildNote
+from reframe.models.releases import NvencTestedBuild, ToolBuildNote
 from reframe.models.tasks import TaskInfo
 from reframe.models.text import shown
 from reframe.models.tools import InstalledToolBuild, ToolBuildOffer, ToolFetchResult
@@ -111,6 +111,7 @@ __all__ = [
     "load_manifest",
     "load_notes",
     "notes_for",
+    "nvenc_tested_builds",
     "parse_manifest",
     "parse_notes",
     "pin_source",
@@ -460,6 +461,22 @@ def notes_for(
         for note in notes
         if note.fits(build_id, branch, platform)
     ]
+
+
+def nvenc_tested_builds(notes: Iterable[BuildNote], platform: str | None) -> list[NvencTestedBuild]:
+    """The builds for ``platform`` that a note names with a tried NVIDIA driver, the newest FFmpeg
+    first."""
+    found = {}
+    for note in notes:
+        if note.nvenc_tested_driver is not None and platform in note.platforms:
+            for build_id in note.builds:
+                branch = ".".join(build_id.removeprefix("n").split("-")[0].split(".")[:2])
+                found[build_id] = NvencTestedBuild(
+                    id=build_id, branch=branch, driver=note.nvenc_tested_driver
+                )
+    return sorted(
+        found.values(), key=lambda b: tuple(int(part) for part in b.branch.split(".")), reverse=True
+    )
 
 
 def load_manifest(path: Path | None = None) -> dict[str, Build]:

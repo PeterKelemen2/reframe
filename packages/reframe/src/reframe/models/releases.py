@@ -10,7 +10,7 @@ from reframe.models.base import ReframeModel
 from reframe.models.issues import ValidationIssue
 from reframe.models.text import DisplayText
 
-__all__ = ["ToolBuildNote", "ToolRelease", "ToolReleaseList"]
+__all__ = ["NvencTestedBuild", "ToolBuildNote", "ToolRelease", "ToolReleaseList"]
 
 
 class ToolBuildNote(ReframeModel):
@@ -21,6 +21,17 @@ class ToolBuildNote(ReframeModel):
     nvenc_tested_driver: str | None = None
     """NVIDIA NVENC of the build was tried with this driver version (``580.159``) and works;
     ``None``: it was not tried."""
+
+
+class NvencTestedBuild(ReframeModel):
+    """A released FFmpeg build whose NVIDIA NVENC was tried on this kind of computer."""
+
+    id: str
+    """What an install takes (:attr:`ToolRelease.id`)."""
+    branch: str
+    """The FFmpeg release branch (``7.1``)."""
+    driver: str
+    """The driver version that it worked with (``566.36``). An older one can be enough."""
 
 
 class ToolRelease(ReframeModel):

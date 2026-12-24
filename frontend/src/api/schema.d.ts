@@ -5760,6 +5760,27 @@ export interface components {
             job_id?: string | null;
         };
         /**
+         * NvencTestedBuild
+         * @description A released FFmpeg build whose NVIDIA NVENC was tried on this kind of computer.
+         */
+        NvencTestedBuild: {
+            /**
+             * Id
+             * @description What an install takes (:attr:`ToolRelease.id`).
+             */
+            id: string;
+            /**
+             * Branch
+             * @description The FFmpeg release branch (``7.1``).
+             */
+            branch: string;
+            /**
+             * Driver
+             * @description The driver version that it worked with (``566.36``). An older one can be enough.
+             */
+            driver: string;
+        };
+        /**
          * OutputChapter
          * @description One chapter of the output, in output time (seconds from the output's start).
          */
@@ -7514,6 +7535,12 @@ export interface components {
             builds?: components["schemas"]["ToolBuildOffer"][];
             /** @description The build that the settings choose, or the one in ``<data dir>/tools/ffmpeg``. */
             installed?: components["schemas"]["InstalledToolBuild"] | null;
+            /**
+             * Nvenc Tested
+             * @description For a computer whose NVIDIA driver is too old for the build in use: the builds whose NVENC
+             *     was tried, the newest FFmpeg first. Known without the release list.
+             */
+            nvenc_tested?: components["schemas"]["NvencTestedBuild"][];
         };
         /**
          * ToolFetchResult

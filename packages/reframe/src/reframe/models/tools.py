@@ -15,7 +15,7 @@ from pydantic import Field
 
 from reframe.models.base import ReframeModel
 from reframe.models.issues import Fix
-from reframe.models.releases import ToolBuildNote
+from reframe.models.releases import NvencTestedBuild, ToolBuildNote
 from reframe.models.text import DisplayText
 
 __all__ = [
@@ -233,3 +233,6 @@ class ToolBuilds(ReframeModel):
     builds: list[ToolBuildOffer] = Field(default_factory=list)
     installed: InstalledToolBuild | None = None
     """The build that the settings choose, or the one in ``<data dir>/tools/ffmpeg``."""
+    nvenc_tested: list[NvencTestedBuild] = Field(default_factory=list)
+    """For a computer whose NVIDIA driver is too old for the build in use: the builds whose NVENC
+    was tried, the newest FFmpeg first. Known without the release list."""

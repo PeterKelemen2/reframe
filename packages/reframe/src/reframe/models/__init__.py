@@ -226,7 +226,12 @@ from reframe.models.preview import (
     PreviewFrame,
 )
 from reframe.models.queue import JobProgress, JobState, QueueJob, ServerEndpoint
-from reframe.models.releases import ToolBuildNote, ToolRelease, ToolReleaseList
+from reframe.models.releases import (
+    NvencTestedBuild,
+    ToolBuildNote,
+    ToolRelease,
+    ToolReleaseList,
+)
 from reframe.models.settings import (
     AppearanceSettings,
     AppSettings,
@@ -400,6 +405,7 @@ __all__ = [
     "NonNegativeFloat",
     "NonNegativeInt",
     "NotificationEvent",
+    "NvencTestedBuild",
     "OptionValue",
     "OutputChapter",
     "OutputChapters",

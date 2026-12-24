@@ -31,6 +31,7 @@ from reframe.models import (
     TaskInfo,
     TaskState,
 )
+from reframe.models.releases import NvencTestedBuild
 from reframe.models.tools import InstalledToolBuild, ToolBuildOffer, ToolBuilds
 from reframe.tools import ENV_VARS
 from reframe.tools import fetch as fetch_module
@@ -696,6 +697,48 @@ def test_without_an_older_build_the_hint_names_only_the_driver_and_an_own_ffmpeg
         "the driver (no offered build works with an older one), or use your own FFmpeg "
         "(REFRAME_FFMPEG / tools.ffmpeg)."
     ]
+
+
+TESTED = [
+    NvencTestedBuild(id="n8.1.4-1-gabcdef0-20261223", branch="8.1", driver="580.159.04"),
+    NvencTestedBuild(id="n7.1.5-1-gabcdef0-20260731", branch="7.1", driver="566.36"),
+]
+
+
+@pytest.mark.parametrize(
+    ("in_use", "ids"),
+    [
+        ("n9.1-7-gabcdef0-20261130", ["8.1", "7.1"]),
+        ("n8.1.3-4-gabcdef0-20261130", ["7.1"]),
+        ("n7.1.5-1-gabcdef0-20260731", []),
+        (None, ["8.1", "7.1"]),
+    ],
+)
+def test_the_hint_names_only_tried_builds_of_an_older_ffmpeg(
+    in_use: str | None, ids: list[str]
+) -> None:
+    builds = ToolBuilds(builds=[], nvenc_tested=TESTED)
+    build = None if in_use is None else _installed(None, in_use)
+    assert [found.branch for found in cli.older_nvenc_builds(build, builds)] == ids
+
+
+@pytest.mark.parametrize(("encoder", "named"), [("hevc_nvenc", True), ("hevc_amf", False)])
+def test_a_driver_hint_for_nvenc_names_the_tried_builds(encoder: str, named: bool) -> None:
+    status = EncoderStatus(
+        id=encoder,
+        state=EncoderState.UNAVAILABLE,
+        build_mismatch=True,
+        build_mismatch_cause="driver",
+    )
+    hints = cli.build_mismatch_hints([status], None, TESTED[1:])
+    assert hints[1:] == (
+        [
+            "hint: NVENC worked with these builds: n7.1.5-1-gabcdef0-20260731 (driver "
+            '566.36). "reframe tools install ID" installs one.'
+        ]
+        if named
+        else []
+    )
 
 
 def _task(message: str, progress: float | None) -> TaskInfo:

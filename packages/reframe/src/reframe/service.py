@@ -46,7 +46,6 @@ from reframe.models.template import JobTemplate
 from reframe.models.text import shown
 from reframe.models.tools import (
     InstalledToolBuild,
-    ToolBuildOffer,
     ToolBuilds,
     ToolBuildSwitch,
     ToolInfo,
@@ -97,6 +96,7 @@ from reframe.tools.fetch import (
     known_archive,
     load_manifest,
     load_notes,
+    nvenc_tested_builds,
     start_fetch,
     start_install_file,
 )
@@ -313,19 +313,22 @@ class ToolsService:
 
         chosen = self._settings().tools.build
 
-        def read() -> tuple[list[ToolBuildOffer], InstalledToolBuild | None]:
-            pins = load_manifest(manifest)
+        def read() -> tuple[ToolBuilds, InstalledToolBuild | None]:
+            pins, notes = load_manifest(manifest), load_notes(manifest)
             if chosen is None:
                 build = legacy_build(self._data_dir)
             else:
                 build = find_build(self._data_dir, chosen)
-            offers = build_offers(pins, load_notes(manifest))
-            return offers, None if build is None else describe_build(build, pins)
+            offered = ToolBuilds(
+                builds=build_offers(pins, notes),
+                nvenc_tested=nvenc_tested_builds(notes, host_platform()),
+            )
+            return offered, None if build is None else describe_build(build, pins)
 
-        offers, installed = await asyncio.to_thread(read)
-        return ToolBuilds(
-            builds=offers, installed=None if installed is None else self._flagged(installed)
-        )
+        offered, installed = await asyncio.to_thread(read)
+        if installed is not None:
+            offered.installed = self._flagged(installed)
+        return offered
 
     async def releases(self, *, refresh: bool = False) -> ToolReleaseList:
         """The released FFmpeg builds for this computer that are no pinned ones. Asks GitHub when

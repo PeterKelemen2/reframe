@@ -79,7 +79,7 @@ from reframe.models.naming import NameResult, NamingOptions
 from reframe.models.plan import EncodePlan
 from reframe.models.preset import Preset
 from reframe.models.queue import JobProgress, JobState, QueueJob
-from reframe.models.releases import ToolRelease
+from reframe.models.releases import NvencTestedBuild, ToolRelease
 from reframe.models.tasks import TaskInfo, TaskState
 from reframe.models.text import json_text
 from reframe.models.tools import (
@@ -3270,10 +3270,26 @@ def other_build(in_use: InstalledToolBuild | None, builds: ToolBuilds | None) ->
     return max(older, key=_release).name if older else None
 
 
-def build_mismatch_hints(statuses: Iterable[EncoderStatus], other: str | None) -> list[str]:
+def older_nvenc_builds(
+    in_use: InstalledToolBuild | None, builds: ToolBuilds | None
+) -> list[NvencTestedBuild]:
+    """The builds whose NVENC was tried, of an older FFmpeg than ``in_use``."""
+    tested = [] if builds is None else builds.nvenc_tested
+    version = None if in_use is None else parse_ffmpeg_version(f"ffmpeg version {in_use.version}")
+    if version is None or version.series is None:
+        return tested
+    return [b for b in tested if tuple(map(int, b.branch.split("."))) < version.series]
+
+
+def build_mismatch_hints(
+    statuses: Iterable[EncoderStatus],
+    other: str | None,
+    tested: Sequence[NvencTestedBuild] = (),
+) -> list[str]:
     """The ``hint:`` lines for the encoders that this FFmpeg build cannot use on this computer:
     one per cause. Another build cannot fix a system library, so only a driver's line names
-    one (``other``; ``None``: no offered build needs an older driver)."""
+    one (``other``; ``None``: no offered build needs an older driver). ``tested``: builds to
+    install for an NVIDIA driver."""
     mismatches = [status for status in statuses if status.build_mismatch]
     library = [s.id for s in mismatches if s.build_mismatch_cause == "system_library"]
     driver = [s.id for s in mismatches if s.id not in library]
@@ -3289,6 +3305,12 @@ def build_mismatch_hints(statuses: Iterable[EncoderStatus], other: str | None) -
             hints.append(
                 f"{head}build expects: update the driver, or use another build (reframe tools "
                 f"fetch --build {other}, or REFRAME_FFMPEG / tools.ffmpeg)."
+            )
+        if tested and any(id_.endswith("_nvenc") for id_ in driver):
+            tried = ", ".join(f"{build.id} (driver {build.driver})" for build in tested)
+            hints.append(
+                f"hint: NVENC worked with these builds: {tried}. "
+                '"reframe tools install ID" installs one.'
             )
     if library:
         hints.append(
@@ -3314,7 +3336,10 @@ async def _builds(app: Reframe) -> ToolBuilds | None:
 async def _hints(app: Reframe, statuses: Iterable[EncoderStatus], tools: ToolSet) -> list[str]:
     installed = await app.tools.installed()
     in_use = next((build for build in installed if build.id == tools.ffmpeg.build_id), None)
-    return build_mismatch_hints(statuses, other_build(in_use, await _builds(app)))
+    builds = await _builds(app)
+    return build_mismatch_hints(
+        statuses, other_build(in_use, builds), older_nvenc_builds(in_use, builds)
+    )
 
 
 def tool_problem(info: ToolInfo) -> str:

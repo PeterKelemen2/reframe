@@ -6414,6 +6414,38 @@
     'type': 'object',
   })
 # ---
+# name: test_json_schema_snapshot[NvencTestedBuild]
+  dict({
+    '$defs': list([
+    ]),
+    'additionalProperties': False,
+    'description': 'A released FFmpeg build whose NVIDIA NVENC was tried on this kind of computer.',
+    'properties': dict({
+      'branch': dict({
+        'description': 'The FFmpeg release branch (``7.1``).',
+        'title': 'Branch',
+        'type': 'string',
+      }),
+      'driver': dict({
+        'description': 'The driver version that it worked with (``566.36``). An older one can be enough.',
+        'title': 'Driver',
+        'type': 'string',
+      }),
+      'id': dict({
+        'description': 'What an install takes (:attr:`ToolRelease.id`).',
+        'title': 'Id',
+        'type': 'string',
+      }),
+    }),
+    'required': list([
+      'id',
+      'branch',
+      'driver',
+    ]),
+    'title': 'NvencTestedBuild',
+    'type': 'object',
+  })
+# ---
 # name: test_json_schema_snapshot[OptionValue]
   dict({
     '$defs': list([
@@ -10216,6 +10248,7 @@
   dict({
     '$defs': list([
       'InstalledToolBuild',
+      'NvencTestedBuild',
       'ToolBuildNote',
       'ToolBuildOffer',
     ]),
@@ -10240,6 +10273,17 @@
         ]),
         'default': None,
         'description': 'The build that the settings choose, or the one in ``<data dir>/tools/ffmpeg``.',
+      }),
+      'nvenc_tested': dict({
+        'description': '''
+          For a computer whose NVIDIA driver is too old for the build in use: the builds whose NVENC
+          was tried, the newest FFmpeg first. Known without the release list.
+        ''',
+        'items': dict({
+          '$ref': '#/$defs/NvencTestedBuild',
+        }),
+        'title': 'Nvenc Tested',
+        'type': 'array',
       }),
     }),
     'title': 'ToolBuilds',

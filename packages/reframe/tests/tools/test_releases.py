@@ -18,7 +18,14 @@ from reframe.tools import ENV_VARS
 from reframe.tools import fetch as fetch_module
 from reframe.tools import releases as releases_module
 from reframe.tools.builds import PLATFORMS, build_dir, host_platform, is_build_id, read_marker
-from reframe.tools.fetch import FetchError, build_offers, load_manifest, load_notes, parse_notes
+from reframe.tools.fetch import (
+    FetchError,
+    build_offers,
+    load_manifest,
+    load_notes,
+    nvenc_tested_builds,
+    parse_notes,
+)
 from reframe.tools.releases import (
     ListedBuild,
     ReleaseCatalog,
@@ -727,6 +734,15 @@ def test_the_pins_have_their_date_and_the_notes_of_their_branch() -> None:
     }
     assert any("Detelecine" in note.text for note in windows["compat"].notes)
     assert not any("stall" in note.text for note in windows["default"].notes)
+
+
+def test_the_builds_with_a_tried_nvidia_driver_are_known_by_platform() -> None:
+    def tried(platform: str) -> list[tuple[str, str]]:
+        return [(b.branch, b.driver) for b in nvenc_tested_builds(load_notes(), platform)]
+
+    assert tried("windows-x64") == [("7.1", "566.36")]
+    assert tried("linux-x64") == [("8.1", "580.159.04"), ("7.1", "580.159.04")]
+    assert tried("linux-arm64") == []
 
 
 def test_the_script_accepts_a_manifest_with_notes() -> None:
