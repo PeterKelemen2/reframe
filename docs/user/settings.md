@@ -20,7 +20,7 @@ own. See [Getting FFmpeg](ffmpeg.md).
 | **Available FFmpeg builds** | The builds you can [download](ffmpeg.md#install-another-ffmpeg-release). Opening it reads the list of releases from GitHub. | Closed |
 | **Path override** | The path of your own `ffmpeg` or `ffprobe` program. | **Automatic (no override)** |
 | **Test** | Saves the path and tells you if the program works. | |
-| **Use bundled** | Removes your path and uses the build that Reframe downloaded. Shows only when you set a path and there is such a build. | |
+| **Use bundled** | Removes your path and uses the build that Reframe installed. Shows only when you set a path and there is such a build. | |
 | **Remove override** | Removes your path. Shows when there is no such build. | |
 
 In the web app, you cannot change the path. Set it on the server, see
