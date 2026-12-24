@@ -6,6 +6,7 @@ Produced by :func:`reframe.tools.discover_tools`. A missing, broken or too old t
 
 from __future__ import annotations
 
+import datetime as dt
 from enum import StrEnum
 from pathlib import Path
 from typing import Literal
@@ -14,6 +15,7 @@ from pydantic import Field
 
 from reframe.models.base import ReframeModel
 from reframe.models.issues import Fix
+from reframe.models.releases import ToolBuildNote
 from reframe.models.text import DisplayText
 
 __all__ = [
@@ -188,6 +190,10 @@ class ToolBuildOffer(ReframeModel):
     sha256: str | None = None
     """The SHA-256 of this platform's archive (64 lowercase hex digits), which an install
     checks; ``None`` when the build has none for this platform."""
+    date: dt.date | None = None
+    """The day of the build; ``None`` when its version does not tell it."""
+    notes: list[ToolBuildNote] = Field(default_factory=list)
+    """What to know about the build on this platform."""
 
 
 class InstalledToolBuild(ReframeModel):

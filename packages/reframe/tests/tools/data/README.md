@@ -16,3 +16,18 @@ The pinned default build (`n9.1-7-gb19b76de55-20261130`) is in
 
 Library major versions per release, from these files: 6.1 → libavcodec/libavformat 60,
 7.1 → 61, 8.1 → 62, 9.0 → 63, 9.1 → 63; master `N-127032` (after 9.0) → 63.
+
+## `github-releases.json`
+
+The answer of `https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases?per_page=100` on
+2026-12-23, cut down: 13 of 38 releases, and of each file only the name, the size, the digest and
+the address. The release of 2026-12-23 has all its 49 files, the others only the `gpl-shared`
+archives without Windows ARM, and the checksums. `test_releases.py` reads it.
+
+Checked on GitHub on 2026-12-24:
+
+- A file of a release (`https://github.com/FFmpeg-Builds/…/releases/download/…`) is a 302 to
+  `https://release-assets.githubusercontent.com/…`.
+- `checksums.sha256` has one line per archive: the SHA-256, two spaces, the file name. For
+  autobuild-2026-07-31-14-10, all 48 lines are the same as the API's digests.
+- The releases up to 2025-04-30 have no digest (`null`).

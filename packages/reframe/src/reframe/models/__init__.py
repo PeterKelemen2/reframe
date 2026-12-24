@@ -225,6 +225,7 @@ from reframe.models.preview import (
     PreviewFrame,
 )
 from reframe.models.queue import JobProgress, JobState, QueueJob, ServerEndpoint
+from reframe.models.releases import ToolBuildNote, ToolRelease, ToolReleaseList
 from reframe.models.settings import (
     AppearanceSettings,
     AppSettings,
@@ -469,6 +470,7 @@ __all__ = [
     "TemplateSection",
     "TestOp",
     "TimeRange",
+    "ToolBuildNote",
     "ToolBuildOffer",
     "ToolBuildSwitch",
     "ToolBuildTrust",
@@ -478,6 +480,8 @@ __all__ = [
     "ToolName",
     "ToolOrigin",
     "ToolPaths",
+    "ToolRelease",
+    "ToolReleaseList",
     "ToolSet",
     "ToolStatus",
     "ToolsChangedEvent",

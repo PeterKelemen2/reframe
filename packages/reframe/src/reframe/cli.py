@@ -23,6 +23,7 @@ from collections.abc import (
     AsyncIterator,
     Awaitable,
     Callable,
+    Collection,
     Coroutine,
     Iterable,
     Mapping,
@@ -78,6 +79,7 @@ from reframe.models.naming import NameResult, NamingOptions
 from reframe.models.plan import EncodePlan
 from reframe.models.preset import Preset
 from reframe.models.queue import JobProgress, JobState, QueueJob
+from reframe.models.releases import ToolRelease
 from reframe.models.tasks import TaskInfo, TaskState
 from reframe.models.text import json_text
 from reframe.models.tools import (
@@ -109,6 +111,7 @@ from reframe.service import HeldBuilds, ProbeError, ProbeErrorKind, Reframe
 from reframe.textfile import NotARegularFileError, open_regular
 from reframe.tools import fetch as fetch_module
 from reframe.tools import install as install_module
+from reframe.tools import releases as releases_module
 from reframe.tools.__main__ import status_lines
 from reframe.tools.builds import (
     BUILD_NOT_INSTALLED,
@@ -117,6 +120,7 @@ from reframe.tools.builds import (
     host_platform,
 )
 from reframe.tools.fetch import FETCH_OFFLINE, FetchError, choose_build, load_manifest
+from reframe.tools.releases import RELEASE_UNKNOWN
 from reframe.tools.versions import parse_ffmpeg_version
 
 if TYPE_CHECKING:
@@ -3209,7 +3213,15 @@ _EXIT_HELP_TOOLS_FETCH = (
     "interrupted (Ctrl+C: the download stops, and the last "
     "line says whether the build was installed before the interrupt)."
 )
-_EXIT_HELP_TOOLS_LIST = "Exit codes: 0 listed."
+_EXIT_HELP_TOOLS_LIST = (
+    "Exit codes: 0 listed (also an old list, with a warning); 1 --available, and GitHub gives no "
+    "list; 2 usage error."
+)
+_EXIT_HELP_TOOLS_INSTALL = (
+    "Exit codes: 0 installed, or already installed with every file intact; 1 no such build, the "
+    "download or a check failed, or it is installed but another Reframe process does not use it; "
+    "2 usage error; 130 interrupted (Ctrl+C)."
+)
 _EXIT_HELP_TOOLS_CHANGE = (
     "Exit codes: 0 done; 1 no installed build has this id, it is damaged, in use or used by a "
     "job, a path set elsewhere decides, or another Reframe process uses the data folder and is "
@@ -3533,7 +3545,9 @@ async def run_install_task(
     # The command prints the task's progress and result itself; without a handler, Python
     # would print the task's error log record on stderr as well.
     quiet = logging.NullHandler()
-    loggers = [logging.getLogger(m.__name__) for m in (fetch_module, install_module)]
+    loggers = [
+        logging.getLogger(m.__name__) for m in (fetch_module, install_module, releases_module)
+    ]
     for logger in loggers:
         logger.addHandler(quiet)
     try:
@@ -3781,12 +3795,52 @@ def build_rows(installed: Sequence[InstalledToolBuild]) -> list[str]:
                 printable("; ".join(notes)),
             )
         )
+    return [*_columns(header, rows), "", f"* in use · {_plural(len(rows), 'build')}"]
+
+
+def _columns(header: tuple[str, ...], rows: Sequence[tuple[str, ...]]) -> list[str]:
     widths = [max(len(row[i]) for row in [header, *rows]) for i in range(len(header))]
-    lines = [
+    return [
         "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
         for row in [header, *rows]
     ]
-    return [*lines, "", f"* in use · {_plural(len(rows), 'build')}"]
+
+
+def release_rows(
+    offers: Sequence[ToolBuildOffer], releases: Sequence[ToolRelease], installed: Collection[str]
+) -> list[str]:
+    """The lines of ``reframe tools list --available``: the pinned builds, then ``releases``,
+    and the notes on them. ``installed``: the ids of the installed builds."""
+    shown = [
+        (offer.version, offer.release_version, offer.name, offer.date, offer.size, offer.notes)
+        for offer in offers
+        if offer.archive_url is not None
+    ] + [(r.id, r.release_version, NONE, r.date, r.size, r.notes) for r in releases]
+    rows = []
+    notes: dict[str, list[str]] = {}
+    for build_id, release, name, date, size, build_notes in shown:
+        numbers = []
+        for note in build_notes:
+            text = _one_line(note.text)
+            if note.nvenc_tested_driver is not None:
+                text += f" NVENC was tried with driver {note.nvenc_tested_driver}."
+            notes.setdefault(text, [])
+            numbers.append(str(list(notes).index(text) + 1))
+        rows.append(
+            (
+                build_id,
+                release,
+                printable(name),
+                NONE if date is None else date.isoformat(),
+                fmt_bytes(size),
+                ", ".join(numbers) or NONE,
+                "installed" if build_id in installed else "",
+            )
+        )
+    lines = _columns(("Id", "FFmpeg", "Build", "Date", "Download", "Notes", ""), rows)
+    if notes:
+        lines += ["", *(f"{number}: {printable(text)}" for number, text in enumerate(notes, 1))]
+    return lines
 
 
 async def _installed_builds() -> list[InstalledToolBuild]:
@@ -3813,6 +3867,31 @@ async def run_tools_list(*, as_json: bool) -> int:
         return EXIT_OK
     for line in build_rows(installed):
         console.print(Text(line), soft_wrap=True, crop=False)
+    return EXIT_OK
+
+
+async def run_tools_available(*, every: bool, refresh: bool, as_json: bool) -> int:
+    """``reframe tools list --available``: the builds that can be downloaded; ``every``: also the
+    older ones."""
+    async with open_reframe(detect=False) as app:
+        found = await app.tools.releases(refresh=refresh)
+        offers = (await app.tools.builds()).builds
+        installed = {build.id for build in await app.tools.installed()}
+    if as_json:
+        _write_json(found)
+    else:
+        console = make_console()
+        releases = [*found.newest, *(found.older if every else [])]
+        for line in release_rows(offers, releases, installed):
+            console.print(Text(line), soft_wrap=True, crop=False)
+        if found.older and not every:
+            _say(console, f"{_plural(len(found.older), 'older build')}: add --all.", "dim")
+    if found.problem is None:
+        return EXIT_OK
+    if found.fetched_at is None:
+        _error(f"the other FFmpeg releases cannot be listed: {found.problem.message}")
+        return EXIT_FAILED
+    _warn(f"the list is of {found.fetched_at.astimezone():%Y-%m-%d %H:%M}: {found.problem.message}")
     return EXIT_OK
 
 
@@ -3856,9 +3935,17 @@ def _with_list_hint(exc: FetchError | QueueError) -> str:
 
 
 async def run_tools_install_release(version: str, *, use: bool) -> int:
-    """``reframe tools install VERSION``."""
-    _error("not built yet")
-    return EXIT_FAILED
+    """``reframe tools install VERSION``: a released build, or a pinned one by its version."""
+
+    def start(app: Reframe, use: bool, held: HeldBuilds | None) -> TaskInfo:
+        return app.tools.install(version, use=use, held=held)
+
+    def hint(failed: TaskInfo) -> str | None:
+        if failed.error_code != RELEASE_UNKNOWN:
+            return None
+        return '"reframe tools list --available --all --refresh" shows the versions.'
+
+    return await run_install_task(make_console(), start, what="install", use=use, hint=hint)
 
 
 async def run_tools_install_file(archive: Path, *, allow_unknown: bool, use: bool) -> int:
@@ -4394,14 +4481,43 @@ def build_app() -> typer.Typer:
     @tools_app.command("list", epilog=_EXIT_HELP_TOOLS_LIST)
     def tools_list(
         as_json: Annotated[
-            bool, typer.Option("--json", help="Print the InstalledToolBuild models as JSON.")
+            bool,
+            typer.Option(
+                "--json",
+                help="Print the InstalledToolBuild models as JSON; with --available, the "
+                "ToolReleaseList model, which has no pinned builds.",
+            ),
+        ] = False,
+        available: Annotated[
+            bool,
+            typer.Option(
+                "--available",
+                help="List the builds to download instead: the pinned ones, and the newest of "
+                "each FFmpeg release branch from GitHub.",
+            ),
+        ] = False,
+        every: Annotated[
+            bool, typer.Option("--all", help="With --available: also the older builds.")
+        ] = False,
+        refresh: Annotated[
+            bool,
+            typer.Option(
+                "--refresh",
+                help="With --available: ask GitHub again. Without it, a list is used for an hour.",
+            ),
         ] = False,
     ) -> None:
         """List the installed FFmpeg builds, the newest release first: the id that "use" and
         "remove" take, the FFmpeg release, the name of a pinned build, how the build was checked
         (pinned, release, unknown), its size, and whether it is damaged, outdated or used by a
         job."""
-        _run(run_tools_list(as_json=as_json))
+        if available:
+            _run(run_tools_available(every=every, refresh=refresh, as_json=as_json))
+        elif every or refresh:
+            _error("--all and --refresh need --available.")
+            raise typer.Exit(EXIT_USAGE)
+        else:
+            _run(run_tools_list(as_json=as_json))
 
     @tools_app.command("use", epilog=_EXIT_HELP_TOOLS_CHANGE)
     def tools_use(build_id: _BuildId) -> None:
@@ -4416,14 +4532,23 @@ def build_app() -> typer.Typer:
         running or paused job are refused."""
         _run(run_tools_remove(build_id))
 
-    @tools_app.command("install", hidden=True)
+    @tools_app.command("install", epilog=_EXIT_HELP_TOOLS_INSTALL)
     def tools_install(
-        version: Annotated[str | None, typer.Argument(metavar="VERSION")] = None,
+        version: Annotated[
+            str | None,
+            typer.Argument(
+                metavar="VERSION", help='An id that "reframe tools list --available" shows.'
+            ),
+        ] = None,
         archive: Annotated[Path | None, typer.Option("--file", metavar="ARCHIVE")] = None,
         allow_unknown: Annotated[bool, typer.Option("--allow-unknown")] = False,
-        no_use: Annotated[bool, typer.Option("--no-use")] = False,
+        no_use: Annotated[
+            bool, typer.Option("--no-use", help="Keep the FFmpeg that is in use now.")
+        ] = False,
     ) -> None:
-        """Install an FFmpeg build beside the others and use it."""
+        """Install an FFmpeg build beside the others and use it. A release that is no pinned
+        build is not tested with Reframe: its archive is checked against the checksums of the
+        release before anything is extracted."""
         if (version is None) == (archive is None):
             _error("give a VERSION, or --file ARCHIVE.")
             raise typer.Exit(EXIT_USAGE)

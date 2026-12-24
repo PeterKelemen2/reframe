@@ -9975,9 +9975,46 @@
     'type': 'object',
   })
 # ---
+# name: test_json_schema_snapshot[ToolBuildNote]
+  dict({
+    '$defs': list([
+    ]),
+    'additionalProperties': False,
+    'description': 'Something to know about an FFmpeg build before it is installed.',
+    'properties': dict({
+      'nvenc_tested_driver': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': '''
+          NVIDIA NVENC of the build was tried with this driver version (``580.159``) and works;
+          ``None``: it was not tried.
+        ''',
+        'title': 'Nvenc Tested Driver',
+      }),
+      'text': dict({
+        'description': 'One or two short sentences.',
+        'title': 'Text',
+        'type': 'string',
+      }),
+    }),
+    'required': list([
+      'text',
+    ]),
+    'title': 'ToolBuildNote',
+    'type': 'object',
+  })
+# ---
 # name: test_json_schema_snapshot[ToolBuildOffer]
   dict({
     '$defs': list([
+      'ToolBuildNote',
     ]),
     'additionalProperties': False,
     'description': 'An FFmpeg build of the manifest that the user may choose to install.',
@@ -9998,6 +10035,20 @@
         ''',
         'title': 'Archive Url',
       }),
+      'date': dict({
+        'anyOf': list([
+          dict({
+            'format': 'date',
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': 'The day of the build; ``None`` when its version does not tell it.',
+        'title': 'Date',
+      }),
       'label': dict({
         'description': 'A short name for the picker ("Recommended").',
         'title': 'Label',
@@ -10012,6 +10063,14 @@
         'description': "The manifest's build name (``default``, ``compat``).",
         'title': 'Name',
         'type': 'string',
+      }),
+      'notes': dict({
+        'description': 'What to know about the build on this platform.',
+        'items': dict({
+          '$ref': '#/$defs/ToolBuildNote',
+        }),
+        'title': 'Notes',
+        'type': 'array',
       }),
       'release_version': dict({
         'description': 'The upstream release the build is based on (``9.0.2``).',
@@ -10149,6 +10208,7 @@
   dict({
     '$defs': list([
       'InstalledToolBuild',
+      'ToolBuildNote',
       'ToolBuildOffer',
     ]),
     'additionalProperties': False,
@@ -10559,6 +10619,158 @@
       }),
     }),
     'title': 'ToolPaths',
+    'type': 'object',
+  })
+# ---
+# name: test_json_schema_snapshot[ToolReleaseList]
+  dict({
+    '$defs': list([
+      'AddOp',
+      'CopyOp',
+      'Fix',
+      'JsonValue',
+      'MoveOp',
+      'RemoveOp',
+      'ReplaceOp',
+      'Severity',
+      'TestOp',
+      'ToolBuildNote',
+      'ToolRelease',
+      'ValidationIssue',
+    ]),
+    'additionalProperties': False,
+    'description': 'The released FFmpeg builds for this computer, without the pinned ones.',
+    'properties': dict({
+      'fetched_at': dict({
+        'anyOf': list([
+          dict({
+            'format': 'date-time',
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': 'When GitHub gave the list; ``None`` when there is no list.',
+        'title': 'Fetched At',
+      }),
+      'newest': dict({
+        'description': '''
+          The newest build of each release branch, the newest branch first. A branch whose newest
+          build is a pinned one is left out.
+        ''',
+        'items': dict({
+          '$ref': '#/$defs/ToolRelease',
+        }),
+        'title': 'Newest',
+        'type': 'array',
+      }),
+      'older': dict({
+        'description': 'The last build of each month that is not in ``newest``, the newest first.',
+        'items': dict({
+          '$ref': '#/$defs/ToolRelease',
+        }),
+        'title': 'Older',
+        'type': 'array',
+      }),
+      'problem': dict({
+        'anyOf': list([
+          dict({
+            '$ref': '#/$defs/ValidationIssue',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'default': None,
+        'description': 'Why the list is old or empty.',
+      }),
+    }),
+    'title': 'ToolReleaseList',
+    'type': 'object',
+  })
+# ---
+# name: test_json_schema_snapshot[ToolRelease]
+  dict({
+    '$defs': list([
+      'ToolBuildNote',
+    ]),
+    'additionalProperties': False,
+    'description': 'A released FFmpeg build for this computer that is no pinned build.',
+    'properties': dict({
+      'archive_url': dict({
+        'title': 'Archive Url',
+        'type': 'string',
+      }),
+      'branch': dict({
+        'description': 'The FFmpeg release branch (``8.1``).',
+        'title': 'Branch',
+        'type': 'string',
+      }),
+      'date': dict({
+        'description': 'The day of the build.',
+        'format': 'date',
+        'title': 'Date',
+        'type': 'string',
+      }),
+      'id': dict({
+        'description': '''
+          The version that the build prints (``n8.1.4-43-gfc652537fd-20261223``), which is its id
+          once it is installed (:attr:`InstalledToolBuild.id`).
+        ''',
+        'title': 'Id',
+        'type': 'string',
+      }),
+      'license': dict({
+        'description': 'SPDX expression of the build (``GPL-3.0-or-later``).',
+        'title': 'License',
+        'type': 'string',
+      }),
+      'notes': dict({
+        'items': dict({
+          '$ref': '#/$defs/ToolBuildNote',
+        }),
+        'title': 'Notes',
+        'type': 'array',
+      }),
+      'release_version': dict({
+        'description': 'The upstream release the build is based on (``8.1.4``).',
+        'title': 'Release Version',
+        'type': 'string',
+      }),
+      'sha256': dict({
+        'anyOf': list([
+          dict({
+            'type': 'string',
+          }),
+          dict({
+            'type': 'null',
+          }),
+        ]),
+        'description': '''
+          The SHA-256 that GitHub gives for the archive (64 lowercase hex digits); ``None`` for a
+          build from before GitHub gave one. An install also checks the release's own checksums.
+        ''',
+        'title': 'Sha256',
+      }),
+      'size': dict({
+        'description': 'Bytes of the archive.',
+        'title': 'Size',
+        'type': 'integer',
+      }),
+    }),
+    'required': list([
+      'id',
+      'branch',
+      'release_version',
+      'date',
+      'size',
+      'license',
+      'archive_url',
+      'sha256',
+    ]),
+    'title': 'ToolRelease',
     'type': 'object',
   })
 # ---
