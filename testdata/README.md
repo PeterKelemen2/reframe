@@ -2988,6 +2988,9 @@ Checked on 2026-12-24 (Arch Linux, Python 3.14.8). Tests: `packages/reframe/test
 - The three Linux builds install with `reframe tools install --file … --allow-unknown` and encode
   `multitrack`. They print `n9.1-56-ge31618adba-20261223` and `8.1.3-Jellyfin`. The two Windows zips were
   read and unpacked on Linux, not run.
+- An xz file names the memory that unpacking it takes. BtbN's archives of 9.1 and the newest 8.1 name
+  256 MiB, the older ones and jellyfin-ffmpeg's 8 MiB. A file of 76 KB that names 3 GiB took 500 MB with
+  Python's `lzma.open`, so Reframe has a limit of 512 MiB.
 - The zips use only the methods *stored* and *deflated*. Python 3.14.8 limits what one read of a zip
   member gives for every method (100 MB of zeros in 233 bytes of bzip2: 4 KB in memory for a read of
   4 KB), and an LZMA member takes its dictionary (8 MB) on top.

@@ -21,7 +21,7 @@ import tarfile
 import time
 import zipfile
 import zlib
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Buffer, Callable, Iterator, Mapping, Sequence
 from compression import zstd
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -72,13 +72,94 @@ MAX_MEMBERS = 20_000
 MAX_HEADERS = 16 << 20
 #: Seconds to read an archive once.
 MAX_SECONDS = 900.0
+#: Bytes that an xz file may ask for to be unpacked: it names the size itself, up to 4 GiB. BtbN's
+#: builds need 256 MiB.
+MAX_XZ_MEMORY = 512 << 20
 MAX_NAME = 1024
 #: Links followed on the way to one target before they count as a loop.
 MAX_LINKS = 40
 DRIVE_RE = re.compile(r"^[A-Za-z]:")
 
+
+class _XzFile(io.RawIOBase):
+    """An xz file, unpacked with at most :data:`MAX_XZ_MEMORY`, for which :func:`lzma.open` has no
+    parameter."""
+
+    def __init__(self, file: IO[bytes]) -> None:
+        self._file = file
+        self._restart()
+
+    def _restart(self) -> None:
+        self._file.seek(0)
+        self._position = 0
+        self._decoder = self._new_decoder()
+
+    @staticmethod
+    def _new_decoder() -> lzma.LZMADecompressor:
+        return lzma.LZMADecompressor(lzma.FORMAT_XZ, memlimit=MAX_XZ_MEMORY)
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self._position
+
+    def seek(self, offset: int, whence: int = os.SEEK_SET) -> int:
+        if whence == os.SEEK_CUR:
+            offset += self._position
+        elif whence != os.SEEK_SET:
+            raise io.UnsupportedOperation("seek from the end")
+        if offset < self._position:
+            self._restart()
+        while self._position < offset and self._next(min(CHUNK, offset - self._position)):
+            pass
+        return self._position
+
+    def readinto(self, buffer: Buffer) -> int:
+        view = memoryview(buffer).cast("B")
+        data = self._next(len(view))
+        view[: len(data)] = data
+        return len(data)
+
+    def _next(self, size: int) -> bytes:
+        """Up to ``size`` bytes; none only at the end of the file."""
+        while size:
+            packed = b""
+            if self._decoder.eof:  # another stream can follow, after zeros
+                packed = self._decoder.unused_data.lstrip(b"\0")
+                while not packed:
+                    packed = self._file.read(CHUNK)
+                    if not packed:
+                        return b""
+                    packed = packed.lstrip(b"\0")
+                self._decoder = self._new_decoder()
+            elif self._decoder.needs_input:
+                packed = self._file.read(CHUNK)
+                if not packed:
+                    raise EOFError("the file ends too early")
+            try:
+                data = self._decoder.decompress(packed, size)
+            except lzma.LZMAError as e:
+                if "limit" not in str(e):
+                    raise
+                raise _too_large(
+                    f"it needs more than {MAX_XZ_MEMORY >> 20} MiB of memory to unpack"
+                ) from None
+            if data:
+                self._position += len(data)
+                return data
+        return b""
+
+    def close(self) -> None:
+        self._file.close()
+        super().close()
+
+
 _TAR_OPENERS: dict[str, Callable[[Path], object]] = {
-    "tar.xz": lzma.open,
+    "tar.xz": lambda path: io.BufferedReader(_XzFile(path.open("rb")), CHUNK),
     "tar.gz": gzip.open,
     "tar.bz2": bz2.open,
     "tar.zst": zstd.open,

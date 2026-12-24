@@ -12,6 +12,7 @@ import struct
 import tarfile
 import warnings
 import zipfile
+import zlib
 from collections.abc import Callable, Sequence
 from compression import zstd
 from pathlib import Path
@@ -432,6 +433,34 @@ def test_a_huge_list_of_files_is_not_read_into_memory(
         data = zipped({f"{i:0200}": b"" for i in range(5000)})
     code, message = refusal(tmp_path, data)
     assert (code, "list of files is larger than 1 MiB" in message) == (ARCHIVE_TOO_LARGE, True)
+
+
+def _asks_for(data: bytes, size_code: int) -> bytes:
+    """The xz file ``data`` with another dictionary size in the header of its first block."""
+    length = (data[12] + 1) * 4
+    header = bytearray(data[12 : 12 + length])
+    header[header.index(b"\x21\x01") + 2] = size_code
+    header[-4:] = struct.pack("<I", zlib.crc32(header[:-4]))
+    return data[:12] + header + data[12 + length :]
+
+
+def test_an_xz_file_cannot_ask_for_any_amount_of_memory(tmp_path: Path) -> None:
+    data = lzma.compress(tar(build()))
+    # 256 MiB is what BtbN's builds ask for.
+    assert find(write(tmp_path, _asks_for(data, 32))).root == "build"
+    code, message = refusal(tmp_path, _asks_for(data, 35))
+    assert (code, "more than 512 MiB of memory" in message) == (ARCHIVE_TOO_LARGE, True)
+
+
+def test_an_xz_file_of_several_streams_is_read_to_its_end(tmp_path: Path) -> None:
+    data = tar([*build(program=LINUX + bytes(3 << 20)), (tar_file("build/x"), b"end")])
+    cut = len(data) // 2
+    path = write(tmp_path, lzma.compress(data[:cut]) + bytes(8) + lzma.compress(data[cut:]))
+    dest = tmp_path / "out"
+    dest.mkdir()
+    safe_extract(path, "tar.xz", find(path).root, dest, CancelToken())
+    assert (dest / "build" / "x").read_bytes() == b"end"
+    assert (dest / "build/bin/ffprobe").read_bytes() == LINUX + bytes(3 << 20)
 
 
 def test_reading_takes_a_limited_time_and_ends_at_a_cancel(
