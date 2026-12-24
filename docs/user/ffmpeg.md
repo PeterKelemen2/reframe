@@ -22,11 +22,13 @@ source code, and the address (URL) and SHA-256 checksum of its archive for your 
 three choices:
 
 - **Download** gets the build you choose, checks it and installs it.
-- **Install from file** installs an archive of the chosen build that you downloaded before, for
-  example on another computer (see [Without internet](#without-internet)). Reframe checks it in the
-  same way.
+- **Install from file** installs an FFmpeg archive that you downloaded before, for example on
+  another computer (see [Without internet](#without-internet)). It can be another build than the two
+  on the screen, see [Install an archive from another site](#install-an-archive-from-another-site).
 - **Choose path** opens **Settings → Tools** to use your own FFmpeg. Set the path to your `ffmpeg`
   program in **Path override** and click **Test**. Reframe finds `ffprobe` in the same folder.
+
+**More FFmpeg builds** opens the [full list](#install-another-ffmpeg-release) in the settings.
 
 If you installed FFmpeg yourself, click **Check again**.
 
@@ -46,6 +48,7 @@ so that hardware encoding with VAAPI works on older distributions too.
 The web app shows the same first-run screen, with two differences:
 
 - **Install from file** shows the files in the server's media folders. Copy the archive there first.
+  Only builds that Reframe knows can be installed this way.
 - There is no **Choose path**. Set `REFRAME_FFMPEG` on the server and restart it.
 
 ## Docker
@@ -65,8 +68,7 @@ Choose one way to get it:
   never replaces your own path, even one that does not work), or when another Reframe process uses
   the same data folder. The log and the first-run screen then say why.
 - To install from a file, put the archive into a media folder of the container (for example
-  `/media`), then choose its build and use **Install from file** on the first-run screen or in
-  **Settings → Tools**.
+  `/media`), then use **Install from file** on the first-run screen or in **Settings → Tools**.
 - To use your own build, see [Your own FFmpeg in Docker](deployment.md#your-own-ffmpeg-in-docker).
 
 For hardware encoding in Docker, see [GPU](deployment.md#gpu).
@@ -89,16 +91,17 @@ system software" warning](#the-needs-newer-system-software-warning)).
 ## Without internet
 
 1. Find the build's download address (URL) and SHA-256 checksum under **Source code and archive**,
-   on the first-run screen or in **Settings → Tools**. The message of a download that cannot reach
-   the internet names the archive too, and `reframe tools fetch` prints it:
+   on the first-run screen or in **Settings → Tools → Available FFmpeg builds**. The message of a
+   download that cannot reach the internet names the archive too, and `reframe tools fetch` prints
+   it:
 
    ```text
    hint: download https://github.com/…/ffmpeg-….tar.xz on another computer, then run "reframe tools fetch --file ARCHIVE" here.
    ```
 
 2. Download the archive on a computer with internet, and copy it to the computer with Reframe.
-3. On the first-run screen or in **Settings → Tools**, choose the build of your archive, click
-   **Install from file** and choose the archive. Or use the command line:
+3. On the first-run screen or in **Settings → Tools**, click **Install from file** and choose the
+   archive. Its name does not matter. Or use the command line:
 
    ```sh
    reframe tools fetch --file ffmpeg-….tar.xz
@@ -107,8 +110,8 @@ system software" warning](#the-needs-newer-system-software-warning)).
    The command finds the build by the name of the file. With another file name, name the
    build: `reframe tools fetch --file ARCHIVE --build compat`.
 
-Reframe checks the size and the SHA-256 checksum before it unpacks anything. It refuses a file that
-is not the archive of the chosen build, for example:
+The command checks the size and the SHA-256 checksum before it unpacks anything. It refuses a file
+that is not the archive of the build, for example:
 
 ```text
 ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz is not the archive of the FFmpeg build 'compat' for linux-x64 (ffmpeg-n8.1.3-9-g29e619e767-linux64-gpl-shared-8.1.tar.xz), or it is damaged: the size is 54834744 bytes, expected 71911604
@@ -137,8 +140,19 @@ your driver.
 
 ## Install another FFmpeg release
 
-Reframe is tested less with these builds: see [Tried releases](#tried-releases). On the command
-line:
+Reframe is tested less with these builds: see [Tried releases](#tried-releases).
+
+1. In **Settings → Tools**, open **Available FFmpeg builds**. Reframe then reads the list of
+   releases from GitHub, and at no other time. The list has the newest build of each FFmpeg version
+   from 7.0 on, and under **Older builds** the last build of each month.
+2. Click **Install and use**, or **Install only** to keep the build you use now.
+
+**Install and use** and **Install from file** also remove your own paths in **Path override**.
+
+If Reframe can't reach GitHub, or GitHub accepts no more requests from your network for now, the
+last list stays and the reason is above it. **Refresh** reads the list again.
+
+On the command line:
 
 ```sh
 reframe tools list --available        # the newest build of each FFmpeg branch from 7.0 on
@@ -148,6 +162,21 @@ reframe tools install VERSION         # an id from the list
 
 The list shows the known problems of a build, and the NVIDIA driver it needs. Reframe checks the
 download against the checksums that the release gives. For the two builds above, it has its own.
+
+### Install an archive from another site
+
+**Install from file** in **Settings → Tools** takes any FFmpeg build for your computer from 7.0 on,
+as a zip file, or a tar file with xz, gz, bz2 or zst. Unpack a 7z file and set the path of its
+`ffmpeg` in **Path override**.
+
+If Reframe does not know the archive, the desktop app shows its name, size and SHA-256 checksum, and
+asks before it installs it. Nothing has checked such a file: install it only if you trust the site.
+
+The web app refuses an unknown archive. On the server, do one of these:
+
+- Run `reframe tools install --file ARCHIVE --allow-unknown`.
+- Unpack the archive, set `REFRAME_FFMPEG` and `REFRAME_FFPROBE` to its programs, and restart
+  Reframe.
 
 ### Tried releases
 
@@ -167,12 +196,17 @@ Known problems:
 - 7.1 and 8.0: audio tracks of MKV files show a small delay, for example "delay -21 ms", and the
   video of an output can start up to one frame late.
 - 8.1 and 9.0: a job that [encodes only a part](chapters-and-tags.md#encode-only-a-part) of a file
-  with several audio tracks can stall. Reframe stops it after 10 minutes; a second try usually works.
+  with several audio tracks can stall. Reframe stops it after 10 minutes; a second try usually
+  works.
 
 ## Change to another installed build
 
 Each build gets its own folder, and stays when you install another one. To change back without a
-download, use the command line:
+download, click **Use** at a build under **Installed FFmpeg builds** in **Settings → Tools**. If
+encoders that worked before do not work with this build, a message names them and has **Switch
+back**. **Remove** deletes a build.
+
+On the command line:
 
 ```sh
 reframe tools list          # the installed builds; * marks the one in use
@@ -183,8 +217,11 @@ reframe tools remove ID     # deletes the build, without asking
 An app or server that already runs changes at once. Running jobs finish with the build they started
 with. `use` names the encoders that worked before and do not work with this build.
 
-You can't remove the build in use, or one that a running or paused job uses. A build that Reframe
-0.12 or older installed is in the list too.
+You can't remove the build in use, the chosen one, or one that a running or paused job uses: it has
+no **Remove**. While an environment variable or your own path decides which FFmpeg is used, **Use**
+says so. For a path, it offers to remove it.
+
+A build that Reframe 0.12 or older installed is in the list too.
 
 ## The "needs newer system software" warning
 
@@ -193,8 +230,10 @@ the NVIDIA driver is older than the build needs. Do one of these:
 
 - Update the driver, if your graphics card can get a newer one.
 - Use another build. **Use another FFmpeg…** on the **Video** tab opens **Settings → Tools**, where
-  you can install the other build, install a build from a file, or set your own path. On the command
-  line, use `reframe tools fetch --build compat`, or set `REFRAME_FFMPEG`.
+  you can install another build, install one from a file, or set your own path. If the NVIDIA driver
+  is too old for H.264 or H.265, the warning also names the older builds that Reframe was tried
+  with, and their driver. **Show the FFmpeg builds** opens the list. On the command line, use
+  `reframe tools fetch --build compat`, or set `REFRAME_FFMPEG`.
 
 `reframe encoders` and `reframe tools status` print the same advice as a `hint:` line, for
 example:
@@ -224,11 +263,11 @@ again.
 
 ## After an app update
 
-A new version of Reframe can expect a newer FFmpeg build. **Settings → Tools** then says: "This
-release pins another version of the build …". The button next to it, for example **Download
-Recommended**, installs the new one. Your old build keeps working until you do, and stays installed
-until you [remove it](#change-to-another-installed-build). `reframe tools status` says the same, and
-the server log has a warning at start (below).
+A new version of Reframe can expect a newer FFmpeg build. In **Settings → Tools**, your build then
+says: "This release pins another version of the build …". The button next to it, for example
+**Download Recommended**, installs and uses the new one. Your old build keeps working until you do,
+and stays installed until you [remove it](#change-to-another-installed-build).
+`reframe tools status` says the same, and the server log has a warning at start (below).
 
 ## What the server log says
 

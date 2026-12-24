@@ -15,7 +15,9 @@ own. See [Getting FFmpeg](ffmpeg.md).
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Check again** | Looks for FFmpeg again. It tests the encoders again only if it finds another FFmpeg. | |
-| **FFmpeg builds** | Lists the builds that you can **Download** or **Install from file**. | |
+| **Installed FFmpeg builds** | The builds Reframe has installed. **Use** [changes to a build](ffmpeg.md#change-to-another-installed-build), **Remove** deletes it. | |
+| **Install from file** | Installs an FFmpeg build [from its archive](ffmpeg.md#install-an-archive-from-another-site). | |
+| **Available FFmpeg builds** | The builds you can [download](ffmpeg.md#install-another-ffmpeg-release). Opening it reads the list of releases from GitHub. | Closed |
 | **Path override** | The path of your own `ffmpeg` or `ffprobe` program. | **Automatic (no override)** |
 | **Test** | Saves the path and tells you if the program works. | |
 | **Use bundled** | Removes your path and uses the build that Reframe downloaded. Shows only when you set a path and there is such a build. | |

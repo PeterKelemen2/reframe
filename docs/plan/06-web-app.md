@@ -927,16 +927,16 @@ pages. Checked in Chromium, Firefox and WebKit (`F1` is a browser key too).
 ### F-25 FFmpeg build manager
 Needs S-9. Settings → Tools gets the list that VortexDL has for yt-dlp.
 
-- [ ] **Installed**: each build with its version, size and trust level, **In use** or **Use**, and
+- [x] **Installed**: each build with its version, size and trust level, **In use** or **Use**, and
       **Remove** with a question. A switch while a job runs says that the job keeps its build.
-- [ ] **Available**: *Recommended* and *Compatibility* first, then the newest build of each release
+- [x] **Available**: *Recommended* and *Compatibility* first, then the newest build of each release
       branch, with *Older builds* folded. Each has its date, size, licence, notes and **Install**.
       Text on the group, not on each row: these builds are not tested with Reframe.
-- [ ] The list loads when the user opens it, and shows its date and **Refresh**. Offline and
+- [x] The list loads when the user opens it, and shows its date and **Refresh**. Offline and
       rate-limit messages keep the installed builds usable.
-- [ ] **Install and use** is the main action; *Install only* is there too.
-- [ ] After a switch, a notice names the encoders that are no longer available, with **Switch back**.
-- [ ] **Install from file** needs no choice of a build first. For an unknown archive the desktop app
+- [x] **Install and use** is the main action; *Install only* is there too.
+- [x] After a switch, a notice names the encoders that are no longer available, with **Switch back**.
+- [x] **Install from file** needs no choice of a build first. For an unknown archive the desktop app
       shows the file name, the SHA-256 and what is not checked, then asks. The web app says what to
       do instead.
 - [x] The first-run screen keeps its two builds, with a link to the full list.

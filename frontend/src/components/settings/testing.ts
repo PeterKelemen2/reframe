@@ -110,6 +110,27 @@ export function toolBuilds(extra: Partial<Schemas['ToolBuilds']> = {}): Schemas[
   }
 }
 
+/** A listed release for linux-x64, installed or not: its id is `n<version>-9-gabc-<day>`. */
+export function toolRelease(
+  version: string,
+  date: string,
+  extra: Partial<Schemas['ToolRelease']> = {},
+): Schemas['ToolRelease'] {
+  const id = `n${version}-9-gabc1234567-${date.replaceAll('-', '')}`
+  return {
+    id,
+    branch: version.split('.').slice(0, 2).join('.'),
+    release_version: version,
+    date,
+    size: 70_000_000,
+    license: 'GPL-3.0-or-later',
+    archive_url: `https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/${date}/${id}.tar.xz`,
+    sha256: 'ab'.repeat(32),
+    notes: [],
+    ...extra,
+  }
+}
+
 export function systemInfo(
   extra: Partial<SystemInfo> = {},
   tools: Partial<Record<ToolInfo['name'], Partial<ToolInfo>>> = {},
@@ -133,12 +154,14 @@ export function systemInfo(
 export class SettingsServer extends FakeServer {
   document = defaultSettings()
   builds = toolBuilds()
+  installed: Schemas['InstalledToolBuild'][] = []
   refuse: (ops: JsonPatchOp[]) => Response | undefined = () => undefined
 
   constructor() {
     super()
     this.on('GET /api/settings', () => structuredClone(this.document))
     this.on('GET /api/system/tools/builds', () => structuredClone(this.builds))
+    this.on('GET /api/system/tools/installed', () => structuredClone(this.installed))
     this.on('PUT /api/settings', ({ body }) => {
       const ops = body as JsonPatchOp[]
       const refused = this.refuse(ops)
