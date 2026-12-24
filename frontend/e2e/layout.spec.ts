@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { openApp, openFile, waitForStore } from './support/app'
+import { showStates } from './support/queueStates'
 import { expect, test } from './support/test'
 
 // Its encoder is unavailable under the fake FFmpeg: its issue's fix has a long label.
@@ -269,6 +270,26 @@ test('the queue view with a job is one window high', async ({ page }) => {
   await expect(page.locator('[data-view="queue"] tbody tr').first()).toBeVisible()
   await expectOneWindowHigh(page, 'Queue')
 })
+
+for (const width of [1100, 1280, 1440, 1920]) {
+  test(`the queue's table shows every column in a window of ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await showStates(page)
+    const box = page.locator('.queue-table .p-datatable-table-container')
+    const room = await box.evaluate((element) => {
+      const { scrollWidth, clientWidth } = element as unknown as Record<string, number>
+      return { scrollWidth, clientWidth }
+    })
+    expect(room.scrollWidth).toBeLessThanOrEqual(room.clientWidth!)
+    await Promise.all(
+      ['fps', 'speed', 'eta', 'size', 'error'].map((field) =>
+        expect(page.locator(`.queue-table [data-field="${field}"]`).first()).toBeInViewport({
+          ratio: 1,
+        }),
+      ),
+    )
+  })
+}
 
 test("the status bar's issue list keeps a message readable beside a long fix", async ({ page }) => {
   await openApp(page)

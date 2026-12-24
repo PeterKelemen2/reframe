@@ -150,6 +150,8 @@ Reframe is not tested with these builds. Some were [tried](#tried-releases).
    from 7.0 on, and under **Older builds** the last build of each month.
 2. Click **Install and use**, or **Install only** to keep the build you use now.
 
+**Cancel** ends an install; the build you use now stays.
+
 **Install and use** and **Install from file** also remove your own paths in **Path override**.
 
 If Reframe can't reach GitHub, or GitHub accepts no more requests from your network for now, the
@@ -197,8 +199,8 @@ NVENC was tried with these builds:
 
 Known problems:
 
-- 7.1.5: **NVIDIA NVENC AV1** is not in the build, and a job with the **Tune** **Ultra high
-  quality** of **NVIDIA NVENC H.265** fails.
+- 7.1.5: **NVIDIA NVENC AV1** is not in the build, and **NVIDIA NVENC H.265** has no **Tune**
+  **Ultra high quality**.
 - 8.0.1: an **SVT-AV1** job with **Hierarchical levels** set to **1 frame** or **2 frames** fails.
 - 7.1 and 8.0: track names in MP4 files are not read, so an output made from an MP4 file loses them.
 - 7.1 and 8.0: audio tracks of MKV files show a small delay, for example "delay -21 ms", and the

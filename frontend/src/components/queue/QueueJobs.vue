@@ -16,11 +16,10 @@ import { useJobFocus } from './useJobFocus'
 /** The queue's jobs: a table, or a card for each job where the table does not fit. */
 const emit = defineEmits<{ openLog: [jobId: string, opener: HTMLElement] }>()
 
-/**
- * The table's least width in px. With a running job it needs about 1200 to show every column at
- * once and scrolls sideways in its box below that: a window of 1100 px still has the table.
- */
+/** The table's least width in px: a window of 1100 px still has the table. */
 const TABLE_WIDTH = 960
+/** Below it the table has no columns of their own for the figures of a running job. */
+const WIDE_TABLE_WIDTH = 1240
 
 const { t } = useI18n()
 const queue = useQueueStore()
@@ -28,9 +27,12 @@ const root = useTemplateRef<HTMLElement>('root')
 
 const { width } = useElementSize(root)
 const cards = ref(usePhoneLayout().value)
+const narrow = ref(false)
 watch(width, (now) => {
   // 0: not on screen, or not measured yet.
-  if (now > 0) cards.value = now < TABLE_WIDTH
+  if (now === 0) return
+  cards.value = now < TABLE_WIDTH
+  narrow.value = now < WIDE_TABLE_WIDTH
 })
 
 const rows = useJobRows()
@@ -68,6 +70,7 @@ defineExpose({
     <QueueTable
       v-else
       :rows="rows"
+      :narrow="narrow"
       :editing="editing"
       @act="act"
       @move="move"

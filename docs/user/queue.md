@@ -138,6 +138,9 @@ finished job also has **Show in folder**.
 Under the output name, a job that has started shows the version of **FFmpeg** it ran with, and the
 **Build** ID if that differs. A **Metadata edit** job, and a job run by an older Reframe, show none.
 
+At a window width of about 1350 px and less, **FPS**, **Speed** and **Time left** are under the progress
+bar.
+
 In a narrow window each job is a card instead: **Start this job only** reads **Start**, and
 **Move up**, **Move down**, **Edit in the workspace**, **Duplicate** and **Remove** are in the card's
 **⋯** menu.
