@@ -40,7 +40,9 @@ const actions = {
   busy: ref(false),
   activeGroup: ref<ActiveGroup | null>(null),
   changes: ref<ChangesQuestion | null>(null),
+  updating: ref(false),
   addLabel: computed((): string => {
+    if (actions.updating.value) return 'Update in queue'
     const group = actions.activeGroup.value
     if (group === null) return 'Add to queue'
     return `Add ${group.count} ${group.episodes ? 'episodes' : 'files'} to queue`
@@ -78,6 +80,7 @@ beforeEach(() => {
     actions.canAddAll,
     actions.canStart,
     actions.busy,
+    actions.updating,
   ]) {
     flag.value = false
   }
@@ -439,6 +442,22 @@ describe('the status bar', () => {
     expect(actions.addOnly).toHaveBeenCalledTimes(1)
     expect(actions.addCurrent).not.toHaveBeenCalled()
     expect(actions.addAll).not.toHaveBeenCalled()
+  })
+
+  it('offers a job of its own in the menu while the add changes a job of the queue', async () => {
+    const wrapper = await mountBar()
+    openSources(1)
+    actions.updating.value = true
+    actions.canAddOnly.value = true
+    await flushPromises()
+    expect(wrapper.find('.status-bar__add').text()).toBe('Update in queue')
+    await wrapper.find('.status-bar__more').trigger('click')
+    await flushPromises()
+    expect(menuLabels()).toEqual(['Update in queue Ctrl+Enter', 'Add as a new job'])
+    await wrapper.find('.status-bar__more').trigger('click')
+    await flushPromises()
+    await pick(wrapper, 'add-new')
+    expect(actions.addOnly).toHaveBeenCalledTimes(1)
   })
 
   it('says that the group is queued, and opens the queue, until the add would queue it', async () => {

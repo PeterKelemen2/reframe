@@ -579,6 +579,17 @@ describe('the editor store', () => {
       expect(editor.draft).toBeNull()
       expect(editor.canUndo).toBe(false)
       expect(sources.activeId).toBe('queued')
+      expect(editor.queuedJobId).toBeNull()
+    })
+
+    it('knows the job of the queue until another source is opened', async () => {
+      const editor = await opened()
+      vi.spyOn(useSourcesStore(), 'ensure').mockResolvedValue(sourceEntry('queued'))
+      await editor.loadJob({ ...sampleJob(), source: { path: '/media/queued.mkv' } }, 'job-1')
+      editor.set('/video/preset', 'fast')
+      expect(editor.queuedJobId).toBe('job-1')
+      await editor.open('other')
+      expect(editor.queuedJobId).toBeNull()
     })
 
     it('rejects when the source cannot be opened and keeps the editor as it was', async () => {

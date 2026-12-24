@@ -53,6 +53,7 @@ const {
   busy,
   activeGroup,
   changes,
+  updating,
   addLabel,
   queued,
   queuedLabel,
@@ -79,7 +80,7 @@ const isQueued = computed(() => queued.value !== null && !busy.value)
 /** The add's other label: the button keeps the width of the longer one, so it does not jump. */
 const otherLabel = computed(() => {
   if (isQueued.value) return addLabel.value
-  const count = activeGroup.value?.count ?? 1
+  const count = updating.value ? 1 : (activeGroup.value?.count ?? 1)
   return t('shell.queue.queuedState', { n: count }, count)
 })
 
@@ -97,7 +98,7 @@ const othersOpen = computed(() => sources.entries.length > (activeGroup.value?.c
  */
 const moreItems = computed<MenuItem[]>(() => {
   const items: MenuItem[] = []
-  if (activeGroup.value === null && !othersOpen.value) return items
+  if (activeGroup.value === null && !othersOpen.value && !updating.value) return items
   if (!isQueued.value) {
     items.push({
       label: addLabel.value,
@@ -107,7 +108,14 @@ const moreItems = computed<MenuItem[]>(() => {
       command: () => void actions.addCurrent(),
     })
   }
-  if (activeGroup.value !== null) {
+  if (updating.value) {
+    items.push({
+      label: t('shell.queue.addNew'),
+      action: 'add-new',
+      disabled: !canAddOnly.value,
+      command: () => void run('only', actions.addOnly),
+    })
+  } else if (activeGroup.value !== null) {
     const label = activeGroup.value.label
     items.push({
       label:

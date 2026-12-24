@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 import type { JobLogChunk } from '@/api/types'
 import { useToastStore } from '@/stores/toasts'
@@ -8,6 +8,8 @@ import QueueView from '@/views/QueueView.vue'
 
 import JobLog from './JobLog.vue'
 import { job, mountQueue, queueDouble, resetQueue } from './testing'
+
+vi.mock('@/composables/useStages', () => ({ useStages: () => ({ shown: ref(1) }) }))
 
 const queue = queueDouble()
 const system = reactive({ info: { mode: 'web' } })

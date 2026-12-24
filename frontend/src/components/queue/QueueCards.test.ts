@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 import type { JobSettings, QueueJob } from '@/api/types'
 import { setPhoneLayout } from '@/composables/usePhoneLayout'
@@ -8,6 +8,8 @@ import { useSystemStore } from '@/stores/system'
 import QueueView from '@/views/QueueView.vue'
 
 import { job, mountQueue, queueDouble, resetQueue } from './testing'
+
+vi.mock('@/composables/useStages', () => ({ useStages: () => ({ shown: ref(1) }) }))
 
 const queue = queueDouble()
 const editor = reactive({
@@ -239,7 +241,7 @@ describe('the queue as cards', () => {
     const router = await show(CARDS, [job('a', 'done')])
     await openMenu('a')
     await pick('edit')
-    expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings)
+    expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings, 'a')
     expect(router.currentRoute.value.name).toBe('workspace')
   })
 

@@ -15,7 +15,7 @@ import { job, mountQueue, queueDouble, resetQueue } from './testing'
 
 const queue = queueDouble()
 const editor = reactive({
-  loadJob: vi.fn<(settings: JobSettings) => Promise<void>>(async () => {}),
+  loadJob: vi.fn<(settings: JobSettings, jobId?: string) => Promise<void>>(async () => {}),
 })
 const platform = vi.hoisted(() => ({
   kind: 'web' as 'web' | 'desktop',
@@ -364,7 +364,7 @@ describe('the queue table', () => {
     const { router } = await mountTable()
     button('a', '[data-action="edit"]').click()
     await flushPromises()
-    expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings)
+    expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings, 'a')
     expect(router.currentRoute.value.name).toBe('workspace')
   })
 
@@ -634,7 +634,7 @@ describe('the queue table', () => {
       const ui = useUiStore()
       fixButton('Choose encoder').click()
       await flushPromises()
-      expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings)
+      expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings, 'a')
       expect(router.currentRoute.value.name).toBe('workspace')
       expect(ui.activeTab).toBe('video')
       expect(ui.revealed?.path).toBe('video.encoder')

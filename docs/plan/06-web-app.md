@@ -183,6 +183,7 @@ a `\udcXX` escape, which `model_dump_json()` cannot write and `model_validate_js
 | Naming | `POST /api/naming/preview` `{naming?, source_ids, job?, container?}` | One `NameResult` per source: name source + reason, parsed fields with positions, rendered output paths, issues (web mode: `output.folder_required` with the settings fix). The variable list comes with `GET /api/definitions` |
 | Queue | `GET /api/queue` · `POST /api/queue` `{jobs, position?, attach?}` | Snapshot `{jobs, processing, only}` (whether the queue takes waiting jobs and which; each change is a `queue.processing` event, [0064](../decisions/0064-queue-processing-event.md)), add (server validates again: a job with errors is added `failed`). Every job passes the path jail before any is added; a job without `output.path` is refused (422 `output.no_path`). `attach`: a client id; the jobs follow that client's event connection (S-7); refused (409) unless it is open. Outside a job's `settings`, the server's folders show as in the task answers (`log_path`: `<data>/…`) ([0048](../decisions/0048-queue-power-and-task-routes.md)) |
 | | `POST /api/queue/{id}/{pause\|resume\|cancel\|retry\|duplicate}` · `DELETE /api/queue/{id}` | Per-job actions |
+| | `PUT /api/queue/{id}` `{job}` | New settings for a waiting, failed, cancelled or interrupted job: a new job at its place, the old one is removed. Settings with errors change nothing (`422 jobs.invalid`); a running, paused or done job is a 409 ([0150](../decisions/0150-owner-changes-after-trying-m12.md)) |
 | | `POST /api/queue/{start\|stop\|pause\|resume\|cancel}` · `PUT /api/queue/order` | Global actions (pause, resume and cancel act on every job). `start` takes an optional `job_ids`: only those jobs start |
 | | `GET /api/queue/{id}/log?from=` | Log (incremental, by byte offset: `{text, next, more}`) |
 | | `PUT /api/queue/when-done` | When-done action. A running countdown for another action is cancelled. Sleep and shut down in a container, quit in web mode: `403 queue.when_done_unavailable` ([0103](../decisions/0103-owner-decisions-before-v1.md) item 7) |
@@ -601,6 +602,8 @@ Done when: a component sandbox page (dev only) shows every base component in bot
       targets ([decision 0123](../decisions/0123-one-frame-picker-and-a-readable-strip.md)); it
       starts folded on Tags, and on Chapters without source chapters
       ([decision 0122](../decisions/0122-one-row-group-banner-and-a-folded-strip-where-it-adds-nothing.md)).
+      The tabs share the width of their row; where they do not fit, the one row scrolls
+      ([decision 0150](../decisions/0150-owner-changes-after-trying-m12.md)).
 - [x] A tab of a later milestone is not shown until it is built, and its `Ctrl+N` does nothing
       ([decision 0063](../decisions/0063-m4-frontend-mvp.md)).
 
@@ -745,7 +748,8 @@ Done when: a component sandbox page (dev only) shows every base component in bot
 
 ### F-14 Queue and activity
 - [x] Queue table: drag reorder, live progress, per-job and global controls, edit-back,
-      reveal in folder (desktop), when-done selector.
+      reveal in folder (desktop), when-done selector. *Update in queue* for a job that was
+      opened with edit-back ([decision 0150](../decisions/0150-owner-changes-after-trying-m12.md)).
 - [x] Job log viewer (virtual scroll, follow mode, copy all). Global activity log.
 
 ### F-15 Settings view

@@ -10,21 +10,18 @@ import {
   computed,
   defineAsyncComponent,
   nextTick,
-  ref,
   useTemplateRef,
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { EDITOR_TABS, type EditorTabId } from '@/components/editor/tabs/registry'
-import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useUiStore } from '@/stores/ui'
 
 import { useKeptScroll } from './keptScroll'
 
 const { t } = useI18n()
 const ui = useUiStore()
-const phone = usePhoneLayout()
 
 /** Each tab's code loads the first time the tab is shown. */
 const components = Object.fromEntries(
@@ -42,22 +39,6 @@ const active = computed({
 const panels = useTemplateRef<{ $el: HTMLElement }>('panels')
 const tabs = useTemplateRef<{ $el: HTMLElement }>('tabs')
 
-/** `--workspace-preview-gain` of `element`, in pixels: 0 where it is not set. */
-function previewGain(element: HTMLElement): number {
-  const value = getComputedStyle(element).getPropertyValue('--workspace-preview-gain').trim()
-  const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  return value.endsWith('rem') ? (Number.parseFloat(value) || 0) * rem : 0
-}
-
-/**
- * The eight tabs wrap to a second row when one row cannot hold them (beside the open preview at
- * about 1024 px): a tab behind the scroll arrow is a tab nobody finds. The choice is made for the
- * width beside the open preview, also on a tab that folds it, so the panels do not move up and
- * down between tabs. The tabs' widths do not change when they wrap, so it cannot flip back and
- * forth. A phone has no height for a second row: the one row scrolls, with the open tab in sight.
- */
-const wrapped = ref(false)
-
 /**
  * Puts the open tab in the middle of the row, as far as the row goes: PrimeVue's scroll buttons
  * and their wide shadows lie over both ends. Not `scrollIntoView`: that would scroll the boxes
@@ -74,43 +55,18 @@ function showActive(): void {
   })
 }
 
-useResizeObserver(
-  () => tabs.value?.$el,
-  () => {
-    if (phone.value) {
-      wrapped.value = false
-      showActive()
-      return
-    }
-    const list = tabs.value?.$el.querySelector<HTMLElement>('[role="tablist"]')
-    const viewport = list?.parentElement
-    if (!list || !viewport) return
-    const start = Number.parseFloat(getComputedStyle(list).paddingInlineStart) || 0
-    const needed = [...list.querySelectorAll<HTMLElement>('[role="tab"]')].reduce(
-      (sum, tab) => sum + tab.offsetWidth,
-      start,
-    )
-    wrapped.value = needed > viewport.clientWidth - previewGain(viewport) + 0.5
-  },
-)
+useResizeObserver(() => tabs.value?.$el, showActive)
 
 // The panels are the one scroller of every tab: a new tab would open at the old tab's offset.
 watch(active, () => {
   if (panels.value) panels.value.$el.scrollTop = 0
-  if (phone.value) showActive()
+  showActive()
 })
 useKeptScroll(computed(() => panels.value?.$el))
 </script>
 
 <template>
-  <Tabs
-    ref="tabs"
-    v-model:value="active"
-    class="editor-tabs"
-    :class="{ 'editor-tabs--wrapped': wrapped }"
-    lazy
-    scrollable
-  >
+  <Tabs ref="tabs" v-model:value="active" class="editor-tabs" lazy scrollable>
     <TabList :pt="{ tabList: { 'aria-label': t('shell.workspace.tabs') } }">
       <Tab
         v-for="tab in EDITOR_TABS"
@@ -149,38 +105,21 @@ useKeptScroll(computed(() => panels.value?.$el))
   height: 100%;
 }
 
-/* All eight tabs fit beside the open preview at 1440 px. The same width everywhere keeps each
-   tab in its place when a tab opens or closes the preview. */
 .editor-tabs :deep([role='tab']) {
   padding-block: 0.6875rem;
   padding-inline: 0.5rem;
 }
 
-/* Where the side columns narrow (WorkspaceView), the tabs close up so that all eight still fit. */
+/* Where the side columns narrow (WorkspaceView), the tabs close up so that more of them fit. */
 @media (60rem <= width < 90rem) {
   .editor-tabs :deep([role='tab']) {
     padding-inline: 0.375rem;
   }
 }
 
-/* Two rows: the open tab carries its own rule, since PrimeVue's moving bar knows only one row.
-   The rows break where they break beside the open preview, also on a tab that folds it. */
-.editor-tabs--wrapped :deep(.p-tablist-tab-list) {
-  flex-wrap: wrap;
-  padding-inline-end: var(--workspace-preview-gain, 0rem);
-}
-
-.editor-tabs--wrapped :deep(.p-tablist-active-bar) {
-  display: none;
-}
-
-.editor-tabs--wrapped :deep([role='tab']) {
-  margin-bottom: 0;
-  border-bottom: 2px solid transparent;
-}
-
-.editor-tabs--wrapped :deep([role='tab'][aria-selected='true']) {
-  border-bottom-color: var(--rf-color-text);
+/* The tabs share the width that they leave over; a row that is too narrow for them scrolls. */
+:root:not([data-layout='phone']) .editor-tabs :deep([role='tab']) {
+  flex: 1 0 auto;
 }
 
 /* The first label lines up with the panels' content. */

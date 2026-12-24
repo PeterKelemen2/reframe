@@ -443,6 +443,8 @@ export const useEditorStore = defineStore('editor', () => {
   const pendingEdits = shallowRef<readonly PendingEdit[]>([])
   /** The open job as it was opened: its own edits are what it has changed since. */
   const jobBase = shallowRef<JobSettings | null>(null)
+  /** The queue's job that is open for a change; *Update in queue* replaces it. */
+  const queuedJobId = ref<string | null>(null)
 
   /** What the tabs show: the job, or the group's shown job. */
   const job = computed<JobSettings | null>(() => target.value?.job ?? null)
@@ -513,6 +515,7 @@ export const useEditorStore = defineStore('editor', () => {
   function place(next: EditorTarget | null, nextDraft: JobDraft | null, newSession: boolean): void {
     if (newSession) {
       session.value += 1
+      queuedJobId.value = null
       presetChanges.value = []
       // An edit of the last job never reaches this one.
       pendingEdits.value = []
@@ -626,9 +629,10 @@ export const useEditorStore = defineStore('editor', () => {
 
   /**
    * A queued job back into the editor: its source is opened when it is not, and made the active
-   * one. Clears the history. Rejects when the source cannot be opened.
+   * one. Clears the history. Rejects when the source cannot be opened. `jobId`: the job of the
+   * queue that an add of the editor's job replaces.
    */
-  async function loadJob(settingsJob: JobSettings): Promise<void> {
+  async function loadJob(settingsJob: JobSettings, jobId?: string): Promise<void> {
     const loaded = deepFreeze(cloneJson(settingsJob))
     await load(
       async () => {
@@ -642,6 +646,7 @@ export const useEditorStore = defineStore('editor', () => {
         history.value = EMPTY_HISTORY
         jobBase.value = loaded
         place({ kind: 'job', sourceId: entry.id, job: loaded }, null, true)
+        queuedJobId.value = jobId ?? null
         sources.activeId = entry.id
       },
     )
@@ -2253,6 +2258,7 @@ export const useEditorStore = defineStore('editor', () => {
     loading,
     presetChanges,
     session,
+    queuedJobId,
     job,
     preset: jobPreset,
     currentTemplate,

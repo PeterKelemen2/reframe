@@ -438,3 +438,39 @@ test("the season's Summary has one solid ink block, the status bar's add, in lig
   await expect(page.locator('html')).toHaveClass(/reframe-dark/)
   expectOneBlock('dark', await inkReport(page, segments))
 })
+
+/** Where the editor's tabs lie in their row, in pixels from its left edge. */
+async function tabRow(page: Page) {
+  const row = page.locator('.editor-tabs .p-tablist-content')
+  const box = (await row.boundingBox())!
+  const tabs = await page.locator('.editor-tabs [role="tab"]').all()
+  const boxes = await Promise.all(tabs.map(async (tab) => (await tab.boundingBox())!))
+  return {
+    width: box.width,
+    scrolls: await row.evaluate((element) => element.scrollWidth > element.clientWidth + 1),
+    end: Math.max(...boxes.map((tab) => tab.x + tab.width)) - box.x,
+    rows: new Set(boxes.map((tab) => Math.round(tab.y))).size,
+  }
+}
+
+test('the editor tabs share the whole row, and scroll in one row where they do not fit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await openApp(page)
+  await openFile(page, 'multitrack.mkv')
+  await expect
+    .poll(async () => {
+      const { width, end } = await tabRow(page)
+      return width - end
+    })
+    .toBeLessThan(2)
+  expect((await tabRow(page)).rows).toBe(1)
+
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.getByRole('tab', { name: 'Video' }).click()
+  await expect.poll(async () => (await tabRow(page)).scrolls).toBe(true)
+  expect((await tabRow(page)).rows).toBe(1)
+  await page.keyboard.press('Control+8')
+  await expect(page.getByRole('tab', { name: 'Tags' })).toBeInViewport({ ratio: 0.9 })
+})

@@ -92,16 +92,20 @@ before you remove it. No button removes all finished jobs.
 
 ## Change a job that waits
 
-A change in the editor does not change a queued job, so replace the job.
+This also works for a failed, cancelled or interrupted job, which then waits again.
 
 First, add the settings that are in the editor now to the queue, or save them as a
 [preset](presets.md). Step 1 replaces them.
 
 1. Click **Edit in the workspace** on the job's row.
 2. Change the settings.
-3. In the queue, click **Remove** on the old job. If you do not, Reframe refuses the new one.
-4. In the **Workspace**, click **Add to queue**. For a file of a group, click the arrow next to the
-   button, then **Add only E01 to queue**.
+3. Click **Update in queue**. The job keeps its place in the queue.
+
+To keep the old job too, change the output name, then click the arrow next to the button and
+**Add as a new job**.
+
+You can't update a job that runs, is paused or is done: there the button is **Add to queue**. A
+job that starts while you edit it keeps its old settings.
 
 ## Run a finished job again
 

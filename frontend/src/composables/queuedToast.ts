@@ -51,6 +51,17 @@ export function queuedToast(jobs: readonly QueueJob[], noun: QueuedNoun): Omit<T
   }
 }
 
+/** The toast of a job of the queue that got new settings. */
+export function updatedToast(job: QueueJob): Omit<Toast, 'id'> {
+  return {
+    severity: 'success',
+    summary: text('shell.queued.updated', { name: fileName(job.settings.output?.path ?? '') }),
+    actions: ['start', 'openQueue'],
+    jobs: [job.id],
+    life: QUEUED_LIFE,
+  }
+}
+
 /** Why a job of an add failed, short and the same for every job with that reason. */
 function reasonOf(job: QueueJob): string {
   if (job.issues?.some((issue) => issue.code === OUTPUT_CLAIMED)) {
