@@ -301,7 +301,7 @@ works in the app, on the site and on GitHub.
 Users can choose builds that the main CI jobs do not test
 ([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). M12.
 
-- [ ] The core tests run with the newest 8.1 and the newest 7.1 build. Each failure is a fix, a note
+- [x] The core tests run with the newest 8.1 and the newest 7.1 build. Each failure is a fix, a note
       in the manifest, or an entry in `testdata/README.md`. If a branch is not usable, the list does
       not offer it.
 - [ ] A weekly CI job runs the same tests with the newest build of each offered branch, reads the

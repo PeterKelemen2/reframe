@@ -57,6 +57,18 @@ def test_filter_list_with_three_flag_columns() -> None:
     assert parse_filters(text) == ["abench", "buffer", "zscale"]
 
 
+def test_filter_list_of_ffmpeg_7_has_no_separator_after_the_legend() -> None:
+    # As BtbN's n7.1.5 of 2026-07-31 prints it.
+    text = (
+        "Filters:\n  T.. = Timeline support\n  .S. = Slice threading\n  ..C = Command support\n"
+        "  A = Audio input/output\n  V = Video input/output\n"
+        "  N = Dynamic number and/or type of input/output\n  | = Source or sink filter\n"
+        " TSC aap               AA->A      Apply Affine Projection algorithm.\n"
+        " ..C zscale            V->V       Apply resizing, colorspace and bit depth conversion.\n"
+    )
+    assert parse_filters(text) == ["aap", "zscale"]
+
+
 def test_filter_list_of_garbage_is_empty() -> None:
     assert parse_filters("") == []
 

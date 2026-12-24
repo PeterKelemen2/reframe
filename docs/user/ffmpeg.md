@@ -137,7 +137,8 @@ your driver.
 
 ## Install another FFmpeg release
 
-Reframe is not tested with these builds. On the command line:
+Reframe is tested less with these builds: see [Tried releases](#tried-releases). On the command
+line:
 
 ```sh
 reframe tools list --available        # the newest build of each FFmpeg branch from 7.0 on
@@ -147,6 +148,26 @@ reframe tools install VERSION         # an id from the list
 
 The list shows the known problems of a build, and the NVIDIA driver it needs. Reframe checks the
 download against the checksums that the release gives. For the two builds above, it has its own.
+
+### Tried releases
+
+Tried on 2026-12-23 and 24, on Linux:
+
+| Release | NVENC tried with |
+|---------|------------------|
+| 8.1.4 of 2026-12-23 | Driver 580.159.04 on Linux (GTX 1050 Ti): H.264 and H.265. Needs 570 or newer. |
+| 7.1.5 of 2026-07-31 | The same, and driver 566.36 on Windows (GTX 1070, FFmpeg alone). Needs 470.57.02 (Linux) or 471.41 (Windows) or newer; no driver from 470 to 569 was tried on Linux. |
+
+Known problems:
+
+- 7.1.5: **NVIDIA NVENC AV1** is not in the build, and a job with the **Tune** **Ultra high
+  quality** of **NVIDIA NVENC H.265** fails.
+- 8.0.1: an **SVT-AV1** job with **Hierarchical levels** set to **1 frame** or **2 frames** fails.
+- 7.1 and 8.0: track names in MP4 files are not read, so an output made from an MP4 file loses them.
+- 7.1 and 8.0: audio tracks of MKV files show a small delay, for example "delay -21 ms", and the
+  video of an output can start up to one frame late.
+- 8.1 and 9.0: a job that [encodes only a part](chapters-and-tags.md#encode-only-a-part) of a file
+  with several audio tracks can stall. Reframe stops it after 10 minutes; a second try usually works.
 
 ## Change to another installed build
 

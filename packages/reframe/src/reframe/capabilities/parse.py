@@ -60,16 +60,9 @@ def parse_encoders(text: str) -> frozenset[str]:
 
 def parse_filters(text: str) -> list[str]:
     """Filter names of ``ffmpeg -hide_banner -filters``, sorted; ``[]`` if there is no list."""
-    names: set[str] = set()
-    started = False
-    for line in text.splitlines():
-        if not started:
-            started = bool(_SEPARATOR.match(line))
-            continue
-        match = _FILTER_LINE.match(line)
-        if match is not None:
-            names.add(match["name"])
-    return sorted(names)
+    # FFmpeg 7 prints no separator after its legend; only a filter's line has an ``in->out``.
+    matches = (_FILTER_LINE.match(line) for line in text.splitlines())
+    return sorted({match["name"] for match in matches if match is not None})
 
 
 def parse_encoder_help(text: str) -> EncoderHelp | None:

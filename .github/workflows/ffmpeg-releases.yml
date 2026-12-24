@@ -1,0 +1,145 @@
+# The FFmpeg builds that users can choose besides the pinned ones: the core tests with the newest
+# build of each release branch, and whether the pinned archives can still be downloaded. Weekly
+# and by hand only, so it never blocks a pull request.
+name: FFmpeg releases
+
+on:
+  schedule:
+    - cron: "41 4 * * 2" # Tuesdays 04:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  pins:
+    name: Pinned archives
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      - name: Every pinned archive can be downloaded and has its pinned size
+        run: uv run python scripts/ffmpeg-builds.py pins
+
+  list:
+    name: Release list
+    runs-on: ubuntu-latest
+    # GitHub allows 60 API requests per hour and address, and runners share addresses: with the
+    # limit used up, the job waits for up to 65 minutes, then fails.
+    timeout-minutes: 80
+    outputs:
+      builds: ${{ steps.list.outputs.builds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      - name: Point REFRAME_CACHE_DIR to a temporary folder
+        run: echo "REFRAME_CACHE_DIR=$RUNNER_TEMP/reframe-cache" >> "$GITHUB_ENV"
+
+      - name: Read the release list as Reframe does
+        id: list
+        run: uv run python scripts/ffmpeg-builds.py list >> "$GITHUB_OUTPUT"
+
+      # The test jobs install from this list, so that the run asks GitHub's API only once.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-list
+          path: ${{ env.REFRAME_CACHE_DIR }}/tools/releases.json
+          if-no-files-found: error
+
+  tests:
+    needs: list
+    name: Tests, FFmpeg ${{ matrix.build.branch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        build: ${{ fromJSON(needs.list.outputs.builds) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUILD_ID: ${{ matrix.build.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      - name: Cache the pinned FFmpeg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-default-releases-${{ hashFiles('tools/ffmpeg.toml') }}
+
+      - name: Cache the generated test media
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: testdata/media
+          key: testdata-${{ runner.os }}-py3.14-default-${{ hashFiles('scripts/make-testdata.py', 'testing/reframe_testing/**/*.py', 'tools/ffmpeg.toml') }}
+
+      # With the pinned build, so that only the build under test differs from the CI jobs.
+      - name: Generate the test media with the pinned FFmpeg
+        run: |
+          bin_dir="$(uv run --no-project python scripts/fetch-tools.py --build default)"
+          PATH="$bin_dir:$PATH" uv run python scripts/make-testdata.py
+
+      - name: Install MKVToolNix for the header writer's oracle tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mkvtoolnix
+
+      - name: Point Reframe's folders to temporary ones
+        run: |
+          {
+            echo "TESTED_CONFIG=$RUNNER_TEMP/tested/config"
+            echo "TESTED_DATA=$RUNNER_TEMP/tested/data"
+            echo "TESTED_CACHE=$RUNNER_TEMP/tested/cache"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-list
+          path: ${{ runner.temp }}/tested/cache/tools
+
+      - name: Install the build as a user does
+        run: |
+          REFRAME_CONFIG_DIR="$TESTED_CONFIG" REFRAME_DATA_DIR="$TESTED_DATA" \
+            REFRAME_CACHE_DIR="$TESTED_CACHE" uv run reframe tools install "$BUILD_ID"
+
+      - name: Core tests with this build
+        env:
+          REFRAME_REQUIRE_FFMPEG: "1"
+        run: |
+          shell_env="$(REFRAME_DATA_DIR="$TESTED_DATA" uv run python scripts/ffmpeg-builds.py env "$BUILD_ID")"
+          eval "$shell_env"
+          uv run python scripts/ffmpeg-builds.py keep-fixtures
+          uv run python -m reframe.tools --require ffmpeg,ffprobe --expect-origin path
+          uv run pytest -rs -n logical -m "not needs_gpu and not benchmark" packages/reframe/tests
