@@ -277,19 +277,33 @@ class ToolsService:
         build: str | None = None,
         manifest: Path | None = None,
         use: bool = True,
+        allow_unknown: bool = False,
+        sha256: str | None = None,
         held: HeldBuilds | None = None,
     ) -> TaskInfo:
-        """Install the FFmpeg archive file ``archive``: checked like a download (size and SHA-256
-        against the manifest entry of ``build`` for this platform; ``None``: the offered build
-        whose archive has that file name), then as :meth:`fetch` does."""
+        """Install the FFmpeg archive file ``archive`` (zip, or tar with xz, gz, bz2 or zstd) as
+        :meth:`fetch` does. Its SHA-256 tells which build it is, whatever the file is called. Any
+        other archive ends the task with ``error_code`` ``tools.archive_unknown`` and an
+        :class:`~reframe.models.UnknownArchive` as ``error_data``. When the user agrees, call
+        this again with ``allow_unknown`` and that ``sha256``: another file is then refused.
+        ``build``: only the archive that the manifest has for this build."""
         self._check_open()
+
+        def known(digest: str) -> KnownArchive | None:
+            if manifest is None:
+                return self._known_archive(digest)
+            return known_archive(digest, load_manifest(manifest))
+
         return start_install_file(
             self._tasks,
             self._store(held),
             archive=archive,
+            known=known,
             build=build,
             manifest=manifest,
             use=use,
+            allow_unknown=allow_unknown,
+            sha256=sha256,
         )
 
     async def builds(self, *, manifest: Path | None = None) -> ToolBuilds:

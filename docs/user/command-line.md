@@ -163,6 +163,7 @@ See [Presets](presets.md).
 | `reframe tools list` | List the installed builds. `*` marks the one in use. |
 | `reframe tools list --available` | List the builds you can download, with their known problems. Add `--all` for older ones. |
 | `reframe tools install VERSION` | Download, install and use a build of that list. Add `--no-use` to keep the FFmpeg in use. |
+| `reframe tools install --file ARCHIVE` | Install and use any FFmpeg build from its archive (zip, or tar with xz, gz, bz2 or zstd) |
 | `reframe tools use ID` | Use another installed build |
 | `reframe tools remove ID` | Delete an installed build, without asking |
 | `reframe encoders` | Show which encoders work on this computer |
@@ -172,6 +173,11 @@ version of Reframe. [Getting FFmpeg](ffmpeg.md) explains the builds.
 
 `reframe tools list --available` asks GitHub at most once an hour; `--refresh` asks at once. If
 GitHub does not answer, it shows the last list with its date.
+
+`tools install --file` finds ffmpeg and ffprobe in the archive. It knows the archives of Reframe's own
+builds and of the last list, whatever the file is called. Any other archive is refused, because
+nothing shows who made it: if you trust its source, add `--allow-unknown`. Reframe then runs the
+programs in it. For a 7z file, unpack it and set the path of its ffmpeg in **Settings → Tools**.
 
 ## With the app
 

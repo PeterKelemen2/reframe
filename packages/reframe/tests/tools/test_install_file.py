@@ -4,10 +4,12 @@ and the log lines of an install."""
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import logging
 import os
 import re
+import tarfile
 import time
 from pathlib import Path
 from typing import Any
@@ -17,12 +19,14 @@ import pytest
 from reframe import Reframe
 from reframe.events import EventBus
 from reframe.models import TaskInfo, TaskState, ToolOrigin, ToolStatus
+from reframe.models.archives import UnknownArchive
 from reframe.models.settings import AppSettings
 from reframe.service import ToolsService
 from reframe.tasks import TaskManager
 from reframe.tools import ENV_VARS
 from reframe.tools import fetch as fetch_module
 from reframe.tools import install as install_module
+from reframe.tools.archive import find_programs
 from reframe.tools.builds import (
     MARKER_NAME,
     build_dir,
@@ -31,8 +35,15 @@ from reframe.tools.builds import (
     read_marker,
     tree_digest,
 )
-from reframe.tools.fetch import FetchError, start_fetch, start_install_file
+from reframe.tools.fetch import (
+    FetchError,
+    known_archive,
+    load_manifest,
+    start_fetch,
+    start_install_file,
+)
 from reframe.tools.install import add_libva, packaged_libva
+from reframe_testing import fake_tools as ft
 from reframe_testing.fetch_server import (
     FAKE_VERSION,
     POSIX_ONLY,
@@ -43,7 +54,9 @@ from reframe_testing.fetch_server import (
     fake_archive,
     foreign_platform,
     sha256,
+    tar_file,
     write_manifest,
+    zip_bytes,
 )
 
 #: The file name of the test build's archive (its URL ends with it).
@@ -71,7 +84,12 @@ class Runner:
 
     async def file(self, archive: Path, manifest: Path, **kwargs: Any) -> tuple[TaskInfo, Any]:
         info = start_install_file(
-            self.tasks, self.store(), archive=archive, manifest=manifest, **kwargs
+            self.tasks,
+            self.store(),
+            archive=archive,
+            manifest=manifest,
+            known=lambda digest: known_archive(digest, load_manifest(manifest)),
+            **kwargs,
         )
         return await self.wait(info)
 
@@ -185,15 +203,12 @@ async def test_the_right_file_installs_and_discovery_finds_it(
     records = [r for r in caplog.records if r.name in names]
     lines = [r.getMessage() for r in records]
     assert all(r.levelno == logging.INFO for r in records)
-    assert lines[0] == (
-        f"FFmpeg build 'default' ({FAKE_VERSION}, linux-x64, {len(data) / 2**20:.1f} MiB): "
-        f"installing from the file {archive} into {install}. Licence GPL-3.0-or-later; "
-        "source: https://example.invalid/ffmpeg/commit/0000000"
-    )
+    assert lines[0] == f"FFmpeg archive file {archive} ({len(data) / 2**20:.1f} MiB): checking it"
     percents = [int(m[1]) for line in lines if (m := re.search(r"copied (\d+) %", line))]
     assert percents == list(range(10, 101, 10))
     # The unit of the UI's size formatter.
     assert [line for line in lines if " % (" in line and not line.endswith(" MiB)")] == []
+    assert f"{NAME} is FFmpeg build 'default' ({FAKE_VERSION}) (pinned)" in lines
     assert lines[-1] == (
         f"Installed FFmpeg build 'default' ({FAKE_VERSION}) into {install}; checked: the size "
         "and SHA-256 of the archive, ffmpeg -version and ffprobe -version"
@@ -254,22 +269,6 @@ async def test_a_wrong_size_is_refused_before_anything_is_copied(
 
 
 @pytest.mark.anyio
-async def test_a_file_that_is_not_an_offered_builds_archive_needs_the_build(
-    tmp_path: Path, runner: Runner
-) -> None:
-    data = b"an archive"
-    manifest = manifest_for(tmp_path, data, host())
-    archive = archive_file(tmp_path, data, name="ffmpeg (1).tar.xz")
-    final, _ = await runner.file(archive, manifest)
-    assert final.state is TaskState.FAILED
-    pinned = pinned_name()
-    assert final.error == (
-        f"ffmpeg (1).tar.xz is not the file name of an offered build's archive for {host()} "
-        f"({pinned}): name the build it is"
-    )
-
-
-@pytest.mark.anyio
 async def test_a_missing_file_and_an_unknown_build(tmp_path: Path, runner: Runner) -> None:
     manifest = manifest_for(tmp_path, b"x", host())
     final, _ = await runner.file(tmp_path / "nope.tar.xz", manifest)
@@ -278,6 +277,24 @@ async def test_a_missing_file_and_an_unknown_build(tmp_path: Path, runner: Runne
     assert final.error == f"{tmp_path} is not a file"
     final, _ = await runner.file(archive_file(tmp_path, b"x"), manifest, build="nightly")
     assert final.error == "the manifest has no build 'nightly' (it has default)"
+
+
+@POSIX_ONLY
+@pytest.mark.anyio
+async def test_a_renamed_archive_of_a_pinned_build_is_recognised(
+    tmp_path: Path, runner: Runner
+) -> None:
+    data = fake_archive("linux-x64", tmp_path / "work")
+    manifest = manifest_for(tmp_path, data, "linux-x64")
+    renamed = archive_file(tmp_path, data, name="my download")
+    final, result = await runner.file(renamed, manifest)
+    assert final.state is TaskState.DONE, final.error
+    assert (result.id, result.build, result.version) == (FAKE_VERSION, "default", FAKE_VERSION)
+    marker = read_marker(result.install_dir)
+    assert marker is not None
+    assert marker["trust"] == "pinned"
+    final, again = await runner.file(renamed, manifest)
+    assert (final.state, again.downloaded) == (TaskState.DONE, False)
 
 
 @POSIX_ONLY
@@ -307,6 +324,202 @@ async def test_a_renamed_file_installs_with_its_build_and_an_installed_one_is_ch
         "or it is damaged: the SHA-256 is"
     )
     assert read_marker(result.install_dir) == marker
+
+
+def unknown_archive(
+    tmp_path: Path, *, version: str = "8.1.3-Someone", name: str = "my ffmpeg.tar.gz"
+) -> tuple[Path, ft.FakeTools]:
+    """An archive that no manifest has, and the tools that log each start of its programs."""
+    says = ft.Rule(argv_has=["-version"], actions=[ft.version(version)])
+    tools = ft.make_fake_tools(tmp_path / "launchers", ft.Scenario([says]), platform="linux")
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for program in (tools.ffmpeg, tools.ffprobe):
+            info = tar_file(program.name, 0o755)
+            info.size = program.stat().st_size
+            tf.addfile(info, io.BytesIO(program.read_bytes()))
+        info = tar_file("VERSION")
+        info.size = len(version)
+        tf.addfile(info, io.BytesIO(version.encode()))
+    return archive_file(tmp_path, buf.getvalue(), name), tools
+
+
+@POSIX_ONLY
+@pytest.mark.anyio
+async def test_an_unknown_archive_is_installed_only_after_the_user_agrees(
+    tmp_path: Path, runner: Runner, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO, logger="reframe.tools")
+    archive, tools = unknown_archive(tmp_path)
+    data = archive.read_bytes()
+    digest = sha256(data)
+    manifest = manifest_for(tmp_path, b"the pinned archive", host())
+    final, result = await runner.file(archive, manifest)
+    assert (final.state, final.error_code) == (TaskState.FAILED, "tools.archive_unknown")
+    assert final.error == (
+        f"Reframe does not know my ffmpeg.tar.gz (0.0 MiB, SHA-256 {digest}), so it cannot tell "
+        "who made it. Install it only if you trust its source."
+    )
+    assert final.error_data is not None
+    asked = UnknownArchive.model_validate(final.error_data)
+    assert (asked.file_name, asked.size, asked.sha256) == ("my ffmpeg.tar.gz", len(data), digest)
+    assert result is None
+    assert tools.calls() == []  # no program of it ran
+    assert [p.name for p in (runner.data_dir / "tools" / "builds").iterdir()] == []
+    assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+    final, result = await runner.file(archive, manifest, allow_unknown=True, sha256=asked.sha256)
+    assert final.state is TaskState.DONE, final.error
+    build_id = f"file-{digest[:12]}"
+    install = build_dir(runner.data_dir, build_id)
+    assert (result.id, result.build, result.version) == (build_id, "", "8.1.3-Someone")
+    assert (result.install_dir, result.ffmpeg) == (install, install / "ffmpeg")
+    assert runner.store.used == [build_id]
+    marker = read_marker(install)
+    assert marker is not None
+    assert (marker["trust"], marker["version"], marker["bin_dir"]) == (
+        "unknown",
+        "8.1.3-Someone",
+        "",
+    )
+    assert archive.read_bytes() == data
+    assert leftovers(runner.data_dir) == []
+
+    # Again, without a SHA-256: nothing to do, and the version is that of the installed build.
+    final, again = await runner.file(archive, manifest, allow_unknown=True, use=False)
+    assert final.state is TaskState.DONE, final.error
+    assert (again.downloaded, again.version) == (False, "8.1.3-Someone")
+    assert runner.store.used == [build_id]
+
+
+@POSIX_ONLY
+@pytest.mark.anyio
+async def test_another_file_than_the_allowed_one_is_refused(tmp_path: Path, runner: Runner) -> None:
+    archive, _ = unknown_archive(tmp_path)
+    allowed = sha256(archive.read_bytes())
+    other, tools = unknown_archive(tmp_path, version="9.0-Another")
+    assert other == archive
+    manifest = manifest_for(tmp_path, b"the pinned archive", host())
+    final, _ = await runner.file(archive, manifest, allow_unknown=True, sha256=allowed)
+    assert (final.state, final.error_code) == (TaskState.FAILED, "tools.archive_unknown")
+    now = sha256(archive.read_bytes())
+    assert final.error == (
+        f"my ffmpeg.tar.gz is not the file that was allowed: its SHA-256 is {now}"
+    )
+    assert UnknownArchive.model_validate(final.error_data).sha256 == now
+    assert tools.calls() == []
+    assert not build_dir(runner.data_dir, f"file-{now[:12]}").exists()
+
+
+@POSIX_ONLY
+@pytest.mark.anyio
+async def test_a_file_that_changes_after_the_check_does_not_change_what_is_installed(
+    tmp_path: Path, runner: Runner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive, _ = unknown_archive(tmp_path)
+    digest = sha256(archive.read_bytes())
+
+    def swap_then_find(*args: Any) -> Any:
+        archive.write_bytes(b"something else")
+        return find_programs(*args)
+
+    monkeypatch.setattr(fetch_module, "find_programs", swap_then_find)
+    manifest = manifest_for(tmp_path, b"the pinned archive", host())
+    final, result = await runner.file(archive, manifest, allow_unknown=True, sha256=digest)
+    assert final.state is TaskState.DONE, final.error
+    assert result.id == f"file-{digest[:12]}"
+
+
+@pytest.mark.anyio
+async def test_a_file_that_grows_while_it_is_read_is_refused(
+    tmp_path: Path, runner: Runner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    archive = archive_file(tmp_path, b"\x1f\x8b" + bytes(100))
+    monkeypatch.setattr(fetch_module, "archive_size", lambda path: path.stat().st_size - 1)
+    final, _ = await runner.file(archive, manifest_for(tmp_path, b"x", host()))
+    assert (final.error_code, final.error) == (
+        "tools.archive_invalid",
+        f"{NAME} changed while it was read. Download it again, or choose another file.",
+    )
+    assert leftovers(runner.data_dir) == []
+
+
+@POSIX_ONLY
+@pytest.mark.anyio
+async def test_an_allowed_archive_with_an_old_ffmpeg_is_refused(
+    tmp_path: Path, runner: Runner
+) -> None:
+    archive, _ = unknown_archive(tmp_path, version="6.1.2")
+    final, _ = await runner.file(archive, manifest_for(tmp_path, b"x", host()), allow_unknown=True)
+    assert (final.error_code, final.error) == (
+        "tools.archive_too_old",
+        "FFmpeg 6.1.2 is too old: Reframe needs 7.0 or newer. Choose the archive of a newer build.",
+    )
+    assert [p.name for p in (runner.data_dir / "tools" / "builds").iterdir()] == []
+
+
+@pytest.mark.anyio
+async def test_a_refused_archive_says_what_to_do_and_is_not_asked_about(
+    tmp_path: Path, runner: Runner
+) -> None:
+    manifest = manifest_for(tmp_path, b"x", host())
+    path = "in Settings > Tools, or in REFRAME_FFMPEG and REFRAME_FFPROBE."
+    evil = zip_bytes({"../evil": b"x"})
+    cases = [
+        (b"7z\xbc\xaf\x27\x1c\0\4", "tools.archive_7z", path),
+        (b"no archive", "tools.archive_invalid", "or choose another file."),
+        (zip_bytes({"a": b"x"}), "tools.archive_incomplete", "both programs in one folder."),
+        (evil, "tools.archive_unsafe", "damaged or harmful: do not use it."),
+    ]
+    for data, code, advice in cases:
+        for allow in (False, True):
+            archive = archive_file(tmp_path, data, "a.bin")
+            final, _ = await runner.file(archive, manifest, allow_unknown=allow)
+            assert (final.state, final.error_code) == (TaskState.FAILED, code)
+            assert final.error is not None
+            assert final.error.startswith("a.bin")
+            assert final.error.endswith(advice)
+            assert final.error_data is None
+    assert leftovers(runner.data_dir) == []
+    assert "evil" not in {name for _, _, names in os.walk(tmp_path) for name in names}
+
+
+@pytest.mark.anyio
+async def test_a_file_larger_than_any_archive_is_not_copied(
+    tmp_path: Path, runner: Runner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(fetch_module, "MAX_UNPACKED", 5)
+    archive = archive_file(tmp_path, zip_bytes({"a": b"x"}))
+    final, _ = await runner.file(archive, manifest_for(tmp_path, b"x", host()))
+    assert final.error_code == "tools.archive_too_large"
+    assert not (runner.data_dir / "tools").exists()
+
+
+@POSIX_ONLY
+@pytest.mark.anyio
+async def test_the_tools_service_passes_the_consent_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(ToolsService, "_known_archive", lambda self, digest: asked.append(digest))
+    archive, tools = unknown_archive(tmp_path)
+    digest = sha256(archive.read_bytes())
+    service = _service(tmp_path, tmp_path / "data")
+    tasks = service._tasks
+    final = await tasks.wait(service.install_file(archive, use=False).id)
+    assert (final.error_code, asked) == ("tools.archive_unknown", [digest])
+    final = await tasks.wait(
+        service.install_file(archive, use=False, allow_unknown=True, sha256="0" * 64).id
+    )
+    assert final.error_code == "tools.archive_unknown"
+    assert tools.calls() == []
+    final = await tasks.wait(
+        service.install_file(archive, use=False, allow_unknown=True, sha256=digest).id
+    )
+    assert final.state is TaskState.DONE, final.error
+    [build] = await service.installed()
+    assert (build.id, build.trust, build.name) == (f"file-{digest[:12]}", "unknown", None)
+    await service.close()
 
 
 def test_packaged_libva_is_the_first_app_root_with_one(tmp_path: Path) -> None:

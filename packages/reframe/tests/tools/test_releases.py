@@ -746,3 +746,30 @@ async def test_the_facade_lists_the_builds_for_this_computer(
     host = host_platform()
     assert host is not None
     assert found.newest[0].archive_url == listed(host).newest[0].archive_url
+
+
+@POSIX_ONLY
+@pytest.mark.anyio
+async def test_a_renamed_archive_of_a_listed_build_is_installed_without_a_question(
+    app: Reframe, github: FakeReleases, tmp_path: Path
+) -> None:
+    release = github.add()
+    archive = tmp_path / "download (1)"
+    archive.write_bytes(release.data)
+    # Before Reframe has a list, it cannot know the file.
+    final = await finished(app, app.tools.install_file(archive))
+    assert (final.state, final.error_code) == (TaskState.FAILED, "tools.archive_unknown")
+    await app.tools.releases()
+    final = await finished(app, app.tools.install_file(archive))
+    assert final.state is TaskState.DONE, final.error
+    result = app.tasks.value(final.id)
+    assert isinstance(result, ToolFetchResult)
+    folder = build_dir(app.data_dir, release.id)
+    assert (result.id, result.version, result.install_dir) == (release.id, release.id, folder)
+    marker = read_marker(folder)
+    assert marker is not None
+    assert (marker["trust"], marker["url"]) == (
+        "release",
+        release.assets[0]["browser_download_url"],
+    )
+    assert (github.api.requests, release.archive.requests) == (1, 0)

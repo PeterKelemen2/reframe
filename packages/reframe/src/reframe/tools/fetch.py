@@ -35,17 +35,30 @@ from pathlib import Path
 from typing import BinaryIO
 
 from reframe import __version__
+from reframe.mediatask import TaskFailed
+from reframe.models.archives import UnknownArchive
 from reframe.models.releases import ToolBuildNote
 from reframe.models.tasks import TaskInfo
 from reframe.models.text import shown
 from reframe.models.tools import InstalledToolBuild, ToolBuildOffer, ToolFetchResult
 from reframe.tasks import TaskContext, TaskManager
 from reframe.tools.archive import (
+    ARCHIVE_7Z,
+    ARCHIVE_AMBIGUOUS,
+    ARCHIVE_INCOMPLETE,
+    ARCHIVE_INVALID,
+    ARCHIVE_SOURCE,
+    ARCHIVE_TOO_LARGE,
+    ARCHIVE_UNSAFE,
+    ARCHIVE_WRONG_SYSTEM,
     CHUNK,
     DRIVE_RE,
+    MAX_UNPACKED,
     FetchError,
     Stopped,
+    archive_format,
     check_cancel,
+    find_programs,
     safe_extract,
     sha256_file,
 )
@@ -53,11 +66,15 @@ from reframe.tools.builds import (
     PLATFORMS,
     InstalledBuild,
     build_dir,
+    file_build_id,
     foreign_dir,
     host_platform,
     is_build_id,
+    read_marker,
+    restore_interrupted,
 )
 from reframe.tools.install import (
+    ARCHIVE_TOO_OLD,
     ArchiveSource,
     BuildStore,
     KnownArchive,
@@ -73,6 +90,7 @@ from reframe.tools.runner import CancelToken
 from reframe.tools.versions import MIN_FFMPEG
 
 __all__ = [
+    "ARCHIVE_UNKNOWN",
     "DEFAULT_MANIFEST",
     "DOWNLOADED_PERCENT",
     "FETCH_OFFLINE",
@@ -129,6 +147,24 @@ OFFLINE_ALTERNATIVES = (
     "computer), or use an FFmpeg that is already on this computer (its path in Settings > "
     "Tools, or REFRAME_FFMPEG and REFRAME_FFPROBE)."
 )
+#: ``TaskInfo.error_code`` of an archive file that no known build has, before the user allows it.
+ARCHIVE_UNKNOWN = "tools.archive_unknown"
+_SET_THE_PATH = (
+    "set the path of the ffmpeg in it in Settings > Tools, or in REFRAME_FFMPEG and "
+    "REFRAME_FFPROBE."
+)
+#: What to do instead, appended to the message of an archive file that is refused.
+ARCHIVE_ALTERNATIVES = {
+    ARCHIVE_7Z: f"Unpack it, then {_SET_THE_PATH}",
+    ARCHIVE_AMBIGUOUS: f"Unpack it, then {_SET_THE_PATH}",
+    ARCHIVE_INCOMPLETE: "Choose the archive of a build with both programs in one folder.",
+    ARCHIVE_INVALID: "Download it again, or choose another file.",
+    ARCHIVE_SOURCE: "Choose an archive with the finished programs.",
+    ARCHIVE_TOO_LARGE: "Choose another file.",
+    ARCHIVE_TOO_OLD: "Choose the archive of a newer build.",
+    ARCHIVE_UNSAFE: "The archive is damaged or harmful: do not use it.",
+    ARCHIVE_WRONG_SYSTEM: "Choose the archive for this computer.",
+}
 #: Transfer progress is logged at every this many percent.
 LOG_PROGRESS_STEP = 10
 
@@ -695,17 +731,11 @@ def archive_size(path: Path) -> int:
     return info.st_size
 
 
-def copy_checked(
-    source: Path,
-    dest: Path,
-    *,
-    sha256: str,
-    size: int,
-    cancel: CancelToken,
-    progress: _Progress | None = None,
-) -> None:
-    """Copy ``source`` to ``dest`` (worker thread); what was copied must have exactly the pinned
-    size and SHA-256 (a file that changes meanwhile cannot slip through). :raises FetchError:"""
+def _copy_hashed(
+    source: Path, dest: Path, *, size: int, cancel: CancelToken, progress: _Progress | None = None
+) -> str:
+    """Copy ``source`` to ``dest`` (worker thread); the SHA-256 of what was copied, so a file that
+    changes meanwhile cannot slip through. :raises FetchError: that is not ``size`` bytes."""
     digest = hashlib.sha256()
     written = 0
     try:
@@ -721,12 +751,27 @@ def copy_checked(
                     progress(written)
         if written != size:
             raise _Mismatch(source, f"the size is {written} bytes, expected {size}")
-        actual = digest.hexdigest()
-        if actual != sha256:
-            raise _Mismatch(source, f"the SHA-256 is {actual}, expected {sha256}")
     except BaseException:
         dest.unlink(missing_ok=True)
         raise
+    return digest.hexdigest()
+
+
+def copy_checked(
+    source: Path,
+    dest: Path,
+    *,
+    sha256: str,
+    size: int,
+    cancel: CancelToken,
+    progress: _Progress | None = None,
+) -> None:
+    """Copy ``source`` to ``dest`` (worker thread); what was copied must have exactly the pinned
+    size and SHA-256. :raises FetchError:"""
+    actual = _copy_hashed(source, dest, size=size, cancel=cancel, progress=progress)
+    if actual != sha256:
+        dest.unlink(missing_ok=True)
+        raise _Mismatch(source, f"the SHA-256 is {actual}, expected {sha256}")
 
 
 def _start_line(build: Build, pbuild: PlatformBuild, source: Path | None, install_dir: Path) -> str:
@@ -960,26 +1005,155 @@ def start_fetch(
     return tasks.start("tools_fetch", fn, message=f"Fetching the {label}")
 
 
+def _known_source(found: KnownArchive, platform: str, sha256: str, archive: Path) -> ArchiveSource:
+    """What is known of the archive file ``archive``, which is ``found``."""
+    from reframe.tools.releases import release_source  # that module imports this one
+
+    build = found.source
+    if isinstance(build, Build):
+        return pin_source(build, build.platforms[platform], archive)
+    return release_source(build.id, build.archive_url, sha256, archive)
+
+
+def _archive_kind(source: Path) -> tuple[int, str]:
+    """Worker thread: the size and format of the archive file ``source``. :raises FetchError:"""
+    size = archive_size(source)
+    fmt = archive_format(source)
+    if size > MAX_UNPACKED:
+        raise FetchError(
+            f"{source.name} is larger than {MAX_UNPACKED >> 30} GiB", code=ARCHIVE_TOO_LARGE
+        )
+    return size, fmt
+
+
+async def _install_file(
+    ctx: TaskContext,
+    store: BuildStore,
+    source: Path,
+    *,
+    known: Callable[[str], KnownArchive | None],
+    use: bool,
+    allow_unknown: bool,
+    sha256: str | None,
+) -> ToolFetchResult:
+    cancel = ctx.cancel
+    host = host_platform()
+    if host is None:
+        raise FetchError(
+            f"an FFmpeg archive can be installed on {', '.join(PLATFORMS)}, not on this computer "
+            f"({sys.platform}, {platform_module.machine()}): unpack it, then {_SET_THE_PATH}"
+        )
+    message = f"Checking {source.name}"
+    ctx.progress(None, message)
+    size, fmt = await asyncio.to_thread(_archive_kind, source)
+    log.info("FFmpeg archive file %s (%s): checking it", source, _mebibytes(size))
+    # Before the work folder, which removes what old installs left behind.
+    await asyncio.to_thread(restore_interrupted, store.data_dir, host)
+    async with work_folder(store, cancel) as work:
+        report = thread_progress(ctx)
+        # Everything from here on reads this copy, whatever happens to the file.
+        archive = work / "archive" / source.name
+
+        def copy() -> str:
+            archive.parent.mkdir()
+            return _copy_hashed(
+                source,
+                archive,
+                size=size,
+                cancel=cancel,
+                progress=transfer_progress(f"{source.name}: copied", size, message, report),
+            )
+
+        try:
+            digest = await in_thread(cancel, copy)
+        except _Mismatch:
+            raise FetchError(
+                f"{source.name} changed while it was read", code=ARCHIVE_INVALID
+            ) from None
+        unknown = UnknownArchive(file_name=source.name, size=size, sha256=digest)
+        if sha256 is not None and digest != sha256.strip().lower():
+            raise _unknown_archive(
+                unknown, f"{source.name} is not the file that was allowed: its SHA-256 is {digest}"
+            )
+        found = await in_thread(cancel, known, digest)
+        if found is not None:
+            build = _known_source(found, host, digest, archive)
+        else:
+            report(DOWNLOADED_PERCENT, f"Looking for ffmpeg and ffprobe in {source.name}")
+            programs = await in_thread(cancel, find_programs, archive, fmt, host, cancel)
+            if not allow_unknown:
+                raise _unknown_archive(
+                    unknown,
+                    f"Reframe does not know {source.name} ({_mebibytes(size)}, SHA-256 {digest}), "
+                    "so it cannot tell who made it. Install it only if you trust its source.",
+                )
+            build = ArchiveSource(
+                archive=archive,
+                sha256=digest,
+                format=fmt,
+                root=programs.root,
+                ffmpeg=programs.ffmpeg,
+                ffprobe=programs.ffprobe,
+                build_id=file_build_id(digest),
+                version=None,
+                trust="unknown",
+            )
+        log.info("%s is %s (%s)", source.name, build.title, build.trust)
+        done = await use_installed(ctx, store, build, platform=host, native=True, use=use)
+        if done is None:
+            return await install_archive(
+                ctx, store, build, work, platform=host, native=True, use=use
+            )
+        if not done.version:  # the archive does not tell it, the installed build does
+            marker = await asyncio.to_thread(read_marker, done.install_dir) or {}
+            done = done.model_copy(update={"version": str(marker.get("version") or done.id)})
+        return done
+
+
+def _unknown_archive(archive: UnknownArchive, message: str) -> TaskFailed:
+    """The question to the user as the end of the task. No error for the log."""
+    return TaskFailed(message, code=ARCHIVE_UNKNOWN, data=archive.model_dump(mode="json"))
+
+
 def start_install_file(
     tasks: TaskManager,
     store: BuildStore,
     *,
     archive: Path,
+    known: Callable[[str], KnownArchive | None],
     build: str | None = None,
     manifest: Path | None = None,
     use: bool = True,
+    allow_unknown: bool = False,
+    sha256: str | None = None,
 ) -> TaskInfo:
-    """Task ``tools_fetch`` for an archive file of a build for this computer: checked like a
-    download (size and SHA-256 against the manifest entry of ``build``; ``None``: the offered
-    build whose archive has the file's name) before anything is extracted, then installed as
-    :func:`start_fetch` installs a download."""
+    """Task ``tools_fetch`` for an archive file of a build for this computer, installed as
+    :func:`start_fetch` installs a download. ``known`` tells the build that has a SHA-256
+    (blocking). Any other archive ends the task with ``error_code`` :data:`ARCHIVE_UNKNOWN` and
+    an :class:`~reframe.models.UnknownArchive` as ``error_data``, before a program of it runs,
+    unless ``allow_unknown``; an archive that cannot be installed is refused before that question.
+    ``sha256``: only the file with this SHA-256. ``build``: only the archive that ``manifest``
+    has for this build."""
     source = Path(archive)
 
     async def fn(ctx: TaskContext) -> ToolFetchResult:
-        steps = _install_pin(
-            ctx, store, build=build, platform=None, manifest=manifest, source=source, use=use
+        if build is None:
+            steps = _install_file(
+                ctx,
+                store,
+                source,
+                known=known,
+                use=use,
+                allow_unknown=allow_unknown,
+                sha256=sha256,
+            )
+        else:
+            steps = _install_pin(
+                ctx, store, build=build, platform=None, manifest=manifest, source=source, use=use
+            )
+        return await run_install(
+            _describe(build, None, source), ctx, steps, hints=ARCHIVE_ALTERNATIVES
         )
-        return await run_install(_describe(build, None, source), ctx, steps, hints={})
 
     return tasks.start("tools_fetch", fn, message=f"Installing the FFmpeg archive {source.name}")
 

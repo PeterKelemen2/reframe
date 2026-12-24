@@ -445,6 +445,52 @@ def test_fetch_file_refuses_a_wrong_archive(
     assert installed_folders(env) == []
 
 
+@POSIX_ONLY
+def test_install_file_asks_for_consent_before_it_takes_an_unknown_archive(
+    env: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    file_manifest(monkeypatch, tmp_path, b"the pinned archive")
+    archive = tmp_path / "mine.tar.xz"
+    archive.write_bytes(fake_archive("linux-x64", tmp_path / "work", version="8.1-Mine"))
+    build_id = f"file-{sha256(archive.read_bytes())[:12]}"
+    refused = invoke("tools", "install", "--file", str(archive))
+    [error] = assert_clean_failure(refused, EXIT_FAILED)
+    assert error.startswith("error: the install failed: Reframe does not know mine.tar.xz (")
+    assert refused.stderr.splitlines()[1:] == ["hint: --allow-unknown installs it."]
+    assert installed_folders(env) == []
+
+    install = build_dir(env, build_id)
+    aside = invoke("tools", "install", "--file", str(archive), "--allow-unknown", "--no-use")
+    assert aside.exit_code == EXIT_OK, (aside.stdout, aside.stderr)
+    out = aside.stdout.splitlines()
+    assert f"Installed FFmpeg 8.1-Mine into {install}." in out
+    assert out[-1] == f'It is not in use: "reframe tools use {build_id}" switches to it.'
+    used = invoke("tools", "install", "--file", str(archive), "--allow-unknown")
+    assert used.exit_code == EXIT_OK, (used.stdout, used.stderr)
+    assert f"ffmpeg       found    bundled  {install / 'bin' / 'ffmpeg'}  8.1-Mine" in used.stdout
+
+
+@POSIX_ONLY
+def test_install_file_recognises_a_renamed_pinned_archive(
+    env: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    data = fake_archive("linux-x64", tmp_path / "work")
+    file_manifest(monkeypatch, tmp_path, data)
+    archive = tmp_path / "download (1)"
+    archive.write_bytes(data)
+    result = invoke("tools", "install", "--file", str(archive))
+    assert result.exit_code == EXIT_OK, (result.stdout, result.stderr)
+    install = build_dir(env, FAKE_VERSION)
+    assert f"Installed FFmpeg {FAKE_VERSION} into {install}." in result.stdout
+
+
+def test_install_file_that_does_not_exist(env: Path, tmp_path: Path) -> None:
+    missing = invoke("tools", "install", "--file", str(tmp_path / "nope.zip"))
+    assert assert_clean_failure(missing, cli.EXIT_NOT_FOUND) == [
+        f"error: {tmp_path / 'nope.zip'}: there is no such file."
+    ]
+
+
 def test_a_failed_install_is_one_line_in_a_real_process(
     fake_tools: ft.FakeTools, tmp_path: Path
 ) -> None:

@@ -11,6 +11,7 @@ from reframe.models.analysis import (
     SubtitleScan,
     SubtitleScanTrack,
 )
+from reframe.models.archives import UnknownArchive
 from reframe.models.base import (
     DocumentModel,
     LanguageTag,
@@ -498,6 +499,7 @@ __all__ = [
     "TrackRuleSettings",
     "TrackSelection",
     "TrackSelector",
+    "UnknownArchive",
     "UnsupportedSchemaVersion",
     "ValidationIssue",
     "ValueRef",

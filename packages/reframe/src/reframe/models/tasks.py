@@ -44,3 +44,6 @@ class TaskInfo(ReframeModel):
     error_code: str | None = None
     """A stable code for an expected failure that a client handles on its own
     (``tools.fetch_offline``); ``None`` for the others."""
+    error_data: JsonValue = None
+    """What a client needs to go on after the failure (its shape depends on ``error_code``;
+    ``tools.archive_unknown``: ``UnknownArchive``)."""
