@@ -27,8 +27,8 @@ and a 1080p x264 encode:
   `nice` 10. The window's one busy thread gets a core either way; that core is slower while the others
   work. Six of eight threads for FFmpeg changed little too.
 - The server is not the cause: 84 ms was its slowest answer during an encode and an install together.
-- The queue's turning mark and PrimeVue's one-second slide of the progress bar repaint the window for as
-  long as a job runs.
+- The queue's turning mark and the slide of its progress bar cost about 15 % of a core while a job runs, but
+  the views open no faster without them. A mark that turns in 12 steps costs WebKit as much as a smooth one.
 
 ## Decision
 
@@ -41,9 +41,8 @@ and a 1080p x264 encode:
    new job*. A running, paused or done job is not changed: the button is *Add to queue*, as before.
 3. Settings shows its sections one after the other, and the queue its jobs after the header, with a paint
    between them (`useStages`). A link to one section shows them all at once, since the page must scroll.
-4. The running mark turns in 12 steps a round, and the queue's progress bars do not slide.
-5. The priority and the threads of FFmpeg stay as they are.
-6. The tabs share the row's width. Where they do not fit they stay close together and the row scrolls, on
+4. The priority and the threads of FFmpeg stay as they are, and so do the queue's animations.
+5. The tabs share the row's width. Where they do not fit they stay close together and the row scrolls, on
    every screen; they do not wrap. On a phone nothing changes.
 
 ## Consequences

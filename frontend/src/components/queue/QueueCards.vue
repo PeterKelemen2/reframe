@@ -243,9 +243,6 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
 
 .queue-card__bar :deep(.p-progressbar-value) {
   border-radius: inherit;
-  /* PrimeVue's slide of a second never ends while progress comes in, and it costs a layout for
-     each frame. */
-  transition: none;
   background: var(--rf-color-text);
 }
 
