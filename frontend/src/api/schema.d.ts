@@ -7300,6 +7300,23 @@ export interface components {
             end?: number | null;
         };
         /**
+         * ToolBuildNote
+         * @description Something to know about an FFmpeg build before it is installed.
+         */
+        ToolBuildNote: {
+            /**
+             * Text
+             * @description One or two short sentences.
+             */
+            text: string;
+            /**
+             * Nvenc Tested Driver
+             * @description NVIDIA NVENC of the build was tried with this driver version (``580.159``) and works;
+             *     ``None``: it was not tried.
+             */
+            nvenc_tested_driver?: string | null;
+        };
+        /**
          * ToolBuildOffer
          * @description An FFmpeg build of the manifest that the user may choose to install.
          */
@@ -7356,6 +7373,16 @@ export interface components {
              *     checks; ``None`` when the build has none for this platform.
              */
             sha256?: string | null;
+            /**
+             * Date
+             * @description The day of the build; ``None`` when its version does not tell it.
+             */
+            date?: string | null;
+            /**
+             * Notes
+             * @description What to know about the build on this platform.
+             */
+            notes?: components["schemas"]["ToolBuildNote"][];
         };
         /**
          * ToolBuilds
