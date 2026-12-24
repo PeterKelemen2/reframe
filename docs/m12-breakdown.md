@@ -495,3 +495,5 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-24 | **C-23, all tests**: 8875 passed, 25 skipped, 0 failed; 2733 frontend tests |
 | 2026-12-24 | **C-24 merged**: BtbN's shared and static builds and jellyfin's portable one installed and encoded on Linux. The lead added a limit for the memory of an xz file. Open: the two Windows zips on the VM (its steps: install gyan.dev's 9.1 essentials zip without and with `--allow-unknown`, a BtbN win64 zip, and a Linux archive, which is refused) |
 | 2026-12-24 | **Wave 3 prepared**: the routes of S-9 are in the contracts |
+| 2026-12-24 | **Wave 2, all tests** (a4b4861f), the first run in halves: PC 4611 passed, 15 skipped in 5:44; server 4356 passed, 10 skipped in 4:20, then the 10 tests of `test_shared_queue_real.py`; 2733 frontend tests; no failure, no process killed |
+| 2026-12-24 | **Wave 3 launched**: S-9, Q-10 |
