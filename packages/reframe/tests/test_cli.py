@@ -72,7 +72,9 @@ from reframe.models import (
 )
 from reframe.platform import longpath
 from reframe.service import ProbeError, ProbeErrorKind
+from reframe.tools.versions import parse_ffmpeg_version
 from reframe_testing import fake_tools as ft
+from reframe_testing import media
 from reframe_testing.cli import invoke, run_cli
 
 REPO = Path(__file__).resolve().parents[3]
@@ -241,6 +243,12 @@ def test_probe_fixture_lists_every_track(
 def test_probe_of_a_season_episode_shows_every_track(cache_env: Path, fixture_media: Media) -> None:
     path = fixture_media("season") / "Show.S01E01.Title.mkv"
     out = invoke("probe", str(path)).stdout
+    version = parse_ffmpeg_version(media.ffmpeg_version(media.find_ffmpeg() or "ffmpeg"))
+    assert version is not None
+    assert version.series is not None
+    # Before 8.1 ffprobe takes the encoder delay of an MKV's audio (AC-3 5 ms, AAC 21) for time.
+    old = version.series < (8, 1)
+    delay = ", delay -5 ms" if old else ""
     assert "Show - S01E01" in out
     rows = table_rows(out)
     assert rows["1"][:6] == [
@@ -252,12 +260,12 @@ def test_probe_of_a_season_episode_shows_every_track(cache_env: Path, fixture_me
         "48 kHz",
     ]
     assert rows["1"][6] == "192 kb/s (stream)"
-    assert rows["1"][7] == "[Main]\ndefault"
+    assert rows["1"][7] == "[Main]\ndefault" + delay
     assert rows["2"][1:5] == ["eng English", "English Stereo", "AAC-LC", "stereo, 2 ch"]
     assert rows["2"][6].endswith("(estimated)")
-    assert rows["2"][7] == "(Main?)"
+    assert rows["2"][7] == "(Main?)" + ("\ndelay -21 ms" if old else "")
     assert rows["3"][2:4] == ["Director's Commentary", "AAC-LC"]
-    assert rows["3"][7] == "[Commentary]\ncommentary"
+    assert rows["3"][7] == "[Commentary]\ncommentary" + (", delay -21 ms" if old else "")
     assert rows["4"][1:7] == [
         "eng English",
         "English",

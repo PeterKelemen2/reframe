@@ -349,10 +349,10 @@ def test_noautorotate_keeps_the_display_matrix(tmp_path: Path, corner_source: Pa
     source = with_display_matrix(corner_source, 90, tmp_path / "rotated.mkv")
     out = encode(source, tmp_path / "noauto.mkv", "transpose=clock", "-noautorotate")
     rotations = [d.get("rotation") for d in out.get("side_data_list", [])]
-    if version.series >= (9, 0):
-        assert rotations == [-90]  # still there: a player would turn the picture again
+    if version.series == (8, 1):
+        assert rotations == []  # only 8.1 does not copy the display matrix
     else:
-        assert rotations == []  # n8.1.3: -noautorotate does not copy the display matrix
+        assert rotations == [-90]  # still there: a player would turn the picture again
     out = encode(
         source, tmp_path / "noauto0.mkv", "transpose=clock",
         "-noautorotate", "-display_rotation:v:0", "0",

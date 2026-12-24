@@ -15,6 +15,7 @@ from reframe.command.video import split_params
 from reframe.definitions import load_definitions
 from reframe.definitions.custom_params import custom_param_rules
 from reframe.models import CapabilitySnapshot, ConstantQuality, VideoSettings
+from reframe.tools.versions import parse_ffmpeg_version
 from reframe.validation.video import video_custom_param_issues
 
 pytestmark = pytest.mark.needs_ffmpeg
@@ -29,6 +30,17 @@ def _ffmpeg() -> str:
     found = media.find_ffmpeg()
     assert found is not None
     return found
+
+
+def _series() -> tuple[int, int]:
+    """``(major, minor)`` of the FFmpeg build under test."""
+    result = subprocess.run(
+        [_ffmpeg(), "-version"], capture_output=True, text=True, timeout=60, check=True
+    )
+    version = parse_ffmpeg_version(result.stdout)
+    assert version is not None
+    assert version.series is not None
+    return version.series
 
 
 def _encode(
@@ -87,6 +99,10 @@ def test_a_parameter_that_writes_a_file(
     target = tmp_path / "target.bin"
     text = params.format(target=escape_value(str(target)))
     result = _encode(encoder, text, cwd)
+    if params.startswith("print_graphs_file=") and _series() < (8, 0):
+        assert "Unrecognized option" in result.stderr, result.stderr[-1500:]
+        assert _refused_by_validation(encoder, text)  # refused all the same
+        return
     assert result.returncode == 0, result.stderr[-1500:]
     if written == "target":
         assert target.is_file()
@@ -254,7 +270,9 @@ def test_which_file_keys_the_library_takes(tmp_path: Path, encoder: str) -> None
         result = _encode(encoder, f"{key}={value}", tmp_path, frames=1)
         if not any(_REFUSED.search(line) for line in result.stderr.splitlines()):
             taken.add(key)
-    assert taken == ACCEPTED[encoder]
+    # The x265 of the 7.1 and 8.0 builds does not know the key.
+    newer = {"fovea-gaze-file"} if _series() < (8, 1) else set()
+    assert taken == ACCEPTED[encoder] - newer
 
 
 def _help(*args: str) -> str:
@@ -275,7 +293,7 @@ def test_the_generic_options_and_ffmpegs_own_options() -> None:
     }
     own = set(re.findall(r"^-([A-Za-z0-9_?-]+)", own_part, re.MULTILINE))
     rules = custom_param_rules()
-    assert rules.codec_options <= generic
+    assert rules.codec_options - generic == ({"alpha_mode"} if _series() < (8, 1) else set())
     allowed = rules.codec_options.union(*rules.private_options.values())
     assert allowed & own == {"aspect", "b", "profile"}
     for name in ("vstats_file", "progress", "passlogfile", "pass", "stats_enc_post", "sdp_file"):
@@ -288,4 +306,6 @@ def test_the_recorded_private_options_cover_this_build(encoder: str) -> None:
     parsed = parse_encoder_help(_help(f"encoder={encoder}"))
     if parsed is None:
         pytest.skip(f"{encoder} is not in this FFmpeg build")
-    assert set(parsed.private_options) <= custom_param_rules().private_options[encoder]
+    # AMF of 7.1 has a logging switch that later builds dropped; the app refuses it as unknown.
+    dropped = {"log_to_dbg"} if encoder.endswith("_amf") and _series() < (8, 0) else set()
+    assert set(parsed.private_options) - custom_param_rules().private_options[encoder] == dropped
