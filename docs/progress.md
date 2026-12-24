@@ -26,10 +26,10 @@ v1.0.0 is M12, M13 and the rest of the release checklist.
 | Core `C` | 26 | — | — |
 | Server `S` | 10 | — | 2 (S-10, S-11) |
 | Frontend `F` | 25 | 1 (F-23) | 1 (F-26) |
-| Desktop `D` | 11 | 2 (D-8, D-12) | — |
+| Desktop `D` | 12 | 1 (D-8) | — |
 | Android `A` | — | — | 6 (A-0 to A-5) |
 | Quality `Q` | 42 | 3 (Q-3, Q-8, Q-10) | 4 (Q-2.4, Q-11, Q-12, Q-13) |
-| **All 133 steps** | **114** | **6** | **13** |
+| **All 133 steps** | **115** | **5** | **13** |
 
 ## Release checklist for v1.0.0
 

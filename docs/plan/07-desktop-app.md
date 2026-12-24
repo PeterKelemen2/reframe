@@ -331,7 +331,7 @@ the help opens the browser from the AppImage and the .deb.
 - [x] At the start, before a window opens, the app moves the folders of `org.reframe.desktop` (config
       and webview data) to the new names, where the new ones do not exist. A failure is a log line, and
       the app starts with the defaults.
-- [ ] The Windows uninstaller removes the old folders too when "Delete the application data" is ticked.
+- [x] The Windows uninstaller removes the old folders too when "Delete the application data" is ticked.
 - [x] The release notes say that Windows treats Reframe's notifications as a new app's.
 
 Done when: on Linux and on the Windows VM, an installed 0.12.0 with the tray on, a dark theme and a
