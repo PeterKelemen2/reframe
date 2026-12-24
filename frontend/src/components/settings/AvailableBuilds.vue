@@ -325,9 +325,8 @@ function bind(build: AvailableToolBuild) {
   color: var(--p-status-warn-color);
 }
 
+/* A block, not one more nested grid: in WebKit the layout can then take minutes. */
 .available-builds__list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
