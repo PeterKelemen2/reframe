@@ -37,6 +37,14 @@ async function mountView(options: { readOnly?: boolean; path?: string } = {}) {
     info: systemInfo({ mode: 'desktop', settings_read_only: options.readOnly ?? false }),
   })
   mounted.push(result.wrapper)
+  // The sections come one after the other.
+  const count = (selector: string) => result.wrapper.findAll(selector).length
+  await vi.waitUntil(
+    () =>
+      count('.settings-view__loading') > 0 ||
+      count('[data-section]') === count('[data-section-link]'),
+  )
+  await flushPromises()
   return result
 }
 

@@ -40,7 +40,8 @@ defineProps<{
 }
 
 .job-state__icon--turning {
-  animation: job-state-turn 1.2s linear infinite;
+  /* Steps, not a smooth turn: it runs as long as an encode, and each frame costs a repaint. */
+  animation: job-state-turn 1.2s steps(12) infinite;
 }
 
 @keyframes job-state-turn {
