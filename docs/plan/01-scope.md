@@ -114,7 +114,7 @@ Reframe v1 must cover these HandBrake features, unless "Changed" or "Dropped" sa
 - Settings and presets are versioned JSON with migrations.
 - FFmpeg comes from pinned builds that no artefact contains: the desktop app and the Docker
   image download an offered build at the first run (or install it from a file), and users can
-  choose their own FFmpeg instead ([02 §Bundled FFmpeg](02-architecture.md#bundled-ffmpeg),
+  install another release or choose their own FFmpeg instead ([02 §Bundled FFmpeg](02-architecture.md#bundled-ffmpeg),
   [decisions 0093](../decisions/0093-ffmpeg-download-and-build-choice.md), [0094](../decisions/0094-docker-image-without-ffmpeg.md)).
 
 ## Open questions (owner to decide)

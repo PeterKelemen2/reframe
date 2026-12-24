@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-23. Milestones M0 to M9 and M11 are built, and merged into `main`. v0.12.0
+Last updated: 2026-12-24. Milestones M0 to M9 and M11 are built, and merged into `main`. v0.12.0
 is tagged and released. M10 and M10b are started and not finished. M12 is started, M13 is not.
 v1.0.0 waits for both ([08](plan/08-roadmap.md#release-checklist)).
 

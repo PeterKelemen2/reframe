@@ -140,7 +140,7 @@ your driver.
 
 ## Install another FFmpeg release
 
-Reframe is tested less with these builds: see [Tried releases](#tried-releases).
+Reframe is not tested with these builds. Some were [tried](#tried-releases).
 
 1. In **Settings → Tools**, open **Available FFmpeg builds**. Reframe then reads the list of
    releases from GitHub, and at no other time. The list has the newest build of each FFmpeg version
@@ -181,12 +181,13 @@ The web app refuses an unknown archive. On the server, do one of these:
 
 ### Tried releases
 
-Tried on 2026-12-23 and 24, on Linux:
+NVENC was tried with these builds:
 
 | Release | NVENC tried with |
 |---------|------------------|
-| 8.1.4 of 2026-12-23 | Driver 580.159.04 on Linux (GTX 1050 Ti): H.264 and H.265. Needs 570 or newer. |
-| 7.1.5 of 2026-07-31 | The same, and driver 566.36 on Windows (GTX 1070). Needs 470.57.02 (Linux) or 471.41 (Windows) or newer; no driver from 470 to 569 was tried on Linux. |
+| 8.1.3 (**Compatibility**) | Drivers 580.159.04 on Linux and 582.78 on Windows (GTX 1050 Ti): H.264 and H.265. Needs 570 or newer. |
+| 8.1.4 of 2026-12-23 | Driver 580.159.04 on Linux: the same. |
+| 7.1.5 of 2026-07-31 | Driver 580.159.04 on Linux: the same. Driver 566.36 on Windows (GTX 1070). Needs 470.57.02 (Linux) or 471.41 (Windows) or newer; no driver from 470 to 569 was tried on Linux. |
 
 Known problems:
 

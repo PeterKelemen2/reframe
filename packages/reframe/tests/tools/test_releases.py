@@ -740,9 +740,18 @@ def test_the_builds_with_a_tried_nvidia_driver_are_known_by_platform() -> None:
     def tried(platform: str) -> list[tuple[str, str]]:
         return [(b.branch, b.driver) for b in nvenc_tested_builds(load_notes(), platform)]
 
-    assert tried("windows-x64") == [("7.1", "566.36")]
+    assert tried("windows-x64") == [("8.1", "582.78"), ("7.1", "566.36")]
     assert tried("linux-x64") == [("8.1", "580.159.04"), ("7.1", "580.159.04")]
     assert tried("linux-arm64") == []
+
+
+def test_a_build_with_a_tried_driver_can_still_be_downloaded() -> None:
+    """BtbN deletes a daily build after two weeks; the hint must not send a user to one."""
+    pins = {build.version for build in load_manifest().values()}
+    for note in load_notes():
+        for build in note.builds if note.nvenc_tested_driver is not None else ():
+            day = dt.date.fromisoformat(build[-8:])
+            assert build in pins or (day + dt.timedelta(days=1)).day == 1, build
 
 
 def test_the_script_accepts_a_manifest_with_notes() -> None:

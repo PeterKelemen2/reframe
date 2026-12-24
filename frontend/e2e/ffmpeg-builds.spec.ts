@@ -61,7 +61,7 @@ test('the driver hint names builds that NVENC was tried with, and links to the l
   await page.getByRole('tab', { name: 'Video' }).click()
 
   const hint = page.locator('.encoder-banner [data-field="nvenc-builds"]')
-  await expect(hint.locator('[data-nvenc-build^="n8.1.4-"]')).toContainText('FFmpeg 8.1')
+  await expect(hint.locator('[data-nvenc-build^="n8.1.3-"]')).toContainText('FFmpeg 8.1')
   await expect(hint.locator('[data-nvenc-build^="n7.1.5-"]')).toContainText('FFmpeg 7.1')
   await hint.getByRole('link').click()
 
