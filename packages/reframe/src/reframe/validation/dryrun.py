@@ -502,17 +502,20 @@ async def dry_run(
                 "system allows.",
             )
         ]
-    # An encoder writes its own files (statistics, csv) into the working folder.
+    # An encoder writes its own files (statistics, csv) into the working folder. Some builds load
+    # libraries from ../lib, so the folder above it must be private too.
     folder = Path(
         await asyncio.to_thread(tempfile.mkdtemp, prefix="reframe-dry-run-", dir=work_dir)
     )
     try:
+        cwd = folder / "run"
+        await asyncio.to_thread(cwd.mkdir)
         result = await run(
             [str(ffmpeg.path), *argv],
             timeout=DRY_RUN_TIMEOUT,
             cancel=cancel,
             max_output=_MAX_OUTPUT,
-            cwd=folder,
+            cwd=cwd,
             extra_env=ffmpeg.env or None,
         )
     finally:

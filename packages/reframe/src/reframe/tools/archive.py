@@ -17,6 +17,7 @@ import re
 import shutil
 import stat
 import struct
+import sys
 import tarfile
 import time
 import zipfile
@@ -479,6 +480,11 @@ class _Tar:
         self._tar.extract(cast("tarfile.TarInfo", member.info), dest, filter="data")
 
 
+#: Python before 3.14.8 unpacks a whole bzip2, LZMA or Zstandard member at the first read.
+_ZIP_READS_ARE_BOUNDED = sys.version_info >= (3, 14, 8)
+_PLAIN_ZIP = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+
+
 class _Zip:
     def __init__(self, archive: Path, root: str | None, cancel: CancelToken) -> None:
         self.reader = _LimitedReader(archive.open("rb"), cancel)
@@ -503,6 +509,12 @@ class _Zip:
             return
         if info.flag_bits & _ZIP_ENCRYPTED:
             raise FetchError("it is protected by a password", code=ARCHIVE_INVALID)
+        if not _ZIP_READS_ARE_BOUNDED and info.compress_type not in _PLAIN_ZIP:
+            raise FetchError(
+                "it is packed with a method that this version of Python cannot open safely. "
+                "Update Python to 3.14.8 or newer",
+                code=ARCHIVE_INVALID,
+            )
         member = self.contents.add(info, info.filename, "file", size=info.file_size)
         if member is not None and member.path.stem in _PROGRAMS:
             with self._zip.open(info) as file:

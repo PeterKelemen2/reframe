@@ -585,6 +585,43 @@ async def test_a_job_that_starts_during_a_switch_keeps_one_build_that_stays(
         assert tools.ffmpeg.path.is_file()
 
 
+async def test_a_job_waits_for_a_switch_that_has_begun(data: Path) -> None:
+    install_fake_build(data, BUILD_9)
+    choose(data, BUILD_9)
+    async with opened(data) as app:
+        await app.tools.status()
+        async with app.tools._lock:
+            job = asyncio.ensure_future(app.tools.acquire("job"))
+            await ticks(30)
+            assert not job.done()
+        assert (await job).ffmpeg.build_id == BUILD_9
+
+
+async def test_a_switch_compares_again_after_another_one_came_first(
+    data: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    install_fake_build(data, BUILD_9).scenario(encoders=["libx264", "libx265"])
+    install_fake_build(data, BUILD_8).scenario(encoders=["libx264", "libsvtav1"])
+    install_fake_build(data, BUILD_7).scenario(encoders=["libx264"])
+    choose(data, BUILD_9)
+    async with opened(data) as app:
+        compare = app.tools._available_encoders
+        found: list[list[str]] = []
+
+        async def compared(ctx: Any) -> Any:
+            tools, before = await compare(ctx)
+            found.append(before)
+            if len(found) == 1:
+                async with app.tools._lock:
+                    await app.tools._switch(BUILD_8, use=True)
+            return tools, before
+
+        monkeypatch.setattr(app.tools, "_available_encoders", compared)
+        result = await switch(app, BUILD_7)
+    assert result.previous == BUILD_8
+    assert result.lost_encoders == ["libsvtav1"]
+
+
 async def test_switches_at_once_end_with_one_of_them(data: Path) -> None:
     for build_id in (BUILD_9, BUILD_8, BUILD_7):
         install_fake_build(data, build_id)

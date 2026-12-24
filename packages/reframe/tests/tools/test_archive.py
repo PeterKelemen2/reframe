@@ -296,6 +296,18 @@ def test_an_encrypted_zip_is_refused(tmp_path: Path) -> None:
     assert (code, "protected by a password" in message) == (ARCHIVE_INVALID, True)
 
 
+def test_an_older_python_opens_only_zips_that_it_can_read_in_parts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(archive_module, "_ZIP_READS_ARE_BOUNDED", False)
+    files = {"ffmpeg": LINUX, "ffprobe": LINUX}
+    for method in (zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA, zipfile.ZIP_ZSTANDARD):
+        code, message = refusal(tmp_path, zipped(files, method))
+        assert (code, "Update Python" in message) == (ARCHIVE_INVALID, True)
+    path = write(tmp_path, zipped(files))
+    assert find_programs(path, "zip", "linux-x64", CancelToken()).ffmpeg == "ffmpeg"
+
+
 def test_a_damaged_file_in_a_zip_is_found_while_it_is_unpacked(tmp_path: Path) -> None:
     data = bytearray(zipped({"a.txt": b"some text"}, zipfile.ZIP_STORED))
     data[data.index(b"some text")] ^= 1

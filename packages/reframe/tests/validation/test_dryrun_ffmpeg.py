@@ -135,7 +135,7 @@ async def test_ffmpeg_runs_in_a_temporary_folder_that_is_removed(
     assert issues == []
     (cwd,) = seen
     assert cwd is not None
-    assert cwd.parent == work
+    assert cwd.parent.parent == work
     assert not await asyncio.to_thread(cwd.exists)
     assert await asyncio.to_thread(lambda: list(work.iterdir())) == []
     assert await asyncio.to_thread(lambda: [p.name for p in tmp_path.iterdir()]) == ["work"]

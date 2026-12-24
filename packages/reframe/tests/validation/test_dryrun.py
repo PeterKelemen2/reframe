@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -379,3 +380,25 @@ async def test_the_test_encode_runs_with_the_environment_of_the_build(tmp_path: 
     tools = tools.model_copy(update={"ffmpeg": ffmpeg})
     await dry_run(_job(), sc.make_source(), sc.make_caps(), tools)
     assert (tmp_path / "seen").read_text(encoding="utf-8") == "/build/lib\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a shell script")
+async def test_the_folder_above_the_test_encode_is_private(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Some builds load libraries from ``../lib``: next to the shared temporary folder's own
+    files that would be a place where every user can write."""
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(shared))
+    program = tmp_path / "ffmpeg"
+    program.write_text(f"#!/bin/sh\n(pwd; ls -ld ..) > {tmp_path}/seen\n", encoding="utf-8")
+    program.chmod(0o755)
+    tools = sc.make_tools()
+    ffmpeg = tools.ffmpeg.model_copy(update={"path": program})
+    tools = tools.model_copy(update={"ffmpeg": ffmpeg})
+    await dry_run(_job(), sc.make_source(), sc.make_caps(), tools)
+    cwd, parent = (tmp_path / "seen").read_text(encoding="utf-8").splitlines()
+    assert Path(cwd).parent.parent == shared
+    assert parent.startswith("drwx------")
+    assert list(shared.iterdir()) == []
