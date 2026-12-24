@@ -320,6 +320,10 @@ function bind(build: AvailableToolBuild) {
   margin: 0;
 }
 
+.available-builds__problem p::first-letter {
+  text-transform: uppercase;
+}
+
 .available-builds__problem-icon {
   margin-top: 0.1em;
   color: var(--p-status-warn-color);
