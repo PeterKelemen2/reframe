@@ -116,7 +116,13 @@ from reframe.tools.builds import (
     PLATFORMS,
     host_platform,
 )
-from reframe.tools.fetch import FETCH_OFFLINE, FetchError, choose_build, load_manifest
+from reframe.tools.fetch import (
+    ARCHIVE_UNKNOWN,
+    FETCH_OFFLINE,
+    FetchError,
+    choose_build,
+    load_manifest,
+)
 from reframe.tools.versions import parse_ffmpeg_version
 
 if TYPE_CHECKING:
@@ -3862,9 +3868,20 @@ async def run_tools_install_release(version: str, *, use: bool) -> int:
 
 
 async def run_tools_install_file(archive: Path, *, allow_unknown: bool, use: bool) -> int:
-    """``reframe tools install --file ARCHIVE``."""
-    _error("not built yet")
-    return EXIT_FAILED
+    """``reframe tools install --file ARCHIVE``: any FFmpeg archive."""
+    if not await asyncio.to_thread(archive.is_file):
+        _error(f"{archive}: there is no such file.")
+        return EXIT_NOT_FOUND
+
+    def start(app: Reframe, here: bool, held: HeldBuilds | None) -> TaskInfo:
+        return app.tools.install_file(archive, use=here, allow_unknown=allow_unknown, held=held)
+
+    def hint(failed: TaskInfo) -> str | None:
+        if failed.error_code != ARCHIVE_UNKNOWN:
+            return None
+        return "--allow-unknown installs it."
+
+    return await run_install_task(make_console(), start, what="install", use=use, hint=hint)
 
 
 _EXIT_HELP_PRESETS_LIST = "Exit codes: 0 listed."
@@ -4419,8 +4436,23 @@ def build_app() -> typer.Typer:
     @tools_app.command("install", hidden=True)
     def tools_install(
         version: Annotated[str | None, typer.Argument(metavar="VERSION")] = None,
-        archive: Annotated[Path | None, typer.Option("--file", metavar="ARCHIVE")] = None,
-        allow_unknown: Annotated[bool, typer.Option("--allow-unknown")] = False,
+        archive: Annotated[
+            Path | None,
+            typer.Option(
+                "--file",
+                metavar="ARCHIVE",
+                help="Install the build in this archive file: a zip, or a tar with xz, gz, bz2 or "
+                "zstd, with ffmpeg and ffprobe in one folder.",
+            ),
+        ] = None,
+        allow_unknown: Annotated[
+            bool,
+            typer.Option(
+                "--allow-unknown",
+                help="With --file: also install an archive that Reframe does not know. It runs "
+                "the programs in it, so use it only for a file whose source you trust.",
+            ),
+        ] = False,
         no_use: Annotated[bool, typer.Option("--no-use")] = False,
     ) -> None:
         """Install an FFmpeg build beside the others and use it."""

@@ -69,7 +69,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | C-21 FFmpeg builds to choose and the build-mismatch cause | Done on Linux (2026-11-18) | M10. Offered builds, install from an archive file, the packaged libva copied into the build, the mismatch hint. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0101](decisions/0101-nvenc-session-limit-and-older-build-hint.md) |
 | C-22 FFmpeg builds side by side | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Built, and "Done when" passes on Linux: a folder for each build, `tools.build`, a job keeps its build, `reframe tools list`, `use`, `remove`. Missing: an install and a switch on Windows while `ffmpeg.exe` runs |
 | C-23 The list of FFmpeg releases | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
-| C-24 Any FFmpeg archive | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
+| C-24 Any FFmpeg archive | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Built, and "Done when" passes on Linux: `reframe tools install --file` finds the programs in a zip or tar, knows a pinned build by its SHA-256, asks for `--allow-unknown`, and refuses each wrong archive with its own code. Missing: the installs of the BtbN and gyan.dev zips on Windows |
 | C-25 The FFmpeg version of a job | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
 
 ### Server (`reframe-server`, 06-web-app.md Part A)

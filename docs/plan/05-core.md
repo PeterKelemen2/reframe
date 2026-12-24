@@ -1007,17 +1007,17 @@ the API blocked.
 
 ## C-24 Any FFmpeg archive
 
-- [ ] `tools.install_file()` takes a zip or a tar (xz, gz, bz2, zstd). It finds the one folder that
+- [x] `tools.install_file()` takes a zip or a tar (xz, gz, bz2, zstd). It finds the one folder that
       has both `ffmpeg` and `ffprobe` and keeps the archive's layout, so that the libraries are
       found. The rules for safe unpacking stay, with a limit for the unpacked size.
-- [ ] A SHA-256 of the manifest or of the cached list identifies the build, whatever the file is
+- [x] A SHA-256 of the manifest or of the cached list identifies the build, whatever the file is
       called. Any other archive is `tools.archive_unknown` unless the caller allows it. The problem
       has the file name, the size and the SHA-256 for the question to the user.
-- [ ] An allowed unknown archive must run, be FFmpeg 7.0 or newer, and be built for this computer.
-- [ ] Each refusal has its own message with the next step: no `ffmpeg` or no `ffprobe` in it, more
+- [x] An allowed unknown archive must run, be FFmpeg 7.0 or newer, and be built for this computer.
+- [x] Each refusal has its own message with the next step: no `ffmpeg` or no `ffprobe` in it, more
       than one of them, the wrong system or processor, too old, a 7z file (unpack it and set its
       path), the source code instead of a build.
-- [ ] CLI: `reframe tools install --file ARCHIVE [--allow-unknown]`.
+- [x] CLI: `reframe tools install --file ARCHIVE [--allow-unknown]`.
 
 Done when: archives made by the tests cover each message; BtbN's shared and static archives, a
 gyan.dev zip and a jellyfin-ffmpeg portable archive install without changes on their system; a

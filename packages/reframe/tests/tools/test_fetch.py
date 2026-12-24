@@ -286,14 +286,6 @@ def test_a_zip_without_a_top_folder_is_extracted_as_it_is(tmp_path: Path) -> Non
     assert (dest / "Plugin" / "x.csv").read_bytes() == b"csv"
 
 
-def test_a_tar_without_a_top_folder_is_refused(tmp_path: Path) -> None:
-    archive = tmp_path / "a.tar.xz"
-    archive.write_bytes(_archive_with())
-    with pytest.raises(FetchError, match="needs a top folder"):
-        safe_extract(archive, "tar.xz", None, tmp_path, CancelToken())
-    assert list(tmp_path.iterdir()) == [archive]
-
-
 @pytest.mark.anyio
 async def test_the_fetch_helper_sees_every_step_message(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch

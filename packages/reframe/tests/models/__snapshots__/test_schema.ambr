@@ -9739,6 +9739,14 @@
         ''',
         'title': 'Error Code',
       }),
+      'error_data': dict({
+        '$ref': '#/$defs/JsonValue',
+        'default': None,
+        'description': '''
+          What a client needs to go on after the failure (its shape depends on ``error_code``;
+          ``tools.archive_unknown``: ``UnknownArchive``).
+        ''',
+      }),
       'finished_at': dict({
         'anyOf': list([
           dict({
@@ -11748,6 +11756,41 @@
       'kind',
     ]),
     'title': 'TrackSelector',
+    'type': 'object',
+  })
+# ---
+# name: test_json_schema_snapshot[UnknownArchive]
+  dict({
+    '$defs': list([
+    ]),
+    'additionalProperties': False,
+    'description': '''
+      An FFmpeg archive that no pinned or listed build has: the user decides whether to install
+      it. The ``error_data`` of a task that failed with ``tools.archive_unknown``.
+    ''',
+    'properties': dict({
+      'file_name': dict({
+        'title': 'File Name',
+        'type': 'string',
+      }),
+      'sha256': dict({
+        'description': "Goes back with the user's consent, so that only this file is installed.",
+        'title': 'Sha256',
+        'type': 'string',
+      }),
+      'size': dict({
+        'description': 'Bytes.',
+        'minimum': 0,
+        'title': 'Size',
+        'type': 'integer',
+      }),
+    }),
+    'required': list([
+      'file_name',
+      'size',
+      'sha256',
+    ]),
+    'title': 'UnknownArchive',
     'type': 'object',
   })
 # ---

@@ -2971,6 +2971,30 @@ with BtbN's `n8.1.2-34-g9b6c8969e0` of 2026-07-31. Tests: `packages/reframe/test
   `trust`, `size`, `bin_dir` and `installed_at`. It is found, listed and used without a download, left for
   the 8.1 build, and used again.
 
+### FFmpeg archives from elsewhere (C-24)
+
+Checked on 2026-12-24 (Arch Linux, Python 3.14.8). Tests: `packages/reframe/tests/tools/test_archive.py`,
+`test_install_file.py`.
+
+| Archive | Layout | Members, unpacked | Programs |
+|---------|--------|-------------------|----------|
+| BtbN `n9.1-56-ge31618adba-linux64-gpl-shared-9.1.tar.xz` | `<name>/bin`, `lib` with 14 links | 257, 257 MB | ELF, x86-64, OS ABI 0 |
+| BtbN `n9.1-56-ge31618adba-linux64-gpl-9.1.tar.xz` (static) | `<name>/bin`, no `lib` | 73, 560 MB | ELF, x86-64, OS ABI 3 |
+| BtbN `n9.1-56-ge31618adba-win64-gpl-shared-9.1.zip` | `<name>/bin` with the DLLs, `lib` | 239, 236 MB | PE, 0x8664 |
+| gyan.dev `ffmpeg-9.1-essentials_build.zip` | `<name>/bin`, no Unix modes | 49, 345 MB | PE, 0x8664 |
+| `jellyfin-ffmpeg_8.1.3-2_portable_linux64-gpl.tar.xz` | `ffmpeg` and `ffprobe`, no folder | 2, 220 MB | ELF, x86-64, OS ABI 3 |
+| ffmpeg.org `ffmpeg-9.1.tar.xz` (source code) | `ffmpeg-9.1/configure`, `libavcodec/` | 11 153, 94 MB | none |
+
+- The three Linux builds install with `reframe tools install --file … --allow-unknown` and encode
+  `multitrack`. They print `n9.1-56-ge31618adba-20261223` and `8.1.3-Jellyfin`. The two Windows zips were
+  read and unpacked on Linux, not run.
+- The zips use only the methods *stored* and *deflated*. Python 3.14.8 limits what one read of a zip
+  member gives for every method (100 MB of zeros in 233 bytes of bzip2: 4 KB in memory for a read of
+  4 KB), and an LZMA member takes its dictionary (8 MB) on top.
+- `ntpath.isreserved()` knows Windows' device names, a dot or space at the end and wildcards on every
+  system. It takes the `a:` of `a:b` for a drive, so the colon has a check of its own.
+- `tar -c .` writes a member `.` for the folder itself.
+
 ### Offline downloads and file installs (C-21)
 
 Checked on 2026-11-18 (Arch Linux, Python 3.14) with `reframe.tools.fetch.download` and one

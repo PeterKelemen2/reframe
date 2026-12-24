@@ -160,6 +160,7 @@ See [Presets](presets.md).
 | `reframe tools fetch --build compat` | Install the build for older NVIDIA drivers |
 | `reframe tools fetch --file ARCHIVE` | Install a build that you downloaded before |
 | `reframe tools fetch --platform windows-x64` | Get the build for another computer (also `linux-x64`) |
+| `reframe tools install --file ARCHIVE` | Install any FFmpeg build from its archive (zip, or tar with xz, gz, bz2 or zstd) and use it. `--no-use` only installs it |
 | `reframe tools list` | List the installed builds. `*` marks the one in use. |
 | `reframe tools use ID` | Use another installed build |
 | `reframe tools remove ID` | Delete an installed build, without asking |
@@ -167,6 +168,11 @@ See [Presets](presets.md).
 
 `presets list`, `tools status`, `tools list` and `encoders` also accept `--json`. `reframe version` shows the
 version of Reframe. [Getting FFmpeg](ffmpeg.md) explains the builds.
+
+`tools install --file` finds ffmpeg and ffprobe in the archive, and knows the archives of Reframe's own
+builds under any file name. It refuses any other archive, because nothing shows who made it. If you
+trust its source, add `--allow-unknown`: Reframe then runs the programs in it. Reframe can't open a 7z
+file: unpack it and set the path of its ffmpeg in **Settings → Tools**.
 
 ## With the app
 
