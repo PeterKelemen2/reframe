@@ -36,6 +36,27 @@ def test_the_per_user_installer_avoids_the_data_folder() -> None:
     assert f'StrCpy $INSTDIR "$LOCALAPPDATA\\Programs\\{product}"' in hooks
 
 
+def test_an_update_removes_the_sidecar_of_the_version_before() -> None:
+    # The uninstaller deletes the files of its own version only, and the user may have chosen a
+    # folder with files of their own: only a sidecar folder with Reframe's server in it goes.
+    hooks = (TAURI / "windows" / "hooks.nsh").read_text()
+    install = hooks.split("!macro NSIS_HOOK_PREINSTALL")[1].split("!macroend")[0]
+    remove = hooks.split("!macro REFRAME_REMOVE_OLD_SIDECAR")[1].split("!macroend")[0]
+
+    assert "!insertmacro REFRAME_REMOVE_OLD_SIDECAR" in install
+    order = [
+        'CheckIfAppIsRunning "$INSTDIR\\${MAINBINARYNAME}.exe"',
+        '${FileExists} "$INSTDIR\\sidecar\\reframe-server.exe"',
+        'Rename "$INSTDIR\\sidecar" "$INSTDIR\\sidecar.old"',
+        'RmDir /r "$INSTDIR\\sidecar.old"',
+    ]
+    assert [text in remove for text in order] == [True] * 4
+    assert sorted(order, key=remove.index) == order
+    # Never a folder that is not Reframe's alone.
+    removed = set(re.findall(r'RmDir /r "([^"]+)"', hooks))
+    assert {path for path in removed if path.startswith("$INSTDIR")} == {"$INSTDIR\\sidecar.old"}
+
+
 CHECK = REPO_ROOT / "desktop" / "packaging" / "windows" / "no-ffmpeg-check.py"
 
 

@@ -1,5 +1,5 @@
-; Installer hooks: the per-user programs folder, the file associations' earlier classes, the
-; offer to put the frozen reframe CLI ($INSTDIR\sidecar) on the user's PATH, and Reframe's own
+; Installer hooks: the per-user programs folder, the program files of an earlier version, the file
+; associations' earlier classes, the offer to put the frozen reframe CLI ($INSTDIR\sidecar) on the user's PATH, and Reframe's own
 ; data at uninstall.
 
 !include "LogicLib.nsh"
@@ -52,9 +52,32 @@ FunctionEnd
   DeleteRegKey /ifempty SHCTX "Software\Classes\.${EXT}"
 !macroend
 
+; The installer only adds and overwrites, and the uninstaller deletes the files of its own version:
+; a library that a new version no longer has would stay for ever, next to the ones it loads.
+; Tauri asks to close the app after this hook, so it is asked here first. While a program in the
+; folder still runs, the rename fails and the folder stays as it is: it never loses half its files.
+!macro REFRAME_REMOVE_OLD_SIDECAR
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  ${If} ${FileExists} "$INSTDIR\sidecar\reframe-server.exe"
+    StrCpy $R0 0
+    ${Do}
+      ClearErrors
+      Rename "$INSTDIR\sidecar" "$INSTDIR\sidecar.old"
+      ${IfNot} ${Errors}
+        RmDir /r "$INSTDIR\sidecar.old"
+        ${ExitDo}
+      ${EndIf}
+      Sleep 500
+      IntOp $R0 $R0 + 1
+    ${LoopUntil} $R0 >= 6
+    ClearErrors
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro REFRAME_PROGRAM_DIR
   SetOutPath $INSTDIR
+  !insertmacro REFRAME_REMOVE_OLD_SIDECAR
   !insertmacro REFRAME_FILE_CLASSES REFRAME_RESTORE_EARLIER_CLASS
 !macroend
 
