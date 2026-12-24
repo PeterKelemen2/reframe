@@ -53,7 +53,7 @@ __all__ = [
 
 log = logging.getLogger(__name__)
 
-API_VERSION = 1
+API_VERSION = 2
 """The server API this client speaks (``GET /api/health``'s ``api_version``)."""
 ENDPOINT_FILE = "server.json"
 ENDPOINT_ENV = "REFRAME_ENDPOINT_FILE"

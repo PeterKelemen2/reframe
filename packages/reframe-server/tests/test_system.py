@@ -145,13 +145,13 @@ async def test_tools_rescan_runs_discovery_again(api: Api) -> None:
 async def test_tools_fetch_starts_the_fetch_of_the_build(
     api: Api, monkeypatch: pytest.MonkeyPatch, body: dict[str, str] | None, build: str
 ) -> None:
-    asked: list[str] = []
+    asked: list[tuple[str, bool]] = []
 
     async def nothing(_ctx: TaskContext) -> None:
         return None
 
-    def fetch(*, build: str = "default") -> TaskInfo:
-        asked.append(build)
+    def fetch(*, build: str = "default", use: bool = True) -> TaskInfo:
+        asked.append((build, use))
         return api.reframe.tasks.start("tools_fetch", nothing)
 
     monkeypatch.setattr(api.reframe.tools, "fetch", fetch)
@@ -160,7 +160,7 @@ async def test_tools_fetch_starts_the_fetch_of_the_build(
     task_id = response.json()["task_id"]
     assert response.headers["location"] == f"/api/tasks/{task_id}"
     assert api.reframe.tasks.get(task_id) is not None
-    assert asked == [build]
+    assert asked == [(build, True)]
 
 
 async def test_shutdown_is_refused_in_web_mode(api: Api) -> None:

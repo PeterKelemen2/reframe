@@ -429,7 +429,7 @@ import sys
 import reframe_server.api, reframe_server.owner
 import reframe_server.routers.health as health
 for module in (reframe_server.api, reframe_server.owner, health):
-    module.API_VERSION = 2
+    module.API_VERSION = 3
 from reframe_server.__main__ import main
 sys.exit(main(["--mode", "desktop", "--port", "0"]))
 """
@@ -445,14 +445,14 @@ def test_a_server_of_another_api_version_is_not_used_and_the_client_says_why(hom
     )
     home.clients.append(server)
     wait_until_sync(lambda: (home.data / ENDPOINT_FILE).exists(), WAIT)
-    assert home.endpoint().api_version == 2
+    assert home.endpoint().api_version == 3
     source = home.source("a/Show.mkv", 2)
     result = home.run("encode", str(source), "-o", str(home.out / "Show.mkv"))
     assert result.returncode == EXIT_OK, (result.stdout, result.stderr)
     pid = processes.interpreter(server.pid).pid
     assert (
         f"warning: no Reframe server can take the jobs (Reframe {__version__} (pid {pid}) "
-        "owns the queue, and it speaks API version 2, not 1 as this reframe does): they run "
+        "owns the queue, and it speaks API version 3, not 2 as this reframe does): they run "
         "in this process."
     ) in result.stderr
     assert f"Another Reframe process (pid {pid}) is using the saved queue" in result.stderr

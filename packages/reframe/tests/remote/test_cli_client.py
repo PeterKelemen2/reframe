@@ -323,12 +323,12 @@ async def test_a_server_of_another_api_version_is_not_used(
 ) -> None:
     from reframe_server.routers import health
 
-    monkeypatch.setattr(health, "API_VERSION", 2)
+    monkeypatch.setattr(health, "API_VERSION", 3)
     server.publish()
     code = await cli.run_encode([server.api.media_file("A.mkv")], preset=None, output=None)
     captured = capsys.readouterr()
     assert code == cli.EXIT_OK, captured.out
-    assert "owns the queue, and it speaks API version 2, not 1" in captured.err
+    assert "owns the queue, and it speaks API version 3, not 2" in captured.err
     assert server.api.reframe.queue.list() == []
 
 

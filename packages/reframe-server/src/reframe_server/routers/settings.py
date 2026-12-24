@@ -1,12 +1,15 @@
-"""App settings. In web mode a client cannot choose which programs the server runs or pass
-options to a hardware device, and a folder it sets must be below an output root."""
+"""App settings. In web mode a client cannot name a program for the server to run (it may
+choose an installed FFmpeg build) or pass options to a hardware device, and a folder it sets
+must be below an output root."""
 
 from __future__ import annotations
 
+import contextlib
 import re
 from collections.abc import Iterator
-from pathlib import PurePath
+from pathlib import Path, PurePath
 
+from fastapi import Request
 from pydantic import BaseModel, ConfigDict
 
 from reframe.models import (
@@ -20,6 +23,7 @@ from reframe.models import (
 )
 from reframe.queue.whendone import POWER_LABELS
 from reframe.tools import ENV_VARS
+from reframe.tools.builds import find_build
 from reframe_server import security
 from reframe_server.api import api_router
 from reframe_server.config import ServerConfig
@@ -53,10 +57,18 @@ async def read(reframe: ReframeDep) -> AppSettings:
 
 
 @router.put("/settings", name="update")
-async def change(patch: JsonPatch, reframe: ReframeDep, config: ConfigDep) -> SettingsChange:
+async def change(
+    request: Request, patch: JsonPatch, reframe: ReframeDep, config: ConfigDep
+) -> SettingsChange:
     """Change the settings with a JSON patch (RFC 6902), all or nothing. An invalid change is
     a 422 problem whose ``issues`` say why; nothing changes then."""
-    update = await reframe.settings.update(patch, check=lambda old, new: _check(config, old, new))
+    # A removal must not delete a build between the check that it is there and the write.
+    choosing = any(op.path in ("", "/tools") or op.path.startswith("/tools/") for op in patch)
+    guard = request.app.state.build_lock if choosing else contextlib.nullcontext()
+    async with guard:
+        update = await reframe.settings.update(
+            patch, check=lambda old, new: _check(config, reframe.data_dir, old, new)
+        )
     if update.issues:
         first = update.issues[0]
         raise ProblemError(422, first.code, first.message, issues=update.issues)
@@ -86,21 +98,27 @@ def check_when_done(config: ServerConfig, old: AppSettings, new: AppSettings) ->
     raise ProblemError(403, issue.code, message, reason, issues=[issue])
 
 
-def _check(config: ServerConfig, old: AppSettings, new: AppSettings) -> None:
+def _check(config: ServerConfig, data_dir: Path, old: AppSettings, new: AppSettings) -> None:
     """Runs under the store's lock on the settings the patch was applied to, so a concurrent
     change cannot slip a patch past it. A value the patch does not change is not checked."""
     check_when_done(config, old, new)
     if config.mode == "web":
         programs = _programs_set(old.tools, new.tools)
+        if "build" in programs and _is_intact_build(data_dir, new.tools.build):
+            programs.discard("build")
         if programs:
             variables = [variable for tool, variable in ENV_VARS.items() if tool in programs]
+            if variables:
+                detail = f"Set {' / '.join(variables)} on the server instead."
+            elif programs == {"build"}:
+                detail = "Only an installed FFmpeg build that is not damaged can be chosen."
+            else:
+                detail = "Tool paths are set on the server."
             raise ProblemError(
                 403,
                 "settings.tools_forbidden",
                 "A web client cannot choose the programs the server runs",
-                f"Set {' / '.join(variables)} on the server instead."
-                if variables
-                else "Tool paths are set on the server.",
+                detail,
             )
         device = (new.encoders.vaapi_device or "").strip()
         changed = new.encoders.vaapi_device != old.encoders.vaapi_device
@@ -115,6 +133,11 @@ def _check(config: ServerConfig, old: AppSettings, new: AppSettings) -> None:
     for where, folder in _folders(new):
         if before.get(where) != folder:
             security.jail_write(config, folder)
+
+
+def _is_intact_build(data_dir: Path, build_id: str | None) -> bool:
+    build = None if build_id is None else find_build(data_dir, build_id)
+    return build is not None and build.problem() is None
 
 
 def _programs_set(old: ToolPaths, new: ToolPaths) -> set[str]:

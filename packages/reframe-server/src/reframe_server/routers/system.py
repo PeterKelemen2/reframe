@@ -1,4 +1,4 @@
-"""Tool and encoder status, tool discovery and fetch, shutdown."""
+"""Tool and encoder status, tool discovery, the FFmpeg builds, shutdown."""
 
 from __future__ import annotations
 
@@ -7,7 +7,8 @@ import sys
 from pathlib import Path
 
 from fastapi import Request, Response
-from pydantic import BaseModel, ConfigDict
+from fastapi.exceptions import RequestValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from reframe.applog import logs_dir
 from reframe.diagnostics import home_relative
@@ -16,12 +17,16 @@ from reframe.models import (
     CapabilitySnapshot,
     InstalledToolBuild,
     ToolBuilds,
+    ToolReleaseList,
     ToolSet,
     ValidationIssue,
 )
+from reframe.models.text import shown
 from reframe.service import Reframe
 from reframe.tasks import TaskContext
-from reframe.tools.builds import BUILD_NOT_INSTALLED
+from reframe.tools.builds import BUILD_NOT_INSTALLED, is_build_id
+from reframe.tools.fetch import ARCHIVE_UNKNOWN
+from reframe.tools.releases import RELEASE_UNKNOWN
 from reframe_server import security
 from reframe_server.api import JsonTextResponse, TaskAccepted, accepted, api_router
 from reframe_server.config import AuthMode, ServerMode
@@ -74,6 +79,18 @@ class FetchRequest(BaseModel):
 
     build: str = "default"
     """An offered build of the pinned FFmpeg manifest."""
+    use: bool = True
+    """Use the build once it is installed."""
+
+
+class InstallRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    id: str
+    """The ``id`` of a release of ``GET /api/system/tools/releases``, or the ``version`` of an
+    offered build."""
+    use: bool = True
+    """Use the build once it is installed."""
 
 
 class InstallFileRequest(BaseModel):
@@ -82,8 +99,15 @@ class InstallFileRequest(BaseModel):
     path: str
     """The archive file on the server (web mode: inside a media root)."""
     build: str | None = None
-    """The offered build the archive is checked against. ``None``: the offered build whose
-    archive has the file's name."""
+    """The offered build that the archive must be. ``None``: the file's SHA-256 tells which
+    build it is."""
+    use: bool = True
+    """Use the build once it is installed."""
+    allow_unknown: bool = False
+    """Install an archive that Reframe does not know. Desktop mode only, with ``sha256``."""
+    sha256: str | None = Field(default=None, pattern="^[0-9a-fA-F]{64}$")
+    """Install only the file with this SHA-256: the one of the ``UnknownArchive`` that the user
+    agreed to."""
 
 
 async def _offered(reframe: Reframe, build: str) -> None:
@@ -159,9 +183,9 @@ async def fetch_tools(reframe: ReframeDep, body: FetchRequest | None = None) -> 
     whose result is a ``ToolFetchResult``. A build that is not offered is refused (422,
     ``tools.build_not_offered``). A download server that cannot be reached ends the task
     ``failed`` with ``error_code`` ``tools.fetch_offline``."""
-    build = (body or FetchRequest()).build
-    await _offered(reframe, build)
-    return accepted(reframe.tools.fetch(build=build))
+    request = body or FetchRequest()
+    await _offered(reframe, request.build)
+    return accepted(reframe.tools.fetch(build=request.build, use=request.use))
 
 
 @router.get("/system/tools/builds")
@@ -175,14 +199,62 @@ async def tool_builds(reframe: ReframeDep) -> ToolBuilds:
 async def install_tools_file(
     reframe: ReframeDep, config: ConfigDep, body: InstallFileRequest
 ) -> JsonTextResponse:
-    """Install an FFmpeg archive file from the server's disk, checked like a download (size
-    and SHA-256 against the manifest), and use it: a task whose result is a
-    ``ToolFetchResult``. Web mode: the path must be inside a media root. A build that is not
-    offered is refused (422, ``tools.build_not_offered``)."""
+    """Install an FFmpeg archive file from the server's disk, checked like a download, and use
+    it: a task whose result is a ``ToolFetchResult``. Web mode: the path must be inside a media
+    root. A build that is not offered is refused (422, ``tools.build_not_offered``).
+
+    An archive that is no pinned or listed build ends the task with ``error_code``
+    ``tools.archive_unknown`` and an ``UnknownArchive`` as ``error_data``, before any program of
+    it runs. Desktop mode: ask the user, then send the request again with ``allow_unknown`` and
+    that ``sha256`` (without it: 422). Web mode: ``allow_unknown`` is 403
+    ``tools.archive_unknown``."""
+    # Before the path is looked at: a web client must not choose which program the server runs.
+    if body.allow_unknown and config.mode == "web":
+        raise ProblemError(
+            403,
+            ARCHIVE_UNKNOWN,
+            "A web client cannot install an FFmpeg archive that Reframe does not know",
+            "On the server, run “reframe tools install --file ARCHIVE --allow-unknown”, or "
+            "unpack the archive and set REFRAME_FFMPEG and REFRAME_FFPROBE to its programs.",
+        )
+    if body.allow_unknown and body.sha256 is None:
+        # Consent is for one file.
+        missing = {"type": "missing", "loc": ("body", "sha256"), "msg": "Field required"}
+        raise RequestValidationError([missing])
     path: Path = security.jail_read(config, body.path)
     if body.build is not None:
         await _offered(reframe, body.build)
-    return accepted(reframe.tools.install_file(path, build=body.build))
+    return accepted(
+        reframe.tools.install_file(
+            path,
+            build=body.build,
+            use=body.use,
+            allow_unknown=body.allow_unknown,
+            sha256=body.sha256,
+        )
+    )
+
+
+@router.get("/system/tools/releases")
+async def tool_releases(reframe: ReframeDep, refresh: bool = False) -> ToolReleaseList:
+    """The released FFmpeg builds for this computer that are no offered ones. Asks GitHub when
+    the last answer is more than an hour old, or with ``refresh``; can take 20 seconds. When
+    GitHub gives no list, the answer is still a 200: ``problem`` says why, and the list is the
+    old one, or empty without ``fetched_at``."""
+    return await reframe.tools.releases(refresh=refresh)
+
+
+@router.post("/system/tools/install", status_code=202, response_model=TaskAccepted)
+async def install_release(reframe: ReframeDep, body: InstallRequest) -> JsonTextResponse:
+    """Download, check and install a released FFmpeg build beside the others: a ``tools_fetch``
+    task whose result is a ``ToolFetchResult``. An ``id`` that is not the version of a build is
+    refused (422, ``tools.release_unknown``); a version that the list does not have ends the
+    task with that ``error_code``."""
+    if not is_build_id(body.id):
+        raise ProblemError(
+            422, RELEASE_UNKNOWN, f"{shown(body.id)} is not the version of an FFmpeg build"
+        )
+    return accepted(reframe.tools.install(body.id, use=body.use))
 
 
 def _build_refused(issue: ValidationIssue) -> ProblemError:
@@ -208,10 +280,11 @@ async def use_build(reframe: ReframeDep, build_id: str) -> JsonTextResponse:
 
 
 @router.delete("/system/tools/installed/{build_id}", status_code=204)
-async def remove_build(reframe: ReframeDep, build_id: str) -> Response:
+async def remove_build(request: Request, reframe: ReframeDep, build_id: str) -> Response:
     """Delete an installed FFmpeg build. Refused with 404 (``tools.build_not_installed``) or 409
     (``tools.build_in_use``, ``tools.build_used_by_job``, ``tools.build_busy``)."""
-    removed = await reframe.tools.remove(build_id)
+    async with request.app.state.build_lock:
+        removed = await reframe.tools.remove(build_id)
     if isinstance(removed, ValidationIssue):
         raise _build_refused(removed)
     return Response(status_code=204)

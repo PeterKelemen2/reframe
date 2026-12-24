@@ -3,6 +3,7 @@ event hub and closes them; handlers reach both through :mod:`reframe_server.deps
 
 from __future__ import annotations
 
+import asyncio
 import functools
 import logging
 import secrets
@@ -124,7 +125,8 @@ def create_app(config: ServerConfig) -> FastAPI:
     """The app for ``config``. Nothing starts until its lifespan runs.
 
     ``app.state``: ``config``, ``instance`` (random id of this run), ``started``
-    (``time.monotonic()``), ``sources`` (:class:`SourceRegistry`), ``request_shutdown`` (the
+    (``time.monotonic()``), ``sources`` (:class:`SourceRegistry`), ``build_lock`` (held while
+    a request removes an FFmpeg build or may choose one), ``request_shutdown`` (the
     entry point replaces it), ``exit_code`` (the entry point's code when the app does not
     start), and during the lifespan ``reframe``, ``hub``, ``autofetch`` and ``app_log`` (``None``
     when this server does not own the queue or ``reframe.log`` cannot be written).
@@ -143,6 +145,7 @@ def create_app(config: ServerConfig) -> FastAPI:
     app.state.instance = secrets.token_hex(8)
     app.state.started = time.monotonic()
     app.state.sources = SourceRegistry()
+    app.state.build_lock = asyncio.Lock()
     app.state.reframe = None
     app.state.hub = None
     app.state.app_log = None

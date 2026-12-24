@@ -288,7 +288,7 @@ describe('the system store', () => {
     const fetching = store.fetchTools('compat')
     await settle()
     expect(store.toolsFetch).toBe('f1')
-    expect(server.requests.at(-1)?.body).toEqual({ build: 'compat' })
+    expect(server.requests.at(-1)?.body).toEqual({ build: 'compat', use: true })
     tasks.onTaskDone({ type: 'task.done', task: { id: 'f1', kind: 'tools_fetch', state: 'done' } })
     expect((await fetching).state).toBe('done')
     expect(store.toolsFetch).toBeNull()
@@ -338,7 +338,12 @@ describe('the system store', () => {
     server.on('GET /api/system/tools/builds', { builds: [], installed: null })
     const installing = store.installToolsFile('/media/ffmpeg.tar.xz', 'compat')
     await settle()
-    expect(server.requests.at(-1)?.body).toEqual({ path: '/media/ffmpeg.tar.xz', build: 'compat' })
+    expect(server.requests.at(-1)?.body).toEqual({
+      path: '/media/ffmpeg.tar.xz',
+      build: 'compat',
+      use: true,
+      allow_unknown: false,
+    })
     tasks.onTaskDone({ type: 'task.done', task: { id: 'i1', kind: 'tools_fetch', state: 'done' } })
     expect((await installing).state).toBe('done')
 
