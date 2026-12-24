@@ -2,7 +2,7 @@ import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { QueueJob, Schemas, SystemInfo, TaskInfo, ValidationIssue } from '@/api/types'
-import { problem } from '@/api/testing/fakes'
+import { problem, settle } from '@/api/testing/fakes'
 import { platform } from '@/platform'
 import { useQueueStore } from '@/stores/queue'
 import { useSettingsStore } from '@/stores/settings'
@@ -68,7 +68,6 @@ async function mountManager(
 ) {
   const { mode = 'web', installed = [PIN], inUse = PIN.id, path = '/settings' } = options
   const info = () => systemInfo({ mode, ...options.info }, options.tools ?? toolsOf(inUse))
-  // The components of a hash are in the page before the answers of the server.
   const result = await mountSettings(BuildManager, {
     info: info(),
     path,
@@ -100,7 +99,8 @@ async function mountManager(
       return async (state: TaskInfo['state'], extra: Partial<TaskInfo> = {}) => {
         const task = { id, kind, state, ...extra } as TaskInfo
         useTasksStore().onTaskDone({ type: 'task.done', task })
-        for (let turn = 0; turn < 5; turn += 1) await flushPromises()
+        await settle()
+        await flushPromises()
       }
     },
     /** What discovery and the installed list say from now on. */
@@ -609,19 +609,19 @@ describe('the available builds', () => {
   })
 })
 
+async function choose(manager: Mounted, path = '/media/gyan.zip') {
+  vi.spyOn(platform, 'pickFiles').mockResolvedValue([path])
+  const end = manager.task(INSTALL_FILE)
+  await click(manager.wrapper, 'install-file')
+  return end
+}
+
 describe('Install from file', () => {
   const archive = { file_name: 'gyan.zip', size: 90_000_000, sha256: 'cd'.repeat(32) }
   const unknown: Partial<TaskInfo> = {
     error: 'Reframe does not know gyan.zip',
     error_code: 'tools.archive_unknown',
     error_data: archive,
-  }
-
-  async function choose(manager: Mounted, path = '/media/gyan.zip') {
-    vi.spyOn(platform, 'pickFiles').mockResolvedValue([path])
-    const end = manager.task(INSTALL_FILE)
-    await click(manager.wrapper, 'install-file')
-    return end
   }
 
   it('asks in the desktop app about an unknown archive, and installs that file only', async () => {
