@@ -186,7 +186,7 @@ Tried on 2026-12-23 and 24, on Linux:
 | Release | NVENC tried with |
 |---------|------------------|
 | 8.1.4 of 2026-12-23 | Driver 580.159.04 on Linux (GTX 1050 Ti): H.264 and H.265. Needs 570 or newer. |
-| 7.1.5 of 2026-07-31 | The same, and driver 566.36 on Windows (GTX 1070, FFmpeg alone). Needs 470.57.02 (Linux) or 471.41 (Windows) or newer; no driver from 470 to 569 was tried on Linux. |
+| 7.1.5 of 2026-07-31 | The same, and driver 566.36 on Windows (GTX 1070). Needs 470.57.02 (Linux) or 471.41 (Windows) or newer; no driver from 470 to 569 was tried on Linux. |
 
 Known problems:
 

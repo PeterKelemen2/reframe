@@ -3253,7 +3253,9 @@ def offered_builds_text() -> str:
 
 
 def _release(offer: ToolBuildOffer) -> tuple[int, ...]:
-    return tuple(int(part) for part in re.findall(r"\d+", offer.release_version))
+    """Three numbers: a tuple of two is less than the same with a zero added."""
+    parts = [int(part) for part in re.findall(r"\d+", offer.release_version)]
+    return (*parts, 0, 0, 0)[:3]
 
 
 def other_build(in_use: InstalledToolBuild | None, builds: ToolBuilds | None) -> str | None:

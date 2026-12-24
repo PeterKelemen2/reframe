@@ -644,7 +644,7 @@ def test_status_says_when_a_build_of_an_earlier_release_is_outdated(
     ) in result.stdout.splitlines()
 
 
-RELEASES = {"default": "9.0.2", "compat": "8.1.3", "older": "7.1.2"}
+RELEASES = {"default": "9.0.2", "compat": "8.1.3", "older": "7.1.2", "short": "9.1"}
 
 
 def _builds(*names: str) -> ToolBuilds:
@@ -676,6 +676,7 @@ def _builds(*names: str) -> ToolBuilds:
         (None, None, "compat"),
         ("n9.0.1", _builds("default", "compat"), "compat"),  # not offered (any more)
         ("N-1234-gabcdef0", _builds("default", "compat"), "compat"),  # no release number
+        ("n9.1-7-gabcdef0-20261130", _builds("short", "compat"), "compat"),  # 9.1 is 9.1.0
     ],
 )
 def test_the_hint_names_an_offered_build_of_an_older_ffmpeg(

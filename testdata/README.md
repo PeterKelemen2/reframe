@@ -3038,7 +3038,9 @@ either.
 Windows, GeForce GTX 1070, driver 566.36, the `win64` builds with FFmpeg alone (not through
 Reframe), 2026-12-23: `9.1-7` of 2026-11-30 refuses NVENC (610.00 or newer), `8.1.2-34` of
 2026-07-31 refuses (570.0 or newer), and `7.1.5-12` of 2026-07-31 encodes H.264 and H.265 (100
-of 100 frames). A driver from 470 to 569 has not been tried on Linux, or through Reframe.
+of 100 frames). Through Reframe, 2026-12-24: the installed `7.1.5-12` has `h264_nvenc` (8-bit
+only) and `hevc_nvenc`, and `h265-nvenc-1080p` makes its file; the pinned 9.1 has neither. A
+driver from 470 to 569 has not been tried on Linux.
 
 ### Offline downloads and file installs (C-21)
 
