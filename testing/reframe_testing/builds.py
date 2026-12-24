@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import struct
 import tempfile
@@ -21,11 +22,24 @@ from reframe.tools.builds import (
 )
 from reframe_testing import fake_tools as ft
 
-__all__ = ["BUILD_7", "BUILD_8", "BUILD_9", "FakeBuild", "elf_program", "install_fake_build"]
+__all__ = [
+    "BUILD_7",
+    "BUILD_8",
+    "BUILD_9",
+    "FakeBuild",
+    "elf_program",
+    "install_fake_build",
+    "program",
+]
 
 BUILD_9 = "n9.1-7-gb19b76de55-20261130"
 BUILD_8 = "n8.1.3-4-gabcdef0123-20261130"
 BUILD_7 = "n7.1.5-12-g1fdbca85aa-20260731"
+
+
+def program(name: str) -> str:
+    """The file name of a build's ``name`` on this computer."""
+    return f"{name}.exe" if os.name == "nt" else name
 
 
 @dataclass(frozen=True)
@@ -39,11 +53,11 @@ class FakeBuild:
 
     @property
     def ffmpeg(self) -> Path:
-        return self.path / "bin" / "ffmpeg"
+        return self.path / "bin" / program("ffmpeg")
 
     @property
     def ffprobe(self) -> Path:
-        return self.path / "bin" / "ffprobe"
+        return self.path / "bin" / program("ffprobe")
 
     def scenario(self, *rules: ft.Rule, encoders: Sequence[str] | None = None) -> None:
         """Set the rules before the version that the build prints. ``encoders``: the only
@@ -73,8 +87,8 @@ def install_fake_build(
     launchers = Path(tempfile.mkdtemp(prefix=f"launchers-{build_id}-", dir=_scratch(data_dir)))
     tools = ft.make_fake_tools(launchers, platform="linux")
     (install / "bin").mkdir(parents=True)
-    for program in (tools.ffmpeg, tools.ffprobe):
-        shutil.copy2(program, install / "bin" / program.name)
+    for tool in (tools.ffmpeg, tools.ffprobe):
+        shutil.copy2(tool, install / "bin" / program(tool.name))
     fields = {
         "build": "",
         "version": build_id,

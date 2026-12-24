@@ -37,7 +37,14 @@ from reframe.tools.builds import (
 )
 from reframe.tools.fetch import load_manifest
 from reframe_testing import media
-from reframe_testing.builds import BUILD_7, BUILD_8, BUILD_9, elf_program, install_fake_build
+from reframe_testing.builds import (
+    BUILD_7,
+    BUILD_8,
+    BUILD_9,
+    elf_program,
+    install_fake_build,
+    program,
+)
 
 FILE_BUILD = "file-0123456789ab"
 
@@ -130,7 +137,7 @@ def test_a_folder_that_the_user_put_into_tools_ffmpeg_is_not_listed(tmp_path: Pa
 @pytest.mark.parametrize(
     ("damage", "problem"),
     [
-        (lambda build: (build / "bin" / "ffprobe").unlink(), "ffprobe is missing."),
+        (lambda build: (build / "bin" / program("ffprobe")).unlink(), "ffprobe is missing."),
         (lambda build: shutil.rmtree(build / "bin"), "ffmpeg is missing."),
         (lambda build: (build / MARKER_NAME).unlink(), f"{MARKER_NAME} is missing"),
         (lambda build: (build / MARKER_NAME).write_text("{"), "cannot be read."),
