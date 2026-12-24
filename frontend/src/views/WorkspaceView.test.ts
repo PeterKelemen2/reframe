@@ -52,6 +52,7 @@ const actions = {
   activeGroup: ref(null),
   changes: ref(null),
   busy: ref(false),
+  updating: ref(false),
   addLabel: ref('Add to queue'),
   queued: ref(null),
   queuedLabel: ref('1 queued · Open queue'),

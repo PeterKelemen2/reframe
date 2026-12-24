@@ -23,6 +23,14 @@ const percent = computed(() => {
   return typeof progress === 'number' ? Number(progress.toFixed(2)) : undefined
 })
 
+const percentText = computed(() =>
+  n((percent.value ?? 0) / 100, {
+    style: 'percent',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }),
+)
+
 /** The task that was asked to end; it can take a moment to clean up. */
 const cancelled = ref<string | null>(null)
 const cancelling = computed(() => props.task !== null && cancelled.value === props.task.id)
@@ -53,13 +61,7 @@ async function cancel(): Promise<void> {
         :mode="percent === undefined ? 'indeterminate' : 'determinate'"
         :pt="{ root: { 'aria-label': label } }"
       >
-        {{
-          n((percent ?? 0) / 100, {
-            style: 'percent',
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })
-        }}
+        {{ percentText }}
       </ProgressBar>
     </div>
     <FocusSafeButton
