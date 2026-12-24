@@ -9,6 +9,7 @@ import pytest
 
 from reframe.command import build_plan, partial_path
 from reframe.command.builder import GLOBAL_ARGS, STEP_WEIGHTS
+from reframe.metadata import remux_job
 from reframe.models import (
     AverageBitrate,
     ChapterRange,
@@ -79,6 +80,19 @@ def test_nothing_reaches_the_muxer_before_zero() -> None:
     ranged = argv(plan_of(remux, src).steps[0])
     assert "-copypriorss:s:0" not in ranged
     assert ranged.count("-ss") == 2  # the source and the subtitle file: input options only
+
+
+@pytest.mark.parametrize("in_place", [False, True])
+def test_the_plan_names_the_ffmpeg_that_it_was_made_for(in_place: bool) -> None:
+    src = recorded("multitrack.mkv")
+    job = remux_job(draft(src), src, edit_in_place=True) if in_place else draft(src)
+    found = tools()
+    build = {"version": "n8.1-20261130", "build_id": "file-0123456789ab"}
+    plan = plan_of(job, src, tools=found.model_copy(
+        update={"ffmpeg": found.ffmpeg.model_copy(update=build)}
+    ))  # fmt: skip
+    assert plan.job_type == ("metadata_edit" if in_place else "encode")
+    assert (plan.ffmpeg_version, plan.ffmpeg_build_id) == ("n8.1-20261130", "file-0123456789ab")
 
 
 def test_partial_path() -> None:

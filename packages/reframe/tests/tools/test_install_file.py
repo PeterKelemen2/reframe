@@ -167,6 +167,8 @@ async def test_the_right_file_installs_and_discovery_finds_it(
     empty.mkdir()
     monkeypatch.setenv("PATH", str(empty))
     data = fake_archive("linux-x64", tmp_path / "work")
+    # Copied in many small blocks: the log has every 10 % step, and no more.
+    monkeypatch.setattr(fetch_module, "CHUNK", max(len(data) // 300, 1))
     archive = archive_file(tmp_path, data)
     manifest = manifest_for(tmp_path, data, "linux-x64")
     caplog.set_level(logging.INFO, logger="reframe.tools")
@@ -201,10 +203,12 @@ async def test_the_right_file_installs_and_discovery_finds_it(
     records = [r for r in caplog.records if r.name in names]
     lines = [r.getMessage() for r in records]
     assert all(r.levelno == logging.INFO for r in records)
-    assert lines[:2] == [
-        f"FFmpeg archive file {archive} ({len(data) / 2**20:.1f} MiB): checking it",
-        f"{NAME} is FFmpeg build 'default' ({FAKE_VERSION}) (pinned)",
-    ]
+    assert lines[0] == f"FFmpeg archive file {archive} ({len(data) / 2**20:.1f} MiB): checking it"
+    percents = [int(m[1]) for line in lines if (m := re.search(r"copied (\d+) %", line))]
+    assert percents == list(range(10, 101, 10))
+    # The unit of the UI's size formatter.
+    assert [line for line in lines if " % (" in line and not line.endswith(" MiB)")] == []
+    assert f"{NAME} is FFmpeg build 'default' ({FAKE_VERSION}) (pinned)" in lines
     assert lines[-1] == (
         f"Installed FFmpeg build 'default' ({FAKE_VERSION}) into {install}; checked: the size "
         "and SHA-256 of the archive, ffmpeg -version and ffprobe -version"
