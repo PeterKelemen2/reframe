@@ -3165,6 +3165,21 @@
         'description': 'Listed by ``ffmpeg -encoders``; ``None`` before the list was read.',
         'title': 'In Build',
       }),
+      'option_values': dict({
+        'additionalProperties': dict({
+          'items': dict({
+            'type': 'string',
+          }),
+          'type': 'array',
+        }),
+        'description': '''
+          The named values this build has for a private option (``tune``: ``hq``, ``ll``, …), for the
+          options of the definitions that have choices. An option that is not a key has no list: all
+          its choices can be offered.
+        ''',
+        'title': 'Option Values',
+        'type': 'object',
+      }),
       'pix_fmts': dict({
         'description': '''
           Pixel formats the encoder accepts in this build (the ``Supported pixel formats`` line of

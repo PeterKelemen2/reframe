@@ -463,7 +463,7 @@ async def test_a_refused_archive_says_what_to_do_and_is_not_asked_about(
     tmp_path: Path, runner: Runner
 ) -> None:
     manifest = manifest_for(tmp_path, b"x", host())
-    path = "in Settings > Tools, or in REFRAME_FFMPEG and REFRAME_FFPROBE."
+    path = "REFRAME_FFMPEG and REFRAME_FFPROBE, or in the desktop app's Settings > Tools."
     evil = zip_bytes({"../evil": b"x"})
     cases = [
         (b"7z\xbc\xaf\x27\x1c\0\4", "tools.archive_7z", path),
