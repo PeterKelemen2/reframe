@@ -406,6 +406,49 @@ The first three are there since C-22, `fetch`, `builds` and `install-file` since
 - `UnknownArchive` is in the OpenAPI document, so that the frontend has its type.
 - `API_VERSION` is 2 in the server, in `remote/owner.py` and in the desktop's `backend/owner.rs`.
 
+### The screens (F-25)
+
+**What exists**: `ToolBuildPicker.vue` (the two pins as radio buttons, *Download*, *Install from file*) in
+Settings and on the first-run screen; `useBundledTools.ts`; `stores/system.ts` with `loadBuilds`,
+`fetchTools`, `installToolsFile`. The API types have everything, `ToolFetchResult`, `ToolBuildSwitch`,
+`UnknownArchive` and `ToolBuilds.nvenc_tested` too.
+
+**F-25a** (Settings → Tools), new components in `components/settings/`:
+
+- **Installed**: `GET installed`. Each row: version, the pin's label if it is one, size, trust (*Recommended*
+  or *Compatibility* by the pin; *Release, not tested with Reframe*; *From a file, not checked*), *In use* or
+  **Use**, **Remove** with a question, *Damaged* with its reason, the number of jobs that use it. When a job
+  runs, a switch says that it keeps its build. `use` refused by a path or an environment variable: the
+  reason, and the fix when there is one.
+- **Available**: closed at first. Opening it loads `GET releases`, nothing else does. The two pins first,
+  then `newest`, then *Older builds* folded. Each: date, size, licence, notes (with "NVENC worked with driver
+  X" from `nvenc_tested_driver`), **Install and use**, *Install only*, or *Installed*. "Not tested with
+  Reframe" once, on the group. The list's date and **Refresh**. A `problem` with `fetched_at` keeps the old
+  list and says why it is old; without it the pins stay usable.
+- The hash `#tools-available` opens the page there with the list open. F-25b links to it.
+- **After a switch**: a notice names `lost_encoders`, with **Switch back** (`previous`, only when it is
+  installed). None is lost: no notice about encoders. `not_saved` and `not_used` are shown.
+- **Install from file**: one component, used in Settings and by `ToolBuildPicker`, without a choice of a
+  build. `tools.archive_unknown`: the desktop app shows the file name, size, SHA-256 and what was not
+  checked, and asks; *Install* sends `allow_unknown` with that `sha256`. The web app shows its own text: use
+  `reframe tools install --file … --allow-unknown` on the server, or `REFRAME_FFMPEG`. It never asks.
+  File filters: xz, gz, bz2, zst, zip, 7z (7z gets its message). `error_code`s have their own texts only
+  where the server's message is wrong for the web (7z and an ambiguous archive name Settings).
+- A task that another client started shows its progress too, as today.
+
+**F-25b**:
+
+- **First-run screen**: keeps the picker; a link *More FFmpeg builds* to `#tools-available`.
+- **Encoder hint** (`EncoderBanner.vue`, `EncoderFixes.vue`): for an NVENC encoder with `build_mismatch` and
+  cause `driver`, name the builds of `ToolBuilds.nvenc_tested` whose branch is older than the FFmpeg in use:
+  "FFmpeg 7.1 (n7.1.5-…) worked with driver 566.36", with a link to `#tools-available`. Never the user's own
+  driver: Reframe does not know it. No such build: today's text. It must not call `GET releases`.
+- **Job details**: *FFmpeg* with `plan.ffmpeg_version` (and the build's id as text to copy only if it
+  differs), for a job that has started and is no metadata edit. An older job shows nothing.
+
+Texts: English in `i18n/messages/en/`; each agent adds keys only under its own group (`settings.toolBuilds.*`
+for F-25a, `video.nvencBuilds.*`, `queue.*` and `shell.firstRun.*` for F-25b).
+
 ### D-12
 
 - Old and new names: `org.reframe.desktop`, `hu.petidev.reframe.desktop`. The move runs before Tauri
@@ -498,3 +541,5 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-24 | **Wave 3 launched**: S-9, Q-10 |
 | 2026-12-24 | **S-9 merged**, with the desktop's API version (120 Rust tests) and `ToolFetchResult` and `ToolBuildSwitch` in the OpenAPI document, for F-25 |
 | 2026-12-24 | **S-9, all tests** (a793d2ad): PC 4509 passed, 15 skipped; server 4507 passed, 10 skipped with 3 workers, and the 10 of `test_shared_queue_real.py`; 2733 frontend tests; no failure. With 4 workers the server's half had run out of memory in a test of two 4K clips |
+| 2026-12-24 | **Q-10 merged**, Partial: the core tests pass with the newest 7.1, 8.0, 8.1, 9.0 and 9.1 build on Linux; Reframe read no filter list from FFmpeg 7 (fixed); NVENC of 8.1.4 and 7.1.5 works on the GTX 1050 Ti with driver 580.159.04. Open: the weekly job's first run on GitHub, and a driver from 470 to 569 (Linux; on Windows through Reframe). The lead added `ToolBuilds.nvenc_tested` for the hint |
+| 2026-12-24 | **For R1 and R2**: the tune *Ultra high quality* of `hevc_nvenc` and the profile *High 10* of `h264_nvenc` are offered with FFmpeg 7.1, which does not have them, and the job fails (a note says so; presets are filtered by build already) |
