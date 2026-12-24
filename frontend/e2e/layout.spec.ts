@@ -467,8 +467,14 @@ test('the editor tabs share the whole row, and scroll in one row where they do n
     .toBeLessThan(2)
   expect((await tabRow(page)).rows).toBe(1)
 
-  await page.setViewportSize({ width: 1000, height: 700 })
+  // The last tab folds the preview: the row narrows when a tab opens it again.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('tab', { name: 'Tags' }).click()
   await page.getByRole('tab', { name: 'Video' }).click()
+  await expect(page.getByRole('heading', { name: 'Preview', exact: true })).toBeVisible()
+  await expect(page.locator('.editor-tabs .p-tablist-nav-button')).toHaveCount(0)
+
+  await page.setViewportSize({ width: 1000, height: 700 })
   await expect.poll(async () => (await tabRow(page)).scrolls).toBe(true)
   expect((await tabRow(page)).rows).toBe(1)
   await page.keyboard.press('Control+8')

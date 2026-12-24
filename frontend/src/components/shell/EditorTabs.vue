@@ -122,8 +122,12 @@ useKeptScroll(computed(() => panels.value?.$el))
   flex: 1 0 auto;
 }
 
-/* The first label lines up with the panels' content. */
+/* The first label lines up with the panels' content. The row ends where its tabs end: the open
+   tab's rule follows a narrower row late, and until then PrimeVue would show a scroll arrow. */
 .editor-tabs :deep([role='tablist']) {
+  overflow-x: clip;
+  width: 100%;
+  min-width: max-content;
   padding-inline-start: 0.625rem;
 }
 
