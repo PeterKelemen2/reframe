@@ -34,9 +34,19 @@ export async function withoutFfmpeg(page: Page): Promise<void> {
 
 /**
  * The page sees `hevc_nvenc` unavailable because this FFmpeg build needs a newer NVIDIA
- * driver (`build_mismatch`), as the pinned build reports on a GeForce 10 card.
+ * driver (`build_mismatch`), as the pinned 9.1 build reports on a GeForce 10 card.
  */
 export async function withBuildMismatch(page: Page): Promise<void> {
+  // The machine's FFmpeg may be older than the builds that the hint names.
+  await page.route(
+    (url) => url.pathname === '/api/system',
+    async (route) => {
+      const answer = await route.fetch()
+      const info = (await answer.json()) as SystemInfo
+      info.tools.ffmpeg = { ...info.tools.ffmpeg, release_series: '9.1' }
+      await route.fulfill({ response: answer, json: info })
+    },
+  )
   await page.route(
     (url) => url.pathname === '/api/system/encoders',
     async (route) => {
@@ -50,6 +60,7 @@ export async function withBuildMismatch(page: Page): Promise<void> {
           state: 'unavailable',
           reason: MISMATCH_REASON,
           build_mismatch: true,
+          build_mismatch_cause: 'driver',
         }
       }
       await route.fulfill({ response: answer, json: { ...snapshot, encoders } })

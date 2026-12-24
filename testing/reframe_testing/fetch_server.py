@@ -10,7 +10,7 @@ import tarfile
 import threading
 import time
 import zipfile
-from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -95,11 +95,16 @@ def zip_bytes(files: Mapping[str, bytes], *, symlink: str | None = None) -> byte
 
 
 def fake_archive(
-    platform: str, work: Path, *, version: str = FAKE_VERSION, root: str | None = None
+    platform: str,
+    work: Path,
+    *,
+    version: str = FAKE_VERSION,
+    root: str | None = None,
+    rules: Sequence[ft.Rule] = (),
 ) -> bytes:
     """A small build for ``platform`` in the layout of the BtbN archives. ``version``: what the
     Linux ffmpeg and ffprobe print. ``root``: the top folder (default: the one of
-    :func:`write_manifest`)."""
+    :func:`write_manifest`). ``rules``: what the Linux programs do besides ``-version``."""
     root = root or ROOTS[platform]
     if platform == "windows-x64":
         return zip_bytes(
@@ -111,7 +116,8 @@ def fake_archive(
             }
         )
     says = ft.Rule(argv_has=["-version"], actions=[ft.version(version)])
-    tools = ft.make_fake_tools(work / "launchers", ft.Scenario([says]), platform="linux")
+    scenario = ft.Scenario([says, *rules])
+    tools = ft.make_fake_tools(work / "launchers", scenario, platform="linux")
     return tar_xz(
         [
             (tar_dir(root), None),
@@ -182,6 +188,8 @@ def write_manifest(
     version: str = FAKE_VERSION,
     versions: Mapping[str, str] | None = None,
     offered: Collection[str] = (),
+    labels: Mapping[str, str] | None = None,
+    release_versions: Mapping[str, str] | None = None,
 ) -> Path:
     """A manifest with one build per key of ``archives`` (``default`` must be one); ``versions``
     by build name override ``version``; the builds in ``offered`` are offered."""
@@ -190,7 +198,7 @@ def write_manifest(
         lines += [
             f"[builds.{name}]",
             f'version = "{(versions or {}).get(name, version)}"',
-            'release_version = "9.0.2"',
+            f'release_version = "{(release_versions or {}).get(name, "9.0.2")}"',
             'release_tag = "test"',
             'license = "GPL-3.0-or-later"',
             'source_repository = "https://example.invalid/ffmpeg"',
@@ -199,7 +207,7 @@ def write_manifest(
         if name in offered:
             lines += [
                 "offered = true",
-                f'label = "Label of {name}"',
+                f'label = "{(labels or {}).get(name, f"Label of {name}")}"',
                 f'summary = "Summary of {name}."',
             ]
         lines.append("")
@@ -240,14 +248,17 @@ class Route:
 
 
 class LocalServer:
-    """``http.server`` on 127.0.0.1 (a free port) in a thread."""
+    """``http.server`` on 127.0.0.1 (a free port) in a thread. ``on_request``: gets each path,
+    before its answer is sent."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_request: Callable[[str], None] | None = None) -> None:
         self.routes: dict[str, Route] = {}
         routes = self.routes
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
+                if on_request is not None:
+                    on_request(self.path)
                 route = routes.get(self.path)
                 if route is None:
                     self.send_error(404)

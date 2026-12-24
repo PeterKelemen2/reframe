@@ -4,12 +4,14 @@ archives of fake builds. Never the network."""
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
 
 from reframe.tools import releases as releases_module
+from reframe_testing import fake_tools as ft
 from reframe_testing.fetch_server import LocalServer, Route, fake_archive, sha256
 
 __all__ = ["FakeRelease", "FakeReleases"]
@@ -31,15 +33,19 @@ class FakeRelease:
 
 
 class FakeReleases:
-    """The releases of ``server``. Reframe reads them instead of GitHub's until the test ends."""
+    """The releases of ``server``. With ``monkeypatch``, Reframe reads them instead of GitHub's
+    until the test ends; without it, the process that serves them is not the one that reads."""
 
-    def __init__(self, server: LocalServer, work: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def __init__(
+        self, server: LocalServer, work: Path, monkeypatch: pytest.MonkeyPatch | None = None
+    ) -> None:
         self.server = server
         self.releases: list[FakeRelease] = []
         self.api = server.add("/api", b"[]")
         self.work = work
-        monkeypatch.setattr(releases_module, "API_URL", server.url("/api"))
-        monkeypatch.setattr(releases_module, "ALLOWED_HOSTS", frozenset({"127.0.0.1"}))
+        if monkeypatch is not None:
+            monkeypatch.setattr(releases_module, "API_URL", server.url("/api"))
+            monkeypatch.setattr(releases_module, "ALLOWED_HOSTS", frozenset({"127.0.0.1"}))
 
     def add(
         self,
@@ -48,15 +54,20 @@ class FakeReleases:
         *,
         digest: bool = True,
         prints: str | None = None,
+        rules: Sequence[ft.Rule] = (),
     ) -> FakeRelease:
         """Release ``version``. ``digest``: the API gives the archive's SHA-256. ``prints``: what
-        its programs print, when it is not the build's id."""
+        its programs print, when it is not the build's id. ``rules``: what else they do."""
         build_id = f"{version}-{day.replace('-', '')}"
         branch = ".".join(version.removeprefix("n").split("-")[0].split(".")[:2])
         root = f"ffmpeg-{version}-linux64-gpl-shared-{branch}"
         name, tag = f"{root}.tar.xz", f"autobuild-{day}-12-40"
         data = fake_archive(
-            "linux-x64", self.work / build_id, version=prints or build_id, root=root
+            "linux-x64",
+            self.work / build_id,
+            version=prints or build_id,
+            root=root,
+            rules=rules,
         )
         sums = f"{sha256(data)}  {name}\n{sha256(b'other')}  other.zip\n".encode()
         folder = f"/{tag}"
