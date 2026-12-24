@@ -8,6 +8,7 @@ import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
 import type { Fix, QueueJob, ValidationIssue } from '@/api/types'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
+import NvencBuilds from '@/components/video/NvencBuilds.vue'
 import { useQueueStore } from '@/stores/queue'
 import { useSystemStore } from '@/stores/system'
 
@@ -77,6 +78,7 @@ async function otherFfmpeg(): Promise<void> {
     :aria-label="t('queue.encoderFixes', { job: sourceName(job) })"
     data-field="encoder-fixes"
   >
+    <NvencBuilds class="encoder-fixes__builds" :encoder="encoder" />
     <FocusSafeButton
       v-for="fix in fixes"
       :key="fix.label"
@@ -136,6 +138,10 @@ async function otherFfmpeg(): Promise<void> {
 
 .encoder-fixes > * {
   min-height: var(--rf-touch-target);
+}
+
+.encoder-fixes__builds {
+  flex-basis: 100%;
 }
 
 .encoder-fixes__spin {

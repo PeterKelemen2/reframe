@@ -156,6 +156,15 @@ describe('the queue as cards', () => {
     expect(card('c').querySelector('dl')).toBeNull()
   })
 
+  it('names the FFmpeg that a started job ran with', async () => {
+    const started = job('a', 'done', {
+      started_at: '2026-10-29T10:01:00Z',
+      plan: { job_type: 'encode', ffmpeg_version: 'n9.1-7' } as QueueJob['plan'],
+    })
+    await show(CARDS, [started])
+    expect(field('a', 'ffmpeg')).toBe('FFmpeg n9.1-7')
+  })
+
   it('says what an edit in place does without a tooltip', async () => {
     const inPlace = job('a')
     inPlace.settings.output = { ...inPlace.settings.output, edit_in_place: true } as never

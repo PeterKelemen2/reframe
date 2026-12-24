@@ -109,7 +109,45 @@ const sizeCell = (id: string) =>
     row(id).querySelector(`[data-field="${field}"]`)?.textContent?.trim(),
   )
 
+const PINNED = 'n9.1-7-gb19b76de55-20261130'
+
+/** A job that started, planned with `plan`. */
+function started(id: string, state: QueueJob['state'], plan: object = {}): QueueJob {
+  return job(id, state, {
+    started_at: '2026-10-29T10:01:00Z',
+    plan: {
+      job_type: 'encode',
+      ffmpeg_version: PINNED,
+      ffmpeg_build_id: PINNED,
+      ...plan,
+    } as QueueJob['plan'],
+  })
+}
+
+const ffmpeg = (id: string) =>
+  row(id).querySelector('[data-field="ffmpeg"]')?.textContent?.replace(/\s+/g, ' ').trim()
+
 describe('the queue table', () => {
+  it('names the FFmpeg of a job that has started, and its build only when that says more', async () => {
+    queue.jobs = [
+      started('same', 'done'),
+      started('file', 'failed', {
+        ffmpeg_version: '8.1.3-Jellyfin',
+        ffmpeg_build_id: 'file-0123456789ab',
+      }),
+      started('path', 'running', { ffmpeg_build_id: null }),
+      { ...started('retried', 'waiting'), started_at: null },
+      started('edit', 'done', { job_type: 'metadata_edit' }),
+      started('old', 'done', { ffmpeg_version: undefined, ffmpeg_build_id: undefined }),
+      job('new'),
+    ]
+    await mountTable()
+    expect(ffmpeg('same')).toBe(`FFmpeg ${PINNED}`)
+    expect(ffmpeg('file')).toBe('FFmpeg 8.1.3-JellyfinBuild file-0123456789ab')
+    expect(ffmpeg('path')).toBe(`FFmpeg ${PINNED}`)
+    for (const id of ['retried', 'edit', 'old', 'new']) expect(ffmpeg(id)).toBeUndefined()
+  })
+
   it('shows the jobs in queue order with state, identity, output, preset and live progress', async () => {
     queue.jobs = [
       job('a', 'running', {

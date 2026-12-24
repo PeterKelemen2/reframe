@@ -2,7 +2,8 @@ import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { deferred } from '@/api/testing/fakes'
-import type { Fix, JsonPatchOp, ValidationIssue } from '@/api/types'
+import type { Fix, JsonPatchOp, SystemInfo, ValidationIssue } from '@/api/types'
+import { toolBuilds } from '@/components/settings/testing'
 import { mountShell } from '@/components/shell/testing'
 import { sampleJob, samplePreset } from '@/editor/testing/samples'
 import { useValidationStore } from '@/stores/validation'
@@ -76,6 +77,26 @@ describe('the missing-encoder banner', () => {
       timeout: 10_000,
     })
     expect(router.currentRoute.value.hash).toBe('#tools')
+  })
+
+  it('names the builds that NVENC was tried with when the driver is too old', async () => {
+    const { wrapper, system } = await mountBanner()
+    const encoders = { ...system.capabilities!.encoders }
+    encoders.hevc_nvenc = {
+      ...encoders.hevc_nvenc!,
+      state: 'unavailable',
+      build_mismatch: true,
+      build_mismatch_cause: 'driver',
+    }
+    system.capabilities = { ...system.capabilities!, encoders }
+    system.info = { tools: { ffmpeg: { release_series: '9.1' } } } as SystemInfo
+    system.builds = toolBuilds({
+      nvenc_tested: [{ id: 'n7.1.5-12-g1fdbca85aa-20260731', branch: '7.1', driver: '566.36' }],
+    })
+    await flushPromises()
+    expect(wrapper.find('.encoder-banner [data-nvenc-build]').text()).toBe(
+      'FFmpeg 7.1 (n7.1.5-12-g1fdbca85aa-20260731) worked with driver 566.36',
+    )
   })
 
   it("names the preset, the encoder and the detection's reason", async () => {

@@ -9,6 +9,7 @@ import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { fileName } from '@/components/shell/format'
 
 import { type JobAction, jobStateLabel, outputPath, sourceName, STATE_TONE } from './format'
+import JobFfmpeg from './JobFfmpeg.vue'
 import JobMenu from './JobMenu.vue'
 import JobProblem from './JobProblem.vue'
 import JobStateMark from './JobStateMark.vue'
@@ -94,6 +95,7 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
         >
           {{ fileName(outputPath(row.job) ?? '') }}
         </p>
+        <JobFfmpeg :job="row.job" />
       </div>
       <p class="queue-card__preset">
         <span data-field="preset">{{ row.job.settings.preset_name ?? '—' }}</span>

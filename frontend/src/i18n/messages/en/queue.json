@@ -218,5 +218,9 @@
       "preview_clip": "Preview clip"
     },
     "resync": "Some events were lost: the app read the server's state again"
+  },
+  "ffmpeg": {
+    "version": "FFmpeg {version}",
+    "build": "Build {id}"
   }
 }

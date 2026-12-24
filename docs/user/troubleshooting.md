@@ -19,7 +19,7 @@ For things that Reframe cannot do at all, see [Known limits](known-limits.md).
 | "FFmpeg cannot be used" | Reframe finds no FFmpeg, or cannot run it. | Download a build or install one from a file, as in [Getting FFmpeg](ffmpeg.md). After you change FFmpeg outside Reframe, click **Check again**. |
 | The download server cannot be reached | The computer or server has no connection to the download site. | Install the build from an archive file. See [Without internet](ffmpeg.md#without-internet). |
 | "The video encoder is not available" | This computer, its driver or the FFmpeg build cannot use the encoder. | Click the suggested button, or **Choose encoder**. See [An encoder is not available](video.md#an-encoder-is-not-available). |
-| An encoder needs newer system software | Your graphics driver, or on Linux the libva library, is older than the FFmpeg build needs. | See [the "needs newer system software" warning](ffmpeg.md#the-needs-newer-system-software-warning). |
+| An encoder needs newer system software | Your graphics driver, or on Linux the libva library, is older than the FFmpeg build needs. | See [the "needs newer system software" warning](ffmpeg.md#the-needs-newer-system-software-warning). For NVIDIA H.264 and H.265, the warning can name older builds. The driver it names is the one they were tried with, not yours. |
 | You updated a driver, but the encoder is still unavailable | Reframe did not test the encoders again. **Check again** in **Settings → Tools** does this only when it finds another FFmpeg. | Click **Re-scan** in **Settings → Encoders**. |
 
 ## Opening files
