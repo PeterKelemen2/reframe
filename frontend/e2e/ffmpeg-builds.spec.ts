@@ -47,5 +47,32 @@ test('a build mismatch: the banner offers another FFmpeg, which opens Settings â
   await expect(notice.locator('[data-encoder="hevc_nvenc"]')).toContainText(
     'NVENC needs driver 610.00 or newer',
   )
+  await page.locator('[data-action="toggle-available"]').click()
   await expect(page.locator('[data-section="tools"] [data-build="compat"]')).toBeVisible()
+})
+
+test('the driver hint names builds that NVENC was tried with, and links to the list', async ({
+  page,
+}) => {
+  await withBuildMismatch(page)
+  await openApp(page)
+  await openFile(page, 'multitrack.mkv')
+  await choosePreset(page, 'h265-nvenc-1080p')
+  await page.getByRole('tab', { name: 'Video' }).click()
+
+  const hint = page.locator('.encoder-banner [data-field="nvenc-builds"]')
+  await expect(hint.locator('[data-nvenc-build^="n8.1.4-"]')).toContainText('FFmpeg 8.1')
+  await expect(hint.locator('[data-nvenc-build^="n7.1.5-"]')).toContainText('FFmpeg 7.1')
+  await hint.getByRole('link').click()
+
+  await expect(page).toHaveURL(/#tools-available$/)
+  const tools = page.locator('[data-section="tools"]')
+  await expect(tools.locator('[data-action="toggle-available"]')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  )
+  // No server of the suite asks GitHub: this one's releases are at an address with no server.
+  const problem = tools.locator('[data-field="list-problem"]')
+  await expect(problem).toHaveAttribute('data-code', 'tools.list_offline')
+  await expect(problem).toContainText('cannot reach the download server 127.0.0.1')
 })
