@@ -122,7 +122,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | F-22 Navigation, workspace and other views on small screens | **Done on Linux** (2026-12-23) | M11. Bottom bar, *Sources* / *Edit* / *Preview* switch, every view and dialog fits 320 px, *Back* closes an overlay. [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
 | F-23 Touch | Partial | M11. Touch for crop, split, zoom, range, strip and sliders (tested in Chromium), tooltips open with a tap, 44 px targets. The owner tried it on an Android phone. Missing: an iPhone ([Not verified](#not-verified)). [0143](decisions/0143-m11-small-screens-build.md) |
 | F-24 Help panel | **Done** on Linux (2026-12-22) | M10b. `docs/user/` in the app with search, *Help* and `F1`; a broken page fails the build. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
-| F-25 FFmpeg build manager | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Done: the build list in Settings (install, use, remove, from a file), the first-run screen's link to it, the NVIDIA driver hint with the tried builds (not for AV1: none was tried) and the FFmpeg version in the queue's jobs. Missing: the Playwright test of the demo, the accessibility gate on the new screens |
+| F-25 FFmpeg build manager | **Done on Linux** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The build list in Settings (install, use, remove, from a file), the first-run screen's link to it, the NVIDIA driver hint with the tried builds (not for AV1: none was tried) and the FFmpeg version in the queue's jobs. Items 1, 3, 5 and 6 of the demo run in the end-to-end tests with a local release server; the new screens are in the accessibility gate and hold at 360 px |
 | F-26 The web UI in the Android app | Not started | M13, [0145](decisions/0145-android-app.md) |
 
 ### Desktop (`desktop/`, 07-desktop-app.md)
@@ -282,6 +282,9 @@ hands its jobs to the server or desktop app that owns the queue, or starts one.
 - **File identity** ([0041](decisions/0041-core-complete-review.md)): the name checks compare
   `(st_dev, st_ino)`. A volume that reports `st_ino` 0 is mock-tested only.
 - **macOS**: nothing has run.
+- **FFmpeg build manager in a browser** (F-25): the tests use a local release server and fake
+  builds, and reach the desktop question through a desktop-mode server in a browser. Not run by
+  them: GitHub, a gyan.dev zip, the Tauri app and Windows.
 - **Tests that skip on Windows**: the `reframe-server` SIGINT subprocess test and the read-only
   config folder test.
 - **CI** does not run the libplacebo and GPU tests. The MKVToolNix oracle tests run on Ubuntu only.

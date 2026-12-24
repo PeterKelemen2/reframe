@@ -150,7 +150,8 @@ Reframe is tested less with these builds: see [Tried releases](#tried-releases).
 **Install and use** and **Install from file** also remove your own paths in **Path override**.
 
 If Reframe can't reach GitHub, or GitHub accepts no more requests from your network for now, the
-last list stays and the reason is above it. **Refresh** reads the list again.
+last list stays and the reason is above it. **Refresh** reads the list again. Without a list, you
+can download only the tested builds. Installed builds switch without internet.
 
 On the command line:
 
@@ -167,7 +168,7 @@ download against the checksums that the release gives. For the two builds above,
 
 **Install from file** in **Settings → Tools** takes any FFmpeg build for your computer from 7.0 on,
 as a zip file, or a tar file with xz, gz, bz2 or zst. Unpack a 7z file and set the path of its
-`ffmpeg` in **Path override**.
+`ffmpeg` in **Path override**, or in `REFRAME_FFMPEG` on a server.
 
 If Reframe does not know the archive, the desktop app shows its name, size and SHA-256 checksum, and
 asks before it installs it. Nothing has checked such a file: install it only if you trust the site.

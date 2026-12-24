@@ -66,7 +66,8 @@ The user docs are at [reframe.petidev.hu/docs](https://reframe.petidev.hu/docs/)
 
 Reframe does not contain FFmpeg. The first start asks you to download a pinned build (Reframe
 checks its size and SHA-256), install one from a file, or use your own. See
-[Getting FFmpeg](docs/user/ffmpeg.md).
+[Getting FFmpeg](docs/user/ffmpeg.md). **Settings → Tools** also installs other FFmpeg releases from
+7.0 on, and switches between the installed ones.
 
 ### Desktop app
 
