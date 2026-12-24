@@ -28,8 +28,8 @@ v1.0.0 is M12, M13 and the rest of the release checklist.
 | Frontend `F` | 25 | 1 (F-23) | 1 (F-26) |
 | Desktop `D` | 11 | 2 (D-8, D-12) | — |
 | Android `A` | — | — | 6 (A-0 to A-5) |
-| Quality `Q` | 42 | 3 (Q-3, Q-8, Q-10) | 3 (Q-2.4, Q-11, Q-12) |
-| **All 132 steps** | **114** | **6** | **12** |
+| Quality `Q` | 42 | 3 (Q-3, Q-8, Q-10) | 4 (Q-2.4, Q-11, Q-12, Q-13) |
+| **All 133 steps** | **114** | **6** | **13** |
 
 ## Release checklist for v1.0.0
 
@@ -43,6 +43,7 @@ below are from the repository and GitHub. Some are ahead of the roadmap's boxes.
 | Q-6 Tier A | Done |
 | Every must-have checked against its demo | Partly. The [audit](audit/must-have-audit.md) has 186 pass, 0 fail, 16 partial, 3 not checkable. [Decision 0103](decisions/0103-owner-decisions-before-v1.md) answers the partials. The audit was not run again |
 | Docker image published, compose example works | Image published: `ghcr.io/peterkelemen2/reframe`, 0.9.0 to 0.12.0 and `latest`. VAAPI and NVENC were checked with local builds. The compose example still builds `reframe:local` |
+| Tests on ARM (Q-13) | Open. No run on ARM is recorded |
 | Installers on the release | Done for 0.12.0: AppImage, deb, rpm, NSIS, MSI, signed checksums. Windows installers are unsigned, and the notes say so |
 | Updater: installed 0.9.0 updates to 1.0.0 | Open until v1.0.0. It works against a local test release. `latest.json` has only the Windows NSIS installer, so Linux installs get no update offer |
 | Performance budgets | Partly (Q-3). Probe, 4K frame and desktop cold start are checked. A slow Windows laptop misses the cold start ([0071](decisions/0071-server-start-and-windows-cold-start.md)). No result is recorded for validation time, UI reaction or event rate |

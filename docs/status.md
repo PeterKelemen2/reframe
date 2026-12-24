@@ -206,6 +206,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | Q-10 Tests with other FFmpeg builds | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The core tests pass with the newest 7.1, 8.0, 8.1, 9.0 and 9.1 release on Linux; notes on the builds and the tried releases in the help; NVENC tried with 8.1 and 7.1 on driver 580. Missing: the weekly job (`ffmpeg-releases.yml`) has not run on GitHub, and no driver from 470 to 569 was tried on Linux (on Windows: 566.36, through Reframe) |
 | Q-11 The Android release | Not started | M13, [0145](decisions/0145-android-app.md) |
 | Q-12 Docs for the Android app and Traefik | Not started | M13, [0145](decisions/0145-android-app.md) |
+| Q-13 Tests on ARM | Not started | Before v1.0.0, [0149](decisions/0149-back-the-arm64-claim.md). The `linux/arm64` image is published, but no run on ARM is recorded |
 
 ## Features
 
@@ -282,6 +283,8 @@ hands its jobs to the server or desktop app that owns the queue, or starts one.
 - **File identity** ([0041](decisions/0041-core-complete-review.md)): the name checks compare
   `(st_dev, st_ino)`. A volume that reports `st_ino` 0 is mock-tested only.
 - **macOS**: nothing has run.
+- **ARM** (Q-13): the `linux/arm64` Docker image is built and published. No start, encode or FFmpeg
+  install on ARM is recorded.
 - **FFmpeg build manager in a browser** (F-25): the tests use a local release server and fake
   builds, and reach the desktop question through a desktop-mode server in a browser. GitHub, a
   gyan.dev zip and the installed app on Windows 10 were tried by hand on 2026-12-24.
