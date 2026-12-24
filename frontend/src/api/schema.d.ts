@@ -7252,6 +7252,11 @@ export interface components {
              *     (``tools.fetch_offline``); ``None`` for the others.
              */
             error_code?: string | null;
+            /**
+             * @description What a client needs to go on after the failure (its shape depends on ``error_code``;
+             *     ``tools.archive_unknown``: ``UnknownArchive``).
+             */
+            error_data?: components["schemas"]["JsonValue"];
         };
         /** TaskProgressEvent */
         TaskProgressEvent: {

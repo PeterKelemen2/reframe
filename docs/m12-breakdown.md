@@ -298,6 +298,13 @@ but builds are installed, the reason says so and has the same fixes.
   `API_URL` and `ALLOWED_HOSTS`: for S-9 and F-25c.
 - **Q-10**: no note has `nvenc_tested_driver` yet. The note on the driver of 7.1 is for the build of
   2026-07-31 only; what the newest 7.1 build needs is not known. 8.0 on Linux has no driver note.
+- **From C-24**: only `install_file(path)` without `build` looks at the SHA-256; with `build` the file must be
+  that pin. A wrong archive is refused before the question about an unknown one, "too old" only after it.
+  Another file than the allowed one gives `tools.archive_unknown` again, with its own data. `error_data` is
+  plain JSON in the OpenAPI document: **S-9 adds `UnknownArchive`** to it, and never passes
+  `allow_unknown` in web mode. A file build has `name` null and any text as its `version`
+  (`8.1.3-Jellyfin`). The messages for 7z and an ambiguous archive name Settings > Tools, which web mode
+  does not allow. `check_version` says "the downloaded ffmpeg does not work" for a file too.
 - **For the reviews**: while a path override decides, the chosen build cannot be removed and the CLI cannot
   unselect it. A job added in the milliseconds between a switch and the new detection is validated with
   the old encoder list.
@@ -471,3 +478,5 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-24 | **C-25 merged**: the version and the build's id in the job's plan and at the start of its log |
 | 2026-12-24 | **C-25, all tests**: 8759 passed, 25 skipped, 0 failed; 2733 frontend tests |
 | 2026-12-24 | **C-23 merged**: a real 8.1 build of the list installed and encoded; both pins installed with GitHub's API blocked. Three deliberate faults of the lead (any host, digest and checksums may differ, archive not checked) were caught |
+| 2026-12-24 | **C-23, all tests**: 8875 passed, 25 skipped, 0 failed; 2733 frontend tests |
+| 2026-12-24 | **C-24 merged**: BtbN's shared and static builds and jellyfin's portable one installed and encoded on Linux. The lead added a limit for the memory of an xz file. Open: the two Windows zips on the VM (its steps: install gyan.dev's 9.1 essentials zip without and with `--allow-unknown`, a BtbN win64 zip, and a Linux archive, which is refused) |
