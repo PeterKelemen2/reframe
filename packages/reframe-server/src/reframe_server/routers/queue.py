@@ -57,6 +57,13 @@ class AddJobs(BaseModel):
     cancelled when that connection ends without a ``detach`` message."""
 
 
+class ReplaceJob(BaseModel):
+    model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
+
+    job: JobSettings
+    """The settings of the new job. It needs ``output.path``."""
+
+
 class StartQueue(BaseModel):
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
@@ -211,6 +218,17 @@ async def set_when_done(
     if pending is not None and pending.action != when_done:
         reframe.power.cancel(pending.countdown_id)
     return WhenDoneSetting(when_done=when_done)
+
+
+@router.put("/queue/{job_id}", response_model=QueueJob)
+async def replace(
+    job_id: str, body: ReplaceJob, reframe: ReframeDep, config: ConfigDep
+) -> JsonTextResponse:
+    """Put a new waiting job with these settings, with an id of its own, in the place of a
+    waiting, failed, cancelled or interrupted job, and remove that job (409 for a running,
+    paused or done job). Settings with errors change nothing: 422 with the issues."""
+    _check(config, body.job, "the job")
+    return JsonTextResponse(_public(reframe, await reframe.queue.replace(job_id, body.job)))
 
 
 @router.post("/queue/{job_id}/pause", status_code=204)

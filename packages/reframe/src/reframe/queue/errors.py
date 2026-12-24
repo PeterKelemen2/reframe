@@ -15,6 +15,7 @@ from reframe.models.queue import JobState, QueueJob
 
 __all__ = [
     "ENCODER_UNAVAILABLE",
+    "JobInvalidError",
     "JobStateError",
     "QueueError",
     "UnknownJobError",
@@ -59,6 +60,16 @@ class UnknownJobError(QueueError, KeyError):
 
 class JobStateError(QueueError):
     """The job is in a state that does not allow the call (``remove`` of a running job)."""
+
+
+class JobInvalidError(QueueError):
+    """The settings have errors, so nothing was changed (``replace``)."""
+
+    def __init__(self, issues: Sequence[ValidationIssue]) -> None:
+        self.issues = list(issues)
+        """Every issue of the settings, the errors among them."""
+        errors = [issue.message for issue in issues if issue.severity is Severity.ERROR]
+        super().__init__(f"The job has errors: {' '.join(errors[:1])}")
 
 
 #: Causes that say more than any other line; the first one found wins.

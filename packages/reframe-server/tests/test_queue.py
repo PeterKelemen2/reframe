@@ -96,6 +96,38 @@ async def test_cancel_retry_and_remove_act_on_their_job(api: Api) -> None:
     assert await snapshot(api) == [(second, "waiting")]
 
 
+async def test_new_settings_replace_a_waiting_job_at_its_place(api: Api) -> None:
+    first, old, last = await api.add_jobs("First.mkv", "Second.mkv", "Third.mkv")
+    saved = api.reframe.queue.get(old)
+    assert saved is not None
+    settings = saved.settings.model_dump(mode="json") | {"preset_name": "Changed"}
+    response = await api.client.put(f"/api/queue/{old}", json={"job": settings})
+    assert response.status_code == 200
+    new = response.json()
+    assert (new["state"], new["settings"]["preset_name"]) == ("waiting", "Changed")
+    assert [job_id for job_id, _ in await snapshot(api)] == [first, new["id"], last]
+
+
+async def test_settings_with_errors_replace_nothing(api: Api) -> None:
+    old, other = await api.add_jobs("First.mkv", "Second.mkv")
+    first, second = (api.reframe.queue.get(job_id) for job_id in (old, other))
+    assert first is not None
+    assert second is not None
+    settings = first.settings.model_dump(mode="json")
+    settings["output"]["path"] = str(second.settings.output.path)
+    response = await api.client.put(f"/api/queue/{old}", json={"job": settings})
+    assert (response.status_code, response.json()["code"]) == (422, "jobs.invalid")
+    assert "queue.output_claimed" in [issue["code"] for issue in response.json()["issues"]]
+    settings["output"]["path"] = None
+    response = await api.client.put(f"/api/queue/{old}", json={"job": settings})
+    assert (response.status_code, response.json()["code"]) == (422, "output.no_path")
+    unknown = await api.client.put(
+        "/api/queue/gone", json={"job": first.settings.model_dump(mode="json")}
+    )
+    assert (unknown.status_code, unknown.json()["code"]) == (404, "queue.unknown_job")
+    assert await snapshot(api) == [(old, "waiting"), (other, "waiting")]
+
+
 async def test_reorder_moves_the_named_jobs_among_their_places(api: Api) -> None:
     a, b, c = await api.add_jobs("A.mkv", "B.mkv", "C.mkv")
     response = await api.client.put("/api/queue/order", json={"job_ids": [c, a]})

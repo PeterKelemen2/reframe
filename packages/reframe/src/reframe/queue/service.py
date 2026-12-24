@@ -39,7 +39,7 @@ from reframe.platform.power import PowerService
 from reframe.platform.sleep import SleepInhibitor, create_sleep_inhibitor
 from reframe.queue import files
 from reframe.queue.clock import Clock, SystemClock
-from reframe.queue.errors import JobStateError, UnknownJobError, printable
+from reframe.queue.errors import JobInvalidError, JobStateError, UnknownJobError, printable
 from reframe.queue.lock import LOCK_FILE, LockBackend, StoreLock
 from reframe.queue.logs import EVENT_INTERVAL, JobLog, log_file
 from reframe.queue.process import resume_tree, suspend_tree
@@ -335,6 +335,57 @@ class QueueService:
         self._events.publish(
             JobStateEvent(job_id=job_id, state=queued.state, previous=None, error=error)
         )
+        self._publish_order()
+        await self._notify()
+        self._schedule()
+        return queued.model_copy(deep=True)
+
+    async def replace(self, job_id: str, job: JobSettings) -> QueueJob:
+        """Put a new waiting job with these settings in the place of a job that waits, or that
+        ended without an output, and remove that job and its log.
+
+        :raises JobStateError: the job is running, paused or done.
+        :raises JobInvalidError: the settings have errors, or another job uses the output. The
+            job stays as it was.
+        """
+        self._check_open()
+        self._ensure_open()
+        self._replaceable(job_id)
+        settings = job.model_copy(deep=True)
+        issues = await self._runner.check(settings)
+        if any(issue.severity is Severity.ERROR for issue in issues):
+            raise JobInvalidError(issues)
+        new_id = str(uuid.uuid4())
+        queued = QueueJob(
+            id=new_id,
+            position=0,
+            state=JobState.WAITING,
+            settings=settings,
+            issues=issues,
+            created_at=self._clock.now(),
+            log_path=log_file(self._data_dir, new_id),
+        )
+        keys = await self._take_keys(queued)
+        self._check_open()
+        async with self._lock:
+            old = self._replaceable(job_id)  # it can have started or left meanwhile
+            claim = self._claim(queued, keys, skip={job_id})
+            if claim is not None:
+                raise JobInvalidError([*issues, claim])
+            order = [queued if other is old else other for other in self._ordered()]
+            del self._jobs[job_id]
+            self._keys.pop(job_id, None)
+            self._jobs[new_id] = queued
+            self._keys[new_id] = keys
+            if self._only is not None and job_id in self._only:
+                only = dict.fromkeys(new_id if name == job_id else name for name in self._only)
+                self._set_processing(self._processing, only, "start")
+            changed = self._renumber(order)
+            await self._save_many([queued, *(j for j in changed if j is not queued)])
+            await self._call(lambda: self._store.delete(job_id))
+        log_path = old.log_path or log_file(self._data_dir, job_id)
+        await asyncio.to_thread(files.remove_files, [log_path])
+        self._events.publish(JobStateEvent(job_id=new_id, state=queued.state, previous=None))
         self._publish_order()
         await self._notify()
         self._schedule()
@@ -990,6 +1041,14 @@ class QueueService:
         job = self._jobs.get(job_id)
         if job is None:
             raise UnknownJobError(job_id)
+        return job
+
+    def _replaceable(self, job_id: str) -> QueueJob:
+        job = self._job(job_id)
+        if job_id in self._active and job.state is JobState.WAITING:
+            raise JobStateError(f"job {job_id} is starting: it cannot be changed")
+        if job.state is not JobState.WAITING and job.state not in _RETRY:
+            raise JobStateError(f"job {job_id} is {job.state.value}: it cannot be changed")
         return job
 
     def _targets(self, job_id: str | None) -> _Actives:

@@ -1703,6 +1703,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace
+         * @description Put a new waiting job with these settings, with an id of its own, in the place of a
+         *     waiting, failed, cancelled or interrupted job, and remove that job (409 for a running,
+         *     paused or done job). Settings with errors change nothing: 422 with the issues.
+         */
+        put: operations["queue_replace"];
+        post?: never;
+        /**
+         * Remove
+         * @description Remove a job and its log (409 while it runs or is paused: cancel it first).
+         */
+        delete: operations["queue_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/{job_id}/pause": {
         parameters: {
             query?: never;
@@ -1799,26 +1825,6 @@ export interface paths {
          */
         post: operations["queue_duplicate"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove
-         * @description Remove a job and its log (409 while it runs or is paused: cancel it first).
-         */
-        delete: operations["queue_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6722,6 +6728,11 @@ export interface components {
              */
             issues?: components["schemas"]["ValidationIssue"][];
         };
+        /** ReplaceJob */
+        ReplaceJob: {
+            /** @description The settings of the new job. It needs ``output.path``. */
+            job: components["schemas"]["JobSettings"];
+        };
         /**
          * ReplaceOp
          * @description RFC 6902 ``replace``.
@@ -11544,6 +11555,70 @@ export interface operations {
             };
         };
     };
+    queue_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceJob"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueJob"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    queue_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     queue_pause_job: {
         parameters: {
             query?: never;
@@ -11681,35 +11756,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QueueJob"];
                 };
-            };
-            /** @description An expected failure */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    queue_remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description An expected failure */
             "4XX": {
