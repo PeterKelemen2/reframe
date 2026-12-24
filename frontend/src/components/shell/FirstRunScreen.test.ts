@@ -429,11 +429,11 @@ describe('the offered FFmpeg builds', () => {
     await wrapper.find('[data-action="install-file"]').trigger('click')
     await flushPromises()
     const request = currentRequest()
-    expect(request?.filters).toEqual(['xz', 'zip'])
+    expect(request?.filters).toEqual(['xz', 'gz', 'bz2', 'zst', 'zip', '7z'])
     finish(request!, [archive])
     await flushPromises()
-    expect(system.installToolsFile).toHaveBeenCalledExactlyOnceWith(archive, 'default', {
-      showsOffline: true,
+    expect(system.installToolsFile).toHaveBeenCalledExactlyOnceWith(archive, {
+      showsFailure: true,
     })
     expect(system.ffmpegProblem).toBeNull()
     expect(shown.value).toBe(false)
