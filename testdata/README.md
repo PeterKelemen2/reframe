@@ -2998,6 +2998,48 @@ Checked on 2026-12-24 (Arch Linux, Python 3.14.8). Tests: `packages/reframe/test
   system. It takes the `a:` of `a:b` for a drive, so the colon has a check of its own.
 - `tar -c .` writes a member `.` for the folder itself.
 
+### Other FFmpeg releases (Q-10)
+
+Checked on 2026-12-23 and 24, Linux x86-64, BtbN `gpl-shared` builds: `n8.1.4-43-gfc652537fd-20261223`
+and `n7.1.5-12-g1fdbca85aa-20260731` (the newest of each branch), and `n8.0.1-66-g27b8d1a017-20260228`,
+`n9.0.2-39-g7adfbe40dc-20261031` and `n9.1-56-ge31618adba-20261223`, which the weekly job tests
+too. The media fixtures were made with the pinned `n9.1-7`, so only the tested build differs
+(`scripts/ffmpeg-builds.py keep-fixtures`). The 7.1 and 8.0 builds start only with
+`LD_LIBRARY_PATH=<build>/lib`; `scripts/ffmpeg-builds.py env` sets it for a test run.
+
+What differs, apart from the NVENC results below. The tests expect each by version:
+
+| Build | Behaviour |
+|-------|-----------|
+| 7.1 | `-filters` prints no `------` line after its legend (8.0 and later do), so Reframe read no filter list and skipped the filter checks. Fixed. |
+| 7.1 | Layout `5.1.2` has the back speakers (later `5.1.2(back)`), and there is no `binaural`. |
+| 7.1 | `-print_graphs_file` is an unrecognised option. The AMF encoders list `log_to_dbg`. |
+| 7.1 | `hevc_nvenc` has no `-tune uhq`, and `b_adapt`, `lookahead_level`, `tf_level`, `unidir_b` and `split_encode_mode` are missing (`h264_nvenc`: `-profile high10`, `lookahead_level`, `tf_level`). The app offers the tune and the profile anyway; it hides the options. No `av1_nvenc`. |
+| 7.1 | The AMF encoders have no `async_depth`; `av1_amf` also no `pa_adaptive_mini_gop` and no `-qp_b`, which FFmpeg only warns about (checked with `-c:v mpeg4 -qp_b 1`: exit 0). |
+| 7.1, 8.0 | MP4 track names (the `udta` `name` atom) are written but not read, so an output made from such an MP4 has none. |
+| 7.1, 8.0 | The AAC encoder delay of an MKV counts as time: `ffprobe` gives `start_time=-0.021` for AAC and `-0.005` for AC-3 (8.1: 0), so Reframe shows "delay -21 ms". In an output made from MKV the video can start up to a frame late (white frame 2.04 s, beeps 2.02 s; 9.1: 2.00 and 2.00), and a range of 2.5 s has 62 frames, not 63. |
+| 7.1, 8.0 | `libx265` does not know `fovea-gaze-file`; there is no `-alpha_mode`; `adpcm_ima_amv` encodes 22 050 Hz only; `adpcm_ima_wav` cannot be read back from NUT. |
+| 8.0 | `split_encode_mode` has no value `4`, and `hevc_nvenc` no `b_adapt`. Its SVT-AV1 4.0.1 takes `hierarchical-levels` 2 to 5 only (rc 234 "Only hierarchical levels 2-5 is currently supported"); 7.1.5-12 (4.1.0) and 8.1.4 (4.3.0) take 0 to 5. |
+| all but 8.1 | `-noautorotate` copies the display matrix to the output. |
+
+The range of decision [0131](../docs/decisions/0131-range-deadlock-in-ffmpeg-8-1-and-9-0.md)
+(800 runs, 8 at a time, on the development computer) did not hang with 7.1.5-12 or 8.0.1-66. It
+did not hang with 8.1.4-43 or 9.0.2-39 either, so this does not show that 7.1 and 8.0 are free of
+the deadlock.
+
+**NVENC.** GeForce GTX 1050 Ti, driver 580.159.04, Debian, through Reframe with the installed build:
+`n8.1.4-43` and `n7.1.5-12` both have `h264_nvenc` (8-bit only) and `hevc_nvenc`, and the preset
+`h265-nvenc-1080p` gives an HEVC Main file. 8.1 names `av1_nvenc` unavailable ("No NVIDIA GPU
+that can encode AV1"), 7.1 "Not in this FFmpeg build". The pinned 9.1 needs driver 610.00 and
+refuses there. The minimum drivers in the libraries: 7.1 `470.57.02` (Linux) and `471.41`
+(Windows), 8.1 `570.0`. The Windows 7.1 `avcodec-61.dll` has no `uhq` tune and no `av1_nvenc`
+either.
+
+Windows, GeForce GTX 1070, driver 566.36, the `win64` builds with FFmpeg alone (not through
+Reframe), 2026-12-23: `9.1-7` of 2026-11-30 refuses NVENC (610.00 or newer), `8.1.2-34` of
+2026-07-31 refuses (570.0 or newer), and `7.1.5-12` of 2026-07-31 encodes H.264 and H.265 (100
+of 100 frames). A driver from 470 to 569 has not been tried on Linux, or through Reframe.
+
 ### Offline downloads and file installs (C-21)
 
 Checked on 2026-11-18 (Arch Linux, Python 3.14) with `reframe.tools.fetch.download` and one

@@ -190,6 +190,13 @@ branches = ["8.1"]
 text = "NVIDIA NVENC needs driver 570 or newer."
 
 [[notes]]
+branches = ["8.1"]
+platforms = ["linux-x64"]
+builds = ["n8.1.4-43-gfc652537fd-20261223"]
+text = "NVIDIA NVENC encodes H.264 and H.265 with this build."
+nvenc_tested_driver = "580.159.04"
+
+[[notes]]
 branches = ["8.0"]
 platforms = ["windows-x64"]
 text = "NVIDIA NVENC needs driver 570 or newer."
@@ -199,9 +206,25 @@ branches = ["7.1"]
 platforms = ["linux-x64"]
 builds = ["n7.1.5-12-g1fdbca85aa-20260731"]
 text = "NVIDIA NVENC needs driver 470.57.02 or newer."
+nvenc_tested_driver = "580.159.04"
 
 [[notes]]
 branches = ["7.1"]
 platforms = ["windows-x64"]
 builds = ["n7.1.5-12-g1fdbca85aa-20260731"]
 text = "NVIDIA NVENC needs driver 471.41 or newer."
+nvenc_tested_driver = "566.36"
+
+[[notes]]
+branches = ["7.1"]
+builds = ["n7.1.5-12-g1fdbca85aa-20260731"]
+text = "NVIDIA NVENC has no AV1 encoder here, and a job with the Ultra high quality tune fails."
+
+[[notes]]
+branches = ["8.0"]
+builds = ["n8.0.1-66-g27b8d1a017-20260228"]
+text = "An SVT-AV1 job with hierarchical levels set to 1 or 2 frames fails."
+
+[[notes]]
+branches = ["7.1", "8.0"]
+text = "Track names in MP4 files are not read: an output made from an MP4 file loses them."
