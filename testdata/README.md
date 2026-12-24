@@ -3014,7 +3014,7 @@ What differs, apart from the NVENC results below. The tests expect each by versi
 | 7.1 | `-filters` prints no `------` line after its legend (8.0 and later do), so Reframe read no filter list and skipped the filter checks. Fixed. |
 | 7.1 | Layout `5.1.2` has the back speakers (later `5.1.2(back)`), and there is no `binaural`. |
 | 7.1 | `-print_graphs_file` is an unrecognised option. The AMF encoders list `log_to_dbg`. |
-| 7.1 | `hevc_nvenc` has no `-tune uhq`, and `b_adapt`, `lookahead_level`, `tf_level`, `unidir_b` and `split_encode_mode` are missing (`h264_nvenc`: `-profile high10`, `lookahead_level`, `tf_level`). The app offers the tune and the profile anyway; it hides the options. No `av1_nvenc`. |
+| 7.1 | `hevc_nvenc` has no `-tune uhq`, and `b_adapt`, `lookahead_level`, `tf_level`, `unidir_b` and `split_encode_mode` are missing (`h264_nvenc`: `-profile high10`, `lookahead_level`, `tf_level`). The app hides the tune, the profile and the options. No `av1_nvenc`. |
 | 7.1 | The AMF encoders have no `async_depth`; `av1_amf` also no `pa_adaptive_mini_gop` and no `-qp_b`, which FFmpeg only warns about (checked with `-c:v mpeg4 -qp_b 1`: exit 0). |
 | 7.1, 8.0 | MP4 track names (the `udta` `name` atom) are written but not read, so an output made from such an MP4 has none. |
 | 7.1, 8.0 | The AAC encoder delay of an MKV counts as time: `ffprobe` gives `start_time=-0.021` for AAC and `-0.005` for AC-3 (8.1: 0), so Reframe shows "delay -21 ms". In an output made from MKV the video can start up to a frame late (white frame 2.04 s, beeps 2.02 s; 9.1: 2.00 and 2.00), and a range of 2.5 s has 62 frames, not 63. |

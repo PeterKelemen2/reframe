@@ -227,7 +227,7 @@ nvenc_tested_driver = "566.36"
 [[notes]]
 branches = ["7.1"]
 builds = ["n7.1.5-12-g1fdbca85aa-20260731"]
-text = "NVIDIA NVENC has no AV1 encoder here, and a job with the Ultra high quality tune fails."
+text = "NVIDIA NVENC has no AV1 encoder and no Ultra high quality tune in this build."
 
 [[notes]]
 branches = ["8.0"]

@@ -286,7 +286,7 @@ differ.
 - At start without FFmpeg:
 
   ```text
-  WARNING:  Reframe cannot encode yet: no usable FFmpeg (ffmpeg: ffmpeg was not found: no bundled build, nothing on PATH. Set its path in Settings or REFRAME_FFMPEG, or run `reframe tools fetch`; ffprobe: ffprobe was not found: no bundled build, nothing on PATH. Set its path in Settings or REFRAME_FFPROBE, or run `reframe tools fetch`). Ways out: open the web UI and download a build on its first-run screen; or set REFRAME_FFMPEG_BUILD=default to download one at start; or mount your own build and set REFRAME_FFMPEG (and REFRAME_FFPROBE).
+  WARNING:  Reframe cannot encode yet: no usable FFmpeg (ffmpeg: ffmpeg was not found: no bundled build, nothing on PATH. Install a build in Settings > Tools or with `reframe tools fetch`, or set its path in REFRAME_FFMPEG; ffprobe: ffprobe was not found: no bundled build, nothing on PATH. Install a build in Settings > Tools or with `reframe tools fetch`, or set its path in REFRAME_FFPROBE). Ways out: open the web UI and download a build on its first-run screen; or set REFRAME_FFMPEG_BUILD=default to download one at start; or mount your own build and set REFRAME_FFMPEG (and REFRAME_FFPROBE).
   ```
 
   When `REFRAME_FFMPEG_BUILD` is set, the warning does not suggest it again.
@@ -327,7 +327,7 @@ differ.
   ends with the other choices:
 
   ```text
-  ERROR:    FFmpeg download of build 'default' failed: cannot reach the download server github.com (Connection refused; 2 attempt(s)). Without a connection, install the build from its archive file (downloaded on another computer), or use an FFmpeg that is already on this computer (its path in Settings > Tools, or REFRAME_FFMPEG and REFRAME_FFPROBE).
+  ERROR:    FFmpeg download of build 'default' failed: cannot reach the download server github.com (Connection refused; 2 attempt(s)). Without a connection, install the build from its archive file (downloaded on another computer), or use an FFmpeg that is already on this computer (REFRAME_FFMPEG and REFRAME_FFPROBE, or its path in the desktop app's Settings > Tools).
   ```
 
   When the download was the one of `REFRAME_FFMPEG_BUILD`, one more line follows:

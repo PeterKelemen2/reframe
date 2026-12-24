@@ -145,14 +145,14 @@ HOST_REFUSED = "tools.host_refused"
 #: What to do instead, appended to the message of :data:`FETCH_OFFLINE`.
 OFFLINE_ALTERNATIVES = (
     "Without a connection, install the build from its archive file (downloaded on another "
-    "computer), or use an FFmpeg that is already on this computer (its path in Settings > "
-    "Tools, or REFRAME_FFMPEG and REFRAME_FFPROBE)."
+    "computer), or use an FFmpeg that is already on this computer (REFRAME_FFMPEG and "
+    "REFRAME_FFPROBE, or its path in the desktop app's Settings > Tools)."
 )
 #: ``TaskInfo.error_code`` of an archive file that no known build has, before the user allows it.
 ARCHIVE_UNKNOWN = "tools.archive_unknown"
 _SET_THE_PATH = (
-    "set the path of the ffmpeg in it in Settings > Tools, or in REFRAME_FFMPEG and "
-    "REFRAME_FFPROBE."
+    "set the path of the ffmpeg in it in REFRAME_FFMPEG and REFRAME_FFPROBE, or in the desktop "
+    "app's Settings > Tools."
 )
 #: What to do instead, appended to the message of an archive file that is refused.
 ARCHIVE_ALTERNATIVES = {

@@ -8,8 +8,9 @@ import { useI18n } from 'vue-i18n'
 import type { EncoderOption } from '@/api/types'
 import Field from '@/components/base/Field.vue'
 import ChoiceSelect from '@/components/video/ChoiceSelect.vue'
-import type { VideoEncoderDef } from '@/components/video/encoders'
+import { listedValues, type VideoEncoderDef } from '@/components/video/encoders'
 import { useEditorStore } from '@/stores/editor'
+import { useSystemStore } from '@/stores/system'
 
 import {
   cliName,
@@ -33,6 +34,7 @@ const props = defineProps<{
 
 const { t, n, locale } = useI18n()
 const editor = useEditorStore()
+const system = useSystemStore()
 const root = useTemplateRef<HTMLElement>('root')
 const defaultId = useId()
 
@@ -171,6 +173,7 @@ async function reset(): Promise<void> {
             v-else-if="option.type === 'enum'"
             class="advanced-row__input"
             :setting="enumSetting"
+            :listed="listedValues(system.encoderStatus(encoder.id), option.mapping)"
             :model-value="stored === undefined ? null : String(stored)"
             :none-label="t('advanced.default.choice', { text: fallback })"
             :input-id="id"

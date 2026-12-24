@@ -27,6 +27,13 @@ async function mount<C>(component: C, props: Record<string, unknown>) {
   return wrapper
 }
 
+async function shown(modelValue: string | null, listed: string[]): Promise<string[]> {
+  const props = { setting: NVENC_TUNES, modelValue, listed, noneLabel: 'None' }
+  const wrapper = await mount(ChoiceSelect, props)
+  const options = wrapper.findComponent(Select).props('options') as { value: string }[]
+  return options.slice(1).map((option) => option.value)
+}
+
 describe('ChoiceSelect', () => {
   it("writes null for the encoder's default and the value for a choice", async () => {
     const wrapper = await mount(ChoiceSelect, {
@@ -40,6 +47,13 @@ describe('ChoiceSelect', () => {
     select.vm.$emit('update:modelValue', options[0]?.value)
     select.vm.$emit('update:modelValue', 'll')
     expect(wrapper.emitted('update:modelValue')).toEqual([[null], ['ll']])
+  })
+
+  it('leaves out a value that the FFmpeg build does not have, but not the one in use', async () => {
+    const old = ['hq', 'll', 'ull', 'lossless']
+    expect(await shown(null, old)).toEqual(old)
+    expect(await shown('uhq', old)).toContain('uhq')
+    expect(await shown(null, [])).toContain('uhq')
   })
 
   it('keeps a value the encoder does not have, so that its issue has something to point at', async () => {

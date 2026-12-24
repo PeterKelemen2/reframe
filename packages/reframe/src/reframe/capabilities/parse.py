@@ -38,6 +38,8 @@ class EncoderHelp:
     presets: list[str] = field(default_factory=list)
     """The values of ``-preset``: its named constants, or the numbers of an integer range
     without names. Empty when FFmpeg lists none (the encoder takes a free string)."""
+    option_values: dict[str, list[str]] = field(default_factory=dict)
+    """The named values of the other private options that have some."""
     pix_fmts: list[str] = field(default_factory=list)
     """``Supported pixel formats`` (``vaapi`` alone for VAAPI encoders, which take hardware
     frames)."""
@@ -71,6 +73,7 @@ def parse_encoder_help(text: str) -> EncoderHelp | None:
     help_name: str | None = None
     options: list[str] = []
     presets: list[str] = []
+    values: dict[str, list[str]] = {}
     preset_range: tuple[int, int] | None = None
     pix_fmts: list[str] = []
     current: str | None = None
@@ -94,9 +97,10 @@ def parse_encoder_help(text: str) -> EncoderHelp | None:
                 if found is not None:
                     preset_range = (int(found["low"]), int(found["high"]))
             continue
-        if current == "preset" and (constant := _CONSTANT.match(line)) is not None:
-            if constant["name"] not in presets:
-                presets.append(constant["name"])
+        if current is not None and (constant := _CONSTANT.match(line)) is not None:
+            listed = presets if current == "preset" else values.setdefault(current, [])
+            if constant["name"] not in listed:
+                listed.append(constant["name"])
             continue
         if line and not line.startswith(" "):
             current = None  # a new section ("… AVOptions:") or the end
@@ -106,4 +110,6 @@ def parse_encoder_help(text: str) -> EncoderHelp | None:
         low, high = preset_range
         if 0 <= high - low < MAX_RANGE_PRESETS:
             presets = [str(value) for value in range(low, high + 1)]
-    return EncoderHelp(private_options=options, presets=presets, pix_fmts=pix_fmts)
+    return EncoderHelp(
+        private_options=options, presets=presets, option_values=values, pix_fmts=pix_fmts
+    )

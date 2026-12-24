@@ -27,6 +27,7 @@ from reframe.definitions import (
     EncoderOption,
     QualityMode,
     VideoEncoderDef,
+    choice_supported,
     load_definitions,
     mapping_supported,
     supported_presets,
@@ -124,18 +125,17 @@ def _series() -> tuple[int, int]:
 
 
 #: Choices that older FFmpeg builds do not have: (encoder, setting, value) → the first
-#: ``(major, minor)`` with it.
+#: ``(major, minor)`` with it. The product does not offer them on an older build.
 _ADDED_IN: dict[tuple[str, str, str], tuple[int, int]] = {
     ("h264_amf", "presets", "high_quality"): (9, 0),
     ("hevc_amf", "presets", "high_quality"): (9, 0),
-    # Offered for every build (the manifest note names them): a job with one fails on 7.1.
     ("h264_nvenc", "profiles", "high10"): (8, 0),
     ("hevc_nvenc", "tunes", "uhq"): (8, 0),
 }
 
 #: Private options, their values and rate control arguments that older builds do not list:
-#: (encoder, name) → the first ``(major, minor)`` with it. The product hides the options;
-#: av1_amf's ``-qp_b`` stays, and FFmpeg only warns that nothing used it.
+#: (encoder, name) → the first ``(major, minor)`` with it. The product hides the options and the
+#: values; av1_amf's ``-qp_b`` stays, and FFmpeg only warns that nothing used it.
 _OPTIONS_ADDED_IN: dict[tuple[str, str], tuple[int, int]] = {
     **{
         (encoder, name): (8, 0)
@@ -182,7 +182,12 @@ def _build_status(encoder: str) -> EncoderStatus:
     """The encoder's lists as the product reads them from this build."""
     parsed = parse_encoder_help(_help_text(encoder))
     assert parsed is not None
-    return EncoderStatus(id=encoder, presets=parsed.presets, private_options=parsed.private_options)
+    return EncoderStatus(
+        id=encoder,
+        presets=parsed.presets,
+        private_options=parsed.private_options,
+        option_values=parsed.option_values,
+    )
 
 
 @cache
@@ -235,12 +240,19 @@ def test_private_options_and_choices_exist_in_the_build(encoder_id: str) -> None
             }
             if set(missing) != older:
                 problems.append(f"{name}: {missing} not constants of -{opt}, expected {older}")
-            if name == "presets" and older:
-                # The product hides them: supported_presets offers only the presets that
-                # the build lists.
-                offered = {c.value for c in supported_presets(enc, _build_status(encoder_id))}
-                if offered & older:
-                    problems.append(f"presets {sorted(offered & older)} offered by the build")
+            status = _build_status(encoder_id)
+            offered = {
+                c.value
+                for c in (
+                    supported_presets(enc, status)
+                    if name == "presets"
+                    else [
+                        c for c in setting.choices if choice_supported(setting.mapping, c, status)
+                    ]
+                )
+            }
+            if offered != set(setting.values()) - older:
+                problems.append(f"{name}: the product offers {sorted(offered)} with this build")
     lacked: set[str] = set()
     for option in enc.options:
         if option.mapping.kind == "private_opt":
@@ -250,9 +262,14 @@ def test_private_options_and_choices_exist_in_the_build(encoder_id: str) -> None
                 if mapping_supported(enc, option.mapping, _build_status(encoder_id)):
                     problems.append(f"option {option.key} offered by the build")
             elif option.type == "enum" and known[name]:
-                lacked |= {
-                    f"{name}={c.value}" for c in option.choices or [] if c.value not in known[name]
-                }
+                missing_values = [c for c in option.choices or [] if c.value not in known[name]]
+                lacked |= {f"{name}={c.value}" for c in missing_values}
+                status = _build_status(encoder_id)
+                problems += [
+                    f"option {option.key}: {c.value} offered {c not in missing_values}"
+                    for c in option.choices or []
+                    if choice_supported(option.mapping, c, status) == (c in missing_values)
+                ]
     rc_args: list[str] = []
     if enc.rate_control.quality is not None:
         rc_args += enc.rate_control.quality.args

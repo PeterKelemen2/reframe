@@ -16,6 +16,7 @@ from reframe.definitions import (
     PresetDefault,
     QualityMode,
     VideoEncoderDef,
+    choice_supported,
     convert_quality,
     describe_condition,
     mapping_supported,
@@ -298,14 +299,17 @@ def video_choice_issues(
         if value is None:
             continue
         setting = _setting(encoder, def_field)
+        choice = setting.get(value) if setting is not None else None
         problem: str | None = None
         if setting is None:
             problem = f"{encoder.label} has no {label} setting"
-        elif setting.get(value) is None:
+        elif choice is None:
             problem = f"{value!r} is not a {label} of {encoder.label}"
-        elif field == "preset" and value not in {
-            c.value for c in supported_presets(encoder, status)
-        }:
+        elif (
+            value not in {c.value for c in supported_presets(encoder, status)}
+            if field == "preset"
+            else not choice_supported(setting.mapping, choice, status)
+        ):
             problem = f"this FFmpeg build's {encoder.id} does not offer the {label} {value!r}"
         elif field == "profile" and value not in setting.values(video.bit_depth):
             problem = f"the profile {value!r} is not for {video.bit_depth}-bit output"
@@ -459,6 +463,9 @@ def video_option_issues(
             )
         else:
             problem = _value_problem(option, value, encoder.id)
+            choice = next((c for c in option.choices or [] if c.value == value), None)
+            if choice is not None and not choice_supported(option.mapping, choice, status):
+                problem = f"has a value that this FFmpeg build's {encoder.id} does not have"
             if problem is not None:
                 issues.append(
                     error(

@@ -3953,6 +3953,15 @@ export interface components {
              */
             presets?: string[];
             /**
+             * Option Values
+             * @description The named values this build has for a private option (``tune``: ``hq``, ``ll``, …), for the
+             *     options of the definitions that have choices. An option that is not a key has no list: all
+             *     its choices can be offered.
+             */
+            option_values?: {
+                [key: string]: string[];
+            };
+            /**
              * Pix Fmts
              * @description Pixel formats the encoder accepts in this build (the ``Supported pixel formats`` line of
              *     ``ffmpeg -h encoder=<id>``). VAAPI encoders list only ``vaapi``: they take hardware frames.

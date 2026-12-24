@@ -10,6 +10,8 @@ const props = defineProps<{
   modelValue: string | null | undefined
   /** The text of the `null` entry; already translated. */
   noneLabel: string
+  /** The values that the FFmpeg build names for this setting; without a list, all are offered. */
+  listed?: string[]
   /** Only the choices for this bit depth, besides the current one. */
   bitDepth?: number
   inputId?: string
@@ -22,14 +24,21 @@ const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
 // Select shows its placeholder for `null` and `''`, so the encoder's default needs a value of its own.
 const NONE = '(default)'
 
+function inBuild(choice: ChoiceSetting['choices'][number]): boolean {
+  const listed = props.listed ?? []
+  if (listed.length === 0) return true
+  return listed.includes(choice.value) || listed.includes(choice.ffmpeg_value ?? choice.value)
+}
+
 const options = computed(() => {
   const current = props.modelValue ?? null
   const choices = props.setting.choices.filter(
     (choice) =>
       choice.value === current ||
-      props.bitDepth === undefined ||
-      (choice.bit_depths ?? null) === null ||
-      choice.bit_depths?.includes(props.bitDepth),
+      (inBuild(choice) &&
+        (props.bitDepth === undefined ||
+          (choice.bit_depths ?? null) === null ||
+          choice.bit_depths?.includes(props.bitDepth))),
   )
   const result = [
     { value: NONE, label: props.noneLabel },

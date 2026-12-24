@@ -160,6 +160,15 @@ def test_help_of_an_unknown_encoder_is_none() -> None:
     assert parse_encoder_help("something else\n") is None
 
 
+def test_help_lists_the_named_values_of_the_other_options() -> None:
+    parsed = parse_encoder_help(data_text("help_encoder/hevc_nvenc.stdout.txt"))
+    assert parsed is not None
+    assert parsed.option_values["tune"] == ["hq", "uhq", "ll", "ull", "lossless"]
+    assert {"main", "main10"} <= set(parsed.option_values["profile"])
+    assert "preset" not in parsed.option_values
+    assert "cq" not in parsed.option_values  # a number without names
+
+
 def test_large_integer_preset_ranges_are_not_listed() -> None:
     text = (
         "Encoder x [x]:\n    Supported pixel formats: yuv420p\nx AVOptions:\n"

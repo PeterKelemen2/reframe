@@ -162,6 +162,16 @@ async function answerDialog(action: string): Promise<void> {
 }
 
 describe('the installed builds', () => {
+  it('are read again when the user comes back to the window', async () => {
+    const { server, row } = await mountManager({ installed: [PIN, release(OLD.id)] })
+    expect(row(OLD.id).exists()).toBe(true)
+    // `reframe tools remove` in a terminal.
+    server.installed = [PIN]
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(row(OLD.id).exists()).toBe(false)
+  })
+
   it('say what each one is, and offer only what the server would do', async () => {
     const damaged = release('n7.1.5-1-gabc-20260731', { problem: 'ffprobe is missing.' })
     const held = release(NEW.id, { used_by_jobs: ['a', 'b'] })
@@ -624,6 +634,40 @@ describe('the available builds', () => {
     expect(offline.text()).toContain('The download server cannot be reached.')
     expect(offline.text()).toContain(NEW.archive_url)
     expect(offline.text()).toContain(NEW.sha256!)
+  })
+
+  it('can be cancelled, and then nothing has changed', async () => {
+    const { open, offer, wrapper, task, server } = await mountManager()
+    server.on('POST /api/tasks/task-1/cancel', { cancelled: true })
+    await open()
+    const end = task(INSTALL)
+    await click(offer(NEW.id), 'install-and-use')
+    useTasksStore().tasks = {
+      'task-1': { id: 'task-1', kind: 'tools_fetch', state: 'running', progress: 12 } as TaskInfo,
+    }
+    await flushPromises()
+    await click(wrapper, 'cancel-install')
+    await click(wrapper, 'cancel-install')
+    expect(server.count('POST /api/tasks/task-1/cancel')).toBe(1)
+    expect(wrapper.find('[data-field="progress"]').text()).toContain('Cancelling…')
+    await end('cancelled')
+    expect(wrapper.find('[data-field="progress"]').exists()).toBe(false)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('[data-field="build-notice"]').exists()).toBe(false)
+    expect(offer(NEW.id).attributes('data-state')).toBe('available')
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('cancelled when the build is in its place already, says that it is in use', async () => {
+    const manager = await mountManager()
+    await manager.open()
+    const end = manager.task(INSTALL)
+    await click(manager.offer(NEW.id), 'install-and-use')
+    manager.becomes(NEW.id, [{ ...PIN, in_use: false }, release(NEW.id, { in_use: true })])
+    await end('cancelled')
+    expect(manager.wrapper.find('[data-field="build-notice"]').text()).toContain(
+      'FFmpeg 8.1.4 is in use.',
+    )
   })
 
   it('wait for an install of another front end, and show its progress', async () => {

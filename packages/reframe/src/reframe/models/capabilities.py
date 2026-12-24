@@ -53,6 +53,10 @@ class EncoderStatus(ReframeModel):
     """Private options this build supports (``ffmpeg -h encoder=<id>``)."""
     presets: list[str] = Field(default_factory=list)
     """Speed presets this build offers, if the encoder lists them."""
+    option_values: dict[str, list[str]] = Field(default_factory=dict)
+    """The named values this build has for a private option (``tune``: ``hq``, ``ll``, …), for the
+    options of the definitions that have choices. An option that is not a key has no list: all
+    its choices can be offered."""
     pix_fmts: list[str] = Field(default_factory=list)
     """Pixel formats the encoder accepts in this build (the ``Supported pixel formats`` line of
     ``ffmpeg -h encoder=<id>``). VAAPI encoders list only ``vaapi``: they take hardware frames.

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ArrowRight, FolderCog, LoaderCircle, RefreshCw, Undo2, Wrench } from '@lucide/vue'
 import Button from 'primevue/button'
-import ProgressBar from 'primevue/progressbar'
 import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
@@ -12,6 +11,7 @@ import KeyValue from '@/components/base/KeyValue.vue'
 import StatusDot from '@/components/base/StatusDot.vue'
 import RefusalList from '@/components/settings/RefusalList.vue'
 import ToolBuildPicker from '@/components/settings/ToolBuildPicker.vue'
+import ToolTaskProgress from '@/components/settings/ToolTaskProgress.vue'
 import { resetOps, setByEnvironment, TOOL_NAMES, toolTone } from '@/components/settings/tools'
 import { useBundledTools } from '@/components/settings/useBundledTools'
 import { refusalIssues } from '@/components/settings/useSetting'
@@ -321,14 +321,7 @@ async function continueToWorkspace(): Promise<void> {
       </span>
     </div>
 
-    <div v-if="fetching" class="first-run__progress" role="status">
-      <span>{{ fetchTask?.message || t('shell.firstRun.downloading') }}</span>
-      <ProgressBar
-        :value="fetchTask?.progress ?? undefined"
-        :mode="typeof fetchTask?.progress === 'number' ? 'determinate' : 'indeterminate'"
-        :pt="{ root: { 'aria-label': t('shell.firstRun.downloading') } }"
-      />
-    </div>
+    <ToolTaskProgress v-if="fetching" :task="fetchTask" :label="t('shell.firstRun.downloading')" />
   </section>
 </template>
 
@@ -460,11 +453,6 @@ async function continueToWorkspace(): Promise<void> {
   to {
     transform: rotate(360deg);
   }
-}
-
-.first-run__progress {
-  display: grid;
-  gap: var(--rf-space-2);
 }
 
 /* The shell of the phone layout does not scroll the page: the screen scrolls itself. */

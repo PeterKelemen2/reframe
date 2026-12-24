@@ -359,8 +359,8 @@ def _locate_in(
         )
     else:
         problem = (
-            f"{tool} was not found: no bundled build, nothing on PATH. Set its path in "
-            f"Settings or {env_var}, or run `reframe tools fetch`."
+            f"{tool} was not found: no bundled build, nothing on PATH. Install a build in "
+            f"Settings > Tools or with `reframe tools fetch`, or set its path in {env_var}."
         )
     return ToolLocation(tool, None, None, problem, env_var, fixes=fixes)
 

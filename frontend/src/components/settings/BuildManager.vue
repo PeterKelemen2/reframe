@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import {
   computed,
   nextTick,
@@ -134,6 +135,14 @@ watch(
   },
 )
 
+/** The command line changes the builds without a word to the server: read them on return. */
+function reload(): void {
+  if (document.visibilityState === 'hidden') return
+  if (installing.value === null && busyId.value === null && !removing.value) void load()
+}
+useEventListener(window, 'focus', reload)
+useEventListener(document, 'visibilitychange', reload)
+
 /** The notice and the list must not contradict each other after a later change. */
 function stillTrue(shown: Notice): boolean {
   const build = installed.value.find((found) => found.id === shown.id)
@@ -210,11 +219,17 @@ async function installBuild(
   system.clearBuildResults()
   installing.value = { id: build.id, at }
   const jobs = activeJobs.value.length > 0
+  const works = () => installed.value.some(({ id, problem }) => id === build.id && !problem)
+  const before = works()
   try {
     const outcome = await install({ id: build.id }, { use, showsFailure: true })
     if (outcome.done) await showInstall(outcome, use, jobs)
     else if (outcome.failure !== null || outcome.offline) {
       system.keepBuildProblem({ kind: 'release', build, at, outcome })
+    } else if (!before && works()) {
+      // Cancelled when the build was in its place already: say what there is now.
+      const used = system.info?.tools.ffmpeg.build_id === build.id
+      showSwitch(build.id, null, { version: build.releaseVersion, used, jobs })
     }
   } finally {
     installing.value = null
