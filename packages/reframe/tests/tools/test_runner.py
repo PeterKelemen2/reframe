@@ -84,6 +84,7 @@ async def test_cwd_and_extra_env(tmp_path: Path) -> None:
     assert await asyncio.to_thread(os.path.samefile, cwd, tmp_path)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="LD_LIBRARY_PATH")
 def test_a_build_with_a_library_path_starts_in_its_own_folder(tmp_path: Path) -> None:
     """Its programs look for libraries in ``../lib`` of the folder they start in, before
     ``LD_LIBRARY_PATH``."""
