@@ -49,7 +49,7 @@ export function projectServers<P extends string>(
   ) as Record<P, string>
 }
 
-export function quote(value: string): string {
+function quote(value: string): string {
   return `'${value.replaceAll("'", `'"'"'`)}'`
 }
 
