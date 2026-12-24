@@ -28,6 +28,8 @@ export type AppPhase = 'booting' | 'login' | 'ready' | 'offline'
 export type AppWarning = EventOf<'app.warning'>
 export type NamingVariable = Schemas['NamingVariable']
 export type ToolBuilds = Schemas['ToolBuilds']
+export type InstalledToolBuild = Schemas['InstalledToolBuild']
+export type ToolReleaseList = Schemas['ToolReleaseList']
 
 /** The `error_code` of a download that cannot reach the download server. */
 export const FETCH_OFFLINE = 'tools.fetch_offline'
@@ -35,6 +37,35 @@ export const FETCH_OFFLINE = 'tools.fetch_offline'
 export interface ToolsTaskOptions {
   /** The caller shows a `tools.fetch_offline` failure itself, so it is no toast. */
   showsOffline?: boolean
+  /** The caller shows every refusal and failure itself, so none is a toast. */
+  showsFailure?: boolean
+}
+
+export interface InstallOptions extends ToolsTaskOptions {
+  /** Use the build once it is installed (default). */
+  use?: boolean
+}
+
+/** What the last switch or install of an FFmpeg build came to, for the notice about it. */
+export interface BuildNotice {
+  id: string
+  /** The version that the build prints; `null`: only its id is known. */
+  version: string | null
+  /** Reframe uses the build now. */
+  used: boolean
+  /** The id of the build in use before. */
+  previous: string | null
+  lostEncoders: string[]
+  /** Why the choice lasts only until Reframe ends. */
+  notSaved: string | null
+  /** Why the build is chosen but not used. */
+  notUsed: string | null
+  /** Jobs were running or paused: they keep the FFmpeg they started with. */
+  jobsKeep: boolean
+}
+
+function clientFor(options: ToolsTaskOptions): typeof api {
+  return options.showsFailure ? apiQuiet : api
 }
 
 /** The server's state: auth, tools, encoders, definitions, languages, the event connection. */
@@ -58,6 +89,14 @@ export const useSystemStore = defineStore('system', () => {
   const toolsFetch = ref<string | null>(null)
   /** The offered FFmpeg builds and the installed one (`GET /api/system/tools/builds`). */
   const builds = shallowRef<ToolBuilds | null>(null)
+  /** Every installed FFmpeg build; `null` until something reads them. */
+  const installedBuilds = shallowRef<InstalledToolBuild[] | null>(null)
+  /** The FFmpeg releases; `null` until the user opens the list: reading it asks GitHub. */
+  const releases = shallowRef<ToolReleaseList | null>(null)
+  /** The task of this front end's running switch to another installed build. */
+  const toolsSwitch = ref<string | null>(null)
+  /** Kept here, so that it is still there after a long install and a look at another view. */
+  const buildNotice = shallowRef<BuildNotice | null>(null)
 
   const eventWarnings: AppWarning[] = []
 
@@ -165,13 +204,14 @@ export const useSystemStore = defineStore('system', () => {
     languages.value = unwrap(list).languages
   }
 
-  /** A failed task is a toast, except an offline download whose caller `showsOffline` itself. */
+  /** A failed task is a toast, except what the caller shows itself. */
   async function ended(
     taskId: string,
-    { showsOffline = false }: ToolsTaskOptions = {},
+    { showsOffline = false, showsFailure = false }: ToolsTaskOptions = {},
   ): Promise<TaskInfo> {
     const task = await tasksStore.wait(taskId)
-    if (task.state === 'failed' && !(showsOffline && task.error_code === FETCH_OFFLINE)) {
+    const shown = showsFailure || (showsOffline && task.error_code === FETCH_OFFLINE)
+    if (task.state === 'failed' && !shown) {
       useToastStore().push({
         severity: 'error',
         summary: text('api.taskFailed', { kind: task.kind }),
@@ -203,41 +243,109 @@ export const useSystemStore = defineStore('system', () => {
     builds.value = unwrap(await api.GET('/api/system/tools/builds'))
   }
 
+  async function loadInstalled(): Promise<void> {
+    installedBuilds.value = unwrap(await api.GET('/api/system/tools/installed'))
+  }
+
+  /** Asks GitHub when the server's copy is old, or with `refresh`; can take 20 seconds. */
+  async function loadReleases(refresh = false): Promise<void> {
+    releases.value = unwrap(
+      await api.GET('/api/system/tools/releases', { params: { query: { refresh } } }),
+    )
+  }
+
+  /** The tools and the builds after a change; the installed ones only if something shows them. */
+  async function readTools(): Promise<void> {
+    const reads = [infoMirror.read(), loadBuilds()]
+    if (installedBuilds.value !== null) reads.push(loadInstalled())
+    await Promise.all(reads)
+  }
+
   async function toolsTask(
+    running: typeof toolsFetch,
     start: () => Promise<string>,
     options: ToolsTaskOptions,
   ): Promise<TaskInfo> {
     const taskId = await start()
-    toolsFetch.value = taskId
+    running.value = taskId
     let task: TaskInfo
     try {
       task = await ended(taskId, options)
     } finally {
-      if (toolsFetch.value === taskId) toolsFetch.value = null
+      if (running.value === taskId) running.value = null
     }
-    await Promise.all([infoMirror.read(), loadBuilds()])
+    await readTools()
     return task
   }
 
   /** Downloads an offered FFmpeg build (the server's default without `build`); the ended task. */
   async function fetchTools(build?: string, options: ToolsTaskOptions = {}): Promise<TaskInfo> {
-    return toolsTask(async () => {
-      const body = build === undefined ? null : { build, use: true }
-      return unwrap(await api.POST('/api/system/tools/fetch', { body })).task_id
-    }, options)
+    return toolsTask(
+      toolsFetch,
+      async () => {
+        const body = build === undefined ? null : { build, use: true }
+        return unwrap(await clientFor(options).POST('/api/system/tools/fetch', { body })).task_id
+      },
+      options,
+    )
   }
 
-  /** Installs an FFmpeg archive file on the server's disk; the ended task. */
+  /** Downloads a listed release or an offered build by its version; the ended task. */
+  async function installRelease(id: string, options: InstallOptions = {}): Promise<TaskInfo> {
+    return toolsTask(
+      toolsFetch,
+      async () => {
+        const body = { id, use: options.use ?? true }
+        return unwrap(await clientFor(options).POST('/api/system/tools/install', { body })).task_id
+      },
+      options,
+    )
+  }
+
+  /**
+   * Installs an FFmpeg archive file on the server's disk; the ended task. `sha256`: the user agreed
+   * to install the unknown archive that has it.
+   */
   async function installToolsFile(
     path: string,
-    build?: string,
-    options: ToolsTaskOptions = {},
+    options: InstallOptions & { sha256?: string } = {},
   ): Promise<TaskInfo> {
-    return toolsTask(async () => {
-      const file = { path, use: true, allow_unknown: false }
-      const body = build === undefined ? file : { ...file, build }
-      return unwrap(await api.POST('/api/system/tools/install-file', { body })).task_id
-    }, options)
+    const { use = true, sha256 } = options
+    return toolsTask(
+      toolsFetch,
+      async () => {
+        const file = { path, use, allow_unknown: sha256 !== undefined }
+        const body = sha256 === undefined ? file : { ...file, sha256 }
+        const client = clientFor(options)
+        return unwrap(await client.POST('/api/system/tools/install-file', { body })).task_id
+      },
+      options,
+    )
+  }
+
+  /** Switches to an installed build; the ended task. The caller shows a refusal and a failure. */
+  async function useBuild(id: string): Promise<TaskInfo> {
+    return toolsTask(
+      toolsSwitch,
+      async () =>
+        unwrap(
+          await apiQuiet.POST('/api/system/tools/installed/{build_id}/use', {
+            params: { path: { build_id: id } },
+          }),
+        ).task_id,
+      { showsFailure: true },
+    )
+  }
+
+  /** Deletes an installed build. The caller shows a refusal. */
+  async function removeBuild(id: string): Promise<void> {
+    unwrap(
+      await apiQuiet.DELETE('/api/system/tools/installed/{build_id}', {
+        params: { path: { build_id: id } },
+      }),
+    )
+    installedBuilds.value = installedBuilds.value?.filter((build) => build.id !== id) ?? null
+    await readTools()
   }
 
   function onCapabilitiesChanged(event: EventOf<'capabilities.changed'>): void {
@@ -266,6 +374,10 @@ export const useSystemStore = defineStore('system', () => {
     warnings,
     toolsFetch,
     builds,
+    installedBuilds,
+    releases,
+    toolsSwitch,
+    buildNotice,
     ffmpegProblem,
     encoderStatus,
     login,
@@ -276,8 +388,13 @@ export const useSystemStore = defineStore('system', () => {
     rescanEncoders,
     rescanTools,
     loadBuilds,
+    loadInstalled,
+    loadReleases,
     fetchTools,
+    installRelease,
     installToolsFile,
+    useBuild,
+    removeBuild,
     onCapabilitiesChanged,
     onToolsChanged,
     onAppWarning,
