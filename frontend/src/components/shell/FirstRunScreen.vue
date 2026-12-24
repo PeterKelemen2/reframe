@@ -4,7 +4,7 @@ import Button from 'primevue/button'
 import ProgressBar from 'primevue/progressbar'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
 import type { Schemas, ValidationIssue } from '@/api/types'
@@ -205,6 +205,9 @@ async function continueToWorkspace(): Promise<void> {
       <h2 class="first-run__subtitle">{{ t('shell.firstRun.builds') }}</h2>
       <p class="first-run__intro">{{ t('shell.firstRun.buildsIntro') }}</p>
       <ToolBuildPicker />
+      <RouterLink class="first-run__more" :to="{ name: 'settings', hash: '#tools-available' }">
+        {{ t('shell.firstRun.moreBuilds') }}
+      </RouterLink>
     </template>
 
     <p v-if="note" class="first-run__note" data-field="note">{{ note }}</p>
@@ -340,6 +343,13 @@ async function continueToWorkspace(): Promise<void> {
 
 .first-run__checked {
   align-self: center;
+}
+
+.first-run__more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--rf-touch-target);
 }
 
 .first-run__tool {

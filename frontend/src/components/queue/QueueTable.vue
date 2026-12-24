@@ -13,6 +13,7 @@ import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { fileName } from '@/components/shell/format'
 
 import { type JobAction, jobStateLabel, outputPath, sourceName, STATE_TONE } from './format'
+import JobFfmpeg from './JobFfmpeg.vue'
 import JobProblem from './JobProblem.vue'
 import JobStateMark from './JobStateMark.vue'
 import type { JobRow } from './useJobActions'
@@ -119,6 +120,7 @@ function onReorder(event: DataTableRowReorderEvent): void {
           >
             {{ fileName(outputPath(data.job) ?? '') }}
           </span>
+          <JobFfmpeg :job="data.job" />
         </template>
       </Column>
       <Column :header="t('queue.columns.preset')" body-class="queue-table__preset">

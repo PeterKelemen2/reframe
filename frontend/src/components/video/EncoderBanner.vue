@@ -11,6 +11,8 @@ import { useEditorStore } from '@/stores/editor'
 import { useSystemStore } from '@/stores/system'
 import { useValidationStore } from '@/stores/validation'
 
+import NvencBuilds from './NvencBuilds.vue'
+
 /**
  * Shown while the job's encoder is unavailable (`encoder.unavailable`): the reason, the issue's
  * fixes, *Choose encoder*, *Use another FFmpeg…* when another build can help, and *Check
@@ -101,6 +103,7 @@ async function checkAgain(): Promise<void> {
         <template #reason>{{ reason }}</template>
       </i18n-t>
       <p v-else class="encoder-banner__message">{{ issue.message }}</p>
+      <NvencBuilds :encoder="encoder" />
       <div class="encoder-banner__actions">
         <Button
           v-for="fix in fixes"

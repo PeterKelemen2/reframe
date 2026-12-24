@@ -3306,10 +3306,11 @@ def build_mismatch_hints(
                 f"{head}build expects: update the driver, or use another build (reframe tools "
                 f"fetch --build {other}, or REFRAME_FFMPEG / tools.ffmpeg)."
             )
-        if tested and any(id_.endswith("_nvenc") for id_ in driver):
+        # Not for av1_nvenc: no build was tried with it, and FFmpeg 7.1 does not have it.
+        if tested and not {"h264_nvenc", "hevc_nvenc"}.isdisjoint(driver):
             tried = ", ".join(f"{build.id} (driver {build.driver})" for build in tested)
             hints.append(
-                f"hint: NVENC worked with these builds: {tried}. "
+                f"hint: H.264 and H.265 NVENC worked with these builds: {tried}. "
                 '"reframe tools install ID" installs one.'
             )
     if library:
