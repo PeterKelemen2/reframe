@@ -164,10 +164,10 @@ async def test_a_build_installed_from_a_file_through_the_api_is_found_by_get_sys
         manifest = _write_manifest(tmp_path / "ffmpeg.toml", archive)
         asked: list[tuple[Path, str | None]] = []
 
-        def install_file(path: Path, *, build: str | None = None) -> TaskInfo:
+        def install_file(path: Path, *, build: str | None = None, **options: Any) -> TaskInfo:
             asked.append((path, build))
             return ToolsService.install_file(
-                api.reframe.tools, path, build=build, manifest=manifest
+                api.reframe.tools, path, build=build, manifest=manifest, **options
             )
 
         monkeypatch.setattr(api.reframe.tools, "install_file", install_file)
@@ -296,7 +296,7 @@ async def test_install_file_in_desktop_mode_takes_any_path_and_the_build(
         async def nothing(_ctx: TaskContext) -> None:
             return None
 
-        def install_file(path: Path, *, build: str | None = None) -> TaskInfo:
+        def install_file(path: Path, *, build: str | None = None, **_: Any) -> TaskInfo:
             asked.append((path, build))
             return api.reframe.tasks.start("tools_fetch", nothing)
 
@@ -362,7 +362,7 @@ async def test_a_fetch_that_cannot_reach_the_download_server_fails_with_fetch_of
     monkeypatch.setattr("reframe.tools.fetch._sleep", lambda _seconds, _cancel: None)
     fetch = api.reframe.tools.fetch
     monkeypatch.setattr(
-        api.reframe.tools, "fetch", lambda *, build: fetch(build=build, manifest=manifest)
+        api.reframe.tools, "fetch", lambda **options: fetch(manifest=manifest, **options)
     )
     response = await api.client.post("/api/system/tools/fetch", json={"build": "default"})
     assert response.status_code == 202

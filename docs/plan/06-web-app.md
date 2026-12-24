@@ -131,8 +131,10 @@ a `\udcXX` escape, which `model_dump_json()` cannot write and `model_validate_js
 | | `GET /api/system` | Tool statuses, versions, platform, mode, and whether the server runs in a container (the Docker image: no sleep or shut down, [0103](../decisions/0103-owner-decisions-before-v1.md) item 7) |
 | | `GET /api/system/encoders` · `POST /api/system/encoders/rescan` → 202 | Capability statuses, re-detection (a task: hardware test encodes take seconds; [0049](../decisions/0049-s2-system-fs-settings-sources-preview.md)) |
 | | `POST /api/system/shutdown` | Graceful shutdown (desktop mode only, else 403) |
-| | `POST /api/system/tools/rescan` · `POST /api/system/tools/fetch` `{build?}` → 202 | Tool discovery again; download an offered FFmpeg build (`tools.fetch`; S-8 adds the build list, the install from a file and `tools.fetch_offline`). `GET /api/system` also returns the start-up problems of the settings and preset stores |
-| | `GET /api/system/tools/installed` · `POST /api/system/tools/installed/{id}/use` → 202 · `DELETE /api/system/tools/installed/{id}` | The installed FFmpeg builds (C-22), switch (a task: it waits for the encoders of the build), remove (`204`). A refusal is a problem with the issue's code: 404 `tools.build_not_installed`, else 409. The CLI uses them; S-9 adds the rest |
+| | `POST /api/system/tools/rescan` · `POST /api/system/tools/fetch` `{build?, use?}` → 202 | Tool discovery again; download an offered FFmpeg build (`tools.fetch`; S-8 adds the build list, the install from a file and `tools.fetch_offline`). `GET /api/system` also returns the start-up problems of the settings and preset stores |
+| | `GET /api/system/tools/installed` · `POST /api/system/tools/installed/{id}/use` → 202 · `DELETE /api/system/tools/installed/{id}` | The installed FFmpeg builds (C-22), switch (a task: it waits for the encoders of the build), remove (`204`). A refusal is a problem with the issue's code: 404 `tools.build_not_installed`, else 409. The CLI and S-9 use them |
+| | `GET /api/system/tools/releases?refresh=false` · `POST /api/system/tools/install` `{id, use?}` → 202 | The released builds (C-23): a `200` also when GitHub gives nothing (`problem`). Install a listed version, or the version of an offered pin (a `tools_fetch` task); an `id` that is no build id is `422 tools.release_unknown` |
+| | `GET /api/system/tools/builds` · `POST /api/system/tools/install-file` `{path, build?, use?, allow_unknown?, sha256?}` → 202 | The offered builds; install an archive file (C-24). An unknown archive ends the task with `tools.archive_unknown` and an `UnknownArchive` as `error_data`. Desktop mode: `allow_unknown` with that `sha256` installs it (without `sha256`: `422`). Web mode: `allow_unknown` is `403 tools.archive_unknown` |
 | Tasks | `GET /api/tasks?kind=` · `GET /api/tasks/{id}` · `POST /api/tasks/{id}/cancel` | Running and finished tasks (optionally of one kind), one task's state and result, cancel (`{cancelled}`). An unknown id is 404 `tasks.unknown`. The server's config, data and cache folders show as `<config>`, `<data>`, `<cache>` ([0048](../decisions/0048-queue-power-and-task-routes.md)) |
 | Files (web) | `GET /api/fs/roots` · `GET /api/fs/list?path=&extensions=` | Server-side file browser (media files and folders only; with `extensions` (repeatable: `.srt`), the files with those extensions instead of the media files, [0065](../decisions/0065-m6-tracks-and-metadata.md#task-s6--s-2-additions)). Web mode: below the media and the output roots (the output folder picker); desktop: the whole file system |
 | Subtitles | `POST /api/subtitles/upload?name=` (the file as the body) | A subtitle file from the client's own device, up to 64 MB, kept in `<data>/uploads/subtitles`; answers as `inspect`. An upload that no queued job uses is removed after 30 days ([0144](../decisions/0144-m11-changes-after-the-phone-test.md)) |
@@ -193,9 +195,11 @@ a `\udcXX` escape, which `model_dump_json()` cannot write and `model_validate_js
       identifier; a request validation error names the field, never its value. A `source_id`
       is a hash of the absolute path; the server keeps the probed sources in memory, so the
       client probes again after a restart. In web mode a settings patch cannot name a
-      program (`/tools/…`; removing one is allowed), `encoders.vaapi_device` may only be a
-      render node (`/dev/dri/renderD<n>`) or empty, and a folder in it must be below an
-      output root; the checks run under the settings store's lock ([decision 0045](../decisions/0045-m3-server-order-and-contract.md),
+      program (`/tools/…`; removing one is allowed, and `tools.build` may name an installed,
+      undamaged build, [0139](../decisions/0139-choose-any-ffmpeg-build.md)),
+      `encoders.vaapi_device` may only be a render node (`/dev/dri/renderD<n>`) or empty, and a
+      folder in it must be below an output root; the checks run under the settings store's lock
+      ([decision 0045](../decisions/0045-m3-server-order-and-contract.md),
       [0049](../decisions/0049-s2-system-fs-settings-sources-preview.md)).
 
 Done when: an httpx `AsyncClient` test suite covers every route against a facade that runs on
@@ -216,7 +220,6 @@ row whose member a route reaches or that no longer exists
 |--------|-------------------------|
 | `Reframe.create`, `Reframe.close`, `queue.close`, `power.close`, `tasks.close`, `tools.close`, `capabilities.close`, `sources.close`, `events.close` | The app's lifespan creates and closes the facade; a desktop client stops the server with `POST /api/system/shutdown` |
 | `tools.acquire`, `tools.release` | The queue holds the FFmpeg build of each running or paused job; `GET /api/system/tools/installed` shows the jobs in `used_by_jobs` |
-| `tools.releases`, `tools.install` | S-9 adds the route |
 | `tools.start`, `capabilities.start`, `tools.current`, `capabilities.detecting`, `events.closed` | Lifecycle state. `GET /api/system` waits for a running discovery; `GET /api/system/encoders` and the `tools.changed` / `capabilities.changed` events show the rest |
 | `Reframe.settings_snapshot` | The same settings as `settings.get` (`GET /api/settings`) |
 | `capabilities.definitions` | The same definitions as `jobs.definitions` (`GET /api/definitions`) |
@@ -417,15 +420,15 @@ reach the server fails with `tools.fetch_offline`.
 
 Needs C-22 to C-24 ([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). Milestone M12.
 
-- [ ] Routes to list the installed builds, list the releases (`refresh` asks GitHub again), install a
+- [x] Routes to list the installed builds, list the releases (`refresh` asks GitHub again), install a
       listed version, use a build and remove a build. An install is a `tools_fetch` task with the
       progress and log lines of S-8. The routes are added to the table in S-2.
-- [ ] A client names a version of the list or an installed id, never a URL.
-- [ ] `install-file` can allow an unknown archive in desktop mode only. In web mode it is 403
+- [x] A client names a version of the list or an installed id, never a URL.
+- [x] `install-file` can allow an unknown archive in desktop mode only. In web mode it is 403
       `tools.archive_unknown`, and the message names the command line and `REFRAME_FFMPEG`. A web
       client may set `tools.build` to an installed build, but still no path.
-- [ ] While an environment variable or a Settings path decides, `use` is refused with that reason.
-- [ ] `REFRAME_FFMPEG_BUILD` stays as it is: a pinned build, only when no usable FFmpeg is found.
+- [x] While an environment variable or a Settings path decides, `use` is refused with that reason.
+- [x] `REFRAME_FFMPEG_BUILD` stays as it is: a pinned build, only when no usable FFmpeg is found.
 
 Done when: the routes are in the OpenAPI document and the generated types; tests install, use and
 remove a build from a local server; a web client cannot install an unknown archive, not even one in

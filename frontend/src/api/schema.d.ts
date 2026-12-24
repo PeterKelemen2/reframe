@@ -305,12 +305,63 @@ export interface paths {
         put?: never;
         /**
          * Install Tools File
-         * @description Install an FFmpeg archive file from the server's disk, checked like a download (size
-         *     and SHA-256 against the manifest), and use it: a task whose result is a
-         *     ``ToolFetchResult``. Web mode: the path must be inside a media root. A build that is not
-         *     offered is refused (422, ``tools.build_not_offered``).
+         * @description Install an FFmpeg archive file from the server's disk, checked like a download, and use
+         *     it: a task whose result is a ``ToolFetchResult``. Web mode: the path must be inside a media
+         *     root. A build that is not offered is refused (422, ``tools.build_not_offered``).
+         *
+         *     An archive that is no pinned or listed build ends the task with ``error_code``
+         *     ``tools.archive_unknown`` and an ``UnknownArchive`` as ``error_data``, before any program of
+         *     it runs. Desktop mode: ask the user, then send the request again with ``allow_unknown`` and
+         *     that ``sha256`` (without it: 422). Web mode: ``allow_unknown`` is 403
+         *     ``tools.archive_unknown``.
          */
         post: operations["system_install_tools_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tool Releases
+         * @description The released FFmpeg builds for this computer that are no offered ones. Asks GitHub when
+         *     the last answer is more than an hour old, or with ``refresh``; can take 20 seconds. When
+         *     GitHub gives no list, the answer is still a 200: ``problem`` says why, and the list is the
+         *     old one, or empty without ``fetched_at``.
+         */
+        get: operations["system_tool_releases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Release
+         * @description Download, check and install a released FFmpeg build beside the others: a ``tools_fetch``
+         *     task whose result is a ``ToolFetchResult``. An ``id`` that is not the version of a build is
+         *     refused (422, ``tools.release_unknown``); a version that the list does not have ends the
+         *     task with that ``error_code``.
+         */
+        post: operations["system_install_release"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4071,6 +4122,12 @@ export interface components {
              * @default default
              */
             build: string;
+            /**
+             * Use
+             * @description Use the build once it is installed.
+             * @default true
+             */
+            use: boolean;
         };
         /**
          * FfmpegArg
@@ -4775,10 +4832,43 @@ export interface components {
             path: string;
             /**
              * Build
-             * @description The offered build the archive is checked against. ``None``: the offered build whose
-             *     archive has the file's name.
+             * @description The offered build that the archive must be. ``None``: the file's SHA-256 tells which
+             *     build it is.
              */
             build?: string | null;
+            /**
+             * Use
+             * @description Use the build once it is installed.
+             * @default true
+             */
+            use: boolean;
+            /**
+             * Allow Unknown
+             * @description Install an archive that Reframe does not know. Desktop mode only, with ``sha256``.
+             * @default false
+             */
+            allow_unknown: boolean;
+            /**
+             * Sha256
+             * @description Install only the file with this SHA-256: the one of the ``UnknownArchive`` that the user
+             *     agreed to.
+             */
+            sha256?: string | null;
+        };
+        /** InstallRequest */
+        InstallRequest: {
+            /**
+             * Id
+             * @description The ``id`` of a release of ``GET /api/system/tools/releases``, or the ``version`` of an
+             *     offered build.
+             */
+            id: string;
+            /**
+             * Use
+             * @description Use the build once it is installed.
+             * @default true
+             */
+            use: boolean;
         };
         /**
          * InstalledToolBuild
@@ -7518,6 +7608,78 @@ export interface components {
             build?: string | null;
         };
         /**
+         * ToolRelease
+         * @description A released FFmpeg build for this computer that is no pinned build.
+         */
+        ToolRelease: {
+            /**
+             * Id
+             * @description The version that the build prints (``n8.1.4-43-gfc652537fd-20261223``), which is its id
+             *     once it is installed (:attr:`InstalledToolBuild.id`).
+             */
+            id: string;
+            /**
+             * Branch
+             * @description The FFmpeg release branch (``8.1``).
+             */
+            branch: string;
+            /**
+             * Release Version
+             * @description The upstream release the build is based on (``8.1.4``).
+             */
+            release_version: string;
+            /**
+             * Date
+             * Format: date
+             * @description The day of the build.
+             */
+            date: string;
+            /**
+             * Size
+             * @description Bytes of the archive.
+             */
+            size: number;
+            /**
+             * License
+             * @description SPDX expression of the build (``GPL-3.0-or-later``).
+             */
+            license: string;
+            /** Archive Url */
+            archive_url: string;
+            /**
+             * Sha256
+             * @description The SHA-256 that GitHub gives for the archive (64 lowercase hex digits); ``None`` for a
+             *     build from before GitHub gave one. An install also checks the release's own checksums.
+             */
+            sha256: string | null;
+            /** Notes */
+            notes?: components["schemas"]["ToolBuildNote"][];
+        };
+        /**
+         * ToolReleaseList
+         * @description The released FFmpeg builds for this computer, without the pinned ones.
+         */
+        ToolReleaseList: {
+            /**
+             * Newest
+             * @description The newest build of each release branch, the newest branch first. A branch whose newest
+             *     build is a pinned one is left out.
+             */
+            newest?: components["schemas"]["ToolRelease"][];
+            /**
+             * Older
+             * @description The last build of each month that is not in ``newest``, the newest first.
+             */
+            older?: components["schemas"]["ToolRelease"][];
+            /**
+             * Fetched At
+             * @description When GitHub gave the list; ``None`` when there is no list.
+             */
+            fetched_at?: string | null;
+            /** @description Why the list is old or empty. */
+            problem?: components["schemas"]["ValidationIssue"] | null;
+        };
+        /**
          * ToolSet
          * @description The discovery result for every tool.
          */
@@ -8114,6 +8276,25 @@ export interface components {
             full_params?: {
                 [key: string]: string;
             };
+        };
+        /**
+         * UnknownArchive
+         * @description An FFmpeg archive that no pinned or listed build has: the user decides whether to install
+         *     it. The ``error_data`` of a task that failed with ``tools.archive_unknown``.
+         */
+        UnknownArchive: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Size
+             * @description Bytes.
+             */
+            size: number;
+            /**
+             * Sha256
+             * @description Goes back with the user's consent, so that only this file is installed.
+             */
+            sha256: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -8923,6 +9104,70 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InstallFileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAccepted"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_tool_releases: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolReleaseList"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_install_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallRequest"];
             };
         };
         responses: {

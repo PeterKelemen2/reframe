@@ -153,7 +153,7 @@ def test_a_newer_servers_endpoint_file_is_read_and_its_token_never_printed() -> 
         "port": 8765,
         "token": "local-token-secret",
         "version": "0.3.0",
-        "api_version": 2,
+        "api_version": 3,
         "started_at": "2026-10-28T06:00:00Z",
         "future": {"socket": "/run/reframe.sock"},
     }

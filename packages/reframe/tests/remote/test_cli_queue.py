@@ -90,12 +90,12 @@ async def test_list_and_log_say_why_a_running_server_is_not_used(
     from reframe_server.routers import health
 
     job = await add(server)
-    monkeypatch.setattr(health, "API_VERSION", 2)
+    monkeypatch.setattr(health, "API_VERSION", 3)
     server.publish()
     assert await cli.run_queue_list(as_json=False) == cli.EXIT_OK
     first = capsys.readouterr().out.splitlines()[0]
     assert first.startswith("The Reframe server of this data folder cannot be used (Reframe ")
-    assert first.endswith("it speaks API version 2, not 1 as this reframe does): the saved queue.")
+    assert first.endswith("it speaks API version 3, not 2 as this reframe does): the saved queue.")
     assert await cli.run_queue_log(job.id, follow=False) == cli.EXIT_OK
     err = capsys.readouterr().err
     assert err.startswith("warning: the Reframe server of this data folder cannot be used (")

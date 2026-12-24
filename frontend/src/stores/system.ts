@@ -222,7 +222,7 @@ export const useSystemStore = defineStore('system', () => {
   /** Downloads an offered FFmpeg build (the server's default without `build`); the ended task. */
   async function fetchTools(build?: string, options: ToolsTaskOptions = {}): Promise<TaskInfo> {
     return toolsTask(async () => {
-      const body = build === undefined ? null : { build }
+      const body = build === undefined ? null : { build, use: true }
       return unwrap(await api.POST('/api/system/tools/fetch', { body })).task_id
     }, options)
   }
@@ -234,7 +234,8 @@ export const useSystemStore = defineStore('system', () => {
     options: ToolsTaskOptions = {},
   ): Promise<TaskInfo> {
     return toolsTask(async () => {
-      const body = build === undefined ? { path } : { path, build }
+      const file = { path, use: true, allow_unknown: false }
+      const body = build === undefined ? file : { ...file, build }
       return unwrap(await api.POST('/api/system/tools/install-file', { body })).task_id
     }, options)
   }
