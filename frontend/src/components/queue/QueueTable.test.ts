@@ -124,10 +124,32 @@ function started(id: string, state: QueueJob['state'], plan: object = {}): Queue
   })
 }
 
+const NVENC_DRIVER = {
+  id: 'hevc_nvenc',
+  state: 'unavailable',
+  build_mismatch: true,
+  build_mismatch_cause: 'driver',
+}
+
 const ffmpeg = (id: string) =>
   row(id).querySelector('[data-field="ffmpeg"]')?.textContent?.replace(/\s+/g, ' ').trim()
 
 describe('the queue table', () => {
+  it('names the tried builds under a job that failed on a too old driver', async () => {
+    queue.jobs = [unavailable()]
+    await mountTable()
+    const system = useSystemStore()
+    system.info = { tools: { ffmpeg: { release_series: '9.1' } } } as never
+    system.builds = {
+      nvenc_tested: [{ id: 'n7.1.5-12-g1fdbca85aa-20260731', branch: '7.1', driver: '566.36' }],
+    } as never
+    system.capabilities = { encoders: { hevc_nvenc: NVENC_DRIVER } } as never
+    await flushPromises()
+    expect(encoderFixes()?.querySelector('[data-nvenc-build]')?.textContent?.trim()).toBe(
+      'FFmpeg 7.1 (n7.1.5-12-g1fdbca85aa-20260731) worked with driver 566.36',
+    )
+  })
+
   it('names the FFmpeg of a job that has started, and its build only when that says more', async () => {
     queue.jobs = [
       started('same', 'done'),

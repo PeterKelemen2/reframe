@@ -1,6 +1,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { deferred } from '@/api/testing/fakes'
 import type { EncoderStatus, SystemInfo } from '@/api/types'
 import { toolBuilds } from '@/components/settings/testing'
 import { mountShell } from '@/components/shell/testing'
@@ -28,6 +29,8 @@ interface Options {
   status?: Partial<EncoderStatus>
   series?: string | null
   tested?: typeof TESTED
+  /** Answers the read of the builds later. */
+  answer?: Promise<unknown>
 }
 
 async function mountHint(options: Options = {}) {
@@ -39,7 +42,10 @@ async function mountHint(options: Options = {}) {
     ...options.status,
   }
   const setup = setUpVideo({ caps: withStatus(snapshot(), encoder, status) })
-  setup.server.on(BUILDS, toolBuilds({ nvenc_tested: options.tested ?? TESTED }))
+  setup.server.on(
+    BUILDS,
+    () => options.answer ?? toolBuilds({ nvenc_tested: options.tested ?? TESTED }),
+  )
   const series = options.series === undefined ? '9.1' : options.series
   setup.system.info = { tools: { ffmpeg: { release_series: series } } } as SystemInfo
   const { wrapper, router } = await mountShell(NvencBuilds, {
@@ -76,18 +82,24 @@ describe('the hint at the builds that NVENC was tried with', () => {
     expect(lines(wrapper)).toHaveLength(1)
   })
 
-  it('reads the builds once, and not when they are there', async () => {
-    const { server, system, pinia } = await mountHint()
-    const second = await mountShell(NvencBuilds, { pinia, props: { encoder: 'hevc_nvenc' } })
-    mounted.push(second.wrapper)
+  it('reads the builds once for several hints, and not when they are there', async () => {
+    const answer = deferred<unknown>()
+    const { server, pinia } = await mountHint({ answer: answer.promise })
+    const hint = async () => {
+      const { wrapper } = await mountShell(NvencBuilds, { pinia, props: { encoder: 'hevc_nvenc' } })
+      mounted.push(wrapper)
+      return wrapper
+    }
+    await hint()
+    answer.resolve(toolBuilds({ nvenc_tested: TESTED }))
     await flushPromises()
-    expect(system.builds).not.toBeNull()
+    expect(lines(await hint())).toHaveLength(2)
     expect(server.count(BUILDS)).toBe(1)
   })
 
   it.each<[string, Options]>([
     ['a system library', { status: { build_mismatch_cause: 'system_library' } }],
-    ['no build mismatch', { status: { build_mismatch: false, build_mismatch_cause: null } }],
+    ['no build mismatch', { status: { build_mismatch: false } }],
     ['an AMF encoder', { encoder: 'hevc_amf' }],
     ['a QSV encoder', { encoder: 'hevc_qsv' }],
     ['AV1, which was not tried', { encoder: 'av1_nvenc' }],
