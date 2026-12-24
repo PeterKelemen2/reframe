@@ -733,8 +733,8 @@ def test_a_driver_hint_for_nvenc_names_the_tried_builds(encoder: str, named: boo
     hints = cli.build_mismatch_hints([status], None, TESTED[1:])
     assert hints[1:] == (
         [
-            "hint: NVENC worked with these builds: n7.1.5-1-gabcdef0-20260731 (driver "
-            '566.36). "reframe tools install ID" installs one.'
+            "hint: H.264 and H.265 NVENC worked with these builds: n7.1.5-1-gabcdef0-20260731 "
+            '(driver 566.36). "reframe tools install ID" installs one.'
         ]
         if named
         else []

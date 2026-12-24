@@ -545,3 +545,6 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-24 | **For R1 and R2**: the tune *Ultra high quality* of `hevc_nvenc` and the profile *High 10* of `h264_nvenc` are offered with FFmpeg 7.1, which does not have them, and the job fails (a note says so; presets are filtered by build already) |
 | 2026-12-24 | **Wave 3, all tests** (3eaf3f33), in five parts: PC 6741 passed, 23 skipped; server 2292 passed, 2 skipped, and the 10 of `test_shared_queue_real.py`; 2733 frontend tests; no failure, no process killed |
 | 2026-12-24 | **Wave 4 launched**: F-25a, F-25b |
+| 2026-12-24 | **F-25b merged**: the first-run link, the tried builds in the driver hint (not for `av1_nvenc`: none was tried; the CLI's hint does the same), the FFmpeg version of a job. 2857 frontend tests in 234 files on the server |
+| 2026-12-24 | **The frontend has two Vitest projects**: `npm test` runs `unit` only. The lead's runs up to wave 3 left out `server` (22 files); the run of F-25b had both, with waves 1 to 3 in it. A full run is `npx vitest run --maxWorkers=8` without `--project` |
+| 2026-12-24 | **For R2**: at 1280 px the queue's table with a failed job scrolls sideways and cuts off the error and the last action. It did so before M12 |

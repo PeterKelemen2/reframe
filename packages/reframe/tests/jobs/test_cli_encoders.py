@@ -124,9 +124,14 @@ def test_the_hint_names_a_build_that_nvenc_was_tried_with(
     cli_env.set_scenario(ft.Scenario([nvenc_driver_too_old("hevc_nvenc")]))
     assert lines(invoke("encoders").stdout)[-2:] == [
         HINT.format("hevc_nvenc needs"),
-        f"hint: NVENC worked with these builds: {build} (driver 566.36). "
+        f"hint: H.264 and H.265 NVENC worked with these builds: {build} (driver 566.36). "
         '"reframe tools install ID" installs one.',
     ]
+
+    # no build was tried with AV1
+    cli_env.set_scenario(ft.Scenario([nvenc_driver_too_old("av1_nvenc")]))
+    out = lines(invoke("encoders").stdout)
+    assert out[-1] == HINT.format("av1_nvenc needs")
 
 
 def system_library_missing(encoder: str) -> ft.Rule:
