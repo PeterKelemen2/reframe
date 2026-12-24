@@ -125,6 +125,9 @@ Run `packages/reframe/tests/remote/test_shared_queue_real.py` on its own with `-
 computer: four of its encodes at once need more than 4.5 GB. Use the same `--ignore` for each part, or
 the parts do not fit together. The tests of all the runs must add up to those of the whole suite.
 
+The first half of the suite has previews of 4K video: with 4 workers it once ran out of 4.5 GB, with 3 it
+needs 3.7 GB.
+
 ## NVIDIA
 
 `REMOTE_TESTS_GPU=1` gives the container the NVIDIA card. The computer needs the NVIDIA Container

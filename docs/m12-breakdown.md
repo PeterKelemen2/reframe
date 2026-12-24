@@ -434,7 +434,7 @@ The rules for every agent, for each of the two:
    `flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scripts/remote-tests.sh HOST run "COMMAND"'`
 3. Keep the script's limits: 16 CPU threads, 4.5 GB of memory, low CPU priority. If a run ends for lack
    of memory, use fewer workers.
-4. **At most 4 pytest workers** for the whole suite (7 ran out of memory, see `remote-tests.md`), 8 Vitest workers or 3 browsers, and
+4. **At most 3 pytest workers** for the first half of the suite, 4 for the rest (`remote-tests.md`), 8 Vitest workers or 3 browsers, and
    never two of these suites at the same time.
 5. GPU tests one at a time (`-n 0`) with `REMOTE_TESTS_GPU=1`. First check with `nvidia-smi` that nothing
    else encodes.
@@ -444,8 +444,9 @@ The rules for every agent, for each of the two:
 7. `setup` copies the last commit of the worktree. Commit first, and check the commit it prints.
 8. Read pytest's skipped count: tests that skip because a tool is missing are not a pass.
 9. Exit code 75 is the script's refusal: wait, then try again.
-10. The whole Python suite runs on both computers at the same time, from one commit: the PC takes group 2
-    of `--splits 2`, the server group 1 and then `test_shared_queue_real.py` on its own with `-n 1`
+10. The whole Python suite runs on both computers at the same time, from one commit, in `--splits 5`: the
+    server takes groups 1 and 2 with `-n 3` and then `test_shared_queue_real.py` on its own with `-n 1`,
+    the PC groups 3 to 5 with `-n 4`
     (commands: `remote-tests.md`, "Two computers at once"). It counts only if both print the same commit,
     `oom_kill` is 0 everywhere and the counts add up.
 
@@ -496,3 +497,4 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-24 | **Wave 2, all tests** (a4b4861f), the first run in halves: PC 4611 passed, 15 skipped in 5:44; server 4356 passed, 10 skipped in 4:20, then the 10 tests of `test_shared_queue_real.py`; 2733 frontend tests; no failure, no process killed |
 | 2026-12-24 | **Wave 3 launched**: S-9, Q-10 |
 | 2026-12-24 | **S-9 merged**, with the desktop's API version (120 Rust tests) and `ToolFetchResult` and `ToolBuildSwitch` in the OpenAPI document, for F-25 |
+| 2026-12-24 | **S-9, all tests** (a793d2ad): PC 4509 passed, 15 skipped; server 4507 passed, 10 skipped with 3 workers, and the 10 of `test_shared_queue_real.py`; 2733 frontend tests; no failure. With 4 workers the server's half had run out of memory in a test of two 4K clips |
