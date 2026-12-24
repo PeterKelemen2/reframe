@@ -83,8 +83,6 @@ async function setOpen(next: boolean): Promise<void> {
   if (next === open.value) return
   open.value = next
   if (next) await read()
-  // Else a reload of the page would open the list again, and ask GitHub.
-  else if (route.hash === AVAILABLE_HASH) await router.replace({ hash: '' })
 }
 
 watch(
@@ -95,6 +93,8 @@ watch(
     await nextTick()
     toggle.value?.focus()
     toggle.value?.scrollIntoView({ block: 'start' })
+    // Else a reload or a restored tab opens the list again, and asks GitHub without a click.
+    await router.replace({ hash: '' })
   },
   { immediate: true, flush: 'post' },
 )

@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
@@ -8,7 +17,7 @@ import { focusLost } from '@/components/shell/focus'
 import { formatList } from '@/components/shell/format'
 import { useQueueStore } from '@/stores/queue'
 import { useSettingsStore } from '@/stores/settings'
-import { useSystemStore } from '@/stores/system'
+import { type BuildNotice as Notice, type BuildPlace, useSystemStore } from '@/stores/system'
 
 import AvailableBuilds from './AvailableBuilds.vue'
 import BuildNotice from './BuildNotice.vue'
@@ -19,12 +28,7 @@ import RefusalList from './RefusalList.vue'
 import { type AvailableToolBuild, buildNames, fromOffer } from './toolBuilds'
 import { originText, setByEnvironment, TOOL_NAMES } from './tools'
 import ToolTaskProgress from './ToolTaskProgress.vue'
-import {
-  type BuildFailure,
-  errorIssue,
-  type InstallOutcome,
-  useBundledTools,
-} from './useBundledTools'
+import { errorIssue, type InstallOutcome, useBundledTools } from './useBundledTools'
 import { useSettingsLocked } from './useSetting'
 
 /** The installed FFmpeg builds, *Install from file*, and the builds that can be installed. */
@@ -39,25 +43,23 @@ const heading = useTemplateRef<HTMLElement>('heading')
 const installedList = useTemplateRef('installedList')
 const noticeBox = useTemplateRef('noticeBox')
 
+system.buildViews += 1
+onUnmounted(() => (system.buildViews -= 1))
+
 const loadFailed = ref(false)
-/** Where the user asked for an install: its progress and its failure show there. */
-type Place = 'installed' | 'available'
-const installing = shallowRef<{ id: string; at: Place } | null>(null)
-const failed = shallowRef<{
-  build: AvailableToolBuild
-  at: Place
-  outcome: InstallOutcome
-} | null>(null)
+const installing = shallowRef<{ id: string; at: BuildPlace } | null>(null)
 const availableOpen = ref(false)
 const busyId = ref<string | null>(null)
 const removing = ref(false)
-const refusal = shallowRef<{ id: string; why: BuildFailure } | null>(null)
-/** What the server refused when the Settings paths were removed after an install. */
-const pathIssues = shallowRef<ValidationIssue[]>([])
+const failed = computed(() =>
+  system.buildProblem?.kind === 'release' ? system.buildProblem : null,
+)
+const refusal = computed(() => (system.buildProblem?.kind === 'build' ? system.buildProblem : null))
 
 const installed = computed(() => system.installedBuilds ?? [])
 const issues = computed<ValidationIssue[]>(() => {
-  const shown = [...pathIssues.value]
+  const problem = system.buildProblem
+  const shown = problem?.kind === 'paths' ? [...problem.issues] : []
   const why = failedHere.value?.outcome.offline ? null : failedHere.value?.outcome.failure
   if (why) {
     shown.push(errorIssue(t('settings.toolBuilds.failed', { reason: why.message }), why.code))
@@ -74,7 +76,7 @@ const installDisabled = computed(
   () => fetching.value || switching.value || installing.value !== null || busyId.value !== null,
 )
 /** The row of the list shows it, unless there is no such row on screen. */
-const inList = (at: Place | undefined) => at === 'available' && availableOpen.value
+const inList = (at: BuildPlace | undefined) => at === 'available' && availableOpen.value
 const failedHere = computed(() =>
   failed.value !== null && !inList(failed.value.at) ? failed.value : null,
 )
@@ -91,7 +93,12 @@ const override = computed<string | null>(() => {
     const list = formatList(variables, locale.value, 'and')
     return t('settings.toolBuilds.overriddenEnv', { variables: list }, variables.length)
   }
-  const paths = TOOL_NAMES.filter((name) => settings.settings?.tools?.[name])
+  // Another client can have set a path that the settings here do not have yet.
+  const paths = TOOL_NAMES.filter(
+    (name) =>
+      settings.settings?.tools?.[name] ||
+      (set[name].origin === 'settings' && !set[name].next_to_ffmpeg),
+  )
   if (paths.length === 0) return null
   return t('settings.toolBuilds.overriddenPath', {
     tools: formatList(paths, locale.value, 'and'),
@@ -127,9 +134,18 @@ watch(
   },
 )
 
+/** The notice and the list must not contradict each other after a later change. */
+function stillTrue(shown: Notice): boolean {
+  const build = installed.value.find((found) => found.id === shown.id)
+  if (system.installedBuilds !== null && (build === undefined || build.problem)) return false
+  const inUse = system.info?.tools.ffmpeg.build_id === shown.id
+  if (shown.notUsed !== null) return !inUse
+  return !shown.used || inUse
+}
+
 const notice = computed(() => {
   const shown = system.buildNotice
-  if (shown === null) return null
+  if (shown === null || !stillTrue(shown)) return null
   const before = installed.value.find((build) => build.id === shown.previous && !build.problem)
   return {
     shown,
@@ -138,17 +154,15 @@ const notice = computed(() => {
   }
 })
 
-function clear(): void {
-  system.buildNotice = null
-  failed.value = null
-  refusal.value = null
-  pathIssues.value = []
-}
-
-/** To the result, when the button that asked for it has gone or still has the focus. */
+/**
+ * To the result, when the button that asked for it has gone or still has the focus. Without a
+ * result, a lost focus goes to the heading.
+ */
 async function focusNotice(from: Element | null): Promise<void> {
   await nextTick()
-  if (focusLost() || document.activeElement === from) noticeBox.value?.focus()
+  const lost = focusLost()
+  if (noticeBox.value && (lost || document.activeElement === from)) noticeBox.value.focus()
+  else if (lost) heading.value?.focus()
 }
 
 function showSwitch(
@@ -170,7 +184,9 @@ function showSwitch(
 
 async function showInstall(outcome: InstallOutcome, use: boolean, jobs: boolean): Promise<void> {
   const { result, shadowedBy } = outcome
-  pathIssues.value = outcome.issues
+  if (outcome.issues.length > 0) {
+    system.keepBuildProblem({ kind: 'paths', issues: outcome.issues })
+  }
   if (result === null) return
   const other = shadowedBy
     ? t('settings.toolBuilds.notice.other', {
@@ -184,16 +200,22 @@ async function showInstall(outcome: InstallOutcome, use: boolean, jobs: boolean)
   showSwitch(result.id, result.switch ?? null, { version, used: use && !decided, notUsed, jobs })
 }
 
-async function installBuild(build: AvailableToolBuild, use: boolean, at: Place): Promise<void> {
+async function installBuild(
+  build: AvailableToolBuild,
+  use: boolean,
+  at: BuildPlace,
+): Promise<void> {
   if (installDisabled.value) return
   const from = document.activeElement
-  clear()
+  system.clearBuildResults()
   installing.value = { id: build.id, at }
   const jobs = activeJobs.value.length > 0
   try {
     const outcome = await install({ id: build.id }, { use, showsFailure: true })
     if (outcome.done) await showInstall(outcome, use, jobs)
-    else failed.value = { build, at, outcome }
+    else if (outcome.failure !== null || outcome.offline) {
+      system.keepBuildProblem({ kind: 'release', build, at, outcome })
+    }
   } finally {
     installing.value = null
   }
@@ -209,13 +231,13 @@ async function fileInstalled(outcome: InstallOutcome): Promise<void> {
 async function useBuild(id: string): Promise<void> {
   if (useDisabled.value) return
   const from = document.activeElement
-  clear()
+  system.clearBuildResults()
   busyId.value = id
   const jobs = activeJobs.value.length > 0
   try {
     const { done, result, failure } = await switchTo(id)
     if (failure !== null) {
-      refusal.value = { id, why: failure }
+      system.keepBuildProblem({ kind: 'build', id, why: failure })
       await load()
     } else if (done) {
       const version = installed.value.find((build) => build.id === id)?.version
@@ -251,7 +273,7 @@ async function closeNotice(): Promise<void> {
 }
 
 async function removeBuild(id: string): Promise<void> {
-  refusal.value = null
+  if (system.buildProblem?.kind === 'build') system.buildProblem = null
   removing.value = true
   const why = await remove(id)
   removing.value = false
@@ -259,7 +281,7 @@ async function removeBuild(id: string): Promise<void> {
     await installedList.value?.refocus()
     return
   }
-  refusal.value = { id, why }
+  system.keepBuildProblem({ kind: 'build', id, why })
   await load()
 }
 </script>
@@ -319,7 +341,7 @@ async function removeBuild(id: string): Promise<void> {
         @emptied="heading?.focus()"
       />
       <ToolTaskProgress
-        v-if="switching"
+        v-if="switching && !inList(installing?.at)"
         :task="switchTask"
         :label="t('settings.toolBuilds.switching')"
       />
@@ -328,17 +350,13 @@ async function removeBuild(id: string): Promise<void> {
         :task="fetchTask"
         :label="t('settings.tools.downloading')"
       />
-      <InstallFile
-        :disabled="installDisabled || locked"
-        @start="clear"
-        @installed="fileInstalled"
-      />
+      <InstallFile :disabled="installDisabled || locked" @installed="fileInstalled" />
     </section>
     <AvailableBuilds
       v-model:open="availableOpen"
       :installed="installed"
       :installing="installing?.id ?? null"
-      :task="fetchTask"
+      :task="fetchTask ?? switchTask"
       :failed="
         failed && inList(failed.at) ? { id: failed.build.id, outcome: failed.outcome } : null
       "

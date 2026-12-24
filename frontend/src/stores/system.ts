@@ -16,7 +16,10 @@ import type {
   Schemas,
   SystemInfo,
   TaskInfo,
+  ValidationIssue,
 } from '@/api/types'
+import type { AvailableToolBuild } from '@/components/settings/toolBuilds'
+import type { BuildFailure, InstallOutcome } from '@/components/settings/useBundledTools'
 
 import { useTasksStore } from './tasks'
 import { useToastStore } from './toasts'
@@ -64,8 +67,32 @@ export interface BuildNotice {
   jobsKeep: boolean
 }
 
+/** Where the user asked for an install: its progress and its failure show there. */
+export type BuildPlace = 'installed' | 'available'
+
+/**
+ * An install or a switch of an FFmpeg build that did not work; `paths`: the server refused to
+ * remove the Settings paths that win over the installed build.
+ */
+export type BuildProblem =
+  | { kind: 'release'; build: AvailableToolBuild; at: BuildPlace; outcome: InstallOutcome }
+  | { kind: 'file'; file: string; why: BuildFailure }
+  | { kind: 'build'; id: string; why: BuildFailure }
+  | { kind: 'paths'; issues: ValidationIssue[] }
+
+/** The unknown archive that the desktop app asks about. */
+export interface BuildQuestion {
+  path: string
+  archive: Schemas['UnknownArchive']
+}
+
 function clientFor(options: ToolsTaskOptions): typeof api {
   return options.showsFailure ? apiQuiet : api
+}
+
+/** A toast about Settings → Tools for who is not there. */
+function sayAway(severity: 'error' | 'info', summary: string): void {
+  useToastStore().push({ severity, summary, detail: text('settings.toolBuilds.away.where') })
 }
 
 /** The server's state: auth, tools, encoders, definitions, languages, the event connection. */
@@ -97,6 +124,32 @@ export const useSystemStore = defineStore('system', () => {
   const toolsSwitch = ref<string | null>(null)
   /** Kept here, so that it is still there after a long install and a look at another view. */
   const buildNotice = shallowRef<BuildNotice | null>(null)
+  /** The same for what did not work, and for the question that is still open. */
+  const buildProblem = shallowRef<BuildProblem | null>(null)
+  const buildQuestion = shallowRef<BuildQuestion | null>(null)
+  /** The mounted views that show a problem: with none of them, it is a toast too. */
+  const buildViews = ref(0)
+  const fileViews = ref(0)
+
+  function keepBuildProblem(problem: BuildProblem): void {
+    buildProblem.value = problem
+    const views = problem.kind === 'file' ? fileViews : buildViews
+    if (views.value > 0) return
+    const what = problem.kind === 'build' || problem.kind === 'paths' ? 'notChanged' : 'failed'
+    sayAway('error', text(`settings.toolBuilds.away.${what}`))
+  }
+
+  function askAboutArchive(question: BuildQuestion): void {
+    buildQuestion.value = question
+    if (fileViews.value === 0) sayAway('info', text('settings.toolBuilds.away.question'))
+  }
+
+  /** A new install or switch makes what the last one came to old. */
+  function clearBuildResults(): void {
+    buildNotice.value = null
+    buildProblem.value = null
+    buildQuestion.value = null
+  }
 
   const eventWarnings: AppWarning[] = []
 
@@ -221,10 +274,18 @@ export const useSystemStore = defineStore('system', () => {
     return task
   }
 
-  /** Encoder detection again (a task); statuses come as `capabilities.changed`. */
-  async function rescanEncoders(): Promise<void> {
+  /**
+   * Encoder detection again (a task); statuses come as `capabilities.changed`. `asSwitch`: it
+   * is part of a change of build, and shows its progress like a switch.
+   */
+  async function rescanEncoders(asSwitch = false): Promise<void> {
     const { task_id } = unwrap(await api.POST('/api/system/encoders/rescan'))
-    await ended(task_id)
+    if (asSwitch) toolsSwitch.value = task_id
+    try {
+      await ended(task_id)
+    } finally {
+      if (toolsSwitch.value === task_id) toolsSwitch.value = null
+    }
     await encoderMirror.read()
   }
 
@@ -345,6 +406,7 @@ export const useSystemStore = defineStore('system', () => {
       }),
     )
     installedBuilds.value = installedBuilds.value?.filter((build) => build.id !== id) ?? null
+    if (buildNotice.value?.id === id) buildNotice.value = null
     await readTools()
   }
 
@@ -378,6 +440,13 @@ export const useSystemStore = defineStore('system', () => {
     releases,
     toolsSwitch,
     buildNotice,
+    buildProblem,
+    buildQuestion,
+    buildViews,
+    fileViews,
+    keepBuildProblem,
+    askAboutArchive,
+    clearBuildResults,
     ffmpegProblem,
     encoderStatus,
     login,
@@ -390,6 +459,7 @@ export const useSystemStore = defineStore('system', () => {
     loadBuilds,
     loadInstalled,
     loadReleases,
+    readTools,
     fetchTools,
     installRelease,
     installToolsFile,

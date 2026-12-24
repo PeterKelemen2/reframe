@@ -65,6 +65,10 @@ The web app also works on a phone. It was tried on Android, but not on an iPhone
 
 ## FFmpeg builds
 
+Once you have chosen a build, no button goes back to the FFmpeg on your `PATH`. To use that one, put
+the path of its `ffmpeg` in **Settings → Tools → Path override** and click **Test**; on a server,
+set `REFRAME_FFMPEG` to it and restart Reframe.
+
 The web app installs an archive only if Reframe knows it, and Reframe opens no 7z file. See
 [Install an archive from another site](ffmpeg.md#install-an-archive-from-another-site).
 

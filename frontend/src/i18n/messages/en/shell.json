@@ -67,7 +67,7 @@
     "origin": {
       "env": "From an environment variable",
       "settings": "From a path in the settings",
-      "bundled": "From the downloaded build",
+      "bundled": "From a build that Reframe installed",
       "path": "From the system PATH",
       "none": "Not found anywhere"
     },

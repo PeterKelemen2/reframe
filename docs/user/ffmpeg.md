@@ -30,6 +30,9 @@ three choices:
 
 **More FFmpeg builds** opens the [full list](#install-another-ffmpeg-release) in the settings.
 
+If the build that Reframe is set to use is gone or damaged, the screen has **Use FFmpeg …** for each
+other installed build.
+
 If you installed FFmpeg yourself, click **Check again**.
 
 If `REFRAME_FFMPEG` or `REFRAME_FFPROBE` is set and does not work, the screen offers no build.
@@ -178,6 +181,9 @@ The web app refuses an unknown archive. On the server, do one of these:
 - Run `reframe tools install --file ARCHIVE --allow-unknown`.
 - Unpack the archive, set `REFRAME_FFMPEG` and `REFRAME_FFPROBE` to its programs, and restart
   Reframe.
+
+A release archive of BtbN is unknown too until the list of releases has been read: open
+**Available FFmpeg builds** first, then install the file again.
 
 ### Tried releases
 

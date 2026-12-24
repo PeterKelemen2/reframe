@@ -2,7 +2,7 @@
 import { FileArchive, LoaderCircle } from '@lucide/vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Schemas, ValidationIssue } from '@/api/types'
@@ -20,30 +20,48 @@ import {
   useBundledTools,
 } from './useBundledTools'
 
-type UnknownArchive = Schemas['UnknownArchive']
-
 /**
  * *Install from file*: any FFmpeg archive. Reframe tells by its SHA-256 which build it is; for an
  * unknown one the desktop app asks, and the web app says what to do on the server.
  */
-const props = defineProps<{ disabled?: boolean }>()
-const emit = defineEmits<{ start: []; installed: [outcome: InstallOutcome] }>()
+// `onInstalled` is a prop, not an event: an install can end after this component has gone, and
+// an unmounted component's events are dropped.
+const props = defineProps<{
+  disabled?: boolean
+  onInstalled?: (outcome: InstallOutcome) => void
+}>()
+const emit = defineEmits<{ start: [] }>()
 
 const FILTERS = ['.xz', '.gz', '.bz2', '.zst', '.zip', '.7z']
-const COMMAND = 'reframe tools install --file ARCHIVE --allow-unknown'
+// Word by word, so that a narrow screen does not break an option at its hyphens.
+const COMMAND = 'reframe tools install --file ARCHIVE --allow-unknown'.split(' ')
 const VARIABLES = ['REFRAME_FFMPEG', 'REFRAME_FFPROBE'] as const
 
 const { t, n } = useI18n()
 const system = useSystemStore()
 const { fetching, install } = useBundledTools()
 
+system.fileViews += 1
+onUnmounted(() => (system.fileViews -= 1))
+
 const desktop = computed(() => system.info?.mode === 'desktop')
 const running = ref(false)
 const busy = computed(() => props.disabled || fetching.value || running.value)
-const failure = shallowRef<{ file: string; why: BuildFailure } | null>(null)
+const failure = computed(() => (system.buildProblem?.kind === 'file' ? system.buildProblem : null))
 /** The archive that the dialog asks about. It stays while the dialog fades out. */
-const asked = shallowRef<{ path: string; archive: UnknownArchive } | null>(null)
-const asking = ref(false)
+const asked = shallowRef(system.buildQuestion)
+watch(
+  () => system.buildQuestion,
+  (question) => {
+    if (question !== null) asked.value = question
+  },
+)
+const asking = computed({
+  get: () => system.buildQuestion !== null,
+  set: (open) => {
+    if (!open) system.buildQuestion = null
+  },
+})
 
 const unknownOnServer = computed(
   () => !desktop.value && failure.value?.why.code === 'tools.archive_unknown',
@@ -71,21 +89,21 @@ function fileName(path: string): string {
 
 async function run(path: string, sha256?: string): Promise<void> {
   running.value = true
-  failure.value = null
+  system.clearBuildResults()
   emit('start')
   try {
     const source = sha256 === undefined ? { path } : { path, sha256 }
     const outcome = await install(source, { showsFailure: true })
     if (outcome.done) {
-      emit('installed', outcome)
+      props.onInstalled?.(outcome)
       return
     }
-    if (outcome.failure === null) return
-    if (desktop.value && outcome.failure.code === 'tools.archive_unknown') {
-      asked.value = { path, archive: outcome.failure.data as UnknownArchive }
-      asking.value = true
+    const why = outcome.failure
+    if (why === null) return
+    if (desktop.value && why.code === 'tools.archive_unknown') {
+      system.askAboutArchive({ path, archive: why.data as Schemas['UnknownArchive'] })
     } else {
-      failure.value = { file: fileName(path), why: outcome.failure }
+      system.keepBuildProblem({ kind: 'file', file: fileName(path), why })
     }
   } finally {
     running.value = false
@@ -99,8 +117,9 @@ async function choose(): Promise<void> {
 }
 
 async function agree(): Promise<void> {
+  const question = system.buildQuestion
   asking.value = false
-  if (asked.value !== null) await run(asked.value.path, asked.value.archive.sha256)
+  if (question !== null) await run(question.path, question.archive.sha256)
 }
 </script>
 
@@ -132,7 +151,11 @@ async function agree(): Promise<void> {
         <li>
           <i18n-t keypath="settings.toolBuilds.file.webCommand">
             <template #command>
-              <code>{{ COMMAND }}</code>
+              <code
+                ><template v-for="(word, at) in COMMAND" :key="word"
+                  >{{ at ? ' ' : '' }}<span class="install-file__word">{{ word }}</span></template
+                ></code
+              >
             </template>
           </i18n-t>
         </li>
@@ -147,6 +170,7 @@ async function agree(): Promise<void> {
           </i18n-t>
         </li>
       </ul>
+      <p>{{ t('settings.toolBuilds.file.fromList') }}</p>
     </div>
     <Dialog
       v-model:visible="asking"
@@ -173,6 +197,7 @@ async function agree(): Promise<void> {
           </KeyValue>
         </dl>
         <p data-field="not-checked">{{ t('settings.toolBuilds.file.askNotChecked') }}</p>
+        <p>{{ t('settings.toolBuilds.file.fromList') }}</p>
       </div>
       <template #footer>
         <Button
@@ -230,6 +255,10 @@ async function agree(): Promise<void> {
 
 .install-file__value {
   overflow-wrap: anywhere;
+}
+
+.install-file__word {
+  white-space: nowrap;
 }
 
 .install-file__spin {

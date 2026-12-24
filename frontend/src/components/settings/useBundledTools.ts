@@ -97,17 +97,39 @@ export function useBundledTools() {
     return system.info?.mode === 'web' && bundledFfmpegDamaged(set)
   })
 
-  async function removePaths(): Promise<ValidationIssue[]> {
+  /** `removed`: there was a path, and it is gone. */
+  async function removePaths(): Promise<{ removed: boolean; issues: ValidationIssue[] }> {
     const ops = resetOps(TOOL_NAMES, settings.settings?.tools)
-    if (ops.length === 0) return []
+    if (ops.length === 0) return { removed: false, issues: [] }
     try {
       await settings.update(ops)
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
-      return refusalIssues(error, 'tools', t)
+      return { removed: false, issues: refusalIssues(error, 'tools', t) }
     }
     await quietly(() => system.rescanTools())
-    return []
+    // Which build is in use has changed.
+    await quietly(() => system.readTools())
+    return { removed: true, issues: [] }
+  }
+
+  /** The encoders that work with the FFmpeg in use. */
+  function working(): string[] {
+    const encoders = Object.values(system.capabilities?.encoders ?? {})
+    return encoders.filter((status) => status.state === 'available').map((status) => status.id)
+  }
+
+  /**
+   * The encoders of `before` that the FFmpeg in use cannot run. Waits for a new detection: the
+   * tools are found before their encoders are known. One that was not checked is not named.
+   */
+  async function lostSince(before: string[]): Promise<string[]> {
+    if (before.length === 0) return []
+    await quietly(() => system.rescanEncoders(true))
+    return before.filter((id) => {
+      const state = system.capabilities?.encoders?.[id]?.state
+      return state === 'unavailable' || state === 'error'
+    })
   }
 
   /** What the server refused, at `tools`; empty when nothing was refused. */
@@ -117,7 +139,7 @@ export function useBundledTools() {
       const task = await quietly(() => system.fetchTools())
       if (task?.state !== 'done') return []
     }
-    return removePaths()
+    return (await removePaths()).issues
   }
 
   /** A refused start, or a task that a restarted server no longer knows. */
@@ -149,6 +171,7 @@ export function useBundledTools() {
     options: InstallOptions = {},
   ): Promise<InstallOutcome> {
     const none = { done: false, offline: false, issues: [], shadowedBy: null, result: null }
+    const before = { build: system.info?.tools.ffmpeg.build_id ?? null, encoders: working() }
     let task: TaskInfo | null
     try {
       task = await start(source, options)
@@ -163,12 +186,22 @@ export function useBundledTools() {
         failure: options.showsFailure ? failureOf(task) : null,
       }
     }
-    const result = (task.result ?? null) as ToolFetchResult | null
+    let result = (task.result ?? null) as ToolFetchResult | null
     if (options.use === false) return { ...none, done: true, failure: null, result }
-    const issues = await removePaths()
+    const { removed, issues } = await removePaths()
     const used = system.info?.tools.ffmpeg ?? null
     const inUse = Boolean(used?.build_id) && used?.build_id === result?.id
     const shadowedBy = issues.length === 0 && used?.path && !inUse ? used : null
+    // A path decided when the server switched, so it compared no encoders.
+    if (removed && inUse && result) {
+      const change = {
+        build: result.id,
+        previous: before.build === result.id ? null : before.build,
+        lost_encoders: await lostSince(before.encoders),
+        not_saved: result.switch?.not_saved ?? null,
+      }
+      result = { ...result, switch: change }
+    }
     return { done: true, offline: false, issues, shadowedBy, failure: null, result }
   }
 

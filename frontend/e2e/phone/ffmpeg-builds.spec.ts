@@ -2,6 +2,8 @@
  * The FFmpeg build manager on a 360 px phone: the installed builds, the open list, the notice and
  * the dialogs neither scroll sideways nor have a control that a finger misses.
  */
+import { rm } from 'node:fs/promises'
+
 import { test as base, type Page } from '@playwright/test'
 
 import {
@@ -17,6 +19,7 @@ import {
 } from '../support/builds'
 import { openApp } from '../support/app'
 import { expectNoSidewaysScroll } from '../support/phone'
+import { TOKEN } from '../support/servers'
 import { checkTargets } from '../support/targets'
 import { expect } from '../support/test'
 
@@ -29,6 +32,29 @@ const test = base.extend<{ mode: Mode; builds: BuildServer }>({
   },
   baseURL: async ({ builds }, use) => use(builds.url),
 })
+
+/** The number of lines that `text` takes where it stands in `element`. */
+function linesOf(element: unknown, text: string): number {
+  const doc = Reflect.get(globalThis, 'document') as {
+    createRange(): {
+      setStart(node: unknown, offset: number): void
+      setEnd(node: unknown, offset: number): void
+      getClientRects(): ArrayLike<unknown>
+    }
+    // 4: the text nodes.
+    createTreeWalker(root: unknown, show: 4): { nextNode(): { textContent: string } | null }
+  }
+  const range = doc.createRange()
+  const walker = doc.createTreeWalker(element, 4)
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const at = node.textContent.indexOf(text)
+    if (at < 0) continue
+    range.setStart(node, at)
+    range.setEnd(node, at + text.length)
+    return range.getClientRects().length
+  }
+  return 0
+}
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 })
@@ -98,8 +124,29 @@ test.describe('the web app', () => {
     await openApp(page)
     await goToTools(page)
     await installFromFile(page, 'ffmpeg-9.0-essentials_build.zip')
-    await expect(toolsSection(page).locator('[data-field="unknown-archive"]')).toBeVisible()
+    const refusal = toolsSection(page).locator('[data-field="unknown-archive"]')
+    await expect(refusal).toBeVisible()
     expect(await builds.installed()).toHaveLength(1)
     await check(page, 'the web refusal')
+    // The options of the command do not break at their hyphens.
+    const command = refusal.locator('code').first()
+    for (const option of ['--file', '--allow-unknown']) {
+      // oxlint-disable-next-line no-await-in-loop
+      expect(await command.evaluate(linesOf, option), option).toBe(1)
+    }
+  })
+
+  test('the first-run screen of a missing chosen build holds', async ({ page, builds }) => {
+    const { releases } = builds
+    await builds.install({ id: releases.newest })
+    const installed = await builds.api<{ id: string; path: string }[]>(
+      'GET',
+      '/system/tools/installed',
+    )
+    await rm(installed.find((build) => build.id === releases.newest)!.path, { recursive: true })
+    await builds.api('POST', '/system/tools/rescan')
+    await page.goto(`${builds.url}/#token=${TOKEN}`)
+    await expect(page.locator('[data-action="use-build"]')).toBeVisible()
+    await check(page, 'the first-run screen', '[data-screen="first-run"]')
   })
 })
