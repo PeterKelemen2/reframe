@@ -15,8 +15,13 @@ const props = defineProps<{
   label: string
 }>()
 
-const { t } = useI18n()
+const { n, t } = useI18n()
 const tasks = useTasksStore()
+
+const percent = computed(() => {
+  const progress = props.task?.progress
+  return typeof progress === 'number' ? Number(progress.toFixed(2)) : undefined
+})
 
 /** The task that was asked to end; it can take a moment to clean up. */
 const cancelled = ref<string | null>(null)
@@ -44,10 +49,18 @@ async function cancel(): Promise<void> {
     <div class="tool-task-progress__state" role="status">
       <span>{{ cancelling ? t('settings.tools.cancelling') : task?.message || label }}</span>
       <ProgressBar
-        :value="task?.progress ?? undefined"
-        :mode="typeof task?.progress === 'number' ? 'determinate' : 'indeterminate'"
+        :value="percent"
+        :mode="percent === undefined ? 'indeterminate' : 'determinate'"
         :pt="{ root: { 'aria-label': label } }"
-      />
+      >
+        {{
+          n((percent ?? 0) / 100, {
+            style: 'percent',
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        }}
+      </ProgressBar>
     </div>
     <FocusSafeButton
       v-if="canCancel"

@@ -240,6 +240,21 @@ describe('the Tools section', () => {
     expect(wrapper.find('[role="progressbar"]').attributes('aria-valuenow')).toBe('37')
   })
 
+  it.each([
+    [12.345678901234567, '12.35%', '12.35'],
+    [40, '40.00%', '40'],
+  ])('shows a progress of %f with two decimals', async (progress, label, now) => {
+    const { wrapper, system } = await mountTools(systemInfo())
+    system.toolsFetch = 'fetch-2'
+    useTasksStore().tasks = {
+      'fetch-2': { id: 'fetch-2', kind: 'tools_fetch', state: 'running', progress } as TaskInfo,
+    }
+    await flushPromises()
+    const bar = wrapper.find('[role="progressbar"]')
+    expect(bar.text()).toBe(label)
+    expect(bar.attributes('aria-valuenow')).toBe(now)
+  })
+
   it('names each row’s field and buttons by its tool, so that no two of them share a name', async () => {
     const bundled = { bundled: true, origin: 'settings' as const }
     const { wrapper, row } = await mountTools(
