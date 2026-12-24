@@ -107,8 +107,7 @@ export function useBundledTools() {
       }
     }
     const issues = await removePaths()
-    // The task's result is a `ToolFetchResult`, which the OpenAPI document does not describe.
-    // Its paths name the data folder as `<data>`: only its version can be compared.
+    // The result's paths name the data folder as `<data>`: only its version can be compared.
     const version = (task.result as { version?: string } | null | undefined)?.version
     const used = system.info?.tools.ffmpeg ?? null
     const inUse = used?.origin === 'bundled' && used.version === version

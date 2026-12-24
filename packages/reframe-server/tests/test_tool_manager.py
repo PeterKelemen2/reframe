@@ -342,9 +342,11 @@ async def test_a_text_that_is_no_sha256_is_refused(
     assert calls == []
 
 
-async def test_the_openapi_document_has_the_data_of_an_unknown_archive(api: Api) -> None:
+async def test_the_openapi_document_has_what_the_build_tasks_end_with(api: Api) -> None:
     schemas = api.app.openapi()["components"]["schemas"]
     assert set(schemas["UnknownArchive"]["required"]) == {"file_name", "size", "sha256"}
+    assert {"switch", "not_used"} <= set(schemas["ToolFetchResult"]["properties"])
+    assert {"lost_encoders", "not_saved"} <= set(schemas["ToolBuildSwitch"]["properties"])
 
 
 # -- choosing a build ------------------------------------------------------------------------

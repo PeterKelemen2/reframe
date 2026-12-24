@@ -286,8 +286,6 @@ but builds are installed, the reason says so and has the same fixes.
   installed build). A waiting job that is retried keeps the plan of its last run until it starts: show the
   version only for a job that has started. A metadata edit has the version too, but FFmpeg does not write
   its file: show none there.
-- **S-9 sets `API_VERSION` to 2** (server and `remote/owner.py`): the command line of 0.12 refuses jobs
-  with fields it does not know, and the version says so before (decision 0042).
 - **From C-23**: `install(id)` also takes the version of an offered pin. It looks in the cached list first,
   however old, and any listed `gpl-shared` build can be installed by its exact id, not only the ones that
   the list shows. A branch whose newest build is a pin is missing from `newest`. `problem` with
@@ -406,7 +404,7 @@ The first three are there since C-22, `fetch`, `builds` and `install-file` since
 - **Settings in web mode**: `tools.build` may be set to an installed, undamaged build, or removed. Any
   other value stays 403 `settings.tools_forbidden`, as each path does.
 - `UnknownArchive` is in the OpenAPI document, so that the frontend has its type.
-- `API_VERSION` is 2 on both sides.
+- `API_VERSION` is 2 in the server, in `remote/owner.py` and in the desktop's `backend/owner.rs`.
 
 ### D-12
 
@@ -497,3 +495,4 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-24 | **Wave 3 prepared**: the routes of S-9 are in the contracts |
 | 2026-12-24 | **Wave 2, all tests** (a4b4861f), the first run in halves: PC 4611 passed, 15 skipped in 5:44; server 4356 passed, 10 skipped in 4:20, then the 10 tests of `test_shared_queue_real.py`; 2733 frontend tests; no failure, no process killed |
 | 2026-12-24 | **Wave 3 launched**: S-9, Q-10 |
+| 2026-12-24 | **S-9 merged**, with the desktop's API version (120 Rust tests) and `ToolFetchResult` and `ToolBuildSwitch` in the OpenAPI document, for F-25 |

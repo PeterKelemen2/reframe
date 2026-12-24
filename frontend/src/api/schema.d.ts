@@ -7480,6 +7480,32 @@ export interface components {
             notes?: components["schemas"]["ToolBuildNote"][];
         };
         /**
+         * ToolBuildSwitch
+         * @description Another installed build is in use.
+         */
+        ToolBuildSwitch: {
+            /**
+             * Build
+             * @description The id of the build in use from now on.
+             */
+            build: string;
+            /**
+             * Previous
+             * @description The id of the build in use before; ``None`` when it was no installed build.
+             */
+            previous: string | null;
+            /**
+             * Lost Encoders
+             * @description The encoders that were available with the FFmpeg used before and are not with this one.
+             */
+            lost_encoders: string[];
+            /**
+             * Not Saved
+             * @description Why the settings could not be saved: the switch lasts only until Reframe ends.
+             */
+            not_saved?: string | null;
+        };
+        /**
          * ToolBuilds
          * @description The builds the user may install, and the one that is chosen.
          */
@@ -7488,6 +7514,61 @@ export interface components {
             builds?: components["schemas"]["ToolBuildOffer"][];
             /** @description The build that the settings choose, or the one in ``<data dir>/tools/ffmpeg``. */
             installed?: components["schemas"]["InstalledToolBuild"] | null;
+        };
+        /**
+         * ToolFetchResult
+         * @description An FFmpeg build that was checked and installed into a folder of its own.
+         */
+        ToolFetchResult: {
+            /**
+             * Id
+             * @description The build's id (:attr:`InstalledToolBuild.id`).
+             */
+            id: string;
+            /**
+             * Build
+             * @description The manifest's build name (``default``); empty for a build that is no pin.
+             */
+            build: string;
+            /**
+             * Platform
+             * @description ``linux-x64``, ``linux-arm64`` or ``windows-x64``.
+             */
+            platform: string;
+            /**
+             * Version
+             * @description The version that the build prints.
+             */
+            version: string;
+            /**
+             * Install Dir
+             * Format: path
+             */
+            install_dir: string;
+            /**
+             * Ffmpeg
+             * Format: path
+             */
+            ffmpeg: string;
+            /**
+             * Ffprobe
+             * Format: path
+             */
+            ffprobe: string;
+            /**
+             * Downloaded
+             * @description ``False``: the build was already installed and every file still had its hash.
+             * @default true
+             */
+            downloaded: boolean;
+            /** @description The change of the build in use; ``None`` when the same FFmpeg is still used. */
+            switch?: components["schemas"]["ToolBuildSwitch"] | null;
+            /**
+             * Not Used
+             * @description Why the build is installed and chosen but not used: an environment variable or a Settings
+             *     path decides.
+             */
+            not_used?: string | null;
         };
         /**
          * ToolInfo

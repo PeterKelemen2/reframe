@@ -14,7 +14,7 @@ use tokio::net::TcpStream;
 use super::{PrivateQueue, PrivateReason};
 
 /// The server API this app speaks (`GET /api/health`'s `api_version`).
-pub const API_VERSION: u64 = 1;
+pub const API_VERSION: u64 = 2;
 
 const DATA_DIR_ENV: &str = "REFRAME_DATA_DIR";
 const ENDPOINT_ENV: &str = "REFRAME_ENDPOINT_FILE";

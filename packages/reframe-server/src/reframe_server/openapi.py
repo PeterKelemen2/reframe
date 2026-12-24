@@ -1,6 +1,6 @@
 """The OpenAPI document also carries models that no route's request or answer names, because
-the generated TypeScript types must cover them: the messages of ``WS /api/events`` and the
-``error_data`` of a failed task."""
+the generated TypeScript types must cover them: the messages of ``WS /api/events``, and the
+``result`` and ``error_data`` of the tasks of the FFmpeg builds."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import FastAPI
 from pydantic import Field, RootModel
 
-from reframe.models import UnknownArchive
+from reframe.models import ToolBuildSwitch, ToolFetchResult, UnknownArchive
 from reframe_server.events import AuthMessage, DetachMessage, EventMessage, Heartbeat, Hello
 
 __all__ = ["ClientMessage", "ServerMessage", "install"]
@@ -30,7 +30,7 @@ async def _event_messages(message: ClientMessage) -> ServerMessage:
     raise NotImplementedError
 
 
-async def _task_error_data() -> UnknownArchive:
+async def _build_task_data() -> ToolFetchResult | ToolBuildSwitch | UnknownArchive:
     raise NotImplementedError
 
 
@@ -48,7 +48,7 @@ def install(app: FastAPI) -> None:
         operation_id="events_messages",
     )
     app.webhooks.add_api_route(
-        "task-error-data", _task_error_data, methods=["POST"], operation_id="tasks_error_data"
+        "build-task-data", _build_task_data, methods=["POST"], operation_id="tasks_build_data"
     )
     generate = app.openapi
 
