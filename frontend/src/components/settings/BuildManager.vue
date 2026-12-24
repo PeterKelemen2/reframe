@@ -251,7 +251,7 @@ async function closeNotice(): Promise<void> {
 }
 
 async function removeBuild(id: string): Promise<void> {
-  clear()
+  refusal.value = null
   removing.value = true
   const why = await remove(id)
   removing.value = false
@@ -301,8 +301,9 @@ async function removeBuild(id: string): Promise<void> {
       >
         {{ t('settings.toolBuilds.none') }}
       </p>
+      <!-- With the last build removed, the list stays: its dialog may still be closing. -->
       <InstalledBuilds
-        v-else
+        v-if="system.installedBuilds !== null"
         ref="installedList"
         :builds="installed"
         :names="names"
@@ -315,6 +316,7 @@ async function removeBuild(id: string): Promise<void> {
         @remove="removeBuild"
         @update="(offer) => installBuild(fromOffer(offer), true, 'installed')"
         @fix="applyFix"
+        @emptied="heading?.focus()"
       />
       <ToolTaskProgress
         v-if="switching"

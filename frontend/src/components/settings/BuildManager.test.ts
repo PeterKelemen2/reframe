@@ -379,6 +379,21 @@ describe('a removal', () => {
     expect(row(NEW.id).exists()).toBe(false)
   })
 
+  it('of the last build puts the focus on the heading', async () => {
+    const { row, server, wrapper } = await mountManager({
+      installed: [release(NEW.id)],
+      inUse: null,
+    })
+    server.on(removePath(NEW.id), () => {
+      server.installed = []
+      return new Response(null, { status: 204 })
+    })
+    await click(row(NEW.id), 'remove-build')
+    await answerDialog('confirm-remove')
+    await vi.waitFor(() => expect(document.activeElement).toBe(wrapper.find('h3').element))
+    expect(wrapper.find('[data-field="none-installed"]').exists()).toBe(true)
+  })
+
   it('does nothing when the user cancels', async () => {
     const { row, server } = await mountManager({ installed: builds })
     await click(row(NEW.id), 'remove-build')

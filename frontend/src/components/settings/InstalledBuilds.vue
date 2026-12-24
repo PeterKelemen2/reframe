@@ -40,6 +40,8 @@ const emit = defineEmits<{
   /** Install the version that this release has for the outdated build. */
   update: [offer: ToolBuildOffer]
   fix: [id: string, fix: Fix]
+  /** The last build has gone, with the focus on it. */
+  emptied: []
 }>()
 
 const { t, n, locale } = useI18n()
@@ -136,14 +138,20 @@ async function refocus(): Promise<void> {
   const items = list.value?.querySelectorAll<HTMLElement>('[data-build-id]') ?? []
   const next = items[Math.min(removedAt, items.length - 1)]
   removedAt = null
-  next?.focus()
+  if (next === undefined) emit('emptied')
+  else next.focus()
 }
 
 defineExpose({ refocus })
 </script>
 
 <template>
-  <ul ref="list" class="installed-builds" :aria-label="t('settings.toolBuilds.installedTitle')">
+  <ul
+    v-if="rows.length > 0"
+    ref="list"
+    class="installed-builds"
+    :aria-label="t('settings.toolBuilds.installedTitle')"
+  >
     <li
       v-for="row in rows"
       :key="row.build.id"
