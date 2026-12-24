@@ -76,6 +76,15 @@ function toolRow(name: string) {
 }
 
 describe('the first-run screen', () => {
+  it('links to the full list of builds, only where it offers builds', async () => {
+    const { wrapper } = await mountFirstRun(brokenOverride())
+    const link = wrapper.find('.first-run__more')
+    expect(link.text()).toBe('More FFmpeg builds')
+    expect(link.attributes('href')).toBe('/settings#tools-available')
+    const env = await mountFirstRun(info({ status: 'broken', origin: 'env' }, { status: 'found' }))
+    expect(env.wrapper.find('.first-run__more').exists()).toBe(false)
+  })
+
   it('shows the reason and where each binary came from', async () => {
     const { wrapper } = await mountFirstRun(
       info(

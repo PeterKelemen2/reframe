@@ -133,9 +133,14 @@ memory, and graphics cards limit how many encodes they run at once.
 | **Size** | The size of the output so far. A finished job can also show its share of the source size. |
 
 The buttons at the end of a row are icons: point at one to read its name. In the desktop app, a
-finished job also has **Show in folder**. In a narrow window each job is a card instead: **Start
-this job only** reads **Start**, and **Move up**, **Move down**, **Edit in the workspace**,
-**Duplicate** and **Remove** are in the card's **⋯** menu.
+finished job also has **Show in folder**.
+
+Under the output name, a job that has started shows the version of **FFmpeg** it ran with, and the
+**Build** ID if that differs. A **Metadata edit** job, and a job run by an older Reframe, show none.
+
+In a narrow window each job is a card instead: **Start this job only** reads **Start**, and
+**Move up**, **Move down**, **Edit in the workspace**, **Duplicate** and **Remove** are in the card's
+**⋯** menu.
 
 The **Activity** page lists what happened in this session. See [Settings](settings.md).
 
@@ -185,6 +190,9 @@ The row can show these buttons under the error:
 - **Choose encoder** opens the job in the **Workspace** at its encoder,
 - **Use another FFmpeg…** opens **Settings → Tools**. It shows only when another FFmpeg build can
   help,
+- **Show the FFmpeg builds** opens the list of builds. It shows for a too old NVIDIA driver, below
+  the builds of an older FFmpeg whose H.264 and H.265 NVENC worked with the driver they name, if
+  there are any,
 - **Check again** tests the encoders again, and retries the job if its encoder works now.
 
 See [an encoder is not available](video.md#an-encoder-is-not-available).

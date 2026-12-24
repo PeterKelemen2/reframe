@@ -939,10 +939,10 @@ Needs S-9. Settings → Tools gets the list that VortexDL has for yt-dlp.
 - [ ] **Install from file** needs no choice of a build first. For an unknown archive the desktop app
       shows the file name, the SHA-256 and what is not checked, then asks. The web app says what to
       do instead.
-- [ ] The first-run screen keeps its two builds, with a link to the full list.
-- [ ] The hint for an encoder that needs newer system software (F-20) names an available build that
+- [x] The first-run screen keeps its two builds, with a link to the full list.
+- [x] The hint for an encoder that needs newer system software (F-20) names an available build that
       fits, when a tested note says so.
-- [ ] The job details in the queue show the FFmpeg version (C-25).
+- [x] The job details in the queue show the FFmpeg version (C-25).
 - [ ] The help pages, i18n keys and the F-16 gate cover the new texts and screens. The list works at
       360 px (M11).
 
