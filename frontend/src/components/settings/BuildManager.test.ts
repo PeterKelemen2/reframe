@@ -3,6 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { QueueJob, Schemas, SystemInfo, TaskInfo, ValidationIssue } from '@/api/types'
 import { problem, settle } from '@/api/testing/fakes'
+import { mountShell } from '@/components/shell/testing'
 import { platform } from '@/platform'
 import { useQueueStore } from '@/stores/queue'
 import { useSettingsStore } from '@/stores/settings'
@@ -116,8 +117,25 @@ async function mountManager(
     },
     body: (route: string) =>
       server.requests.findLast((request) => `${request.method} ${request.path}` === route)?.body,
+    /** The user goes to another view: Settings, with all that it holds, is gone. */
+    leave: () => wrapper.unmount(),
+    /** The user is in Settings again: the stores are the same, the components new. */
+    async back() {
+      const again = await mountShell(BuildManager, { path, pinia: result.pinia })
+      mounted.push(again.wrapper)
+      return again.wrapper
+    },
   }
 }
+
+const UNKNOWN = { file_name: 'gyan.zip', size: 90_000_000, sha256: 'cd'.repeat(32) }
+const UNKNOWN_FAILURE: Partial<TaskInfo> = {
+  error: 'Reframe does not know gyan.zip',
+  error_code: 'tools.archive_unknown',
+  error_data: UNKNOWN,
+}
+const toasts = () => useToastStore().items.map(({ summary, detail }) => ({ summary, detail }))
+const WHERE = 'See Settings → Tools.'
 
 function refused(code: string, message: string, fixes: ValidationIssue['fixes'] = []): Response {
   const answer = problem(409, code, message)
@@ -427,26 +445,31 @@ describe('the available builds', () => {
     expect(router.currentRoute.value.hash).toBe('')
   })
 
-  it('open by the hash, also on a page that is open already, and take it away when closed', async () => {
+  it('open by the hash, also on a page that is open already and twice in a row', async () => {
     const { server, wrapper, router } = await mountManager({ path: '/settings#tools' })
     const toggle = wrapper.find('[data-action="toggle-available"]')
     expect(toggle.attributes('aria-expanded')).toBe('false')
-    await router.replace({ hash: '#tools-available' })
-    await flushPromises()
-    expect(toggle.attributes('aria-expanded')).toBe('true')
-    expect(document.activeElement).toBe(toggle.element)
-    expect(server.count(`GET ${RELEASES}`)).toBe(1)
-    await toggle.trigger('click')
-    await flushPromises()
-    expect(router.currentRoute.value.hash).toBe('')
-    expect(server.count(`GET ${RELEASES}`)).toBe(1)
+    const follow = async () => {
+      await router.push({ hash: '#tools-available' })
+      await flushPromises()
+      expect(toggle.attributes('aria-expanded')).toBe('true')
+      expect(document.activeElement).toBe(toggle.element)
+      expect(router.currentRoute.value.hash).toBe('')
+      expect(server.count(`GET ${RELEASES}`)).toBe(1)
+    }
+    await follow()
+    ;(document.activeElement as HTMLElement).blur()
+    await follow()
   })
 
-  it('are open at once on a page that loads with the hash', async () => {
-    const { wrapper } = await mountManager({ path: '/settings#tools-available' })
+  it('open once by a page that loads with the hash, which then has it no more', async () => {
+    const { wrapper, router, server } = await mountManager({ path: '/settings#tools-available' })
     expect(wrapper.find('[data-action="toggle-available"]').attributes('aria-expanded')).toBe(
       'true',
     )
+    // A reload or a restored tab must not ask GitHub again without a click.
+    expect(router.currentRoute.value.fullPath).toBe('/settings')
+    expect(server.count(`GET ${RELEASES}`)).toBe(1)
   })
 
   it('can be installed again when the installed one is damaged', async () => {
@@ -564,6 +587,7 @@ describe('the available builds', () => {
     const end = manager.task(INSTALL)
     await click(manager.offer(NEW.id), 'install-and-use')
     const not_used = 'REFRAME_FFMPEG decides which FFmpeg is used.'
+    manager.server.installed = [release(NEW.id, { selected: true })]
     await end('done', { result: { id: NEW.id, version: NEW.id, switch: null, not_used } })
     const notice = manager.wrapper.find('[data-field="build-notice"]')
     expect(notice.text()).toContain('is installed and chosen, but not used.')
@@ -632,12 +656,8 @@ async function choose(manager: Mounted, path = '/media/gyan.zip') {
 }
 
 describe('Install from file', () => {
-  const archive = { file_name: 'gyan.zip', size: 90_000_000, sha256: 'cd'.repeat(32) }
-  const unknown: Partial<TaskInfo> = {
-    error: 'Reframe does not know gyan.zip',
-    error_code: 'tools.archive_unknown',
-    error_data: archive,
-  }
+  const archive = UNKNOWN
+  const unknown = UNKNOWN_FAILURE
 
   it('asks in the desktop app about an unknown archive, and installs that file only', async () => {
     const manager = await mountManager({ mode: 'desktop' })
@@ -653,6 +673,9 @@ describe('Install from file', () => {
     expect(dialog.querySelector('[data-field="archive-sha256"]')?.textContent).toBe(archive.sha256)
     expect(dialog.querySelector('[data-field="not-checked"]')?.textContent).toContain(
       'has not checked who made it',
+    )
+    expect(dialog.textContent).toContain(
+      "If it is one of BtbN's releases, open Available FFmpeg builds first, then install the file again.",
     )
     expect(manager.server.count(INSTALL_FILE)).toBe(1)
 
@@ -689,6 +712,9 @@ describe('Install from file', () => {
     expect(text).toContain('Reframe does not know gyan.zip.')
     expect(text).toContain('reframe tools install --file ARCHIVE --allow-unknown')
     expect(text).toContain('REFRAME_FFMPEG')
+    expect(text).toContain(
+      "If it is one of BtbN's releases, open Available FFmpeg builds first, then install the file again.",
+    )
     expect(manager.server.count(INSTALL_FILE)).toBe(1)
   })
 
@@ -704,5 +730,300 @@ describe('Install from file', () => {
     await end('failed', { error: 'words of the server', error_code })
     expect(manager.wrapper.find('[data-field="file-failure"]').text()).toContain(text)
     expect(useToastStore().items).toEqual([])
+  })
+})
+
+/** The encoder snapshot of an FFmpeg: the state of each encoder by its id. */
+function detected(states: Record<string, Schemas['EncoderStatus']['state']>) {
+  const encoders = Object.fromEntries(
+    Object.entries(states).map(([id, state]) => [id, { id, state }]),
+  )
+  return { encoders, detecting: false } as unknown as Schemas['CapabilitySnapshot']
+}
+
+describe('an install that removes a path of Settings', () => {
+  /**
+   * The user's own FFmpeg is used: the server chooses the new build but finds the path first, so
+   * it names no encoders. `found`: the installed build that the path is in.
+   */
+  async function overridden(found: string | null = null) {
+    const own = { build_id: found, origin: 'settings' as const, path: '/opt/ffmpeg/bin/ffmpeg' }
+    const manager = await mountManager({
+      mode: 'desktop',
+      tools: { ffmpeg: own, ffprobe: { ...own, next_to_ffmpeg: true } },
+      installed: [release(PIN.id, { trust: 'pinned', label: 'Recommended' })],
+    })
+    const { server, system } = manager
+    useSettingsStore().settings!.tools!.ffmpeg = own.path
+    server.document.tools!.ffmpeg = own.path
+    system.capabilities = detected({
+      libx265: 'available',
+      libsvtav1: 'available',
+      libaom: 'available',
+      hevc_nvenc: 'available',
+      av1_nvenc: 'unavailable',
+    })
+    const after = detected({
+      libx265: 'available',
+      libsvtav1: 'unavailable',
+      // Not checked: nothing is known about it.
+      libaom: 'unknown',
+      hevc_nvenc: 'error',
+      av1_nvenc: 'unavailable',
+    })
+    server.on('GET /api/system/encoders', after)
+    server.on('POST /api/system/tools/rescan', () => systemInfo({}, toolsOf(NEW.id)).tools)
+    /** What the server has after the install, before the path goes. */
+    const chosen = () => {
+      server.installed = [release(NEW.id, { selected: true }), server.installed.at(-1)!]
+    }
+    server.refuse = () => {
+      manager.becomes(NEW.id, [release(NEW.id, { in_use: true, selected: true }), PIN])
+      return undefined
+    }
+    return { manager, chosen }
+  }
+
+  const installed = {
+    result: { id: NEW.id, version: NEW.id, switch: null, not_used: 'A path decides.' },
+  }
+
+  async function check(manager: Awaited<ReturnType<typeof overridden>>['manager']) {
+    const notice = manager.wrapper.find('[data-field="build-notice"]')
+    expect(notice.text()).toContain('is in use.')
+    expect(
+      notice.findAll('[data-field="lost-encoders"] li').map((li) => li.attributes('data-encoder')),
+    ).toEqual(['libsvtav1', 'hevc_nvenc'])
+    expect(manager.row(NEW.id).find('[data-field="status"]').text()).toBe('In use')
+    expect(manager.row(NEW.id).find('[data-action="use"]').exists()).toBe(false)
+    return notice
+  }
+
+  it('shows the new build in use and names the encoders that are lost', async () => {
+    const { manager, chosen } = await overridden()
+    await manager.open()
+    const end = manager.task(INSTALL)
+    await click(manager.offer(NEW.id), 'install-and-use')
+    chosen()
+    const scanned = manager.task('POST /api/system/encoders/rescan', 'encoders_rescan')
+    await end('done', installed)
+    // The encoders take a while: the progress is where the user asked for the install.
+    expect(manager.wrapper.findAll('[data-field="progress"]')).toHaveLength(1)
+    expect(manager.offer(NEW.id).find('[data-field="progress"]').exists()).toBe(true)
+    await scanned('done')
+    const notice = await check(manager)
+    // The path was no build: there is nothing to go back to.
+    expect(notice.find('[data-action="switch-back"]').exists()).toBe(false)
+    expect(document.activeElement).toBe(notice.element)
+  })
+
+  it('goes back to the build that the path was in', async () => {
+    const { manager, chosen } = await overridden(PIN.id)
+    await manager.open()
+    const end = manager.task(INSTALL)
+    await click(manager.offer(NEW.id), 'install-and-use')
+    chosen()
+    const scanned = manager.task('POST /api/system/encoders/rescan', 'encoders_rescan')
+    await end('done', installed)
+    await scanned('done')
+    const notice = await check(manager)
+    expect(notice.find('[data-action="switch-back"]').attributes('aria-label')).toBe(
+      'Switch back to FFmpeg 9.0.2',
+    )
+  })
+
+  it('does the same after Install from file', async () => {
+    const { manager, chosen } = await overridden()
+    const end = await choose(manager)
+    chosen()
+    const scanned = manager.task('POST /api/system/encoders/rescan', 'encoders_rescan')
+    await end('done', installed)
+    await scanned('done')
+    expect((await check(manager)).find('[data-action="switch-back"]').exists()).toBe(false)
+  })
+})
+
+describe('what an install came to, after a look at another view', () => {
+  it('says where to look, and shows the failed install on return', async () => {
+    const manager = await mountManager()
+    await manager.open()
+    const end = manager.task(INSTALL)
+    await click(manager.offer(NEW.id), 'install-and-use')
+    manager.leave()
+    await end('failed', { error: 'the reason', error_code: 'tools.checksum_mismatch' })
+    expect(toasts()).toEqual([{ summary: 'FFmpeg was not installed', detail: WHERE }])
+    const again = await manager.back()
+    expect(again.find('[data-field="build-failure"]').text()).toContain('Not installed: the reason')
+  })
+
+  it('keeps the refusal of an unknown archive in a browser', async () => {
+    const manager = await mountManager({ mode: 'web' })
+    const end = await choose(manager)
+    manager.leave()
+    await end('failed', UNKNOWN_FAILURE)
+    expect(toasts()).toEqual([{ summary: 'FFmpeg was not installed', detail: WHERE }])
+    const again = await manager.back()
+    expect(again.find('[data-field="unknown-archive"]').text()).toContain(
+      'Reframe does not know gyan.zip.',
+    )
+  })
+
+  it('asks the question on return, with the SHA-256 that it shows', async () => {
+    const manager = await mountManager({ mode: 'desktop' })
+    const end = await choose(manager)
+    manager.leave()
+    await end('failed', UNKNOWN_FAILURE)
+    expect(document.querySelector('[data-dialog="unknown-archive"]')).toBeNull()
+    expect(toasts()).toEqual([
+      { summary: 'An FFmpeg archive is waiting for your answer', detail: WHERE },
+    ])
+    await manager.back()
+    const dialog = document.querySelector('[data-dialog="unknown-archive"]')!
+    expect(dialog.querySelector('[data-field="archive-sha256"]')?.textContent).toBe(UNKNOWN.sha256)
+    manager.task(INSTALL_FILE)
+    await answerDialog('install-unknown')
+    expect(manager.body(INSTALL_FILE)).toEqual({
+      path: '/media/gyan.zip',
+      use: true,
+      allow_unknown: true,
+      sha256: UNKNOWN.sha256,
+    })
+  })
+
+  it('drops a cancelled question', async () => {
+    const manager = await mountManager({ mode: 'desktop' })
+    const end = await choose(manager)
+    await end('failed', UNKNOWN_FAILURE)
+    await answerDialog('cancel-unknown')
+    manager.leave()
+    document.body.replaceChildren()
+    await manager.back()
+    expect(document.querySelector('[data-dialog="unknown-archive"]')).toBeNull()
+    expect(toasts()).toEqual([])
+  })
+
+  it('drops an old failure when something else is installed', async () => {
+    const manager = await mountManager()
+    await manager.open()
+    const failed = manager.task(INSTALL)
+    await click(manager.offer(NEW.id), 'install-and-use')
+    await failed('failed', { error: 'the reason', error_code: 'tools.checksum_mismatch' })
+    manager.task(INSTALL_FILE)
+    vi.spyOn(platform, 'pickFiles').mockResolvedValue(['/media/gyan.zip'])
+    await click(manager.wrapper, 'install-file')
+    expect(manager.offer(NEW.id).find('[data-field="failure"]').exists()).toBe(false)
+    manager.leave()
+    const again = await manager.back()
+    expect(again.find('[data-field="build-failure"]').exists()).toBe(false)
+  })
+
+  it('keeps the refusal of a switch', async () => {
+    const manager = await mountManager({ installed: [PIN, release(NEW.id)] })
+    const end = manager.task(usePath(NEW.id), 'tools_use')
+    await click(manager.row(NEW.id), 'use')
+    manager.leave()
+    await end('failed', { error: 'it is damaged', error_code: 'tools.build_damaged' })
+    expect(toasts()).toEqual([{ summary: 'The FFmpeg build was not changed', detail: WHERE }])
+    const again = await manager.back()
+    expect(again.find('[data-field="refusal"]').text()).toContain('it is damaged')
+  })
+
+  it('shows the notice of an archive that was installed meanwhile', async () => {
+    const manager = await mountManager()
+    const end = await choose(manager)
+    manager.leave()
+    manager.becomes(NEW.id, [{ ...PIN, in_use: false }, release(NEW.id, { in_use: true })])
+    await end('done', { result: { id: NEW.id, version: NEW.id, switch: null, not_used: null } })
+    expect(toasts()).toEqual([])
+    const again = await manager.back()
+    expect(again.find('[data-field="build-notice"]').text()).toContain('is in use.')
+  })
+})
+
+describe('the notice after a later change', () => {
+  const builds = [PIN, release(NEW.id)]
+
+  /** The notice of a switch to the new build, which is in use. */
+  async function switched() {
+    const manager = await mountManager({ installed: builds })
+    const end = manager.task(usePath(NEW.id), 'tools_use')
+    await click(manager.row(NEW.id), 'use')
+    manager.becomes(NEW.id, [{ ...PIN, in_use: false }, release(NEW.id, { in_use: true })])
+    await end('done', { result: { build: NEW.id, previous: PIN.id, lost_encoders: [] } })
+    expect(manager.wrapper.find('[data-field="build-notice"]').exists()).toBe(true)
+    return manager
+  }
+
+  const shown = (manager: Awaited<ReturnType<typeof switched>>) =>
+    manager.wrapper.find('[data-field="build-notice"]').exists()
+
+  it('goes with its build when that is removed', async () => {
+    const manager = await mountManager()
+    const end = manager.task(INSTALL)
+    await manager.open()
+    await click(manager.offer(NEW.id), 'install-only')
+    manager.server.installed = [PIN, release(NEW.id)]
+    await end('done', { result: { id: NEW.id, version: NEW.id, switch: null, not_used: null } })
+    expect(shown(manager)).toBe(true)
+    manager.server.on(removePath(NEW.id), () => {
+      manager.server.installed = [PIN]
+      return new Response(null, { status: 204 })
+    })
+    await click(manager.row(NEW.id), 'remove-build')
+    await answerDialog('confirm-remove')
+    expect(shown(manager)).toBe(false)
+  })
+
+  it.each([
+    ['another build is in use', PIN.id, builds],
+    ['the path of another client decides', null, builds],
+    ['its build is damaged', NEW.id, [PIN, release(NEW.id, { problem: 'ffprobe is missing.' })]],
+    ['its build is gone', NEW.id, [PIN]],
+  ])('goes when %s', async (_, inUse, installed) => {
+    const manager = await switched()
+    manager.becomes(inUse as string, installed)
+    manager.system.info = systemInfo({}, toolsOf(inUse as string | null))
+    await manager.system.loadInstalled()
+    await flushPromises()
+    expect(shown(manager)).toBe(false)
+  })
+
+  it('that says "not used" goes when the build is used', async () => {
+    const env = { origin: 'settings' as const, path: '/opt/ffmpeg' }
+    const manager = await mountManager({ tools: { ffmpeg: env, ffprobe: env }, installed: [] })
+    await manager.open()
+    const end = manager.task(INSTALL)
+    await click(manager.offer(NEW.id), 'install-and-use')
+    manager.server.installed = [release(NEW.id, { selected: true })]
+    await end('done', {
+      result: { id: NEW.id, version: NEW.id, switch: null, not_used: 'A path decides.' },
+    })
+    expect(shown(manager)).toBe(true)
+    manager.system.info = systemInfo({}, toolsOf(NEW.id))
+    await flushPromises()
+    expect(shown(manager)).toBe(false)
+  })
+})
+
+describe('a build that another client has changed', () => {
+  it('puts the focus on the heading when Use finds it gone', async () => {
+    const manager = await mountManager({ installed: [PIN, release(NEW.id)] })
+    manager.server.on(usePath(NEW.id), () => {
+      manager.server.installed = [PIN]
+      return refused('tools.build_not_installed', 'It is not installed.')
+    })
+    await click(manager.row(NEW.id), 'use')
+    expect(manager.row(NEW.id).exists()).toBe(false)
+    expect(document.activeElement).toBe(manager.wrapper.find('h3').element)
+  })
+
+  it('says that a path set elsewhere decides which FFmpeg is used', async () => {
+    const own = { build_id: null, origin: 'settings' as const, path: '/opt/ffmpeg' }
+    const { wrapper } = await mountManager({
+      tools: { ffmpeg: own, ffprobe: { ...own, next_to_ffmpeg: true } },
+    })
+    expect(wrapper.find('[data-field="override-note"]').text()).toBe(
+      'The path override of ffmpeg below decides which FFmpeg is used.',
+    )
   })
 })

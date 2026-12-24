@@ -5,7 +5,7 @@
   "refusedWithDetail": "{title}. {detail}",
   "tools": {
     "title": "Tools",
-    "intro": "The programs Reframe runs. Where each one comes from: an environment variable on the server, a path in the settings, the bundled build, or the system PATH.",
+    "intro": "The programs Reframe runs. Where each one comes from: an environment variable on the server, a path in the settings, a build that Reframe installed, or the system PATH.",
     "useBundledTool": "Use bundled",
     "useBundledToolOf": "Use bundled {tool}",
     "useBundledAlso": "Use bundled also removes the path of {tools}.",
@@ -39,7 +39,7 @@
     "origin": {
       "env": "Environment variable {variable}",
       "settings": "Path in the settings",
-      "bundled": "Downloaded build",
+      "bundled": "Installed by Reframe",
       "path": "System PATH",
       "none": "Not found anywhere"
     },
@@ -258,6 +258,12 @@
     "installAndUseOf": "Install and use FFmpeg {version}",
     "installOnly": "Install only",
     "installOnlyOf": "Install only FFmpeg {version}",
+    "away": {
+      "failed": "FFmpeg was not installed",
+      "notChanged": "The FFmpeg build was not changed",
+      "question": "An FFmpeg archive is waiting for your answer",
+      "where": "See Settings → Tools."
+    },
     "notice": {
       "used": "FFmpeg {version} is in use.",
       "installed": "FFmpeg {version} is installed.",
@@ -277,6 +283,7 @@
       "askIntro": "Reframe does not know this file: it is none of the builds in its lists.",
       "askNotChecked": "Reframe has not checked who made it, if it is safe to run, or if it works with Reframe. Install it only if you trust the place it comes from.",
       "install": "Install",
+      "fromList": "If it is one of BtbN's releases, open Available FFmpeg builds first, then install the file again.",
       "webUnknown": "Reframe does not know {file}. A browser cannot choose which programs the server runs, so do one of these on the server:",
       "webCommand": "Run {command}.",
       "webVariables": "Unpack the archive, set {ffmpeg} and {ffprobe} to its programs, and restart Reframe.",

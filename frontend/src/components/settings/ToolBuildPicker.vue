@@ -71,6 +71,7 @@ function sizeOf(offer: ToolBuildOffer): string | null {
 }
 
 function clear(): void {
+  system.clearBuildResults()
   offline.value = false
   offlineOffer.value = null
   issues.value = []

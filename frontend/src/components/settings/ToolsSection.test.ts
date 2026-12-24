@@ -74,6 +74,9 @@ describe('the Tools section', () => {
     )
     const rows = wrapper.findAll('[data-tool]').map((found) => found.attributes('data-tool'))
     expect(rows).toEqual(['ffmpeg', 'ffprobe'])
+    expect(wrapper.find('.tools-section__intro').text()).toContain(
+      'a build that Reframe installed, or the system PATH.',
+    )
     expect(row('ffmpeg').text()).toContain('Found')
     expect(row('ffmpeg').text()).toContain('9.0.2')
     expect(row('ffmpeg').find('[data-field="origin"]').text()).toBe('System PATH')
@@ -103,11 +106,11 @@ describe('the Tools section', () => {
     )
   })
 
-  it('names a bundled ffmpeg as the downloaded build', async () => {
+  it('names a bundled ffmpeg as a build that Reframe installed', async () => {
     const { row } = await mountTools(
       systemInfo({ mode: 'desktop' }, { ffmpeg: { origin: 'bundled', bundled: true } }),
     )
-    expect(row('ffmpeg').find('[data-field="origin"]').text()).toBe('Downloaded build')
+    expect(row('ffmpeg').find('[data-field="origin"]').text()).toBe('Installed by Reframe')
   })
 
   it('keeps an ffprobe found next to an overridden ffmpeg editable', async () => {
