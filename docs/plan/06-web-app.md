@@ -943,7 +943,7 @@ Needs S-9. Settings → Tools gets the list that VortexDL has for yt-dlp.
 - [x] The hint for an encoder that needs newer system software (F-20) names an available build that
       fits, when a tested note says so.
 - [x] The job details in the queue show the FFmpeg version (C-25).
-- [x] The help pages, i18n keys and the F-16 gate cover the new texts and screens. The list works at
+- [ ] The help pages, i18n keys and the F-16 gate cover the new texts and screens. The list works at
       360 px (M11).
 
 Done when: the demo of [M12](08-roadmap.md#m12--ffmpeg-builds-0130), items 1, 3, 5 and 6, runs as a
