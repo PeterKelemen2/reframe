@@ -58,27 +58,25 @@ async def read_list(catalog: ReleaseCatalog, wait: float) -> ReleaseIndex:
         await asyncio.sleep(RETRY_PAUSE)
 
 
-def archive_size(url: str) -> int:
-    """The size of the file at ``url``, from a request for its first byte."""
-    request = urllib.request.Request(url, headers={"Range": "bytes=0-0", "User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        if response.status == 206:
-            return int(response.headers["Content-Range"].rpartition("/")[2])
-        return int(response.headers["Content-Length"])
-
-
 def pin_problem(url: str, size: int, *, pause: float = 10.0) -> str | None:
-    for attempt in range(1, ATTEMPTS + 1):
-        try:
-            found = archive_size(url)
-        except (OSError, TypeError, ValueError) as e:
-            gone = isinstance(e, urllib.error.HTTPError) and e.code in (403, 404, 410)
-            if gone or attempt == ATTEMPTS:
-                return str(e)
+    """Why the archive at ``url`` cannot be downloaded or is not ``size`` bytes, from a HEAD
+    request."""
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+    problem = ""
+    for attempt in range(ATTEMPTS):
+        if attempt:
             time.sleep(pause)
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                found = int(response.headers["Content-Length"])
+        except urllib.error.HTTPError as e:
+            e.close()
+            problem = str(e)
+        except (OSError, TypeError, ValueError) as e:
+            problem = str(e)
         else:
             return None if found == size else f"it has {found} bytes, pinned are {size}"
-    return None
+    return problem
 
 
 def check_pins(builds: dict[str, Build], *, pause: float = 10.0) -> int:
