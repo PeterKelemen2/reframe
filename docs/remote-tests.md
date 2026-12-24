@@ -65,7 +65,9 @@ the end of a `run` command shows if it happened. With `-n 4` and 4.5 GB: 8575 pa
 and the cache filled the rest of the memory.
 
 The most seen in the runs below was 2.1 GB, with eight Vitest workers.
-Three phone browsers used up to 2.0 GB, so more than three or four at once need a higher limit.
+Three phone browsers used up to 2.0 GB. Desktop browsers need more: with 4.5 GB, three parts of
+`chromium,firefox` (six browsers) ended 26 tests with "Target crashed". Run one of the two projects at
+a time, in two parts: all their tests pass so.
 
 ## Measured on 2026-12-23
 

@@ -70,7 +70,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | C-22 FFmpeg builds side by side | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). On Linux and on Windows 10: a folder for each build, `tools.build`, a job keeps its build, `reframe tools list`, `use`, `remove`. On Windows with real builds: an install and a switch while a 2-pass job runs |
 | C-23 The list of FFmpeg releases | Done on Linux (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). BtbN's releases from GitHub's API, cached for an hour; an install checks the release's `checksums.sha256` and GitHub's digest and stays on GitHub's hosts; notes per branch in the manifest; `reframe tools list --available`, `reframe tools install VERSION`. Not tried on Windows or arm64 |
 | C-24 Any FFmpeg archive | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). On Linux and on Windows 10: `reframe tools install --file` finds the programs in a zip or tar, knows a pinned or listed build by its SHA-256, asks for `--allow-unknown`, and refuses each wrong archive with its own code. Installed on Windows: BtbN's shared and static zips, gyan.dev's and jellyfin-ffmpeg's |
-| C-25 The FFmpeg version of a job | Done on Linux (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). A job's plan holds `ffmpeg_version` and `ffmpeg_build_id`, and its log names both first. F-25 shows them in the job details |
+| C-25 The FFmpeg version of a job | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). A job's plan holds `ffmpeg_version` and `ffmpeg_build_id`, and its log names both first. F-25 shows them in the job details |
 
 ### Server (`reframe-server`, 06-web-app.md Part A)
 
@@ -89,7 +89,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | S-6 (0094 item) No FFmpeg in the Docker image | **Done** on Linux | M10. The image has no FFmpeg; it downloads into `/data`, or installs from a file. [0094](decisions/0094-docker-image-without-ffmpeg.md). *Install from file* in the web UI was not run in the container |
 | S-7 Local owner mode | **Done** | M3b. `server.json`, `--owner-only`, idle exit, jobs attached to a connection. [0056](decisions/0056-s7-owner-endpoint-file-and-idle-exit.md), [0057](decisions/0057-s7-attachments-client-id-and-detach.md) |
 | S-8 FFmpeg builds | Done on Linux | M10. Build list and install-from-file routes, `REFRAME_FFMPEG_BUILD`, start-up warnings. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0094](decisions/0094-docker-image-without-ffmpeg.md) |
-| S-9 FFmpeg build manager | Done on Linux (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Routes for the installed builds and the releases, install by version and from a file; a web client installs no unknown archive and sets no path. `api_version` is 2. The screen is F-25 |
+| S-9 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Routes for the installed builds and the releases, install by version and from a file; a web client installs no unknown archive and sets no path. `api_version` is 2. The screen is F-25 |
 | S-10 Logins survive a restart | Not started | M13, [0145](decisions/0145-android-app.md) |
 | S-11 Push messages | Not started | M13, [0145](decisions/0145-android-app.md) |
 
@@ -122,7 +122,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | F-22 Navigation, workspace and other views on small screens | **Done on Linux** (2026-12-23) | M11. Bottom bar, *Sources* / *Edit* / *Preview* switch, every view and dialog fits 320 px, *Back* closes an overlay. [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
 | F-23 Touch | Partial | M11. Touch for crop, split, zoom, range, strip and sliders (tested in Chromium), tooltips open with a tap, 44 px targets. The owner tried it on an Android phone. Missing: an iPhone ([Not verified](#not-verified)). [0143](decisions/0143-m11-small-screens-build.md) |
 | F-24 Help panel | **Done** on Linux (2026-12-22) | M10b. `docs/user/` in the app with search, *Help* and `F1`; a broken page fails the build. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
-| F-25 FFmpeg build manager | **Done on Linux** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The build list in Settings (install, use, remove, from a file), the first-run screen's link to it, the NVIDIA driver hint with the tried builds (not for AV1: none was tried) and the FFmpeg version in the queue's jobs. Items 1, 3, 5 and 6 of the demo run in the end-to-end tests with a local release server; the new screens are in the accessibility gate and hold at 360 px |
+| F-25 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The build list in Settings (install, use, remove, from a file), the first-run screen's link to it, the NVIDIA driver hint with the tried builds (not for AV1: none was tried) and the FFmpeg version in the queue's jobs. Items 1, 3, 5 and 6 of the demo run in the end-to-end tests with a local release server; the new screens are in the accessibility gate and hold at 360 px. In the installed app on Windows 10: an install from GitHub, *Use*, and a gyan.dev zip through the file dialog |
 | F-26 The web UI in the Android app | Not started | M13, [0145](decisions/0145-android-app.md) |
 
 ### Desktop (`desktop/`, 07-desktop-app.md)
@@ -283,8 +283,8 @@ hands its jobs to the server or desktop app that owns the queue, or starts one.
   `(st_dev, st_ino)`. A volume that reports `st_ino` 0 is mock-tested only.
 - **macOS**: nothing has run.
 - **FFmpeg build manager in a browser** (F-25): the tests use a local release server and fake
-  builds, and reach the desktop question through a desktop-mode server in a browser. Not run by
-  them: GitHub, a gyan.dev zip, the Tauri app and Windows.
+  builds, and reach the desktop question through a desktop-mode server in a browser. GitHub, a
+  gyan.dev zip and the installed app on Windows 10 were tried by hand on 2026-12-24.
 - **Tests that skip on Windows**: the `reframe-server` SIGINT subprocess test and the read-only
   config folder test.
 - **CI** does not run the libplacebo and GPU tests. The MKVToolNix oracle tests run on Ubuntu only.
