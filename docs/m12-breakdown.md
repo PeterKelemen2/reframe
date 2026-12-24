@@ -84,7 +84,7 @@ Anything else goes to the lead in the report.
 | C-23 | new `tools/releases.py`; `tools/ffmpeg.toml` (both copies) and the manifest parser and `download()` in `tools/fetch.py`; in `service.py` only `ToolsService.releases`, `install`, `builds` and `_known_archive`; new `models/releases.py`, `ToolBuildOffer.notes` in `models/tools.py`; in `cli.py` only `tools list --available` and `tools install VERSION`; `scripts/fetch-tools.py` (it reads the manifest too) | `tools/archive.py`, `ToolsService.install_file` |
 | C-24 | `tools/archive.py`; `start_install_file` and `choose_build` in `tools/fetch.py`; in `service.py` only `ToolsService.install_file`; new `models/archives.py`; `TaskInfo.error_data` in `models/tasks.py` and `tasks.py`; in `cli.py` only `tools install --file` | `tools/releases.py`, the manifest, `download()` |
 | C-25 | `models/plan.py`, `command/builder.py`, `queue/{runner,logs}.py` | `service.py`, `cli.py` but for the one line that prints a job's version, if there is one |
-| S-9 | `packages/reframe-server/**`, §S-2's table in `06-web-app.md` | `packages/reframe/**` |
+| S-9 | `packages/reframe-server/**`, §S-2's table in `06-web-app.md`, `API_VERSION` in `remote/owner.py` | the rest of `packages/reframe/**` |
 | Q-10 | tests that a build breaks, `testdata/README.md`, the `notes` of `tools/ffmpeg.toml` (both copies), `.github/workflows/**`, `docs/user/ffmpeg.md` (the tested drivers) | `packages/reframe-server/**` |
 | F-25a | `frontend/src/components/settings/**`, `frontend/src/stores/system.ts`, `frontend/src/platform/**` where the file choice needs it, its messages, `docs/user/{ffmpeg,settings}.md` | the files of F-25b |
 | F-25b | `FirstRunScreen.vue`, the encoder banner and hint in `components/video/**` and `components/shell/**`, the job details in `components/queue/**`, their messages, `docs/user/{queue,troubleshooting}.md` | the files of F-25a |
@@ -382,17 +382,31 @@ through its routes. An install downloads and installs in the command's own proce
 switches through the server. When a process without a server holds `queue.lock`, `use` and `remove` are
 refused and name it. Nobody holds it: they are done directly.
 
-### Routes that C-22 needs for the command line
+### Routes (S-9)
 
-S-9 finishes the rest; its routes are added here before wave 3.
+The first three are there since C-22, `fetch`, `builds` and `install-file` since S-8.
 
 | Route | Answer |
 |-------|--------|
 | `GET /api/system/tools/installed` | `list[InstalledToolBuild]` |
 | `POST /api/system/tools/installed/{id}/use` | 202, task `tools_use` |
 | `DELETE /api/system/tools/installed/{id}` | 204 |
+| `GET /api/system/tools/releases?refresh=false` | `ToolReleaseList`, also when GitHub gives nothing (200 with `problem`) |
+| `POST /api/system/tools/install` `{id, use=true}` | 202, task `tools_fetch`. `id`: a listed version or the version of an offered pin. Text that is no build id: 422 `tools.release_unknown` |
+| `POST /api/system/tools/fetch` `{build="default", use=true}` | as today, with `use` |
+| `POST /api/system/tools/install-file` `{path, build?, use=true, allow_unknown=false, sha256?}` | as today, and for an unknown archive see below |
 
-A refusal is a problem with the issue's code: 404 for `tools.build_not_installed`, else 409.
+- A refusal is a problem with the issue's code: 404 for `tools.build_not_installed`, else 409.
+- **An unknown archive, desktop mode**: the task ends with `tools.archive_unknown` and `error_data`. The
+  client asks and sends the request again with `allow_unknown` and the `sha256` of the data. Without a
+  `sha256` that is 422: consent is for one file.
+- **Web mode**: `allow_unknown` is 403 `tools.archive_unknown`, before the file is read; the message names
+  the command line and `REFRAME_FFMPEG`. Without it the task ends with the same code, and nothing of the
+  archive runs. F-25a shows the text for the web.
+- **Settings in web mode**: `tools.build` may be set to an installed, undamaged build, or removed. Any
+  other value stays 403 `settings.tools_forbidden`, as each path does.
+- `UnknownArchive` is in the OpenAPI document, so that the frontend has its type.
+- `API_VERSION` is 2 on both sides.
 
 ### D-12
 
@@ -480,3 +494,4 @@ files, builds, and the desktop's Rust tests. One heavy command at a time, under
 | 2026-12-24 | **C-23 merged**: a real 8.1 build of the list installed and encoded; both pins installed with GitHub's API blocked. Three deliberate faults of the lead (any host, digest and checksums may differ, archive not checked) were caught |
 | 2026-12-24 | **C-23, all tests**: 8875 passed, 25 skipped, 0 failed; 2733 frontend tests |
 | 2026-12-24 | **C-24 merged**: BtbN's shared and static builds and jellyfin's portable one installed and encoded on Linux. The lead added a limit for the memory of an xz file. Open: the two Windows zips on the VM (its steps: install gyan.dev's 9.1 essentials zip without and with `--allow-unknown`, a BtbN win64 zip, and a Linux archive, which is refused) |
+| 2026-12-24 | **Wave 3 prepared**: the routes of S-9 are in the contracts |
