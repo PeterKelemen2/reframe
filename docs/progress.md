@@ -5,8 +5,8 @@
 
 ## Where we are
 
-Version 0.12.0 is released on GitHub. M0 to M9, M11 and M12 are done on Linux; 0.13.0 is
-prepared. What is left before v1.0.0 is that release, M13 and the rest of the release checklist.
+Version 0.13.0 is released on GitHub. M0 to M9, M11 and M12 are done on Linux. What is
+left before v1.0.0 is M13 and the rest of the release checklist.
 
 ## Milestones
 
@@ -16,7 +16,7 @@ prepared. What is left before v1.0.0 is that release, M13 and the rest of the re
 | M10 Hardening and v1.0 | Partial: D-8, Q-3 and the release checklist are open |
 | M10b Help and docs | Partial: released, but some procedures in the pages are not tried (Q-8) |
 | M11 Small screens (0.12.0) | Done on Linux, released. Not tried on an iPhone (F-23) |
-| M12 FFmpeg builds (0.13.0) | Done, merged into `main`, not released yet. Open: Q-10 (a Linux driver from 470 to 569, the first weekly job on GitHub) |
+| M12 FFmpeg builds (0.13.0) | Done, released. Open: Q-10 (a Linux driver from 470 to 569, the first weekly job on GitHub) |
 | M13 Android app (0.14.0) | Not started |
 
 ## Steps
@@ -38,25 +38,24 @@ below are from the repository and GitHub. Some are ahead of the roadmap's boxes.
 
 | Item | State |
 |---|---|
-| M12 released as 0.13.0 | Open |
+| M12 released as 0.13.0 | Done (2026-12-25) |
 | M13 released as 0.14.0 | Open |
 | Q-6 Tier A | Done |
 | Every must-have checked against its demo | Partly. The [audit](audit/must-have-audit.md) has 186 pass, 0 fail, 16 partial, 3 not checkable. [Decision 0103](decisions/0103-owner-decisions-before-v1.md) answers the partials. The audit was not run again |
-| Docker image published, compose example works | Image published: `ghcr.io/peterkelemen2/reframe`, 0.9.0 to 0.12.0 and `latest`. VAAPI and NVENC were checked with local builds. The compose example still builds `reframe:local` |
+| Docker image published, compose example works | Image published: `ghcr.io/peterkelemen2/reframe`, 0.9.0 to 0.13.0 and `latest`. VAAPI and NVENC were checked with local builds. The compose example still builds `reframe:local` |
 | Tests on ARM (Q-13) | Open. No run on ARM is recorded |
-| Installers on the release | Done for 0.12.0: AppImage, deb, rpm, NSIS, MSI, signed checksums. Windows installers are unsigned, and the notes say so |
+| Installers on the release | Done for 0.13.0: AppImage, deb, rpm, NSIS, MSI, signed checksums. Windows installers are unsigned, and the notes say so |
 | Updater: installed 0.9.0 updates to 1.0.0 | Open until v1.0.0. It works against a local test release. `latest.json` has only the Windows NSIS installer, so Linux installs get no update offer |
 | Performance budgets | Partly (Q-3). Probe, 4K frame and desktop cold start are checked. A slow Windows laptop misses the cold start ([0071](decisions/0071-server-start-and-windows-cold-start.md)). No result is recorded for validation time, UI reaction or event rate |
 | Third-party licence notices | Partly. Shipped. Full texts are still missing for CPython's own libraries, the AppImage's `AppRun` and GTK hook, and Windows-only parts ([0079](decisions/0079-q5-release-process.md)) |
-| Sources release named in the notices | Done: the 0.12.0 notes link to `sources-45b55ac8f847`, which is published |
+| Sources release named in the notices | Done: the 0.13.0 notes link to `sources-45b55ac8f847`, which is published |
 | User docs | Partly. Written, in the app and [online](https://reframe.petidev.hu/docs/). Not tried: desktop procedures, Windows, NVIDIA or AMD cards, Docker, reverse proxy, systemd unit |
 
 ## What is next
 
-1. **[M12](plan/08-roadmap.md#m12--ffmpeg-builds-0130)**: release 0.13.0 (push `main`, wait for CI, then the tag).
-2. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: the Android app. Release 0.14.0. Its
+1. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: the Android app. Release 0.14.0. Its
    prototype A-0 can start at any time.
-3. **The rest of the release checklist**: close the partial items, then release v1.0.0 and check
+2. **The rest of the release checklist**: close the partial items, then release v1.0.0 and check
    the updater.
 
 ## Open owner decisions

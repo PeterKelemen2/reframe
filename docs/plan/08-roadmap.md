@@ -227,7 +227,7 @@ pre-release tag cannot be released: [decision 0105](../decisions/0105-release-re
 Done after [M12](#m12--ffmpeg-builds-0130) and [M13](#m13--android-app-0140): v1.0.0 waits for both
 ([decisions 0139](../decisions/0139-choose-any-ffmpeg-build.md), [0145](../decisions/0145-android-app.md)).
 
-- [ ] M12 is released as 0.13.0.
+- [x] M12 is released as 0.13.0.
 - [ ] M13 is released as 0.14.0.
 - [x] The Tier A steps of `Q-6` are done.
 - [ ] Every "Must-have for v1" item in [01-scope.md](01-scope.md#must-have-for-v1) is checked off

@@ -1,7 +1,7 @@
 # Implementation status
 
-Last updated: 2026-12-25. Milestones M0 to M9, M11 and M12 are built, and merged into `main`. v0.12.0
-is tagged and released; v0.13.0 is prepared, not tagged. M10 and M10b are started and not finished.
+Last updated: 2026-12-25. Milestones M0 to M9, M11 and M12 are built, and merged into `main`. v0.13.0
+is tagged and released. M10 and M10b are started and not finished.
 M13 is not started.
 v1.0.0 waits for both ([08](plan/08-roadmap.md#release-checklist)).
 
@@ -37,7 +37,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | M10 | Started | Built: the Windows testing phase, D-7 to D-10, F-16 to F-20, C-18 to C-21, Q-4 to Q-7. Left: D-8 and Q-3 (Partial), and the [release checklist](plan/08-roadmap.md#release-checklist) |
 | M10b Help and docs | Started | [0134](decisions/0134-help-in-the-app-and-hosted-docs.md). F-24, D-11 and Q-9 are done. Q-8 is partial |
 | M11 Small screens (0.12.0) | **Done on Linux** but for an iPhone (F-23) | Merged 2026-12-23 after the owner's test on an Android phone. [m11-breakdown.md](m11-breakdown.md), [0132](decisions/0132-small-screens-in-m11.md), [0142](decisions/0142-phone-layout-choices.md), [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
-| M12 FFmpeg builds (0.13.0) | **Done** but for Q-10 (partial) | Merged 2026-12-25 after the owner's test, not released yet. [0150](decisions/0150-owner-changes-after-trying-m12.md), [0139](decisions/0139-choose-any-ffmpeg-build.md), [0146](decisions/0146-desktop-identifier.md): C-22 to C-25, S-9, F-25, Q-10, D-12. v1.0.0 waits for it |
+| M12 FFmpeg builds (0.13.0) | **Done** but for Q-10 (partial) | Merged and released 2026-12-25 after the owner's test. [0150](decisions/0150-owner-changes-after-trying-m12.md), [0139](decisions/0139-choose-any-ffmpeg-build.md), [0146](decisions/0146-desktop-identifier.md): C-22 to C-25, S-9, F-25, Q-10, D-12. v1.0.0 waits for it |
 | M13 Android app (0.14.0) | Not started | [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
 
 ## Steps
