@@ -3,6 +3,7 @@ package hu.petidev.reframe.spike
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.usage.UsageStatsManager
 import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -11,6 +12,7 @@ import android.net.Uri
 import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.view.KeyEvent
 import android.view.View
@@ -86,9 +88,11 @@ class MainActivity : Activity() {
                 if (ime == "pad") {
                     root.setPadding(0, 0, 0, keyboard.bottom)
                     if (keyboard.bottom > 0) {
+                        // In landscape the buttons are at the side: only the bottom is under the keyboard.
+                        val buttons = insets.getInsets(WindowInsets.Type.navigationBars())
                         return@setOnApplyWindowInsetsListener WindowInsets.Builder(insets)
                             .setInsets(WindowInsets.Type.ime(), android.graphics.Insets.NONE)
-                            .setInsets(WindowInsets.Type.navigationBars(), android.graphics.Insets.NONE)
+                            .setInsets(WindowInsets.Type.navigationBars(), android.graphics.Insets.of(buttons.left, buttons.top, buttons.right, 0))
                             .build()
                     }
                 }
@@ -108,6 +112,9 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         updateBack()
         log("start ${Build.VERSION.RELEASE} sdk ${Build.VERSION.SDK_INT}, webview ${WebViewCompat.getCurrentWebViewPackage(this)?.versionName}")
+        val ignoring = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val bucket = getSystemService(UsageStatsManager::class.java).appStandbyBucket
+        log("battery optimizations ignored=$ignoring, standby bucket=$bucket, debug=${BuildConfig.DEBUG}")
         run(intent)
     }
 
