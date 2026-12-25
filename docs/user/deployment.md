@@ -259,15 +259,38 @@ printf '%s\n' "$PASSWORD" | docker compose exec -T reframe reframe-server --set-
 ```
 
 - The password needs 8 characters or more.
-- A running server uses the new password at once. Sessions that are open stay open until the server
-  restarts.
-- A login lasts 30 days. A restart of the server signs everyone out.
+- A running server uses the new password at once. Browsers and phones that are signed in stay
+  signed in until you restart the server.
+- A login lasts 30 days. A restart of the server does not sign anyone out, unless the password
+  changed.
 - After 5 wrong passwords in one minute from one address, the server makes that address wait.
 - With a password, sign out with the **Sign out** button (an arrow icon).
 
 To use a token instead of a password, set `REFRAME_AUTH=token`, and `REFRAME_TOKEN` to a secret of
 your own. The sign-in screen then asks for the **Access token**. The server does not print the
 token. Without `REFRAME_TOKEN`, the token is new at each start.
+
+### A lost phone
+
+A phone that is signed in can use your server. To sign it out:
+
+1. Set a new password.
+
+   ```sh
+   docker compose exec -it reframe reframe-server --set-password
+   ```
+
+2. Restart the server. This stops a running encode.
+
+   ```sh
+   docker compose restart
+   ```
+
+On bare metal, run `reframe-server --set-password`, then restart the server
+(`systemctl --user restart reframe` for the service). Every browser and phone must then sign in
+with the new password.
+
+With a token sign-in, change `REFRAME_TOKEN` and start the server again with it.
 
 ## Settings by environment variables
 
@@ -348,8 +371,8 @@ host, and the server logs a warning.
    docker compose up -d
    ```
 
-Your settings and your queue stay in `/config` and `/data`. The restart signs you out and stops a
-running encode, so update when the queue is idle.
+Your settings, queue and logins stay in `/config` and `/data`. The restart stops a running encode,
+so update when the queue is idle.
 
 The tag `latest` follows the releases. A version number as the tag keeps that version. A new version
 can expect a newer FFmpeg build. See [After an app update](ffmpeg.md#after-an-app-update).

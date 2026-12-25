@@ -1,5 +1,6 @@
-"""Password login: the scrypt hash in ``<config dir>/auth.json``, the sessions of this run and
-the login rate limit. Sessions live in memory only, so a restart ends every one of them."""
+"""Password login: the scrypt hash in ``<config dir>/auth.json``, the sessions and the login
+rate limit. ``<data dir>/sessions.json`` keeps the sessions across a restart, each as the hash
+of its token and bound to the password it was made with."""
 
 from __future__ import annotations
 
@@ -15,31 +16,37 @@ import time
 import unicodedata
 from collections import OrderedDict, deque
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, StrictInt, ValidationError
 from starlette.requests import HTTPConnection
 
 from reframe import paths
-from reframe.settings import JsonDocumentFile
+from reframe.models.base import DocumentModel
+from reframe.settings import DocumentRead, JsonDocumentFile
 from reframe_server.errors import ProblemError
 
 __all__ = [
     "AUTH_FILE",
     "MAX_PASSWORD",
+    "SESSIONS_FILE",
     "SESSION_TTL",
     "LoginService",
     "PasswordHash",
     "auth_path",
     "get_login",
     "load_password",
+    "password_id",
     "password_problem",
     "save_password",
+    "sessions_path",
 ]
 
 log = logging.getLogger(__name__)
 
 AUTH_FILE = "auth.json"
+SESSIONS_FILE = "sessions.json"
+_SESSIONS_SCHEMA = 1
 SCRYPT_N = 2**17
 """scrypt cost of a new hash: OWASP's minimum (128 MiB, about 0.3 s). Tests lower it."""
 SCRYPT_R = 8
@@ -57,10 +64,17 @@ LOGIN_WINDOW = 60.0
 MAX_CLIENTS = 4096
 
 _clock = time.monotonic
+"""The rate limit's clock."""
+_wall_clock = time.time
+"""The sessions' clock: an end has to mean the same to the next process."""
 
 
 def auth_path(config_dir: Path | None) -> Path:
     return (config_dir if config_dir is not None else paths.config_dir()) / AUTH_FILE
+
+
+def sessions_path(data_dir: Path | None) -> Path:
+    return (data_dir if data_dir is not None else paths.data_dir()) / SESSIONS_FILE
 
 
 def _encode(password: str) -> bytes:
@@ -94,6 +108,13 @@ class PasswordHash(BaseModel):
         return hmac.compare_digest(derived, expected)
 
 
+def password_id(record: PasswordHash) -> str:
+    """Names one saved password: each save has a new salt, so also the same text set again
+    gets a new id."""
+    text = f"{record.salt}:{record.hash}"
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
 def load_password(path: Path) -> PasswordHash | str | None:
     """The hash in ``path``; ``None`` when no password is set; or why the file is unusable.
     Blocking."""
@@ -117,6 +138,10 @@ def password_problem(password: str) -> str | None:
 def save_password(path: Path, password: str) -> str | None:
     """Write the hash of ``password`` to ``path`` atomically (mode 0600 on POSIX: ``mkstemp``),
     keeping the file's other fields. Returns ``None``, or why it was not written. Blocking."""
+    return _write_password(path, password)[1]
+
+
+def _write_password(path: Path, password: str) -> tuple[PasswordHash, str | None]:
     file = JsonDocumentFile(path)
     read = file.read()
     data = read.data if read.status == "ok" and read.data is not None else {}
@@ -125,48 +150,138 @@ def save_password(path: Path, password: str) -> str | None:
         _encode(password), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P, maxmem=_MAX_MEMORY
     )
     data.setdefault("schema_version", 1)
-    data["password"] = PasswordHash(
+    record = PasswordHash(
         algorithm="scrypt",
         n=SCRYPT_N,
         r=SCRYPT_R,
         p=SCRYPT_P,
         salt=base64.b64encode(salt).decode("ascii"),
         hash=base64.b64encode(digest).decode("ascii"),
-    ).model_dump()
-    return file.write(data)
+    )
+    data["password"] = record.model_dump()
+    return record, file.write(data)
+
+
+class _SavedSession(DocumentModel):
+    """One entry of ``sessions.json``."""
+
+    token_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    ends_at: StrictInt
+    """Seconds since the epoch."""
+    password: str
+    """The :func:`password_id` of the password it was made with."""
 
 
 class Sessions:
-    """Session tokens of this run. Only their SHA-256 is kept."""
+    """Session tokens, oldest first. Only their SHA-256 is kept. With a ``path``,
+    :meth:`restore` and :meth:`save` keep them there for the next run."""
 
-    def __init__(self) -> None:
-        self._expiry: OrderedDict[bytes, float] = OrderedDict()
+    def __init__(self, path: Path | None = None) -> None:
+        self._file = JsonDocumentFile(path) if path is not None else None
+        self._entries: OrderedDict[str, _SavedSession] = OrderedDict()
+        self._extra: dict[str, Any] = {}
+        self._writing = asyncio.Lock()
 
     @staticmethod
-    def _key(token: str) -> bytes:
-        return hashlib.sha256(token.encode("utf-8", "surrogatepass")).digest()
+    def _key(token: str) -> str:
+        return hashlib.sha256(token.encode("utf-8", "surrogatepass")).hexdigest()
 
-    def create(self) -> str:
-        """A new token; the oldest session ends when there are too many (they also expire
-        oldest first)."""
-        while len(self._expiry) >= MAX_SESSIONS:
-            self._expiry.popitem(last=False)
+    def restore(self, password: str) -> None:
+        """Load the file's sessions of the password id ``password`` that have not ended.
+        Never raises for a missing or bad file. Blocking."""
+        if self._file is None:
+            return
+        path = self._file.path
+        try:
+            read = self._file.read()
+        except ValueError:  # json refuses an integer of thousands of digits
+            read = DocumentRead("corrupt", detail="a number is too long")
+        if read.status == "missing":
+            log.info("there is no %s yet: everyone has to log in", path)
+            return
+        if read.data is None:
+            log.warning("%s cannot be used, so everyone has to log in: %s", path, read.detail)
+            return
+        version = read.data.get("schema_version")
+        entries = read.data.get("sessions")
+        # ``type``: ``True`` and ``1.0`` are equal to 1.
+        if type(version) is not int or version != _SESSIONS_SCHEMA or not isinstance(entries, list):
+            newer = type(version) is int and version > _SESSIONS_SCHEMA
+            reason = "a newer version of Reframe wrote it" if newer else "it is damaged"
+            log.warning("%s cannot be used, so everyone has to log in: %s", path, reason)
+            return
+        now = _wall_clock()
+        kept: dict[str, _SavedSession] = {}
+        damaged = 0
+        for entry in entries:
+            try:
+                session = _SavedSession.model_validate(entry)
+            except ValidationError:  # not logged: the error quotes the entry
+                damaged += 1
+                continue
+            # An end past the lifetime is an edited file, or a clock that was set back.
+            if session.password != password or not now < session.ends_at <= now + SESSION_TTL:
+                continue
+            twin = kept.get(session.token_sha256)
+            if twin is None or session.ends_at < twin.ends_at:
+                kept[session.token_sha256] = session
+        newest = sorted(kept.values(), key=lambda session: session.ends_at)[-MAX_SESSIONS:]
+        self._entries = OrderedDict((session.token_sha256, session) for session in newest)
+        self._extra = {
+            key: value
+            for key, value in read.data.items()
+            if key not in ("schema_version", "sessions")
+        }
+        if damaged:
+            log.warning("%s: ignored %d damaged entries", path, damaged)
+        log.info("%s: logins still valid: %d", path, len(newest))
+
+    async def save(self, lost: str) -> None:
+        """Write the sessions, off the event loop and after any earlier write. A failure is
+        logged with ``lost``: what a restart then gets wrong."""
+        if self._file is not None:
+            # A cancelled caller must not free the lock while the thread still writes: a
+            # later write could then be overtaken by this older one.
+            await asyncio.shield(self._write(self._file, lost))
+
+    async def _write(self, file: JsonDocumentFile, lost: str) -> None:
+        async with self._writing:
+            # Taken under the lock: each write holds every change made before it.
+            now = _wall_clock()
+            data = {
+                **self._extra,
+                "schema_version": _SESSIONS_SCHEMA,
+                "sessions": [s.model_dump() for s in self._entries.values() if s.ends_at > now],
+            }
+            error = await asyncio.to_thread(file.write, data)
+        if error is not None:
+            log.error("%s was not written: %s. %s", file.path, error, lost)
+
+    def create(self, password: str) -> str:
+        """A new token for the password id ``password``; the oldest session ends when there
+        are too many (they also expire oldest first)."""
+        while len(self._entries) >= MAX_SESSIONS:
+            self._entries.popitem(last=False)
         token = secrets.token_urlsafe(32)
-        self._expiry[self._key(token)] = _clock() + SESSION_TTL
+        key = self._key(token)
+        ends_at = int(_wall_clock()) + SESSION_TTL
+        self._entries[key] = _SavedSession(token_sha256=key, ends_at=ends_at, password=password)
         return token
 
     def valid(self, token: str | None) -> bool:
         if not token:
             return False
-        expiry = self._expiry.get(self._key(token))
-        return expiry is not None and expiry > _clock()
+        session = self._entries.get(self._key(token))
+        return session is not None and session.ends_at > _wall_clock()
 
-    def end(self, token: str | None) -> None:
-        if token:
-            self._expiry.pop(self._key(token), None)
+    def end(self, token: str | None) -> bool:
+        """``True`` when there was such a session."""
+        if not token:
+            return False
+        return self._entries.pop(self._key(token), None) is not None
 
     def end_all(self) -> None:
-        self._expiry.clear()
+        self._entries.clear()
 
 
 def _client_key(host: str | None) -> str:
@@ -213,16 +328,18 @@ def _no_password(detail: str) -> ProblemError:
 
 class LoginService:
     """The password, the sessions and the rate limit of one app. Password checks run in a
-    worker thread, one at a time, so parallel guesses cannot pass the limit together."""
+    worker thread, one at a time, so parallel guesses cannot pass the limit together.
+    ``sessions_file`` ``None``: a restart ends every session."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, sessions_file: Path | None = None) -> None:
         self.path = path
-        self.sessions = Sessions()
+        self.sessions = Sessions(sessions_file)
         self._limiter = _Limiter()
         self._lock = asyncio.Lock()
 
-    async def _matches(self, password: str, client: str | None) -> bool:
-        """Call with the lock held. Raises a 429 or 503 :class:`ProblemError`."""
+    async def _matches(self, password: str, client: str | None) -> str | None:
+        """The id of the saved password when ``password`` is it. Call with the lock held.
+        Raises a 429 or 503 :class:`ProblemError`."""
         key = _client_key(client)
         wait = self._limiter.retry_after(key)
         if wait is not None:
@@ -245,18 +362,23 @@ class LoginService:
             self._limiter.succeeded(key)
         else:
             self._limiter.failed(key)
-        return matches
+        return password_id(record) if matches else None
 
     async def login(self, password: str, client: str | None) -> str:
         """A new session token for the right password. Raises a 401, 429 or 503
         :class:`ProblemError`."""
         async with self._lock:
-            if not await self._matches(password, client):
+            current = await self._matches(password, client)
+            if current is None:
                 raise ProblemError(401, "auth.invalid", "The password is wrong")
-            return self.sessions.create()
+            token = self.sessions.create(current)
+        await self.sessions.save("The new login ends at a restart.")
+        return token
 
-    def logout(self, token: str | None) -> None:
-        self.sessions.end(token)
+    async def logout(self, token: str | None) -> None:
+        # Only a known session is written: this route takes callers without credentials.
+        if self.sessions.end(token):
+            await self.sessions.save("The ended login works again after a restart.")
 
     async def change_password(
         self, current: str, new: str, client: str | None, *, new_session: bool
@@ -270,12 +392,14 @@ class LoginService:
         async with self._lock:
             if not await self._matches(current, client):
                 raise ProblemError(403, "auth.wrong_password", "The current password is wrong")
-            error = await asyncio.to_thread(save_password, self.path, new)
+            record, error = await asyncio.to_thread(_write_password, self.path, new)
             if error is not None:
                 log.error("the password was not saved to %s: %s", self.path, error)
                 raise ProblemError(500, "auth.not_saved", "The password was not saved")
             self.sessions.end_all()
-            return self.sessions.create() if new_session else None
+            token = self.sessions.create(password_id(record)) if new_session else None
+        await self.sessions.save("The new login ends at a restart; older ones stay ended.")
+        return token
 
 
 def get_login(conn: HTTPConnection) -> LoginService:

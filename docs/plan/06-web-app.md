@@ -69,8 +69,9 @@ Done when: `uv run reframe-server` starts and `GET /api/health` returns version 
     `<config dir>/auth.json` (mode `0600`), written by `reframe-server --set-password` and
     `PUT /api/auth/password` (which needs the current password). `GET/PUT /api/settings`
     never read or write it ([decision 0043](../decisions/0043-plan-review-before-m3.md)
-    item 3). Sessions live in memory (30 days; a restart ends them); wrong passwords are
-    limited to 5 per client (IPv4 address or IPv6 /64) per minute, then 429.
+    item 3). A session lasts 30 days, also across a restart
+    ([S-10](#s-10-logins-survive-a-restart)); wrong passwords are limited to 5 per client (IPv4
+    address or IPv6 /64) per minute, then 429.
   - `none`: allowed only when bound to `127.0.0.1`. A startup warning says so.
   - **Local token** ([decision 0042](../decisions/0042-one-scheduler-process-and-cli-clients.md)
     item 2): the random token in `<data>/server.json` (mode `0600`) is accepted as
@@ -439,16 +440,21 @@ a media folder.
 
 [Decision 0145](../decisions/0145-android-app.md) item 7. Milestone M13.
 
-- [ ] Sessions are written to a file in the data folder (mode `0600`): the SHA-256 of each token and
+- [x] Sessions are written to a file in the data folder (mode `0600`): the SHA-256 of each token and
       its end, never the token. It is written at a login, a logout and a password change, not at each
       request.
-- [ ] The file belongs to one password. After `reframe-server --set-password`, the next start ends
+- [x] The file belongs to one password. After `reframe-server --set-password`, the next start ends
       every session, as today.
-- [ ] A missing or damaged file means that everyone logs in again. It never stops the server.
-- [ ] The 30 days, the limit of 1000 sessions, logout and `PUT /api/auth/password` work as in S-1.
+- [x] A missing or damaged file means that everyone logs in again. It never stops the server.
+- [x] The 30 days, the limit of 1000 sessions, logout and `PUT /api/auth/password` work as in S-1.
       S-1, `deployment.md` and the text of `--set-password` say what is new. A restart alone no longer
       signs anyone out: `deployment.md` has the steps for a lost phone (change the password, then
       restart the server).
+
+The file is `<data dir>/sessions.json`, used in password mode only. Each entry is bound to one saved
+password by the *password id*, the SHA-256 of the salt and hash in `auth.json`, so a login made
+after `--set-password` on a running server survives the next start and the older ones do not. An
+entry whose end is more than 30 days ahead (an edited file, a clock set back) is not loaded.
 
 Done when: tests restart a server and find a session valid, an ended and an expired one invalid, and
 none after a changed password.
