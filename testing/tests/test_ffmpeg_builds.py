@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-import shutil
+import sys
 import threading
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -148,7 +148,7 @@ def test_only_up_to_date_fixtures_are_kept_for_another_ffmpeg(tmp_path: Path) ->
     assert not media.is_up_to_date(stale, tmp_path, "ffmpeg version B")
 
 
-@pytest.mark.skipif(shutil.which("sh") is None, reason="the fake build is a shell script")
+@pytest.mark.skipif(sys.platform != "linux", reason="library paths of Linux programs")
 def test_the_env_of_a_build_with_a_broken_library_path_has_its_libraries(
     tmp_path: Path,
 ) -> None:
