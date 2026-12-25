@@ -276,7 +276,7 @@ again). A page of the same origin only gets paths from a fixed list in the app: 
 | Request | Answer |
 |---------|--------|
 | `pushState` | `{"on": bool, "device": "<id>" or null, "publicKey": "…" or null, "way": "google" or null, "ways": [{"id": "google"}, {"id": "io.heckel.ntfy", "name": "ntfy"}], "registration": {…} or null}`. `ways` is empty: neither Google Play services nor a UnifiedPush app. `registration` is there only when the address changed and the server does not have it yet |
-| `pushOn {"publicKey", "way"}` | asks Android's permission, registers, then `{"registration": {"name": "Redmi 12", "endpoint", "p256dh", "auth"}, "device": "<id>" or null}`. Errors: `permission_denied` (can ask again), `permission_blocked` (only Android's settings help), `no_service`, `failed` (try again; also after 60 s), `busy` |
+| `pushOn {"publicKey", "way"}` | asks Android's permission, registers, then `{"registration": {"name": "Redmi 12", "endpoint", "p256dh", "auth"}, "device": "<id>" or null}`. Errors: `permission_denied` (can ask again), `permission_blocked` (only Android's settings help), `no_service`, `no_answer` (a UnifiedPush app that says nothing for 15 s: open it and try again), `failed` (try again; also after 60 s), `busy` |
 | `pushRegistered {"device": "<id>"}` | the server has it: the switch is on from now on |
 | `pushOff` | the app unregisters and forgets the device; `ok` also when it was off |
 | `pushSettings` | opens Android's notification settings of the app |
@@ -431,3 +431,4 @@ On the laptop: lint, format and type checks, single test files, builds and Andro
 | 2026-12-25 | **For R1**: two servers with password mode on one data folder overwrite each other's `sessions.json`; a logout on one can come back after a restart |
 | 2026-12-25 | **A-0 merged, Partial**: every question is answered in the emulator ([0151](decisions/0151-android-prototype.md)). Google takes Web Push without a Firebase project, one accepted certificate covers images and `wss://`, a WebView profile per server keeps the logins of two ports apart (from WebView 119), the APK has 0.4 MB. **The gate is closed**: nothing has run on the phone yet |
 | 2026-12-25 | The contracts of the bridge and the app, before the phone's answers; checked again at the gate |
+| 2026-12-25 | **The phone answers**: Google without a Firebase project (0.6 s), one certificate for everything, two ports apart, safe areas, *Back*, files, a release build's log and inspection. ntfy works too, but HyperOS does not start a closed ntfy for a registration. Open: a swipe, a restart, the night |

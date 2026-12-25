@@ -148,7 +148,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 
 | Step | Status | Notes |
 |------|--------|-------|
-| A-0 Prototype | **Partial** (2026-12-25) | M13. Answered on the owner's phone (Android 15) and in the emulator (17 and 10): push without a Firebase project, certificates, cookies, safe areas, *Back*, files, log and inspection of a release build, size (0.4 MB). Missing on the phone: push after a swipe, a restart and a night without use, and through ntfy. [0151](decisions/0151-android-prototype.md) |
+| A-0 Prototype | **Partial** (2026-12-25) | M13. Answered on the owner's phone (Android 15) and in the emulator (17 and 10): push without a Firebase project and through ntfy, certificates, cookies, safe areas, *Back*, files, log and inspection of a release build, size (0.4 MB). Missing on the phone: push after a swipe, a restart and a night without use. [0151](decisions/0151-android-prototype.md) |
 | A-1 Project scaffold | Not started | M13, [0145](decisions/0145-android-app.md) |
 | A-2 Server list | Not started | M13, [0145](decisions/0145-android-app.md) |
 | A-3 Certificates | Not started | M13, [0145](decisions/0145-android-app.md) |

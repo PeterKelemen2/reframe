@@ -43,7 +43,7 @@ on a real phone (the owner's Redmi 12 with Android 15) and answers:
 - [ ] **Push**: a script sends a Web Push message straight to Google, and the phone shows it. Without
       a Firebase project, `google-services.json` or a relay. With the app closed, after a restart of
       the phone, after a night without use, and with Xiaomi's battery settings as they come.
-- [ ] Push through the ntfy app, with the same script.
+- [x] Push through the ntfy app, with the same script.
 - [x] A self-signed certificate that the user accepted: the page, its images, previews and the live
       progress (`wss://`) all work.
 - [x] The login cookie is kept after the app is closed. Two servers at one address with different
@@ -55,7 +55,7 @@ on a real phone (the owner's Redmi 12 with Android 15) and answers:
 - [x] The size of a release APK: 0.4 MB.
 
 The answers are in [0151](../decisions/0151-android-prototype.md). On the phone, push through Google works
-with the app's process gone. The two open boxes wait for a real swipe, a restart, a night and the ntfy app.
+with the app's process gone. The open box waits for a real swipe, a restart and a night.
 
 Done when: each answer is in a decision record with what was run and seen, and the plan is changed
 where an answer is no.
@@ -133,7 +133,9 @@ Needs S-11 and F-26.
       start.
 - [ ] A message shows the server's name when there is more than one. A tap opens that server's queue.
 - [ ] No system notification while the app shows that server: the page has its own message.
-- [ ] Without Google services and without a UnifiedPush app, the switch says what is missing.
+- [ ] Without Google services and without a UnifiedPush app, the switch says what is missing. A
+      UnifiedPush app that does not answer (some phones do not start it when it is closed) gets a text of
+      its own.
 
 Done when: on the real phone, with the app closed, a finished job, a failed job and "Queue finished"
 each give one notification; each way of [0145](../decisions/0145-android-app.md) item 5 to stop them

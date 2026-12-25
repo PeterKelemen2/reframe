@@ -1,6 +1,6 @@
 # 0151 — What the Android prototype showed
 
-- Status: accepted; push on the phone after a swipe, a restart and a night, and through ntfy, is open
+- Status: accepted; push on the phone after a swipe, a restart and a night is open
 - Date: 2026-12-25
 - Steps: A-0; decides parts of A-1 to A-5, S-11 and F-26
 
@@ -29,7 +29,7 @@ USB*. It reached the servers through `adb reverse`. An emulator's result does no
 | … forced deep doze (17) | `Urgency: high` at once; `normal` only at the wake-up | Not tried |
 | … after *Force stop* | Lost, although Google says 201. After the app is opened, new ones arrive at the same address | Not tried |
 | … a night without use | Not tried | Not tried |
-| Push through ntfy 1.26.0, same script | **Works** (17), also with the app's process gone | Not tried |
+| Push through ntfy, same script | **Works** (17, ntfy 1.26.0), also with the app's process gone | **Works** (ntfy 1.25.2) while ntfy runs, also with the app's process gone. **Not when ntfy is closed**: HyperOS does not start it for the registration, and the app hears nothing |
 | Accepted self-signed certificate | **Page, image, video frame, H.264 clip in a `<video>`, `fetch` and `wss://` work** (17). The same without the clip on 10 | **All of it works**, also the frame and the H.264 clip |
 | Another server's certificate, same host, other port | Refused for page (17, 10), image, `fetch` and `wss://` (17) | Refused for page, image, `fetch` and `wss://`; no request reached that server |
 | Login cookie after the process ends | Kept after `flush()`, or when the process ended 40 s after the login. Lost when the process ended 10 s after the login | Kept after `flush()`. Lost when the process ended right after the login |
@@ -74,6 +74,9 @@ cause is not known; about 25 others took one to three seconds.
 - The app **drops a message with `decrypted == false`**: the library hands over such bytes as they came.
 - The library has one UnifiedPush app for all servers. A change of it ends every address (410), so the app
   registers every server again.
+- HyperOS starts another app for a broadcast only when its *Autostart* is on, which is off as it comes. So a
+  registration through a closed UnifiedPush app gets no answer at all (the system's log: "Unable to launch app").
+  The app waits for a limited time and then says: open that app and try again. The help names *Autostart*.
 - Right after the first start of a new device, Google refused (`AUTHENTICATION_FAILED`) until its check-in
   a minute later. The app says that it did not work and can be tried again.
 
@@ -180,8 +183,8 @@ the one that phones have. The WebView of the newest image needs Android 12.
   *Back* goes to the page's history with a dialog open.
 - A phone whose WebView was never updated cannot use the app, and is told why.
 
-Not checked: on the phone, push after a real swipe, a restart, a night without use and through ntfy, and gesture
-navigation; anywhere, WebView 119 to 143, a certificate with a wrong name, push through ntfy in doze, and
+Not checked: on the phone, push after a real swipe, a restart and a night without use, ntfy after a restart,
+and gesture navigation; anywhere, WebView 119 to 143, a certificate with a wrong name, push through ntfy in doze, and
 `MediaStore` and the upload on Android 10. On the phone the app is not exempt from Android's battery
 optimizations (`isIgnoringBatteryOptimizations` is false); Xiaomi's own settings cannot be read by an app and
 were left as they came.
