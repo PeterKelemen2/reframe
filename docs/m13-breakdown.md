@@ -221,9 +221,120 @@ the image and the sidecar already, for the command line.
 
 `API_VERSION` stays 2: new routes break no client.
 
-### The bridge (F-26, A-4), the app (A-1 to A-5)
+### The bridge (F-26, A-4, A-5)
 
-Written after the gate, from A-0's answers.
+`window.reframeAndroid`, made by `WebViewCompat.addWebMessageListener` with the saved server's origin
+(scheme, host, port) as its only rule. The app takes a message only when `isMainFrame` is true and
+`sourceOrigin` is that origin. The page sends with `postMessage(text)` and listens to `onmessage`. Every
+message is one JSON object as a string.
+
+- **A request** of the page has an `id` (a number, unique in the page) and gets exactly one answer:
+  `{"id": 7, "ok": true, …}` or `{"id": 7, "ok": false, "error": "<code>"}`. The page has the texts for the codes.
+- **A notice** has no `id` and gets no answer, in both directions.
+- A `type` that the receiver does not know: a request gets `unknown_type`, a notice is ignored. Unknown fields
+  are ignored. A message that is no JSON object is ignored and its content never logged.
+
+**Versions.** The page's first message:
+
+```json
+{"id": 1, "type": "hello", "bridge": 1}
+{"id": 1, "ok": true, "bridge": 1, "app": "0.14.0", "features": ["back", "push", "save", "servers", "theme"]}
+```
+
+The page uses a message only when its feature is in the list. A new message means a new feature name; `bridge`
+rises only when an old message changes its meaning, and then the app answers the smaller of the two numbers.
+
+| Case | What happens |
+|------|--------------|
+| No `reframeAndroid` (a browser) | The page is as today |
+| New page, old app | A missing feature: its control is not in the page. No answer to `hello` within 2 s: as in a browser, but a late answer still counts |
+| Old page (before 0.14.0), new app | No `hello`: *Back* goes to the page's history, no switch, no downloads. The long press on the icon and the app's own screens still switch the server. The app never waits for the page |
+| The page is loaded again | It says `hello` again; the app forgets the overlay state of the page before |
+
+**Messages of the page**
+
+| Feature | Message | Answer, errors |
+|---------|---------|----------------|
+| `servers` | request `switchServer` | `ok` when the app's list is shown |
+| `theme` | notice `theme {"dark": true}`, at the start and at each change | the app colours the icons of the bars for it |
+| `back` | notice `overlay {"open": true}` when the first overlay opens, `false` when the last one closes | |
+| `back` | notice `backDone {"handled": false}` after the app's `back` | not handled: the app goes on as without an overlay |
+| `save` | request `saveStart {"name", "mime", "size"}` (bytes) | shows Android's *Save* screen; `{"file": 3}`, or `cancelled`, `busy` (one at a time), `failed` |
+| `save` | request `saveChunk {"file": 3, "data"}`: base64 of at most 256 KB; the next one only after the answer | `failed` ends the file and removes it |
+| `save` | request `saveEnd {"file": 3}` | `ok` when all `size` bytes are written and the file is closed, else `failed` |
+| `push` | the requests below | |
+
+A file of any size gets across this way: the app holds one chunk, never the file. `name` is cut to a file name
+without a path by the app too.
+
+**Notices of the app**: `back` (close your topmost overlay), `open {"path": "/queue"}` (a tapped notification
+while the page is loaded: the page's router goes there, nothing is loaded again), `pushChanged` (ask `pushState`
+again). A page of the same origin only gets paths from a fixed list in the app: `/queue`.
+
+**Push** (feature `push`). The page does the API calls; the app has no login.
+
+| Request | Answer |
+|---------|--------|
+| `pushState` | `{"on": bool, "device": "<id>" or null, "publicKey": "…" or null, "way": "google" or null, "ways": [{"id": "google"}, {"id": "io.heckel.ntfy", "name": "ntfy"}], "registration": {…} or null}`. `ways` is empty: neither Google Play services nor a UnifiedPush app. `registration` is there only when the address changed and the server does not have it yet |
+| `pushOn {"publicKey", "way"}` | asks Android's permission, registers, then `{"registration": {"name": "Redmi 12", "endpoint", "p256dh", "auth"}, "device": "<id>" or null}`. Errors: `permission_denied` (can ask again), `permission_blocked` (only Android's settings help), `no_service`, `failed` (try again; also after 60 s), `busy` |
+| `pushRegistered {"device": "<id>"}` | the server has it: the switch is on from now on |
+| `pushOff` | the app unregisters and forgets the device; `ok` also when it was off |
+| `pushSettings` | opens Android's notification settings of the app |
+
+- **On**: `GET /api/push` → `pushOn` → `POST /api/push/devices` (with `device` as `id` when there is one) →
+  `pushRegistered`. The server refuses: `pushOff`, and the switch stays off with the server's text.
+- **Off**: `DELETE /api/push/devices/{id}` (404 is fine) → `pushOff`.
+- **At each start of the page, once signed in**: `pushState`. With a `registration`: `POST` it, then
+  `pushRegistered`. On, but the server's list has no such `device` or has another `public_key` (removed in
+  Settings, changed password): `pushOff`. So the switch always says what the server does.
+- **Log out**: *Off* first, then `POST /api/auth/logout`. An ended login (401) turns nothing off.
+- **Another way** is one for the whole app: it changes the address of every server. The app marks each one, and
+  each server gets its new address when its page is opened next. The page says so before the change.
+
+The fake bridge of F-26 (`frontend/e2e/support/`) and the real one of A-4 and A-5 follow this section. A change
+goes through the lead.
+
+### The app (A-1 to A-5)
+
+- **Minimum WebView: 119** (profiles, [0151](decisions/0151-android-prototype.md)). Below it the app shows its
+  version, what is needed and a button to the app store's page of the WebView, and no server's page.
+- **Packages** under `hu.petidev.reframe.android`: `servers` (addresses, check, storage, list, form), `certs`
+  (the decision and its dialog), `web` (the screen, the bridge), `push`. Plain Android views, `strings.xml` in
+  English, no secret in a log line, no log of an address with a user name or query.
+- **Storage**: one JSON file `servers.json` in `noBackupFilesDir`, written to a temporary file and renamed,
+  through one class. A damaged file starts empty and is kept beside it. Unknown fields are kept.
+
+  ```json
+  {"version": 1, "last": "<id>", "way": "google", "vanished": ["<id>"], "servers": [
+    {"id": "<uuid>", "name": "NAS", "origin": "https://reframe.example.home",
+     "certificate": "<sha256 hex>" or absent,
+     "push": {"device": "<id>", "publicKey": "…", "sent": true, "endpoint": "…", "p256dh": "…", "auth": "…"} or absent}]}
+  ```
+
+- **The login** is the cookie in the server's own WebView profile, `server-<id>`. The app flushes it in
+  `onStop` and never reads it.
+- **Removing a server**: unregister its push, clear the profile's cookies and storage, remove the entry; the
+  profile goes at the next start (`vanished`). **Another address** for a server does the same with login,
+  certificate and push: they belong to the origin. Another name changes nothing.
+- **Backup**: `allowBackup="false"`, and `fullBackupContent` and `dataExtractionRules` that exclude every domain
+  for cloud backup and for device transfer.
+- **`api_version`**: the app uses only `GET /api/health`, the page and the bridge, and all three get along with
+  other versions. So it accepts every whole number from 1 (`MIN_API_VERSION`) on, also newer ones. A missing,
+  other or smaller value has its own text. S-11 adds routes only, so the server's number stays 2.
+- **One certificate decision** (A-3, `certs`), used by the app's own requests (its trust manager and host name
+  check) and by `onReceivedSslError` of the WebView:
+
+  ```
+  decide(server origin, leaf certificate, trusted by Android and right for the host) →
+      Trusted | Accepted | Ask | Changed(old fingerprint)
+  ```
+
+  Accepted means that the SHA-256 of the whole leaf certificate is the one stored for this server; nothing else
+  about it counts then. The origin of the failing URL (`wss` as `https`) must be the server's, else it is
+  refused without a question. No answer yet is a refusal. A server whose certificate Android trusts again loses
+  its stored one. `Ask` and `Changed` are one dialog at a time.
+- **Cleartext** is allowed for every host, because the user names it, and CAs of the user count
+  (`network_security_config`). A saved `https` server is never opened with `http`.
 
 ## Android tools on the laptop
 
@@ -318,3 +429,5 @@ On the laptop: lint, format and type checks, single test files, builds and Andro
 | 2026-12-25 | **Wave 1 launched**: A-0, S-10 |
 | 2026-12-25 | **S-10 merged**: 801 server tests passed, 8 skipped (7 need a sidecar, 1 user namespaces); two faults of the lead (no password check at the start, no shield around the write) were caught. The function for the password id is `login.password_id(record)`. The steps for a lost phone: `docs/user/deployment.md#a-lost-phone` |
 | 2026-12-25 | **For R1**: two servers with password mode on one data folder overwrite each other's `sessions.json`; a logout on one can come back after a restart |
+| 2026-12-25 | **A-0 merged, Partial**: every question is answered in the emulator ([0151](decisions/0151-android-prototype.md)). Google takes Web Push without a Firebase project, one accepted certificate covers images and `wss://`, a WebView profile per server keeps the logins of two ports apart (from WebView 119), the APK has 0.4 MB. **The gate is closed**: nothing has run on the phone yet |
+| 2026-12-25 | The contracts of the bridge and the app, before the phone's answers; checked again at the gate |
