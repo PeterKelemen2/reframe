@@ -1,0 +1,242 @@
+# M13 task breakdown: the Android app (A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12)
+
+Working notes of the lead for the branch `m13-android-app` (from `main` 51f4c87f). The spec is
+[10-android-app.md](plan/10-android-app.md), [06-web-app.md](plan/06-web-app.md) §S-10, §S-11 and §F-26,
+[09-quality-and-release.md](plan/09-quality-and-release.md) §Q-11 and §Q-12, and
+[08-roadmap.md](plan/08-roadmap.md) §M13. The owner's decisions are
+[0145](decisions/0145-android-app.md) with its follow-up; they are not reopened. New decision records
+start at 0151. If the lead's context is summarised, this file and [status.md](status.md) are the source
+of truth.
+
+**Not in this run**: a merge into `main`, a push (but for two CI runs that the owner allows), a version
+change, a release; Q-13 (ARM), Google Play, F-Droid, Android TV, an iPhone app, a PWA, a relay or
+Firebase project of ours, self-update of the app, a background connection, Compose, a button that ends
+every login, a screen in the app for something the web UI can do, the real signing key.
+
+## Tasks and waves
+
+At most three agents at once, each in its own worktree.
+
+| Wave | Task | Model, effort | Starts after |
+|------|------|---------------|--------------|
+| 0 | Lead: branch, Android tools, this file | – | |
+| 1 | A-0 prototype and push script | opus, high | 0 |
+| 1 | S-10 logins survive a restart | sonnet, high | 0 |
+| – | **The gate**: a record has A-0's answers | lead | A-0 |
+| 2 | S-11 push messages on the server | opus, xhigh | gate, S-10 |
+| 2 | A-1 project scaffold, CI job, Dependabot | sonnet, medium | gate |
+| 3 | A-2 server list | sonnet, high | A-1 |
+| 3 | F-26 the web UI's part, against a fake bridge | sonnet, high | S-11 |
+| 4 | A-3 certificates | opus, xhigh | A-2 |
+| 4 | Q-12a Traefik and nginx examples, run for real | sonnet, medium | – |
+| 5 | A-4 the web UI in the app | opus, high | A-3, F-26 |
+| 5 | Q-11 release workflow, signing, notices | sonnet, high | A-1 |
+| 6 | A-5 notifications | opus, high | A-4, S-11 |
+| 7 | Q-12b android.md and the other help pages | sonnet, medium | A-5 |
+| 7 | R1 review: app, bridge, certificates, push, sessions, signing, login | opus, xhigh | A-5 |
+| 7 | R2 review: web UI, docs, CI, each "Done when" | opus, high | A-5 |
+| 8 | Fixes | sonnet, medium (texts, layout) or high (logic); opus, high (security, concurrency, design) | 7 |
+
+**The gate**: wave 2 starts when a decision record answers push, certificates (page, images and
+`wss://`), cookies of two ports, safe areas, *Back*, files and APK size, each with what was run and
+seen. Only the push after a night without use may be open then. The two fallbacks: no push without a
+Firebase project → UnifiedPush apps only (0145 item 4); logins of two ports cannot be kept apart →
+ask the owner before A-2.
+
+Merge with `--no-ff` in dependency order. The lead regenerates `frontend/src/api/schema.d.ts`
+(`scripts/gen-api.sh`) after each merge that changes a model or a route. After wave 5 the lead tries
+the app with the real server and the real page.
+
+## Done when (the plan's lines, word for word)
+
+**A-0**: each answer is in a decision record with what was run and seen, and the plan is changed
+where an answer is no.
+
+**S-10**: tests restart a server and find a session valid, an ended and an expired one invalid, and
+none after a changed password.
+
+**S-11**: tests check the encryption with the example of RFC 8291, send to a local push server, and
+cover a refused host, a redirect, a 410, a 429, a server that does not answer, and a changed
+password; the queue goes on in each case.
+
+**A-1**: CI makes a debug APK that starts in the emulator with Android 10 and with the newest one.
+
+**A-2**: tests cover the parsing of addresses such as `10.0.0.2:8765`, `[::1]:8765`,
+`http://reframe.example.home` and `https://reframe.example.home/`, the order of the tries, each
+failure text against a test server, and that the backup and transfer rules exclude all of the app's
+data.
+
+**F-26**: a Playwright test at phone size with a fake bridge switches the server, exports a preset,
+turns the notifications on and off and logs out; without the bridge, none of it is in the page but
+the list of phones.
+
+**A-3**: tests with two self-signed certificates show the question, the silent second start and the
+warning after a change; a certificate that was accepted for one server is refused for another.
+
+**A-4**: the demo of [M11](plan/08-roadmap.md#m11--small-screens-0120) works in the app on the real
+phone, and in the emulator with Android 10, the newest Android and a tablet. With a release build,
+the log of a login has no secret, and Chrome's `chrome://inspect` does not list the page. A-5 checks
+the log again for the push address and keys.
+
+**Q-11**: a release has the APK, and an installed older one is updated by it on the real phone.
+
+**A-5**: on the real phone, with the app closed, a finished job, a failed job and "Queue finished"
+each give one notification; each way of [0145](decisions/0145-android-app.md) item 5 to stop them
+does.
+
+**Q-12**: a login, a preview and the live progress work through both proxies with the examples as
+they are written, and a person who has not seen the app installs it with the page.
+
+## Who owns which files
+
+A test file belongs to the owner of the code it tests. Anything else goes to the lead in the report.
+Server paths are relative to `packages/reframe-server/src/reframe_server/`.
+
+| Task | Owns | Must not touch |
+|------|------|----------------|
+| A-0 | `android/spike/**`, `docs/decisions/0151-*`, the affected lines of `10-android-app.md` | everything else |
+| S-10 | `login.py`, `security.py` (sessions and the text of `--set-password`), `routers/auth.py`, §S-1 and §S-10 of `06-web-app.md`, `docs/user/deployment.md` ("The password" and the sentences on a restart) | `android/**`, `frontend/**` |
+| S-11 | new `push.py` and `routers/push.py`, `config.py`, `app.py` (wiring), `login.py` (the hook for a changed password), the server's `pyproject.toml`, `uv.lock`, `docker/**`, the sidecar's exclude list, §S-2's table and §S-11, `REFRAME_PUSH_HOSTS` in `docs/user/deployment.md` | `android/**`, `frontend/src/**`, `.github/**` |
+| A-1 | `android/**` (it removes `android/spike/`), `.github/workflows/ci.yml`, `.github/dependabot.yml`, `scripts/stamp-version.py`, `.gitignore`, the commands in `CLAUDE.md` | `packages/**`, `frontend/**` |
+| A-2 | `android/app/src/**`: the server list, its storage, address check, backup rules | the Gradle files but for a library the lead has agreed |
+| F-26 | `frontend/src/**`, `frontend/e2e/**`, `docs/user/{queue,settings}.md` | `android/**`, `packages/**` |
+| A-3 | `android/app/src/**`: the certificate decision, its dialogs and storage | `docs/user/deployment.md` |
+| Q-12a | `docs/user/deployment.md` | `android/**` |
+| A-4 | `android/app/src/**`: the WebView screen, the bridge | `.github/**`, the signing part of the Gradle files |
+| Q-11 | `.github/workflows/release.yml`, `scripts/{release-workflow,release-notes,third-party-notices}.py`, `docs/release.md`, the signing and notices part of `android/app/build.gradle.kts` | `android/app/src/**` |
+| A-5 | `android/app/src/**`: push, notifications | `packages/**` |
+| Q-12b | `docs/user/**` but `deployment.md`'s proxy part, `README.md`, `website/**` if the page list needs it | code |
+
+**One owner at a time**
+
+| File | Who may change it |
+|------|-------------------|
+| `strings.xml`, `AndroidManifest.xml` | the one app step that runs: A-1, A-2, A-3, A-4, A-5 follow each other |
+| Gradle files, version catalogue, verification metadata | A-1; then the running app step for a library it needs; in wave 5 **Q-11 only** (A-4 asks the lead) |
+| `ci.yml`, `dependabot.yml` | A-1 |
+| `release.yml` | Q-11 |
+| `docs/user/deployment.md` | wave 1 S-10, wave 2 S-11, wave 4 Q-12a |
+
+**Shared** (the lead resolves conflicts): `docs/status.md` (the row of the task's step) and the check
+boxes of the task's step in the plan.
+
+## Contracts
+
+Checked against the code of 51f4c87f. A section is written before the wave that needs it.
+
+### The sessions file (S-10)
+
+- `<data dir>/sessions.json` (the config's `data_dir`, else the core's), through `JsonDocumentFile`
+  (atomic, `0600`).
+
+  ```json
+  {"schema_version": 1, "sessions": [{"token_sha256": "<hex>", "ends_at": 1800000000, "password": "<id>"}]}
+  ```
+
+- `password` is the **password id**: the SHA-256 (hex) of `salt` and `hash` of the password entry in
+  `auth.json`. `login.py` has it as a function of a `PasswordHash`; S-11 uses the same one. It is
+  kept for each session: a login after `--set-password` on a running server must not carry the older
+  sessions over the next start.
+- At the start, a session is kept when its `password` is the current id and its end is in the future.
+  A missing, damaged, unreadable or newer file: no session, one log line, the server starts.
+- The end is wall-clock time (`time.time`). The login rate limit stays monotonic and in memory.
+- A write happens at a login, a logout and a password change, off the event loop and one at a time, in
+  the order of the changes. A write that fails is a log line: the login still works until the restart.
+- Token and `none` mode neither read nor write the file.
+- **A lost phone**: `--set-password`, then a restart. `PUT /api/auth/password` ends every session at
+  once, but no screen offers it (checked: only the API types name it).
+
+### Push (S-11), the bridge (F-26, A-4), the app (A-1 to A-5)
+
+Written after the gate, from A-0's answers.
+
+## Android tools on the laptop
+
+- `. ~/Android/env.sh` sets `JAVA_HOME` (Temurin 21), `ANDROID_HOME`, `ANDROID_USER_HOME`,
+  `GRADLE_USER_HOME` and `PATH`. Installed: platform-tools, build-tools 36.0.0, platform 36, the
+  emulator, the images `android-29` and `android-37.2` (`google_apis`, x86_64).
+- `sdkmanager` of these command-line tools is the new Android CLI, which sends usage statistics:
+  **do not run `sdkmanager` or `android`** (at most with `--no-metrics`). A missing package is
+  downloaded from `dl.google.com` with its checksum; ask the lead. Only the licence
+  `android-sdk-license` is accepted. The emulator gets `-no-metrics`.
+- Stable versions on 2026-12-25: AGP 9.5.3 (needs Gradle 9.6.0 or newer), Gradle 9.9.4, Kotlin 2.5.0,
+  `androidx.webkit` 1.18.0, UnifiedPush `connector` 3.3.6 and `embedded-fcm-distributor` 3.1.0.
+- Large files go to `/var/tmp/m13`: `/tmp` is in memory.
+
+## Rules for the phone
+
+- A Redmi 12 with Android 15, over USB, only through adb. Only Reframe's own packages and what the lead
+  installs for a test. Nothing else on it is read, changed or removed, also no setting: the owner does
+  that. No `adb shell settings put`, `pm grant` for other apps, `logcat` without a filter on our own
+  process, or screenshot while anything but our app is in front.
+- The battery test runs with Xiaomi's settings as they come.
+- With more than one device, every adb command names its serial (`adb -s`).
+- An emulator result never counts as a result for the phone. If the phone is not there, the item stays
+  open.
+- Push tests go through Google and ntfy.sh: neutral test texts only. The VAPID contact is
+  `https://github.com/PeterKelemen2/reframe`.
+- `adb reverse` before a port is opened. The firewall is the owner's.
+
+## Rules for the emulator and Gradle
+
+- One heavy command at a time on the laptop, under `flock /tmp/reframe-local.lock`: an emulator, a
+  Gradle build, a frontend build, a test file that encodes. One lock covers the emulator from its start
+  to its end, so it never runs beside a Gradle build.
+- One emulator, headless (`-no-window -no-audio -no-boot-anim -no-metrics -no-snapshot`), at most 2 GB
+  of memory. Wait for `sys.boot_completed`, not for a time. End it with `adb -s SERIAL emu kill`.
+- Gradle with `--no-daemon` or `--stop` afterwards, `org.gradle.jvmargs=-Xmx1536m`, no build scan.
+- Look at `free -h` first: under 2.5 GB available, wait.
+
+## The test computers
+
+Two, called HOST here. Their SSH names are in the brief and never in a committed file.
+
+| | Threads | Lock |
+|---|---|---|
+| Server, a live home server | 20 | `/tmp/reframe-remote.lock` |
+| PC (`REMOTE_TESTS_WSL=Debian` before the script) | 4 | `/tmp/reframe-remote-2.lock` |
+
+The owner may take the PC back at any time; then its tests stop at once. Nothing goes on its C: drive.
+
+1. Only `scripts/remote-tests.sh`, nothing outside `~/reframe-tests`, no installs, no restart, no other
+   container stopped.
+2. One test container at a time per computer, for all agents together. Hold the lock from `setup` to
+   the end:
+   `flock /tmp/reframe-remote.lock sh -c 'scripts/remote-tests.sh HOST setup && scripts/remote-tests.sh HOST run "COMMAND"'`
+3. The script's limits stay. Python: 4 workers, 3 for the first half of the suite. Vitest: 8.
+   Playwright: chromium or firefox, not both, in 2 parts. Never two suites at once on one computer.
+4. A long suite is split over both computers at the same time
+   ([remote-tests.md](remote-tests.md), "Two computers at once"). It counts only if both print the same
+   commit and the counts add up.
+5. Long commands run in the background. A killed command leaves its container running: take the lock
+   again and run `scripts/remote-tests.sh HOST stop`.
+6. `setup` copies the last commit. Commit first, and check the commit it prints.
+7. Read pytest's skipped count: a test that skips because a tool is missing is not a pass.
+8. Exit code 75 is the script's refusal: wait, then try again.
+
+On the laptop: lint, format and type checks, single test files, builds and Android work.
+
+## Rules for every agent
+
+- First `git merge --ff-only m13-android-app`, then `uv sync`, `npm ci --prefer-offline` in `frontend/`
+  if needed, and `cp -a <main checkout>/testdata/media testdata/`.
+- CLAUDE.md applies. Load the `code-comments` skill before writing code (its rules hold for Kotlin too)
+  and `user-docs` before changing `docs/user/` or `README.md`.
+- Build what the step says and nothing more. Reuse what is there.
+- While working, run only the tests of what you changed. Run the suite of your area once before you
+  report. Run independent slow parts at the same time where the limits above allow it.
+- Each new test must fail when the code it covers is broken; try it once.
+- Never use the owner's real Reframe data folder, settings or queue: use temporary homes and
+  `scripts/dev-server.py`. Stop only processes you started, by pid.
+- An edit outside the owned files goes into the report, not into the diff.
+- Update the step's row in `docs/status.md`, its boxes in the plan and the help pages it makes wrong, in
+  the same commit as the step.
+- Commit with the step ID as scope. Never merge into another branch, never push. Never a bare
+  `git stash`: worktrees share it.
+- Report: what was checked and how, what was not checked, and problems found outside the task.
+
+## Progress
+
+| Date | What |
+|------|------|
+| 2026-12-25 | **Wave 0**: the branch, the Android tools (checksums checked), this file |
