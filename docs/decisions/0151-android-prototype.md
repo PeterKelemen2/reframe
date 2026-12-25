@@ -1,6 +1,6 @@
 # 0151 — What the Android prototype showed
 
-- Status: accepted for the emulator's answers; the phone's are open
+- Status: accepted; push on the phone after a swipe, a restart and a night, and through ntfy, is open
 - Date: 2026-12-25
 - Steps: A-0; decides parts of A-1 to A-5, S-11 and F-26
 
@@ -16,31 +16,31 @@ of two real servers through TLS proxies with self-signed certificates.
 | Emulator, oldest (`google_apis`) | 10 (SDK 29) | 74.0.3729.185, then 162.0.8239.0 | 20.24.14 |
 | The owner's Redmi 12, HyperOS 2 | 15 (SDK 35) | 159.0.8154.107 | 26.49.34 |
 
-**The phone has no answer yet.** It refused the install over USB (`INSTALL_FAILED_USER_RESTRICTED`) until its
-owner allows it. An emulator's result does not count for the phone.
+The phone refused an install over USB (`INSTALL_FAILED_USER_RESTRICTED`) until its owner turned on *Install via
+USB*. It reached the servers through `adb reverse`. An emulator's result does not count for it.
 
 ### What was seen
 
 | Question | Emulator | Phone |
 |---|---|---|
-| Push through Google, no Firebase project, no relay | **Works** on 17 and 10: 201, the app decrypts it and shows a notification | Not tried |
-| … app swiped away (its process gone) | Works (17) | Not tried |
+| Push through Google, no Firebase project, no relay | **Works** on 17 and 10: 201, the app decrypts it and shows a notification | **Works**: 201, decrypted within a second, and shown |
+| … app swiped away (its process gone) | Works (17) | Works with the process ended by `am kill`, within a second. The swipe itself: not tried |
 | … after a restart, app not opened | Works (17) | Not tried |
 | … forced deep doze (17) | `Urgency: high` at once; `normal` only at the wake-up | Not tried |
 | … after *Force stop* | Lost, although Google says 201. After the app is opened, new ones arrive at the same address | Not tried |
 | … a night without use | Not tried | Not tried |
 | Push through ntfy 1.26.0, same script | **Works** (17), also with the app's process gone | Not tried |
-| Accepted self-signed certificate | **Page, image, video frame, H.264 clip in a `<video>`, `fetch` and `wss://` work** (17). The same without the clip on 10 | Not tried |
-| Another server's certificate, same host, other port | Refused for page (17, 10), image, `fetch` and `wss://` (17) | Not tried |
-| Login cookie after the process ends | Kept after `flush()`, or when the process ended 40 s after the login. Lost when the process ended 10 s after the login | Not tried |
+| Accepted self-signed certificate | **Page, image, video frame, H.264 clip in a `<video>`, `fetch` and `wss://` work** (17). The same without the clip on 10 | **All of it works**, also the frame and the H.264 clip |
+| Another server's certificate, same host, other port | Refused for page (17, 10), image, `fetch` and `wss://` (17) | Refused for page, image, `fetch` and `wss://`; no request reached that server |
+| Login cookie after the process ends | Kept after `flush()`, or when the process ended 40 s after the login. Lost when the process ended 10 s after the login | Kept after `flush()`. Lost when the process ended right after the login |
 | … after a restart | Kept (17, 10) | Not tried |
-| Two ports, one profile | **The cookie is shared**: server B gets A's session | Not tried |
-| Two ports, a WebView profile each | **Kept apart**: cookie, WebSocket, frames (17, 10) | Not tried |
-| Safe areas behind the bars | Right on 17: gestures, three buttons, a cutout, both orientations. **On 10 the bottom is 0** | Not tried |
-| Large preview | Whole screen. `screen.orientation.lock` fails; the app must turn the screen | Not tried |
-| *Back* | With a message from the page: sheet, then history (17, 10), then leave (10; on 17 not pressed). Not without | Not tried |
-| Subtitle upload | Android's picker opens and the file arrives at the server (17) | Not tried |
-| Preset export | A `blob:` download reaches the app without its bytes. Text through the bridge is saved (17) | Not tried |
+| Two ports, one profile | **The cookie is shared**: server B gets A's session | **Shared** |
+| Two ports, a WebView profile each | **Kept apart**: cookie, WebSocket, frames (17, 10) | **Kept apart**: cookie, certificate, WebSocket |
+| Safe areas behind the bars | Right on 17: gestures, three buttons, a cutout, both orientations. **On 10 the bottom is 0** | Right with three buttons and the cutout, upright and in the turned preview. Gestures: not tried |
+| Large preview | Whole screen. `screen.orientation.lock` fails; the app must turn the screen | Whole screen, turned by the app, clear of the cutout |
+| *Back* | With a message from the page: sheet, then history (17, 10), then leave (10; on 17 not pressed). Not without | Large preview, sheet, history, leave: right with the page's messages |
+| Subtitle upload | Android's picker opens and the file arrives at the server (17) | Works: the same bytes arrive |
+| Preset export | A `blob:` download reaches the app without its bytes. Text through the bridge is saved (17) | The same. Saved with Android's *Save* screen and with `MediaStore` |
 | Release APK | 415 KB | – |
 
 ## Details and decisions
@@ -112,14 +112,19 @@ The web UI was driven in old Chromium builds at phone size: in 109 the file list
 - **On Android 10 only the top arrives**, even in WebView 162: the navigation bar covered the web UI's tabs. The
   app pads the other sides there.
 - Without help the keyboard covers the buttons of a dialog. The app pads the WebView by the keyboard's height
-  and gives it zero for that inset: the page gets smaller and the buttons stay.
+  and gives it zero for that inset: the page gets smaller and the buttons stay. It clears only the bottom of
+  the navigation bar's inset: in landscape the three buttons stay at the side, also in full screen. (Seen
+  wrong on the phone; the spike's correction was not tried there.)
+- **In the turned preview the phone's keyboard hides the field that is typed in** (*Go to a time*), with the
+  app's padding and without: 180 px of the page are left. The page has to scroll the field into view when its
+  window gets smaller.
 
 ### 6. Large preview (A-4)
 
 `requestFullscreen` calls `onShowCustomView`: the app shows the view, hides the bars and asks for
 `SENSOR_LANDSCAPE`. The page then sees a wide window and draws upright. On a tablet Android ignores the
-request, and the page draws itself sideways, as in a browser that cannot turn. Android's own hint about full
-screen takes the first *Back* until *Got it* is tapped.
+request, and the page draws itself sideways, as in a browser that cannot turn. In the emulator, Android's own
+hint about full screen took the first *Back* until *Got it* was tapped; the phone showed no hint.
 
 ### 7. *Back* (F-26, A-4)
 
@@ -137,8 +142,9 @@ Escape key did not close it either.
 - The bridge (`addWebMessageListener`, WebView 83) is there before the page's first script and under the
   server's CSP. Its rule includes the port. A frame of the same origin gets it too: the app checks
   `isMainFrame`.
-- A string of 1 MB took 0.4 s, one of 100 MB had no answer in 15 s. An `ArrayBuffer` (WebView 116) of 100 MB took
-  4 s. **A preset export is one string**; it has a few KB.
+- A string takes 0.4 s for each MB, on the phone too, and blocks the page's answers for so long; 50 MB had no
+  answer in 15 s there. An `ArrayBuffer` (WebView 116) of 20 MB took 0.13 s. **Text in small pieces is enough**: an
+  export has a few KB.
 - `ACTION_CREATE_DOCUMENT` saves without a permission and lets the user choose the place. `MediaStore` works
   too (17).
 
@@ -151,12 +157,12 @@ app does not read and can leave out. AGP 9.5.3 compiles Kotlin itself; Kotlin 2.
 
 ### 10. Log and inspection (A-4, A-5)
 
-- A release build's log of a login and a push registration had no cookie, password, push address or key
-  (17). The log of an arriving message was not searched. On a failed registration the library writes Google's answer to the log; the one seen had the
-  error only.
+- The log of a release build's own process had no cookie, password, push address, key or message text: a login
+  and a registration in the emulator, and on the phone also an arriving message. On a failed registration the
+  library writes Google's answer to the log; the one seen had the error only.
 - **The emulator cannot show that inspection is off.** On a debuggable Android, as in the `google_apis`
-  images, WebView ignores `setWebContentsDebuggingEnabled(false)`. The phone can, or a `google_apis_playstore`
-  image.
+  images, WebView ignores `setWebContentsDebuggingEnabled(false)`. On the phone the release
+  build's process has no inspection socket. A `google_apis_playstore` image should show the same (not tried).
 
 ### 11. Android 10 in the emulator (A-1, A-4)
 
@@ -169,15 +175,18 @@ the one that phones have. The WebView of the newest image needs Android 12.
 
 ## Consequences
 
-- Push needs no Firebase project in the emulator, so the plan's main way stays. The phone decides.
+- Push needs no Firebase project, on the phone either, so the plan's main way stays.
 - *Back* needs a message in the contract of the bridge: a server older than 0.14.0 does not send it, and there
   *Back* goes to the page's history with a dialog open.
 - A phone whose WebView was never updated cannot use the app, and is told why.
 
-Not checked: every item on the phone, WebView 119 to 143, a certificate with a wrong name, push through ntfy
-in doze, `MediaStore` and the upload on Android 10.
+Not checked: on the phone, push after a real swipe, a restart, a night without use and through ntfy, and gesture
+navigation; anywhere, WebView 119 to 143, a certificate with a wrong name, push through ntfy in doze, and
+`MediaStore` and the upload on Android 10. On the phone the app is not exempt from Android's battery
+optimizations (`isIgnoringBatteryOptimizations` is false); Xiaomi's own settings cannot be read by an app and
+were left as they came.
 
 ## Plan changes
 
-`10-android-app.md`: A-2 (profiles), A-4 (the oldest WebView, *Back*, turning, the insets, where inspection is
-checked), A-5 (undecrypted messages, a changed UnifiedPush app), the size.
+`10-android-app.md`: A-2 (profiles), A-4 (the oldest WebView, *Back*, turning, the insets, the keyboard, where
+inspection is checked), A-5 (undecrypted messages, a changed UnifiedPush app), the size.

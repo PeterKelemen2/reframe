@@ -44,18 +44,18 @@ on a real phone (the owner's Redmi 12 with Android 15) and answers:
       a Firebase project, `google-services.json` or a relay. With the app closed, after a restart of
       the phone, after a night without use, and with Xiaomi's battery settings as they come.
 - [ ] Push through the ntfy app, with the same script.
-- [ ] A self-signed certificate that the user accepted: the page, its images, previews and the live
+- [x] A self-signed certificate that the user accepted: the page, its images, previews and the live
       progress (`wss://`) all work.
-- [ ] The login cookie is kept after the app is closed. Two servers at one address with different
+- [x] The login cookie is kept after the app is closed. Two servers at one address with different
       ports do not share it (cookies ignore the port; WebView profiles may solve it).
-- [ ] The page draws behind the bars with the right safe areas. The large preview takes the whole
+- [x] The page draws behind the bars with the right safe areas. The large preview takes the whole
       screen and turns it.
-- [ ] *Back* closes the topmost dialog, then goes back in the page, then leaves the app.
-- [ ] The subtitle upload opens Android's file picker, and a preset export is saved.
+- [x] *Back* closes the topmost dialog, then goes back in the page, then leaves the app.
+- [x] The subtitle upload opens Android's file picker, and a preset export is saved.
 - [x] The size of a release APK: 0.4 MB.
 
-The answers so far are in [0151](../decisions/0151-android-prototype.md). They are from the emulator; the
-boxes wait for the phone.
+The answers are in [0151](../decisions/0151-android-prototype.md). On the phone, push through Google works
+with the app's process gone. The two open boxes wait for a real swipe, a restart, a night and the ntfy app.
 
 Done when: each answer is in a decision record with what was run and seen, and the plan is changed
 where an answer is no.
@@ -103,7 +103,8 @@ the warning after a change; a certificate that was accepted for one server is re
 - [ ] The WebView fills the window behind the status and navigation bars. Their icons follow the
       page's theme.
 - [ ] On Android 10, and with a WebView below 144, the page gets no full safe areas: the app keeps
-      those sides free. It also makes the page smaller while the keyboard is open.
+      those sides free. It also makes the page smaller while the keyboard is open, and the field that
+      is typed in stays in sight, also in the turned large preview.
 - [ ] The full screen of the large preview, *Back*, the file picker, downloads through the bridge,
       and links to other hosts in the browser. The app turns the screen for the large preview: a page
       in a WebView cannot. For *Back* the page says through the bridge when a dialog is open.
