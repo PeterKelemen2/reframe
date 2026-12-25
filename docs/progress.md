@@ -1,12 +1,12 @@
 # Progress summary
 
 "Where are we" and "what is next" on one page. Details are in [status.md](status.md) and
-[plan/08-roadmap.md](plan/08-roadmap.md). Snapshot: 2026-12-23.
+[plan/08-roadmap.md](plan/08-roadmap.md). Snapshot: 2026-12-25.
 
 ## Where we are
 
-Version 0.12.0 is released on GitHub. M0 to M9 and M11 are done on Linux. What is left before
-v1.0.0 is M12, M13 and the rest of the release checklist.
+Version 0.12.0 is released on GitHub. M0 to M9, M11 and M12 are done on Linux; 0.13.0 is
+prepared. What is left before v1.0.0 is that release, M13 and the rest of the release checklist.
 
 ## Milestones
 
@@ -16,7 +16,7 @@ v1.0.0 is M12, M13 and the rest of the release checklist.
 | M10 Hardening and v1.0 | Partial: D-8, Q-3 and the release checklist are open |
 | M10b Help and docs | Partial: released, but some procedures in the pages are not tried (Q-8) |
 | M11 Small screens (0.12.0) | Done on Linux, released. Not tried on an iPhone (F-23) |
-| M12 FFmpeg builds (0.13.0) | Started on the branch `m12-ffmpeg-builds` |
+| M12 FFmpeg builds (0.13.0) | Done, merged into `main`, not released yet. Open: Q-10 (a Linux driver from 470 to 569, the first weekly job on GitHub) |
 | M13 Android app (0.14.0) | Not started |
 
 ## Steps
@@ -53,7 +53,7 @@ below are from the repository and GitHub. Some are ahead of the roadmap's boxes.
 
 ## What is next
 
-1. **[M12](plan/08-roadmap.md#m12--ffmpeg-builds-0130)**: choose any FFmpeg build. Release 0.13.0.
+1. **[M12](plan/08-roadmap.md#m12--ffmpeg-builds-0130)**: release 0.13.0 (push `main`, wait for CI, then the tag).
 2. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: the Android app. Release 0.14.0. Its
    prototype A-0 can start at any time.
 3. **The rest of the release checklist**: close the partial items, then release v1.0.0 and check
