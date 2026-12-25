@@ -446,7 +446,9 @@ a media folder.
       every session, as today.
 - [ ] A missing or damaged file means that everyone logs in again. It never stops the server.
 - [ ] The 30 days, the limit of 1000 sessions, logout and `PUT /api/auth/password` work as in S-1.
-      S-1, `deployment.md` and the text of `--set-password` say what is new.
+      S-1, `deployment.md` and the text of `--set-password` say what is new. A restart alone no longer
+      signs anyone out: `deployment.md` has the steps for a lost phone (change the password, then
+      restart the server).
 
 Done when: tests restart a server and find a session valid, an ended and an expired one invalid, and
 none after a changed password.
@@ -963,7 +965,8 @@ Needs S-11 and the bridge of A-4.
 - [ ] *Switch server* in the *More* sheet, in the navigation rail on a tablet, and on the login screen.
 - [ ] A preset export and other downloads go through the bridge.
 - [ ] Settings → Queue: *Notifications on this phone* (only in the app), and the list of phones with
-      *Send a test* and *Remove* (also in a browser).
+      *Send a test* and *Remove* (also in a browser). The text at *Remove* says that it only stops the
+      messages: the phone stays logged in. It links to the steps for a lost phone.
 - [ ] A logout in the app first removes the phone from the server's list.
 - [ ] The page does not send a system notification of its own in the app.
 - [ ] The help, the i18n keys and the F-16 gate cover the new texts.

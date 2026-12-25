@@ -102,3 +102,22 @@ New `10-android-app.md` (A-0 to A-5). `08-roadmap.md` (M13, the graph, the relea
 (platforms), `README.md` (the file and the prefix `A`). `CLAUDE.md` has the prefix too.
 `docs/status.md` and `docs/progress.md` list the new steps. The other plan files describe what is
 built today; each step updates them when it lands.
+
+## Follow-up (2026-12-25): the login on the phone
+
+The plan was read again for how the login is handled. The server's part needs no change. Four points
+were missing:
+
+1. **A lost phone.** Today a restart of the server ends every login. With item 7 it does not: the
+   password must be changed and the server restarted. *Remove* in the list of phones stops the messages
+   only, so it says that. A button that ends every login is not built: these two steps do the same.
+2. **A new phone.** On phones of some makers, `android:allowBackup="false"` stops the cloud backup but
+   not a transfer from phone to phone
+   ([Android](https://developer.android.com/identity/data/autobackup)). The app excludes its data from
+   both.
+3. **Log and inspection.** The release app logs no secret, and its page cannot be inspected.
+4. **Telling the user.** The help says what the phone stores and who sees what. The licence of the
+   Android SDK asks for this when an app handles logins (4.3).
+
+Plan changes: A-2 and A-4 in `10-android-app.md`, S-10 and F-26 in `06-web-app.md`, Q-12 in
+`09-quality-and-release.md`.

@@ -76,11 +76,12 @@ Done when: CI makes a debug APK that starts in the emulator with Android 10 and 
       `api_version` that the app does not know.
 - [ ] The app starts with the last server. A long press on the icon lists the servers.
 - [ ] Removing a server removes its login, its certificate and its push registration.
-- [ ] Nothing of it is in Android's cloud backup.
+- [ ] Nothing of it is in Android's cloud backup or in a transfer to a new phone. Turning the backup
+      off is not enough: on some phones the transfer still copies the data. Both are excluded by rules.
 
 Done when: tests cover the parsing of addresses such as `10.0.0.2:8765`, `[::1]:8765`,
-`http://reframe.example.home` and `https://reframe.example.home/`, the order of the tries, and each
-failure text against a test server.
+`http://reframe.example.home` and `https://reframe.example.home/`, the order of the tries, each
+failure text against a test server, and that the backup and transfer rules exclude all of the app's data.
 
 ### A-3 Certificates
 - [ ] For a certificate that Android does not trust, the app shows the name, the validity and the
@@ -99,13 +100,17 @@ the warning after a change; a certificate that was accepted for one server is re
 - [ ] The full screen of the large preview, *Back*, the file picker, downloads through the bridge,
       and links to other hosts in the browser.
 - [ ] Only the saved server's origin loads in the WebView, and only it gets the bridge.
+- [ ] The release app writes no cookie, push address or key to Android's log, and its page cannot be
+      inspected over USB.
 - [ ] A turn of the phone, a split screen and the keyboard lose no edit. When Android has ended the
       app in the background, it opens the same view again.
 - [ ] When the server cannot be reached, the app shows its own screen with *Try again* and *Switch
       server*. A WebView that is too old is named with its version.
 
 Done when: the demo of [M11](08-roadmap.md#m11--small-screens-0120) works in the app on the real
-phone, and in the emulator with Android 10, the newest Android and a tablet.
+phone, and in the emulator with Android 10, the newest Android and a tablet. With a release build, the
+log of a login has no secret, and Chrome's `chrome://inspect` does not list the page. A-5 checks the
+log again for the push address and keys.
 
 ### A-5 Notifications
 Needs S-11 and F-26.

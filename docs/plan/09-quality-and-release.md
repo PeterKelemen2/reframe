@@ -332,6 +332,10 @@ M13. By the `user-docs` skill.
 - [ ] `docs/user/android.md`: install the APK (with Android's steps for an app that Google has not
       verified), add a server, accept a certificate, notifications (with and without Google services),
       battery settings, update, what to do when the server cannot be reached.
+- [ ] It also says what the phone stores (addresses, the login, accepted certificates, the push
+      registration), that Google or the ntfy server sees when a message comes and for which phone but not
+      its text, that the project gets nothing, that HTTP is not encrypted, and what to do when the phone
+      is lost.
 - [ ] `docs/user/deployment.md`: Traefik next to nginx, bare and in Docker, for HTTP and HTTPS, with
       `REFRAME_ALLOWED_HOSTS` and `FORWARDED_ALLOW_IPS`; `REFRAME_PUSH_HOSTS`. Both examples are run
       with a self-signed certificate.
