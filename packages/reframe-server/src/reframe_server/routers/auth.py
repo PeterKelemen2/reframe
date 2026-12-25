@@ -81,7 +81,7 @@ async def login(body: Login, request: Request, response: Response, config: Confi
 @router.post("/auth/logout")
 async def logout(request: Request, response: Response, config: ConfigDep) -> AuthStatus:
     """End this session and remove its cookie."""
-    get_login(request).logout(request.cookies.get(security.SESSION_COOKIE))
+    await get_login(request).logout(request.cookies.get(security.SESSION_COOKIE))
     response.delete_cookie(security.SESSION_COOKIE, path="/api", httponly=True, samesite="strict")
     return _status(request, config)
 

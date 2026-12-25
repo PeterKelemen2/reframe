@@ -91,7 +91,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | S-7 Local owner mode | **Done** | M3b. `server.json`, `--owner-only`, idle exit, jobs attached to a connection. [0056](decisions/0056-s7-owner-endpoint-file-and-idle-exit.md), [0057](decisions/0057-s7-attachments-client-id-and-detach.md) |
 | S-8 FFmpeg builds | Done on Linux | M10. Build list and install-from-file routes, `REFRAME_FFMPEG_BUILD`, start-up warnings. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0094](decisions/0094-docker-image-without-ffmpeg.md) |
 | S-9 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Routes for the installed builds and the releases, install by version and from a file; a web client installs no unknown archive and sets no path. `api_version` is 2. The screen is F-25 |
-| S-10 Logins survive a restart | Not started | M13, [0145](decisions/0145-android-app.md) |
+| S-10 Logins survive a restart | **Done** on Linux (2026-12-25) | M13, [0145](decisions/0145-android-app.md). Password mode keeps the hashes of its sessions in `<data dir>/sessions.json`, bound to the password |
 | S-11 Push messages | Not started | M13, [0145](decisions/0145-android-app.md) |
 
 ### Frontend (`frontend/`, 06-web-app.md Part B)
