@@ -1,6 +1,6 @@
 # 0151 — What the Android prototype showed
 
-- Status: accepted; push on the phone after a restart and a night is open
+- Status: accepted; push on the phone after a night is open
 - Date: 2026-12-25
 - Steps: A-0; decides parts of A-1 to A-5, S-11 and F-26
 
@@ -25,7 +25,7 @@ USB*. It reached the servers through `adb reverse`. An emulator's result does no
 |---|---|---|
 | Push through Google, no Firebase project, no relay | **Works** on 17 and 10: 201, the app decrypts it and shows a notification | **Works**: 201, decrypted within a second, and shown |
 | … app swiped away (its process gone) | Works (17) | Works. The card was swiped away in the recent apps (over adb), the process ended and the app was not "stopped"; a message sent 8 s later was shown within 2 s |
-| … after a restart, app not opened | Works (17) | Not tried |
+| … after a restart, app not opened | Works (17) | Works. A message sent 60 s after the first unlock was shown within a second; the app had no process before |
 | … forced deep doze (17) | `Urgency: high` at once; `normal` only at the wake-up | Not tried |
 | … after *Force stop* | Lost, although Google says 201. After the app is opened, new ones arrive at the same address | Not tried |
 | … a night without use | Not tried | Not tried |
@@ -183,7 +183,7 @@ the one that phones have. The WebView of the newest image needs Android 12.
   *Back* goes to the page's history with a dialog open.
 - A phone whose WebView was never updated cannot use the app, and is told why.
 
-Not checked: on the phone, push after a restart and a night without use, ntfy after a restart,
+Not checked: on the phone, push after a night without use, ntfy after a restart,
 and gesture navigation; anywhere, WebView 119 to 143, a certificate with a wrong name, push through ntfy in doze, and
 `MediaStore` and the upload on Android 10. On the phone the app is not exempt from Android's battery
 optimizations (`isIgnoringBatteryOptimizations` is false); Xiaomi's own settings cannot be read by an app and
