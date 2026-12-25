@@ -975,6 +975,9 @@ Needs S-11 and the bridge of A-4.
       messages: the phone stays logged in. It links to the steps for a lost phone.
 - [ ] A logout in the app first removes the phone from the server's list.
 - [ ] The page does not send a system notification of its own in the app.
+- [ ] When the keyboard makes the window smaller, the field being typed in stays in view, also in the
+      large preview (*Go to a time*): the prototype showed it behind the keyboard
+      ([decision 0151](../decisions/0151-android-prototype.md)).
 - [ ] The help, the i18n keys and the F-16 gate cover the new texts.
 
 Done when: a Playwright test at phone size with a fake bridge switches the server, exports a preset,
