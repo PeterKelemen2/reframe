@@ -52,7 +52,10 @@ on a real phone (the owner's Redmi 12 with Android 15) and answers:
       screen and turns it.
 - [ ] *Back* closes the topmost dialog, then goes back in the page, then leaves the app.
 - [ ] The subtitle upload opens Android's file picker, and a preset export is saved.
-- [ ] The size of a release APK.
+- [x] The size of a release APK: 0.4 MB.
+
+The answers so far are in [0151](../decisions/0151-android-prototype.md). They are from the emulator; the
+boxes wait for the phone.
 
 Done when: each answer is in a decision record with what was run and seen, and the plan is changed
 where an answer is no.
@@ -75,7 +78,9 @@ Done when: CI makes a debug APK that starts in the emulator with Android 10 and 
       the server does not accept (400 `request.host`, with the `REFRAME_ALLOWED_HOSTS` to set), and an
       `api_version` that the app does not know.
 - [ ] The app starts with the last server. A long press on the icon lists the servers.
-- [ ] Removing a server removes its login, its certificate and its push registration.
+- [ ] Each server has a WebView profile of its own: servers at one address share cookies otherwise.
+- [ ] Removing a server removes its login, its certificate and its push registration. A profile in use
+      can be deleted only at the next start, so its data is cleared first.
 - [ ] Nothing of it is in Android's cloud backup or in a transfer to a new phone. Turning the backup
       off is not enough: on some phones the transfer still copies the data. Both are excluded by rules.
 
@@ -97,26 +102,32 @@ the warning after a change; a certificate that was accepted for one server is re
 ### A-4 The web UI in the app
 - [ ] The WebView fills the window behind the status and navigation bars. Their icons follow the
       page's theme.
+- [ ] On Android 10, and with a WebView below 144, the page gets no full safe areas: the app keeps
+      those sides free. It also makes the page smaller while the keyboard is open.
 - [ ] The full screen of the large preview, *Back*, the file picker, downloads through the bridge,
-      and links to other hosts in the browser.
+      and links to other hosts in the browser. The app turns the screen for the large preview: a page
+      in a WebView cannot. For *Back* the page says through the bridge when a dialog is open.
 - [ ] Only the saved server's origin loads in the WebView, and only it gets the bridge.
 - [ ] The release app writes no cookie, push address or key to Android's log, and its page cannot be
       inspected over USB.
 - [ ] A turn of the phone, a split screen and the keyboard lose no edit. When Android has ended the
       app in the background, it opens the same view again.
 - [ ] When the server cannot be reached, the app shows its own screen with *Try again* and *Switch
-      server*. A WebView that is too old is named with its version.
+      server*. A WebView below 119 is too old (no profiles) and is named with its version.
 
 Done when: the demo of [M11](08-roadmap.md#m11--small-screens-0120) works in the app on the real
 phone, and in the emulator with Android 10, the newest Android and a tablet. With a release build, the
-log of a login has no secret, and Chrome's `chrome://inspect` does not list the page. A-5 checks the
-log again for the push address and keys.
+log of a login has no secret, and Chrome's `chrome://inspect` does not list the page (on the phone: the
+emulator's debuggable Android always lists it). The Android 10 image needs a newer WebView
+([0151](../decisions/0151-android-prototype.md)). A-5 checks the log again for the push address and keys.
 
 ### A-5 Notifications
 Needs S-11 and F-26.
 
 - [ ] The app registers with Google Play services, or with the UnifiedPush app that the user has
-      chosen, and gives the page the address and keys. A new address is registered again.
+      chosen, and gives the page the address and keys. A new address is registered again. Another
+      UnifiedPush app changes the address of every server.
+- [ ] A message that cannot be decrypted is dropped.
 - [ ] Android's permission for notifications is asked when the user turns the switch on, not at the
       start.
 - [ ] A message shows the server's name when there is more than one. A tap opens that server's queue.
