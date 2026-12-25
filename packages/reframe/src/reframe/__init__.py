@@ -3,7 +3,7 @@
 Everything else is internal and can change.
 """
 
-__version__ = "0.12.0"
+__version__ = "0.13.0"
 
 from reframe.service import Reframe
 

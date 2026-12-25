@@ -6,10 +6,54 @@ commits ([docs/release.md](docs/release.md)).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-25
+
+Choose any FFmpeg build from a list, and change a job that is already in the queue.
+
+### Added
+
+- **FFmpeg builds side by side.** *Settings → Tools* lists the installed builds. *Use* changes to
+  another one at once, without a download. Running jobs finish with the build they started with. If
+  encoders stop working with the new build, a message names them and has *Switch back*.
+- **Install another FFmpeg release.** *Available FFmpeg builds* lists the newest build of each version
+  from 7.0 on, and older ones, with the NVIDIA driver each needs and its known problems. Reframe reads
+  the list from GitHub only when you open it.
+- **NVIDIA NVENC with older drivers.** With a driver from 470 to 569, H.264 and H.265 can work with an
+  FFmpeg 7.1 build. The warning about a too old driver names the builds to try.
+- **Install from file** takes any FFmpeg archive from 7.0 on, also from another site. The desktop app
+  asks before it installs a file that Reframe does not know; the web app refuses such a file.
+- `reframe tools list`, `install`, `use` and `remove` do the same on the command line.
+- A finished job shows the FFmpeg version that made it.
+- **Change a job in the queue.** After *Edit in the workspace*, the button is *Update in queue*: the job
+  gets the new settings and keeps its place. Before, a second job was added. A failed or cancelled job
+  waits again. *Add as a new job* is in the button's menu.
+
 ### Changed
 
+- The editor's tabs use the whole width of their row. In a narrow window the row scrolls, instead of
+  wrapping to a second row.
+- Settings and the queue open faster, most of all while a job runs.
+- A tune, a profile or another choice that your FFmpeg build does not have is no longer offered. A job
+  that uses one shows an error with a fix.
 - Windows treats the desktop app's notifications as a new app's. If you turned Reframe's
   notifications off or changed how they show, set that again in the Windows settings.
+
+### Fixed
+
+- An update on Windows removes the program files of the version before, so an uninstall no longer
+  leaves them behind.
+- The queue's table fits windows from 1100 pixels wide.
+
+### Known issues
+
+- NVENC with a driver from 470 to 569 was tried on Windows (566.36), but not on Linux.
+- NVENC AV1 has had little testing.
+- The phone layout was tried on Android, but not on an iPhone.
+- The *Compatibility* build (FFmpeg 8.1, for NVIDIA drivers 570 to 609) has two problems that the
+  recommended build does not have. A retry usually works for both:
+  - On Windows, an encode with Detelecine sometimes fails with "ffmpeg crashed".
+  - Encoding a part of a file with several audio tracks can stall now and then. Reframe stops such
+    a job after 10 minutes.
 
 ## [0.12.0] - 2026-12-23
 
