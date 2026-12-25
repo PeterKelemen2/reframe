@@ -150,6 +150,8 @@ test('the question about an unknown archive waits for the return to Settings', a
   const release = await holdFileInstall(page)
   await installFromFile(page, basename(builds.unknownArchive))
   await goTo(page, 'Workspace')
+  // Settings shows the answer itself while it is still open.
+  await expect(page.locator('[data-section="tools"]')).toHaveCount(0)
   await release()
 
   const toast = page.locator('.p-toast-message').filter({ hasText: 'See Settings → Tools.' })
@@ -176,6 +178,8 @@ test.describe('the web app', () => {
     const release = await holdFileInstall(page)
     await installFromFile(page, name)
     await goTo(page, 'Queue')
+    // Settings shows the answer itself while it is still open.
+    await expect(page.locator('[data-section="tools"]')).toHaveCount(0)
     await release()
 
     const toast = page.locator('.p-toast-message').filter({ hasText: 'See Settings → Tools.' })
