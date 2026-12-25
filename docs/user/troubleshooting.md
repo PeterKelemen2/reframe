@@ -129,7 +129,7 @@ click **Retry**. See [Queue](queue.md#job-states).
 | "Too many wrong passwords" | Five wrong passwords in one minute. | Wait for the time that the message shows. |
 | "No password is set" | The server has a password sign-in, but no password. | Run `reframe-server --set-password` on the server. See [Run the web app on a server](deployment.md). |
 | "The server does not accept this token." | The access token is wrong or old. | Set `REFRAME_TOKEN` on the server, start the server again, and type that value. |
-| You are signed out | The server restarted, or 30 days passed. | Sign in again. |
+| You are signed out | 30 days passed, or the password changed and the server restarted. | Sign in again. |
 | The **Sources** list is empty after a reload | A reload empties the list and the settings that are not in the queue. Queued jobs stay. | Open the files again. |
 | You cannot drop or upload a file | The web app sees only the files on the server. | Copy the files into a media folder of the server. |
 

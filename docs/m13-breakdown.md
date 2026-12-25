@@ -315,3 +315,6 @@ On the laptop: lint, format and type checks, single test files, builds and Andro
 | Date | What |
 |------|------|
 | 2026-12-25 | **Wave 0**: the branch, the Android tools (checksums checked), this file |
+| 2026-12-25 | **Wave 1 launched**: A-0, S-10 |
+| 2026-12-25 | **S-10 merged**: 801 server tests passed, 8 skipped (7 need a sidecar, 1 user namespaces); two faults of the lead (no password check at the start, no shield around the write) were caught. The function for the password id is `login.password_id(record)`. The steps for a lost phone: `docs/user/deployment.md#a-lost-phone` |
+| 2026-12-25 | **For R1**: two servers with password mode on one data folder overwrite each other's `sessions.json`; a logout on one can come back after a restart |
