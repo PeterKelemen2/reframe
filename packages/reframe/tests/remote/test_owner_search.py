@@ -92,13 +92,13 @@ async def test_a_server_of_another_api_version_is_not_used_and_the_reason_names_
 ) -> None:
     from reframe_server.routers import health
 
-    monkeypatch.setattr(health, "API_VERSION", 2)
+    monkeypatch.setattr(health, "API_VERSION", 3)
     server.publish()
     start = FakeStart()
     found = await search(server, start)
     assert isinstance(found, NoOwner)
     assert f"(pid {os.getpid()}) owns the queue" in found.reason
-    assert "API version 2, not 1" in found.reason
+    assert "API version 3, not 2" in found.reason
     assert start.started == []
 
 

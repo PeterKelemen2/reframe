@@ -32,7 +32,13 @@ from reframe.capabilities.parse import (
     parse_filters,
 )
 from reframe.capabilities.reasons import normalise_line
-from reframe.definitions import DEFAULT_VAAPI_DEVICE, Definitions, OperatingSystem, VideoEncoderDef
+from reframe.definitions import (
+    DEFAULT_VAAPI_DEVICE,
+    Definitions,
+    OperatingSystem,
+    VideoEncoderDef,
+    private_choices,
+)
 from reframe.definitions.models import BitDepth
 from reframe.models.capabilities import CapabilitySnapshot, EncoderState, EncoderStatus
 from reframe.models.tools import ToolInfo, ToolStatus
@@ -330,12 +336,16 @@ class _Detection:
             parsed = helps.get(encoder_id)
             if parsed is None:
                 continue
+            encoder = self.definitions.video_encoders.get(encoder_id)
+            chosen = private_choices(encoder) if encoder is not None else set()
             update: dict[str, object] = {
                 "private_options": parsed.private_options,
                 "presets": parsed.presets,
+                "option_values": {
+                    name: values for name, values in parsed.option_values.items() if name in chosen
+                },
                 "pix_fmts": parsed.pix_fmts,
             }
-            encoder = self.definitions.video_encoders.get(encoder_id)
             status = self.statuses[encoder_id]
             if encoder is not None and not encoder.hardware and status.supports_10bit is None:
                 ten = encoder.pix_fmts.get("10")

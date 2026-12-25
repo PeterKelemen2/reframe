@@ -153,7 +153,7 @@ The FFmpeg build must fit the host's NVIDIA driver. `nvidia-smi` shows the drive
 |-------------|-------|-------------------------|
 | 610 or newer | `default` | They work. |
 | 570 to 609, for example 580, the last series for the GeForce 10 series | `compat` | They work. With `default`, they are not available: "NVIDIA driver too old: NVENC needs driver 610.00 or newer". |
-| Older than 570 | None | Update the driver, or mount your own FFmpeg. |
+| Older than 570 | None | Update the driver, install [an older FFmpeg release](ffmpeg.md#install-another-ffmpeg-release), or mount your own FFmpeg. |
 
 Set `REFRAME_FFMPEG_BUILD` before the first start. To change the build later, install the other
 build in **Settings → Tools** (see [Which build to choose](ffmpeg.md#which-build-to-choose)), or
@@ -424,7 +424,7 @@ You need the source code of Reframe, uv and Node.js. The packages are not on PyP
    Remove the old folder first, as the second command does. If the folder exists, `cp -r` copies
    into a subfolder, and the server keeps the old page.
 
-The FFmpeg build goes into `~/.local/share/reframe/tools/ffmpeg`. `reframe tools status` shows what
+The FFmpeg build goes into `~/.local/share/reframe/tools/builds`. `reframe tools status` shows what
 Reframe uses.
 
 For VAAPI and QSV:

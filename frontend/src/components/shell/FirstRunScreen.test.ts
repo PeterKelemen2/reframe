@@ -75,7 +75,25 @@ function toolRow(name: string) {
   return document.querySelector(`[data-tool="${name}"]`)
 }
 
+/** The fix of the server for a chosen build that is missing. */
+function use(id: string) {
+  const patch = [{ op: 'replace' as const, path: '/tools/build', value: id }]
+  return { label: `Use FFmpeg ${id}`, patch, target: 'settings' as const }
+}
+
+const buttons = (wrapper: Awaited<ReturnType<typeof mountFirstRun>>['wrapper']) =>
+  wrapper.findAll('[data-action="use-build"]')
+
 describe('the first-run screen', () => {
+  it('links to the full list of builds, only where it offers builds', async () => {
+    const { wrapper } = await mountFirstRun(brokenOverride())
+    const link = wrapper.find('.first-run__more')
+    expect(link.text()).toBe('More FFmpeg builds')
+    expect(link.attributes('href')).toBe('/settings#tools-available')
+    const env = await mountFirstRun(info({ status: 'broken', origin: 'env' }, { status: 'found' }))
+    expect(env.wrapper.find('.first-run__more').exists()).toBe(false)
+  })
+
   it('shows the reason and where each binary came from', async () => {
     const { wrapper } = await mountFirstRun(
       info(
@@ -104,7 +122,7 @@ describe('the first-run screen', () => {
 
   it.each([
     ['env', 'From an environment variable'],
-    ['bundled', 'From the downloaded build'],
+    ['bundled', 'From a build that Reframe installed'],
     [null, 'Not found anywhere'],
   ] as const)('names the origin %s', async (origin, label) => {
     await mountFirstRun(info({ status: 'broken', origin, reason: 'no' }, {}))
@@ -254,6 +272,60 @@ describe('the first-run screen', () => {
     expect(router.currentRoute.value.hash).toBe('#tools')
   })
 
+  describe('the chosen build is missing', () => {
+    const [a, b] = ['n9.1-7-gb19b76de55-20261130', 'n8.1.3-9-g29e619e767-20260930']
+    const fixes = [use(a), use(b)]
+    const removePath = {
+      label: 'Remove the path override',
+      patch: [{ op: 'remove' as const, path: '/tools/ffmpeg' }],
+      target: 'settings' as const,
+    }
+    const missing = () =>
+      info(
+        { status: 'missing', origin: 'bundled', reason: 'n7.0 is not installed.', fixes },
+        { status: 'missing', origin: 'bundled', reason: 'n7.0 is not installed.', fixes },
+        'web',
+      )
+    it('offers each installed build once, and uses the one that is clicked', async () => {
+      const { wrapper, system } = await mountFirstRun(missing())
+      expect(buttons(wrapper).map((button) => button.text())).toEqual([
+        `Use FFmpeg ${a}`,
+        `Use FFmpeg ${b}`,
+      ])
+      const settings = useSettingsStore()
+      settings.update = vi.fn<typeof settings.update>(async () => ({}) as never)
+      system.rescanTools = vi.fn<() => Promise<void>>(async () => {})
+      await buttons(wrapper)[1]!.trigger('click')
+      await flushPromises()
+      expect(settings.update).toHaveBeenCalledExactlyOnceWith(fixes[1]!.patch)
+      expect(system.rescanTools).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows why the server refused it', async () => {
+      const { wrapper } = await mountFirstRun(missing())
+      const settings = useSettingsStore()
+      settings.update = vi.fn<typeof settings.update>(async () => {
+        throw new ApiError(403, {
+          type: 'about:blank',
+          title: 'The build is damaged',
+          status: 403,
+          code: 'settings.tools_forbidden',
+        })
+      })
+      await buttons(wrapper)[0]!.trigger('click')
+      await flushPromises()
+      expect(wrapper.find('[data-field="fix-failure"]').text()).toContain('The build is damaged')
+      expect(buttons(wrapper)[0]!.attributes('disabled')).toBeUndefined()
+    })
+
+    it('has no such button for a path of Settings, which *Use bundled* answers', async () => {
+      const { wrapper } = await mountFirstRun(
+        info({ status: 'broken', origin: 'settings', fixes: [removePath] }, {}),
+      )
+      expect(buttons(wrapper)).toHaveLength(0)
+    })
+  })
+
   describe("the desktop app's first start", () => {
     it('lists FFmpeg and FFprobe, offers Continue only once FFmpeg works, and Continue is remembered', async () => {
       Object.assign(platform, { kind: 'desktop' })
@@ -274,7 +346,7 @@ describe('the first-run screen', () => {
       expect(wrapper.find('#first-run-title').text()).toBe('Welcome to Reframe')
       expect(wrapper.find('.first-run__reason').exists()).toBe(false)
       expect(toolRow('ffmpeg')?.querySelector('[data-field="origin"]')?.textContent).toBe(
-        'From the downloaded build',
+        'From a build that Reframe installed',
       )
       expect(toolRow('ffmpeg')?.querySelector('[data-field="path"]')?.textContent).toBe(
         '/app/tools/ffmpeg/bin/ffmpeg',
@@ -420,11 +492,11 @@ describe('the offered FFmpeg builds', () => {
     await wrapper.find('[data-action="install-file"]').trigger('click')
     await flushPromises()
     const request = currentRequest()
-    expect(request?.filters).toEqual(['xz', 'zip'])
+    expect(request?.filters).toEqual(['xz', 'gz', 'bz2', 'zst', 'zip', '7z'])
     finish(request!, [archive])
     await flushPromises()
-    expect(system.installToolsFile).toHaveBeenCalledExactlyOnceWith(archive, 'default', {
-      showsOffline: true,
+    expect(system.installToolsFile).toHaveBeenCalledExactlyOnceWith(archive, {
+      showsFailure: true,
     })
     expect(system.ffmpegProblem).toBeNull()
     expect(shown.value).toBe(false)

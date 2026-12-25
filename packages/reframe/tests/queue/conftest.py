@@ -187,6 +187,7 @@ class StubSources:
         *,
         use_cache: bool = True,
         cancel: CancelToken | None = None,
+        ffprobe: ToolInfo | None = None,
     ) -> MediaSource | ProbeError:
         file = Path(path)
         self.calls.append((file, use_cache))
@@ -441,3 +442,4 @@ async def harness(
     finally:
         writer.release()  # never leave a write waiting (the queue's close waits for it)
         await harness.queue.close()
+    assert tools.held == set(), "a job that has ended still holds its FFmpeg build"

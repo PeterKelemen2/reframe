@@ -1,6 +1,6 @@
 import { flushPromises } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 import type { JobSettings, QueueJob } from '@/api/types'
 import { setPhoneLayout } from '@/composables/usePhoneLayout'
@@ -8,6 +8,8 @@ import { useSystemStore } from '@/stores/system'
 import QueueView from '@/views/QueueView.vue'
 
 import { job, mountQueue, queueDouble, resetQueue } from './testing'
+
+vi.mock('@/composables/useStages', () => ({ useStages: () => ({ shown: ref(1) }) }))
 
 const queue = queueDouble()
 const editor = reactive({
@@ -156,6 +158,15 @@ describe('the queue as cards', () => {
     expect(card('c').querySelector('dl')).toBeNull()
   })
 
+  it('names the FFmpeg that a started job ran with', async () => {
+    const started = job('a', 'done', {
+      started_at: '2026-10-29T10:01:00Z',
+      plan: { job_type: 'encode', ffmpeg_version: 'n9.1-7' } as QueueJob['plan'],
+    })
+    await show(CARDS, [started])
+    expect(field('a', 'ffmpeg')).toBe('FFmpeg n9.1-7')
+  })
+
   it('says what an edit in place does without a tooltip', async () => {
     const inPlace = job('a')
     inPlace.settings.output = { ...inPlace.settings.output, edit_in_place: true } as never
@@ -230,7 +241,7 @@ describe('the queue as cards', () => {
     const router = await show(CARDS, [job('a', 'done')])
     await openMenu('a')
     await pick('edit')
-    expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings)
+    expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings, 'a')
     expect(router.currentRoute.value.name).toBe('workspace')
   })
 

@@ -13,6 +13,7 @@ import psutil
 import pytest
 
 from reframe.models import (
+    EncoderState,
     JobState,
     NotificationEvent,
     QueueChangedEvent,
@@ -24,7 +25,7 @@ from reframe.queue import JobStateError, UnknownJobError
 from reframe.service import ReframeClosedError
 from reframe_testing import fake_tools as ft
 
-from .conftest import Harness, encode_rule, queue_at, restore_together, store_rows
+from .conftest import Harness, all_caps, encode_rule, queue_at, restore_together, store_rows
 
 pytestmark = pytest.mark.anyio
 
@@ -850,3 +851,16 @@ async def test_lone_surrogates_round_trip_in_the_store(harness: Harness) -> None
         assert [i.code for i in stored.issues] == [i.code for i in added.issues]
     finally:
         await again.close()
+
+
+async def test_a_job_waits_for_the_encoders_of_the_ffmpeg_it_got(harness: Harness) -> None:
+    """After a switch of the build, the finished snapshot is still the other build's."""
+    h = harness
+    job = await h.queue.add(h.job())
+    other = all_caps(state=EncoderState.UNAVAILABLE)
+    h.caps.snapshot = other.model_copy(update={"ffmpeg": h.tmp / "other" / "ffmpeg"})
+    h.caps.final = all_caps().model_copy(update={"ffmpeg": h.fake.ffmpeg})
+    h.queue.start()
+    [ended] = await h.queue.wait([job.id])
+    assert ended.state is JobState.DONE, ended.error
+    assert h.caps.waited == 1

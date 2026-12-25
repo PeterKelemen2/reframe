@@ -240,7 +240,11 @@ def test_a_truncated_file_gives_what_its_whole_clusters_hold(tmp_path: Path) -> 
     assert sample_clusters(path, MatroskaFile("matroska", timestamp_scale=0)) is None
 
 
-@settings(max_examples=150, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@settings(
+    max_examples=150,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
 @given(st.lists(st.tuples(st.integers(0, 2000), st.integers(0, 255)), max_size=20))
 def test_a_corrupted_file_never_raises(tmp_path: Path, flips: list[tuple[int, int]]) -> None:
     clusters = [cluster(i * 1000, [(1, 300), (2, 20)]) for i in range(5)]

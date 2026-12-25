@@ -1,18 +1,23 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import type { JobSettings, JobState, QueueJob } from '../../src/api/types'
 import { openApp, openFile, queueAction, readQueue } from './app'
+import { isPhone } from './phone'
 import { expect } from './test'
 
 export const LONG_NAME = 'The.Sopranos.S03E02.Proshai.Livushka.1080p.BluRay.REMUX.x264-GROUPNAME'
 const NVENC = 'hevc_nvenc is not available: the driver of the graphics card was not found.'
+
+async function press(page: Page, target: Locator): Promise<void> {
+  await ((await isPhone(page)) ? target.tap() : target.click())
+}
 
 /** The settings of a job for multitrack.mkv, as the app makes them. The job itself is removed. */
 export async function jobSettings(page: Page): Promise<JobSettings> {
   const known = new Set((await readQueue(page.request)).jobs.map((job) => job.id))
   await openApp(page)
   await openFile(page, 'multitrack.mkv')
-  await page.locator('.status-bar__add').tap()
+  await press(page, page.locator('.status-bar__add'))
   const own = async () => (await readQueue(page.request)).jobs.find((job) => !known.has(job.id))
   await expect.poll(own).toBeDefined()
   const { id, settings } = (await own())!
@@ -82,6 +87,8 @@ export async function showStates(page: Page): Promise<void> {
     await route.fulfill({ json: { jobs, processing: false, only: null } })
   })
   await page.reload()
-  await page.locator('.nav-bar').getByRole('link', { name: 'Queue' }).tap()
-  await expect(page.locator('.queue-cards [data-job]')).toHaveCount(4)
+  const phone = await isPhone(page)
+  const rail = page.locator(phone ? '.nav-bar' : '.nav-rail')
+  await press(page, rail.getByRole('link', { name: 'Queue' }))
+  await expect(page.locator(`${phone ? '.queue-cards' : '.queue-table'} [data-job]`)).toHaveCount(4)
 }

@@ -11,6 +11,7 @@ from reframe.models.analysis import (
     SubtitleScan,
     SubtitleScanTrack,
 )
+from reframe.models.archives import UnknownArchive
 from reframe.models.base import (
     DocumentModel,
     LanguageTag,
@@ -225,6 +226,12 @@ from reframe.models.preview import (
     PreviewFrame,
 )
 from reframe.models.queue import JobProgress, JobState, QueueJob, ServerEndpoint
+from reframe.models.releases import (
+    NvencTestedBuild,
+    ToolBuildNote,
+    ToolRelease,
+    ToolReleaseList,
+)
 from reframe.models.settings import (
     AppearanceSettings,
     AppSettings,
@@ -259,6 +266,8 @@ from reframe.models.tools import (
     InstalledToolBuild,
     ToolBuildOffer,
     ToolBuilds,
+    ToolBuildSwitch,
+    ToolBuildTrust,
     ToolFetchResult,
     ToolInfo,
     ToolName,
@@ -396,6 +405,7 @@ __all__ = [
     "NonNegativeFloat",
     "NonNegativeInt",
     "NotificationEvent",
+    "NvencTestedBuild",
     "OptionValue",
     "OutputChapter",
     "OutputChapters",
@@ -467,13 +477,18 @@ __all__ = [
     "TemplateSection",
     "TestOp",
     "TimeRange",
+    "ToolBuildNote",
     "ToolBuildOffer",
+    "ToolBuildSwitch",
+    "ToolBuildTrust",
     "ToolBuilds",
     "ToolFetchResult",
     "ToolInfo",
     "ToolName",
     "ToolOrigin",
     "ToolPaths",
+    "ToolRelease",
+    "ToolReleaseList",
     "ToolSet",
     "ToolStatus",
     "ToolsChangedEvent",
@@ -490,6 +505,7 @@ __all__ = [
     "TrackRuleSettings",
     "TrackSelection",
     "TrackSelector",
+    "UnknownArchive",
     "UnsupportedSchemaVersion",
     "ValidationIssue",
     "ValueRef",

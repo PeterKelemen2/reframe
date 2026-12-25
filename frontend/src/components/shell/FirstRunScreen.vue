@@ -1,24 +1,25 @@
 <script setup lang="ts">
 import { ArrowRight, FolderCog, LoaderCircle, RefreshCw, Undo2, Wrench } from '@lucide/vue'
 import Button from 'primevue/button'
-import ProgressBar from 'primevue/progressbar'
-import { computed, nextTick, ref, shallowRef } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRouter } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
-import type { Schemas, ValidationIssue } from '@/api/types'
+import type { Fix, Schemas, ValidationIssue } from '@/api/types'
 import KeyValue from '@/components/base/KeyValue.vue'
 import StatusDot from '@/components/base/StatusDot.vue'
 import RefusalList from '@/components/settings/RefusalList.vue'
 import ToolBuildPicker from '@/components/settings/ToolBuildPicker.vue'
+import ToolTaskProgress from '@/components/settings/ToolTaskProgress.vue'
 import { resetOps, setByEnvironment, TOOL_NAMES, toolTone } from '@/components/settings/tools'
 import { useBundledTools } from '@/components/settings/useBundledTools'
+import { refusalIssues } from '@/components/settings/useSetting'
 import { useSettingsStore } from '@/stores/settings'
 import { useSystemStore } from '@/stores/system'
 
 import { useFirstRun } from './firstRun'
-import { focusWorkspace } from './focus'
+import { focusLost, focusWorkspace } from './focus'
 import FocusSafeButton from './FocusSafeButton'
 import { formatList } from './format'
 
@@ -35,6 +36,9 @@ const checking = ref(false)
 /** When the last *Check again* found the tools as they were: it says so, else nothing changes. */
 const unchangedAt = ref<string | null>(null)
 const bundledIssues = shallowRef<ValidationIssue[]>([])
+const applying = shallowRef<Fix | null>(null)
+const fixIssues = shallowRef<ValidationIssue[]>([])
+const title = useTemplateRef<HTMLElement>('title')
 
 /** FFmpeg works: only the desktop app's first start shows the screen. */
 const welcome = computed(() => system.ffmpegProblem === null)
@@ -45,6 +49,15 @@ const tools = computed<ToolInfo[]>(() => {
 })
 
 const failing = computed(() => tools.value.filter((tool) => tool.status !== 'found'))
+/** *Use* of an installed build, for a chosen one that is missing or damaged. */
+const buildFixes = computed(() => {
+  const found = new Map<string, Fix>()
+  for (const fix of failing.value.flatMap((tool) => tool.fixes ?? [])) {
+    // A fix that removes a path is *Use bundled*'s, below.
+    if (fix.patch.some((op) => op.path === '/tools/build')) found.set(fix.label, fix)
+  }
+  return [...found.values()]
+})
 /** The environment sets a tool that fails: it outranks Settings and a bundled build. */
 const setByEnv = computed(() => failing.value.filter(setByEnvironment))
 /** The server refuses tool paths from a browser; only the desktop app can choose one. */
@@ -112,6 +125,31 @@ function reasonText(tool: ToolInfo): string | null {
   return reason === system.ffmpegProblem ? null : reason
 }
 
+async function applyFix(fix: Fix): Promise<void> {
+  if (applying.value !== null) return
+  applying.value = fix
+  fixIssues.value = []
+  unchangedAt.value = null
+  try {
+    try {
+      await settings.update(fix.patch)
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      fixIssues.value = refusalIssues(error, 'tools', t)
+      return
+    }
+    await system.rescanTools()
+  } catch (error) {
+    // The API client has shown it as a toast.
+    if (!(error instanceof ApiError)) throw error
+  } finally {
+    applying.value = null
+  }
+  // The workspace, or the welcome, replaces the button that was clicked.
+  await nextTick()
+  if (focusLost() && !focusWorkspace()) title.value?.focus()
+}
+
 async function useBundled(): Promise<void> {
   unchangedAt.value = null
   bundledIssues.value = []
@@ -162,7 +200,7 @@ async function continueToWorkspace(): Promise<void> {
         :size="32"
         aria-hidden="true"
       />
-      <h1 id="first-run-title" class="first-run__title">
+      <h1 id="first-run-title" ref="title" class="first-run__title" tabindex="-1">
         {{ welcome ? t('shell.firstRun.welcomeTitle') : t('shell.firstRun.title') }}
       </h1>
     </header>
@@ -201,10 +239,32 @@ async function continueToWorkspace(): Promise<void> {
       </KeyValue>
     </dl>
 
+    <div v-if="buildFixes.length > 0" class="first-run__fixes">
+      <FocusSafeButton
+        v-for="fix in buildFixes"
+        :key="fix.label"
+        class="first-run__fix"
+        severity="secondary"
+        outlined
+        :label="fix.label"
+        :disabled="applying !== null || fetching"
+        data-action="use-build"
+        @click="applyFix(fix)"
+      >
+        <template v-if="applying === fix" #icon>
+          <LoaderCircle class="first-run__spin" :size="18" aria-hidden="true" />
+        </template>
+      </FocusSafeButton>
+    </div>
+    <RefusalList :issues="fixIssues" data-field="fix-failure" />
+
     <template v-if="showBuilds">
       <h2 class="first-run__subtitle">{{ t('shell.firstRun.builds') }}</h2>
       <p class="first-run__intro">{{ t('shell.firstRun.buildsIntro') }}</p>
       <ToolBuildPicker />
+      <RouterLink class="first-run__more" :to="{ name: 'settings', hash: '#tools-available' }">
+        {{ t('shell.firstRun.moreBuilds') }}
+      </RouterLink>
     </template>
 
     <p v-if="note" class="first-run__note" data-field="note">{{ note }}</p>
@@ -261,14 +321,7 @@ async function continueToWorkspace(): Promise<void> {
       </span>
     </div>
 
-    <div v-if="fetching" class="first-run__progress" role="status">
-      <span>{{ fetchTask?.message || t('shell.firstRun.downloading') }}</span>
-      <ProgressBar
-        :value="fetchTask?.progress ?? undefined"
-        :mode="typeof fetchTask?.progress === 'number' ? 'determinate' : 'indeterminate'"
-        :pt="{ root: { 'aria-label': t('shell.firstRun.downloading') } }"
-      />
-    </div>
+    <ToolTaskProgress v-if="fetching" :task="fetchTask" :label="t('shell.firstRun.downloading')" />
   </section>
 </template>
 
@@ -342,6 +395,13 @@ async function continueToWorkspace(): Promise<void> {
   align-self: center;
 }
 
+.first-run__more {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--rf-touch-target);
+}
+
 .first-run__tool {
   display: grid;
   gap: var(--rf-space-1);
@@ -365,10 +425,17 @@ async function continueToWorkspace(): Promise<void> {
   color: var(--rf-color-text-muted);
 }
 
-.first-run__actions {
+.first-run__actions,
+.first-run__fixes {
   display: flex;
   flex-wrap: wrap;
   gap: var(--rf-space-2);
+}
+
+/* A label carries a version: it wraps on a narrow screen. */
+.first-run__fix {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 /* Scrolled into view, a 44 px button keeps clear of the edge: no fraction of it is cut. */
@@ -386,11 +453,6 @@ async function continueToWorkspace(): Promise<void> {
   to {
     transform: rotate(360deg);
   }
-}
-
-.first-run__progress {
-  display: grid;
-  gap: var(--rf-space-2);
 }
 
 /* The shell of the phone layout does not scroll the page: the screen scrolls itself. */

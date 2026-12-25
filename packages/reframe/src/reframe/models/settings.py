@@ -37,11 +37,15 @@ LogLevel = Literal["error", "warning", "info", "debug"]
 
 
 class ToolPaths(DocumentModel):
-    """Tool path overrides (``None`` = no override). A path may name the binary or its folder.
-    The "Use bundled" fix removes the key."""
+    """Which FFmpeg to use. ``ffmpeg`` and ``ffprobe`` are path overrides (``None`` = no
+    override): a path may name the binary or its folder, and the "Use bundled" fix removes the
+    key."""
 
     ffmpeg: Path | None = None
     ffprobe: Path | None = None
+    build: str | None = None
+    """The id of the installed build in use, unless an override decides. ``None``: a build at a
+    bundled location, else the FFmpeg on ``PATH``."""
 
 
 class EncoderSettings(DocumentModel):

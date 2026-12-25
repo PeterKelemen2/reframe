@@ -301,7 +301,7 @@ works in the app, on the site and on GitHub.
 Users can choose builds that the main CI jobs do not test
 ([decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). M12.
 
-- [ ] The core tests run with the newest 8.1 and the newest 7.1 build. Each failure is a fix, a note
+- [x] The core tests run with the newest 8.1 and the newest 7.1 build. Each failure is a fix, a note
       in the manifest, or an entry in `testdata/README.md`. If a branch is not usable, the list does
       not offer it.
 - [ ] A weekly CI job runs the same tests with the newest build of each offered branch, reads the
@@ -339,6 +339,79 @@ M13. By the `user-docs` skill.
 
 Done when: a login, a preview and the live progress work through both proxies with the examples as
 they are written, and a person who has not seen the app installs it with the page.
+
+## Q-13 Tests on ARM
+
+The README and the user docs offer the Docker image for `linux/arm64`, but no record says that
+Reframe ever ran on ARM ([decision 0149](../decisions/0149-back-the-arm64-claim.md)). Before v1.0.0.
+It does not wait for M13, and M12 does not wait for it.
+
+| What we say | What backs it today | What will back it |
+|---|---|---|
+| The image runs on `linux/arm64` | It is built on an ARM runner. Nobody recorded a start | The image check, on every release |
+| It downloads FFmpeg at the first start | The archive's SHA-256. The program was not run | The image check |
+| x264, x265 and SVT-AV1 work | Nothing | The image check and the test suite |
+| Any listed FFmpeg can be installed (M12) | Parser tests; the recorded list has 7.1, 8.0, 8.1, 9.0 and 9.1 for ARM | The weekly job, for each branch |
+| It also runs from the source code (`known-limits.md`) | Nothing | The test suite on ARM |
+
+### Part 1: one check for an image
+
+- [ ] `scripts/image-check.py IMAGE` starts a container with new, empty folders and works through the
+      HTTP API, as the web UI does. It runs on any computer with Docker, so the VM, the release job and
+      a Raspberry Pi do the same check. The amd64 image is the control: it must pass there first.
+- [ ] It checks: the image and the FFmpeg are for this processor; a login; the FFmpeg download at the
+      first start; a probe and a preview; a short encode with each of x264, x265 and SVT-AV1, read back
+      with ffprobe; no GPU encoder is offered on ARM, and each has a reason.
+- [ ] And M12: install the newest 7.1, use it, encode, and the job names 7.1; use 9.1 again without a
+      download; remove 7.1; restart the container, and the choice and the queue are still there.
+- [ ] It prints the processor, the page size, the time of each part and the most memory used. One
+      failure ends it with exit 1. A part that was skipped is not a pass.
+
+### Part 2: an emulated ARM computer
+
+It needs no push and no change of the host: `qemu-system-aarch64` runs as a normal user.
+
+- [ ] A VM of Debian 13's `genericcloud-arm64` image (SHA-512 checked) with Docker, 4 processors and
+      4 GB of memory. The image is built in it from the branch, and the check of part 1 runs. The
+      commands are in `docs/arm-tests.md`.
+- [ ] With the processor of a Raspberry Pi 4 (`-cpu cortex-a72`), which lacks the later ARM
+      instructions: a program that needs them stops there with an illegal instruction.
+- [ ] Again with memory pages of 16 KB (`linux-image-arm64-16k`, `-cpu cortex-a76`), the default of
+      Raspberry Pi OS on a Raspberry Pi 5. A program built for 4 KB pages can fail to start there.
+- [ ] Emulation shows whether something works, not how fast. A time limit that ends a check only here
+      is noted, not changed.
+
+### Part 3: GitHub's ARM runners
+
+`ubuntu-24.04-arm` is a real ARM computer; `release.yml` uses it already.
+
+- [ ] `ci.yml` runs the Python suite on it in three parts, like the other systems.
+- [ ] The keys of the caches for `.tools` and `testdata/media` get `runner.arch`. They have only
+      `runner.os` now, so an ARM job could restore the FFmpeg for x64.
+- [ ] `reframe_testing.fetch_server` skips its tests on every computer but `linux-x64`. They get a fake
+      ARM build, or the install tests would not run. The tests that still skip are listed with their
+      reason.
+- [ ] `ffmpeg-releases.yml` also tests the newest build of each branch on ARM.
+- [ ] `release.yml` runs the image check for each platform after the push by digest. The tags are set
+      only when both pass.
+
+### Part 4: what the docs say
+
+- [ ] `ffmpeg.md` says that ARM computers have only **Recommended**. That is true for the first-run
+      choice; the list of M12 has more builds.
+- [ ] The notes on NVIDIA drivers get `platforms`, so that they do not show on ARM, where Reframe claims
+      no GPU encoder.
+- [ ] `deployment.md` and `known-limits.md` say what was tested, and the measured memory. They name the
+      Raspberry Pi only after a run on one.
+- [ ] Optional, with a Raspberry Pi 4 or 5 and a 64-bit system: the check of part 1, and the time of one
+      1080p encode with x264. This is the only part that says something about speed.
+
+A failure is fixed, or the claim gets smaller in the same commit: a branch that does not run on ARM
+leaves the list there, and an encoder that does not work is a known limit.
+
+Done when: the image check passes in the VM with 4 KB and 16 KB pages, the suite and the weekly job have
+passed once on GitHub's ARM runner, a release was tagged only after the check of its ARM image, and each
+row of the table above names its run in `docs/status.md`.
 
 ## Licensing
 

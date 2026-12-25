@@ -101,7 +101,7 @@ export function useJobActions(focus: JobFocus, openLog: (id: string, opener: HTM
     if (editing.value !== null) return
     editing.value = job.id
     try {
-      await editor.loadJob(job.settings)
+      await editor.loadJob(job.settings, job.id)
       await router.push({ name: 'workspace' })
       await nextTick()
       focusWorkspace()

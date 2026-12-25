@@ -227,7 +227,7 @@ top of the **Video** tab, with these buttons:
 | Reason | What to do |
 |---|---|
 | Not in this FFmpeg build | Use [another FFmpeg build](ffmpeg.md#which-build-to-choose) |
-| The NVIDIA driver is too old | Update the driver, or use another FFmpeg build |
+| The NVIDIA driver is too old | Update the driver, or use another FFmpeg build. For H.264 and H.265, Reframe names older builds it tried, with their driver, if there are any |
 | No NVIDIA driver or GPU, no Intel QSV device, no VAAPI device or no AMD AMF runtime | Use a different encoder. In Docker, see [GPU](deployment.md#gpu) |
 | The GPU cannot encode the codec, or the VAAPI driver has no encoder for it | Use a different codec or a software encoder |
 | Every NVENC session of the GPU is in use | Wait until the other encodes finish, then click **Check again** |

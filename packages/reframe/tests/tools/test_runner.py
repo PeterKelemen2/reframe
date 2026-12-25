@@ -84,6 +84,20 @@ async def test_cwd_and_extra_env(tmp_path: Path) -> None:
     assert await asyncio.to_thread(os.path.samefile, cwd, tmp_path)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="LD_LIBRARY_PATH")
+def test_a_build_with_a_library_path_starts_in_its_own_folder(tmp_path: Path) -> None:
+    """Its programs look for libraries in ``../lib`` of the folder they start in, before
+    ``LD_LIBRARY_PATH``."""
+    lib = tmp_path / "build" / "lib"
+    lib.mkdir(parents=True)
+    argv = [sys.executable, "-c", "import os; print(os.getcwd(), end='')"]
+    env = {"LD_LIBRARY_PATH": f"{lib}:/usr/local/lib"}
+    found = asyncio.run(run(argv, timeout=30, extra_env=env))
+    assert Path(found.stdout_text) == lib.resolve()
+    own = asyncio.run(run(argv, timeout=30, extra_env=env, cwd=tmp_path))
+    assert Path(own.stdout_text) == tmp_path.resolve()
+
+
 async def test_stdin_is_the_null_device_by_default() -> None:
     result = await run(
         [sys.executable, "-c", "import sys; print(len(sys.stdin.read()))"], timeout=30

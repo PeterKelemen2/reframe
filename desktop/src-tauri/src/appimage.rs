@@ -232,7 +232,7 @@ mod tests {
     mod registry {
         use super::*;
 
-        const ID: &str = "org.reframe.desktop";
+        const ID: &str = "hu.petidev.reframe.desktop";
 
         /// The runtime's variables and the GStreamer hook's plugin path.
         fn image(more: &[(&'static str, &'static str)]) -> Vec<(&'static str, &'static str)> {
@@ -254,21 +254,21 @@ mod tests {
             assert_eq!(
                 gstreamer_registry(vars(&image(&[])), ID),
                 Some(PathBuf::from(
-                    "/home/u/.cache/org.reframe.desktop/gstreamer-1.0.registry"
+                    "/home/u/.cache/hu.petidev.reframe.desktop/gstreamer-1.0.registry"
                 ))
             );
             let xdg = image(&[("XDG_CACHE_HOME", "/data/cache")]);
             assert_eq!(
                 gstreamer_registry(vars(&xdg), ID),
                 Some(PathBuf::from(
-                    "/data/cache/org.reframe.desktop/gstreamer-1.0.registry"
+                    "/data/cache/hu.petidev.reframe.desktop/gstreamer-1.0.registry"
                 ))
             );
             let relative = image(&[("XDG_CACHE_HOME", "cache")]);
             assert_eq!(
                 gstreamer_registry(vars(&relative), ID),
                 Some(PathBuf::from(
-                    "/home/u/.cache/org.reframe.desktop/gstreamer-1.0.registry"
+                    "/home/u/.cache/hu.petidev.reframe.desktop/gstreamer-1.0.registry"
                 ))
             );
         }
@@ -333,7 +333,7 @@ mod tests {
         use std::path::Path;
 
         const APPDIR: &str = "/tmp/.mount_ab12";
-        const ID: &str = "org.reframe.desktop";
+        const ID: &str = "hu.petidev.reframe.desktop";
 
         fn user(pairs: &[(&str, &str)], exe: &str) -> HashMap<String, String> {
             let pairs = pairs
@@ -384,7 +384,7 @@ mod tests {
                 ("GST_REGISTRY_REUSE_PLUGIN_SCANNER", "no".to_owned()),
                 (
                     "GST_REGISTRY_1_0",
-                    "/home/u/.cache/org.reframe.desktop/gstreamer-1.0.registry".to_owned(),
+                    "/home/u/.cache/hu.petidev.reframe.desktop/gstreamer-1.0.registry".to_owned(),
                 ),
                 ("GST_PLUGIN_FEATURE_RANK", VA_DECODER_RANKS.to_owned()),
                 ("HOME", "/home/u".to_owned()),

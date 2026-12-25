@@ -24,7 +24,7 @@ __all__ = [
     "operation_id",
 ]
 
-API_VERSION = 1
+API_VERSION = 2
 """Raised when a change breaks a client of an earlier version (the CLI checks it)."""
 
 

@@ -359,6 +359,17 @@ export const useQueueStore = defineStore('queue', () => {
     await remove(jobId)
   }
 
+  /** Gives a job new settings at its place: a new job replaces it (errors change nothing). */
+  async function replace(jobId: string, settings: JobSettings): Promise<QueueJob> {
+    return adds(
+      async () =>
+        unwrap(
+          await api.PUT('/api/queue/{job_id}', { ...jobPath(jobId), body: { job: settings } }),
+        ),
+      (answer) => [answer],
+    )
+  }
+
   async function duplicate(jobId: string): Promise<void> {
     await adds(
       async () => unwrap(await api.POST('/api/queue/{job_id}/duplicate', jobPath(jobId))),
@@ -442,6 +453,7 @@ export const useQueueStore = defineStore('queue', () => {
     retry,
     retryWith,
     replacementOf,
+    replace,
     duplicate,
     remove,
     reorder,

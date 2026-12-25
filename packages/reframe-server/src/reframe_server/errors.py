@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException
 
 from reframe.models import ValidationIssue
 from reframe.probe import ProbeError, ProbeErrorKind
-from reframe.queue.errors import JobStateError, UnknownJobError
+from reframe.queue.errors import JobInvalidError, JobStateError, UnknownJobError
 from reframe.service import ReframeClosedError
 from reframe_server.api import JsonTextResponse, Problem, RequestError
 
@@ -120,6 +120,13 @@ async def _job_state(_request: Request, exc: Exception) -> JsonTextResponse:
     return problem_response(Problem(title=str(exc), status=409, code="queue.job_state"))
 
 
+async def _job_invalid(_request: Request, exc: Exception) -> JsonTextResponse:
+    assert isinstance(exc, JobInvalidError)
+    return problem_response(
+        Problem(title="The job has errors", status=422, code="jobs.invalid", issues=exc.issues)
+    )
+
+
 async def _closed(_request: Request, _exc: Exception) -> JsonTextResponse:
     return problem_response(
         Problem(title="The server is shutting down", status=503, code="server.closing")
@@ -139,5 +146,6 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, _http)
     app.add_exception_handler(UnknownJobError, _unknown_job)
     app.add_exception_handler(JobStateError, _job_state)
+    app.add_exception_handler(JobInvalidError, _job_invalid)
     app.add_exception_handler(ReframeClosedError, _closed)
     app.add_exception_handler(Exception, _unexpected)

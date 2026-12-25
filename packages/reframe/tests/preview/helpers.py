@@ -102,6 +102,7 @@ class Sources:
         *,
         use_cache: bool = True,
         cancel: CancelToken | None = None,
+        ffprobe: ToolInfo | None = None,
     ) -> MediaSource | ProbeError:
         self.calls += 1
         key = os.fspath(path)

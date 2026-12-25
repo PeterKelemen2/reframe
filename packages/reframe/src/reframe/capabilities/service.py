@@ -98,6 +98,8 @@ class CapabilityService:
         self._task: asyncio.Task[CapabilitySnapshot] | None = None
         self._token: CancelToken | None = None
         self._ffmpeg_identity: _FfmpegIdentity | None = None
+        self._ready = asyncio.Event()
+        """Set once the last detection shows a cached result or has ended."""
         self._subscription: Subscription | None = None
         self._watcher: asyncio.Task[None] | None = None
         self._detections: set[asyncio.Task[CapabilitySnapshot]] = set()
@@ -143,6 +145,31 @@ class CapabilityService:
             # (raised above), or cancelled from outside (start a new one).
             if self._task is task:
                 self._task = None
+
+    def follow(self, ffmpeg: ToolInfo) -> None:
+        """Start a new detection when the last one was of another ffmpeg than ``ffmpeg``, which
+        discovery has just found, without waiting for its ``tools.changed`` event."""
+        known = self._ffmpeg_identity
+        if self._closed or known is None or _identity(ffmpeg) == known:
+            return  # None: the detection has not read the tools yet, so it reads this one
+        log.info("ffmpeg changed (%s): detecting the encoders again", ffmpeg.path)
+        self._start(use_cache=True)
+
+    async def settled(self) -> CapabilitySnapshot:
+        """The statuses to compare FFmpeg builds with: a finished detection, or the cached result
+        that a running one checks again."""
+        while True:
+            self._check_open()
+            if self._task is None:
+                self._start(use_cache=True)
+            ready = self._ready
+            await ready.wait()
+            if ready is not self._ready:
+                continue  # another detection replaced it
+            if self._task is not None and not self._task.cancelled():
+                self._check_open()
+                return self._snapshot
+            self._task = None  # cancelled from outside: start a new one
 
     async def rescan(self) -> CapabilitySnapshot:
         """Detect again without the cache. A running detection is cancelled first (its test
@@ -193,6 +220,9 @@ class CapabilityService:
         self._task = task
         self._detections.add(task)
         task.add_done_callback(self._detections.discard)
+        self._ready.set()  # who waits for the replaced detection waits for this one
+        ready = self._ready = asyncio.Event()
+        task.add_done_callback(lambda _task: ready.set())
         return task
 
     async def _options(self) -> DetectionOptions:
@@ -263,6 +293,8 @@ class CapabilityService:
                 detecting=True,
             )
         self._replace(first, token)
+        if cached is not None and self._token is token:
+            self._ready.set()
 
         def on_update(changed: list[EncoderStatus]) -> None:
             self._merge(changed, token)
@@ -338,12 +370,7 @@ class CapabilityService:
         async for event in subscription:
             if not isinstance(event, ToolsChangedEvent) or self._closed:
                 continue
-            known = self._ffmpeg_identity
-            new = _identity(event.tools.ffmpeg)
-            if known is None or new == known:
-                continue  # the detection has not read the tools yet, or nothing changed
-            log.info("ffmpeg changed (%s): detecting the encoders again", event.tools.ffmpeg.path)
-            self._start(use_cache=True)
+            self.follow(event.tools.ffmpeg)
 
 
 def _default_fingerprint(platform: str | None) -> str:

@@ -1,5 +1,5 @@
-"""What this FFmpeg build supports of an encoder's definition. Options and presets that the
-build does not list (``EncoderStatus``) are hidden. An empty list hides nothing.
+"""What this FFmpeg build supports of an encoder's definition. Options, presets and named values
+that the build does not list (``EncoderStatus``) are hidden. An empty list hides nothing.
 """
 
 from __future__ import annotations
@@ -7,7 +7,7 @@ from __future__ import annotations
 from reframe.definitions.models import Choice, OptionMapping, VideoEncoderDef
 from reframe.models.capabilities import EncoderStatus
 
-__all__ = ["mapping_supported", "supported_presets"]
+__all__ = ["choice_supported", "mapping_supported", "private_choices", "supported_presets"]
 
 
 def mapping_supported(
@@ -23,6 +23,24 @@ def mapping_supported(
     if mapping.kind == "x26x_param":
         return encoder.params_arg is not None and encoder.params_arg.lstrip("-") in known
     return True
+
+
+def private_choices(encoder: VideoEncoderDef) -> set[str]:
+    """The private options of ``encoder`` whose values are choices of the definitions, without
+    the speed preset."""
+    settings = (encoder.tunes, encoder.profiles, encoder.levels)
+    mappings = [s.mapping for s in settings if s is not None]
+    mappings += [o.mapping for o in encoder.options if o.choices]
+    return {m.name for m in mappings if m.kind == "private_opt"}
+
+
+def choice_supported(mapping: OptionMapping, choice: Choice, status: EncoderStatus | None) -> bool:
+    """Whether the build has ``choice`` for ``mapping``: only a private option with a list of
+    named values can lack one."""
+    if status is None or mapping.kind != "private_opt":
+        return True
+    listed = status.option_values.get(mapping.name)
+    return not listed or choice.value in listed or choice.written in listed
 
 
 def supported_presets(encoder: VideoEncoderDef, status: EncoderStatus | None) -> list[Choice]:

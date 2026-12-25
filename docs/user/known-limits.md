@@ -56,12 +56,24 @@ The web app also works on a phone. It was tried on Android, but not on an iPhone
 ## Hardware encoders
 
 - For NVIDIA cards, the **Recommended** FFmpeg build needs driver 610 or newer. Drivers 570 to 609
-  need the **Compatibility** build. With a driver older than 570, neither build can use the card.
-  See [Which build to choose](ffmpeg.md#which-build-to-choose).
+  need the **Compatibility** build. With a driver older than 570, neither build can use the card,
+  but an older FFmpeg release may. See [Which build to choose](ffmpeg.md#which-build-to-choose).
 - The **Compatibility** build has two faults that the **Recommended** build does not have. On
   Windows, an encode with **Detelecine** sometimes fails. A part of a file with several audio tracks
   can stall, and Reframe stops the job after 10 minutes. A second try usually works.
 - Not every card was tested. The tested hardware is in [GPU](deployment.md#gpu).
+
+## FFmpeg builds
+
+Once you have chosen a build, no button goes back to the FFmpeg on your `PATH`. To use that one, put
+the path of its `ffmpeg` in **Settings → Tools → Path override** and click **Test**; on a server,
+set `REFRAME_FFMPEG` to it and restart Reframe.
+
+The web app installs an archive only if Reframe knows it, and Reframe opens no 7z file. See
+[Install an archive from another site](ffmpeg.md#install-an-archive-from-another-site).
+
+Reframe does not remove or replace a build that a running or paused job uses. It cannot see the jobs
+of a command with `--in-process` that runs beside the app or a server: let that command end first.
 
 ## Seasons
 

@@ -12,8 +12,8 @@ import { useSourcesStore } from '@/stores/sources'
 import { useToastStore } from '@/stores/toasts'
 import { useValidationStore } from '@/stores/validation'
 
-import { inQueue, queuedSources, sourceQueued } from './inQueue'
-import { notQueued, queuedToast } from './queuedToast'
+import { inQueue, queuedSources, replaceable, sourceQueued } from './inQueue'
+import { notQueued, queuedToast, updatedToast } from './queuedToast'
 import { useQueueGroup } from './useQueueGroup'
 import { useQueueStart } from './useQueueStart'
 
@@ -52,6 +52,8 @@ export interface QueueActions {
   busy: ComputedRef<boolean>
   /** The group the primary add queues; `null`: it adds the editor's job. */
   activeGroup: ComputedRef<ActiveGroup | null>
+  /** The primary add gives the queue's job that is open for a change its new settings. */
+  updating: ComputedRef<boolean>
   /** The primary add's label: *Add 12 episodes to queue*, *Add to queue*. */
   addLabel: ComputedRef<string>
   /**
@@ -75,7 +77,7 @@ export interface QueueActions {
   addGroup(): Promise<void>
   /** Drops the question in `changes`. */
   dismissChanges(): void
-  /** In a group: the shown file alone. */
+  /** The shown file alone, as a job of its own: in a group, and while `updating`. */
   addOnly(): Promise<void>
   /** Drafts every open source with the editor's preset and adds those without errors. */
   addAll(): Promise<void>
@@ -126,6 +128,14 @@ export function useQueueActions(): QueueActions {
   const toasts = useToastStore()
   const group = useQueueGroup()
 
+  /** The queue's job that the open job replaces; `null` once it runs, is done or is gone. */
+  const updated = computed<QueueJob | null>(() => {
+    const id = editor.queuedJobId
+    const job = id === null ? undefined : queue.byId(id)
+    return job !== undefined && editor.target?.kind === 'job' && replaceable(job) ? job : null
+  })
+  const updating = computed(() => updated.value !== null)
+
   const activeGroup = computed<ActiveGroup | null>(() => {
     const target = editor.target
     if (target === null) return null
@@ -146,6 +156,7 @@ export function useQueueActions(): QueueActions {
   })
 
   const addLabel = computed(() => {
+    if (updating.value) return t('shell.queue.update')
     const active = activeGroup.value
     if (active === null) return t('shell.queue.add')
     const key = active.episodes ? 'shell.queue.addEpisodes' : 'shell.queue.addFiles'
@@ -171,7 +182,7 @@ export function useQueueActions(): QueueActions {
       const all = rows.every((row) => row.job != null && inQueue(row.job, queue.jobs) === 'same')
       return all ? rows.length : null
     }
-    if (active !== null) {
+    if (active !== null && !updating.value) {
       // A member open alone queues the group's kept settings, which the editor does not show.
       const paths = queuedSources(queue.jobs)
       const members = panelItems(sources.entries, sources.grouping).flatMap((item) =>
@@ -203,7 +214,7 @@ export function useQueueActions(): QueueActions {
       groupFree.value,
   )
   const canAdd = computed(() =>
-    activeGroup.value !== null || editor.target?.kind === 'group'
+    (activeGroup.value !== null && !updating.value) || editor.target?.kind === 'group'
       ? groupFree.value
       : canAddJob.value,
   )
@@ -328,6 +339,10 @@ export function useQueueActions(): QueueActions {
   }
 
   async function addCurrent(): Promise<void> {
+    if (updating.value) {
+      await addJob(true)
+      return
+    }
     const groupId = groupToQueue()
     if (groupId === null) {
       await addJob()
@@ -355,7 +370,7 @@ export function useQueueActions(): QueueActions {
     await addJob()
   }
 
-  async function addJob(): Promise<void> {
+  async function addJob(update = false): Promise<void> {
     if (busy.value || editor.job === null || editor.loading) return
     busy.value = true
     try {
@@ -372,7 +387,20 @@ export function useQueueActions(): QueueActions {
         })
         return
       }
-      const place = inQueue(job, queue.jobs)
+      // Read after the wait: the job can have started meanwhile.
+      const old = update ? updated.value : null
+      if (update && old === null) {
+        toasts.push({
+          severity: 'warn',
+          summary: t('shell.queue.updateGone'),
+          detail: t('shell.queue.updateGoneDetail'),
+          actions: ['openQueue'],
+          life: NOT_ADDED_LIFE,
+        })
+        return
+      }
+      const others = queue.jobs.filter((other) => other.id !== old?.id)
+      const place = inQueue(job, others)
       if (place !== null) {
         const reason = t(place === 'same' ? 'shell.queued.claimed' : 'shell.queued.claimedOther')
         const { summary, lines } = notQueued([], 'files', 1, [
@@ -385,6 +413,14 @@ export function useQueueActions(): QueueActions {
           actions: ['openQueue'],
           life: NOT_ADDED_LIFE,
         })
+        return
+      }
+      if (old !== null) {
+        const session = editor.session
+        const replaced = await queue.replace(old.id, snapshot(job))
+        // The next change goes into the same job.
+        if (editor.session === session) editor.queuedJobId = replaced.id
+        toasts.push(updatedToast(replaced))
         return
       }
       const [added] = await queue.add([snapshot(job)])
@@ -488,6 +524,7 @@ export function useQueueActions(): QueueActions {
     canStart,
     busy: computed(() => busy.value || group.busy.value),
     activeGroup,
+    updating,
     addLabel,
     queued,
     queuedLabel,

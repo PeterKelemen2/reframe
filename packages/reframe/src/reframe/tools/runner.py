@@ -395,6 +395,14 @@ def _child_env(extra_env: Mapping[str, str] | None) -> dict[str, str]:
     return env
 
 
+def _build_folder(extra_env: Mapping[str, str] | None) -> Path | None:
+    """The ``lib`` folder of an FFmpeg build that needs ``LD_LIBRARY_PATH``. Its programs search
+    ``../lib`` of the working folder before that variable: in any other folder they could load
+    another user's library."""
+    path = (extra_env or {}).get("LD_LIBRARY_PATH")
+    return Path(path.split(":")[0]) if path else None
+
+
 async def _execute(
     args: list[str],
     *,
@@ -415,7 +423,7 @@ async def _execute(
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            cwd=cwd,
+            cwd=cwd or _build_folder(extra_env),
             env=_child_env(extra_env),
             **childproc.spawn_options(),
         )

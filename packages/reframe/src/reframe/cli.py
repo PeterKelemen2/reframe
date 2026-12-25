@@ -23,6 +23,7 @@ from collections.abc import (
     AsyncIterator,
     Awaitable,
     Callable,
+    Collection,
     Coroutine,
     Iterable,
     Mapping,
@@ -78,11 +79,14 @@ from reframe.models.naming import NameResult, NamingOptions
 from reframe.models.plan import EncodePlan
 from reframe.models.preset import Preset
 from reframe.models.queue import JobProgress, JobState, QueueJob
+from reframe.models.releases import NvencTestedBuild, ToolRelease
 from reframe.models.tasks import TaskInfo, TaskState
 from reframe.models.text import json_text
 from reframe.models.tools import (
+    InstalledToolBuild,
     ToolBuildOffer,
     ToolBuilds,
+    ToolBuildSwitch,
     ToolFetchResult,
     ToolInfo,
     ToolName,
@@ -103,27 +107,31 @@ from reframe.queue import (
 from reframe.queue.errors import encoder_unavailable
 from reframe.queue.lock import LOCK_FILE
 from reframe.queue.logs import log_file
-from reframe.service import ProbeError, ProbeErrorKind, Reframe
+from reframe.service import HeldBuilds, ProbeError, ProbeErrorKind, Reframe
 from reframe.textfile import NotARegularFileError, open_regular
 from reframe.tools import fetch as fetch_module
+from reframe.tools import install as install_module
+from reframe.tools import releases as releases_module
 from reframe.tools.__main__ import status_lines
-from reframe.tools.fetch import (
-    FETCH_OFFLINE,
-    MARKER_NAME,
+from reframe.tools.builds import (
+    BUILD_NOT_INSTALLED,
+    PATH_OVERRIDES_BUILD,
     PLATFORMS,
-    Build,
-    FetchError,
-    PlatformBuild,
-    choose_build,
     host_platform,
-    install_dir_for,
-    installed_build,
+)
+from reframe.tools.fetch import (
+    ARCHIVE_UNKNOWN,
+    FETCH_OFFLINE,
+    FetchError,
+    choose_build,
     load_manifest,
 )
+from reframe.tools.releases import RELEASE_UNKNOWN
+from reframe.tools.versions import parse_ffmpeg_version
 
 if TYPE_CHECKING:
     from reframe.capabilities import CapabilityService
-    from reframe.remote import RemoteQueue
+    from reframe.remote import RemoteQueue, RemoteTools
 
 #: Set to ``1`` to run the jobs of ``encode`` and ``batch`` in the command's own process, as
 #: ``--in-process`` does.
@@ -191,6 +199,7 @@ else:
     ]
     _JobRef = Annotated[str, typer.Argument(help="A job id, or its start.", metavar="ID")]
     _All = Annotated[bool, typer.Option("--all", help="Every job (instead of IDs).")]
+    _BuildId = Annotated[str, typer.Argument(help='An id of "reframe tools list".', metavar="ID")]
 
 __all__ = [
     "EXIT_FAILED",
@@ -1112,7 +1121,7 @@ async def run_encoders(*, as_json: bool) -> int:
             snapshot = await _follow_encoders(console, capabilities, subscription, started)
         tools = await app.tools.status()
         if not as_json:
-            for hint in _hints(snapshot.encoders.values(), tools, await _builds(app), app.data_dir):
+            for hint in await _hints(app, snapshot.encoders.values(), tools):
                 _say(console, hint)
     if as_json:
         _write_json(snapshot)
@@ -3203,11 +3212,27 @@ async def run_queue_remove(ref: str) -> int:
 _EXIT_HELP_TOOLS_STATUS = "Exit codes: 0 ffmpeg and ffprobe can be used; 4 one of them cannot."
 _EXIT_HELP_TOOLS_FETCH = (
     "Exit codes: 0 installed, or already installed with every file intact; 1 the download, "
-    "the size or SHA-256 check, the archive or the version check failed, or no build is "
-    "pinned for this computer; 2 usage error, unknown build, no archive for the platform, or "
-    "an archive file that is not an offered build's (name the build with --build); 3 the "
-    "archive file does not exist; 130 interrupted (Ctrl+C: the download stops, and the last "
+    "the size or SHA-256 check, the archive or the version check failed, no build is pinned "
+    "for this computer, or it is installed but another Reframe process does not use it; 2 "
+    "usage error, unknown build, no archive for the platform, or an archive file that is not "
+    "an offered build's (name the build with --build); 3 the archive file does not exist; 130 "
+    "interrupted (Ctrl+C: the download stops, and the last "
     "line says whether the build was installed before the interrupt)."
+)
+_EXIT_HELP_TOOLS_LIST = (
+    "Exit codes: 0 listed (also an old list, with a warning); 1 --available, and GitHub gives no "
+    "list; 2 usage error."
+)
+_EXIT_HELP_TOOLS_INSTALL = (
+    "Exit codes: 0 installed, or already installed with every file intact; 1 no such build, the "
+    "download or a check failed, the archive file is refused, or it is installed but another "
+    "Reframe process does not use it; 2 usage error; 3 the archive file does not exist; 130 "
+    "interrupted (Ctrl+C)."
+)
+_EXIT_HELP_TOOLS_CHANGE = (
+    "Exit codes: 0 done; 1 no installed build has this id, it is damaged, in use or used by a "
+    "job, a path set elsewhere decides, or another Reframe process uses the data folder and is "
+    "not a server this command can use; 2 usage error; 130 interrupted (Ctrl+C)."
 )
 #: The tools without which Reframe cannot probe or encode.
 REQUIRED_TOOLS: tuple[ToolName, ...] = ("ffmpeg", "ffprobe")
@@ -3227,41 +3252,46 @@ def offered_builds_text() -> str:
     return "\n\n".join(["Builds to choose:", *offered]) if offered else ""
 
 
-def build_in_use(tools: ToolSet | None, builds: ToolBuilds | None, data_dir: Path) -> str | None:
-    """The name of the downloaded build when tool discovery uses its ffmpeg, else ``None``."""
-    host = host_platform()
-    if tools is None or builds is None or builds.installed is None or host is None:
-        return None
-    path = tools.ffmpeg.path
-    install_dir = install_dir_for(data_dir, host, host)
-    if path is None or not Path(path).is_relative_to(install_dir):
-        return None
-    return builds.installed.name
-
-
 def _release(offer: ToolBuildOffer) -> tuple[int, ...]:
-    return tuple(int(part) for part in re.findall(r"\d+", offer.release_version))
+    """Three numbers: a tuple of two is less than the same with a zero added."""
+    parts = [int(part) for part in re.findall(r"\d+", offer.release_version)]
+    return (*parts, 0, 0, 0)[:3]
 
 
-def other_build(in_use: str | None, builds: ToolBuilds | None) -> str | None:
-    """The offered build to suggest for a driver too old for the build in use (``in_use``:
-    the downloaded build's name, ``None`` for any other FFmpeg). Only a build of an older
-    FFmpeg release can need an older driver; ``None`` when the build in use has none."""
+def other_build(in_use: InstalledToolBuild | None, builds: ToolBuilds | None) -> str | None:
+    """The offered build to suggest for a driver too old for the FFmpeg in use (``in_use``:
+    ``None`` for one that is no installed build). Only a build of an older FFmpeg release can
+    need an older driver; ``None`` when none is offered."""
     offers = builds.builds if builds is not None else []
     names = [offer.name for offer in offers]
-    current = next((offer for offer in offers if offer.name == in_use), None)
+    version = None if in_use is None else parse_ffmpeg_version(f"ffmpeg version {in_use.version}")
+    current = None if version is None else version.release
     if current is None:
-        if in_use is None and (FALLBACK_BUILD in names or not names):
-            return FALLBACK_BUILD
-        return next((name for name in names if name != in_use), FALLBACK_BUILD)
-    older = [offer for offer in offers if _release(offer) < _release(current)]
+        return FALLBACK_BUILD if FALLBACK_BUILD in names or not names else names[0]
+    older = [offer for offer in offers if _release(offer) < current]
     return max(older, key=_release).name if older else None
 
 
-def build_mismatch_hints(statuses: Iterable[EncoderStatus], other: str | None) -> list[str]:
+def older_nvenc_builds(
+    in_use: InstalledToolBuild | None, builds: ToolBuilds | None
+) -> list[NvencTestedBuild]:
+    """The builds whose NVENC was tried, of an older FFmpeg than ``in_use``."""
+    tested = [] if builds is None else builds.nvenc_tested
+    version = None if in_use is None else parse_ffmpeg_version(f"ffmpeg version {in_use.version}")
+    if version is None or version.series is None:
+        return tested
+    return [b for b in tested if tuple(map(int, b.branch.split("."))) < version.series]
+
+
+def build_mismatch_hints(
+    statuses: Iterable[EncoderStatus],
+    other: str | None,
+    tested: Sequence[NvencTestedBuild] = (),
+) -> list[str]:
     """The ``hint:`` lines for the encoders that this FFmpeg build cannot use on this computer:
     one per cause. Another build cannot fix a system library, so only a driver's line names
-    one (``other``; ``None``: no offered build needs an older driver)."""
+    one (``other``; ``None``: no offered build needs an older driver). ``tested``: builds to
+    install for an NVIDIA driver."""
     mismatches = [status for status in statuses if status.build_mismatch]
     library = [s.id for s in mismatches if s.build_mismatch_cause == "system_library"]
     driver = [s.id for s in mismatches if s.id not in library]
@@ -3277,6 +3307,13 @@ def build_mismatch_hints(statuses: Iterable[EncoderStatus], other: str | None) -
             hints.append(
                 f"{head}build expects: update the driver, or use another build (reframe tools "
                 f"fetch --build {other}, or REFRAME_FFMPEG / tools.ffmpeg)."
+            )
+        # Not for av1_nvenc: no build was tried with it, and FFmpeg 7.1 does not have it.
+        if tested and not {"h264_nvenc", "hevc_nvenc"}.isdisjoint(driver):
+            tried = ", ".join(f"{build.id} (driver {build.driver})" for build in tested)
+            hints.append(
+                f"hint: H.264 and H.265 NVENC worked with these builds: {tried}. "
+                '"reframe tools install ID" installs one.'
             )
     if library:
         hints.append(
@@ -3299,11 +3336,13 @@ async def _builds(app: Reframe) -> ToolBuilds | None:
         return None
 
 
-def _hints(
-    statuses: Iterable[EncoderStatus], tools: ToolSet, builds: ToolBuilds | None, data_dir: Path
-) -> list[str]:
-    other = other_build(build_in_use(tools, builds, data_dir), builds)
-    return build_mismatch_hints(statuses, other)
+async def _hints(app: Reframe, statuses: Iterable[EncoderStatus], tools: ToolSet) -> list[str]:
+    installed = await app.tools.installed()
+    in_use = next((build for build in installed if build.id == tools.ffmpeg.build_id), None)
+    builds = await _builds(app)
+    return build_mismatch_hints(
+        statuses, other_build(in_use, builds), older_nvenc_builds(in_use, builds)
+    )
 
 
 def tool_problem(info: ToolInfo) -> str:
@@ -3315,27 +3354,19 @@ def tool_problem(info: ToolInfo) -> str:
     return text
 
 
-def fetched_text(data_dir: Path, builds: ToolBuilds | None = None) -> str:
-    """The line about the build that ``reframe tools fetch`` installed (from its marker), and
-    whether it is outdated (from ``builds``)."""
-    host = host_platform()
-    if host is None:
-        return "Fetched build: no FFmpeg build is pinned for this computer."
-    install_dir = install_dir_for(data_dir, host, host)
-    marker = installed_build(install_dir)
-    if marker is None:
-        return f'Fetched build: none ("reframe tools fetch" installs it into {install_dir}).'
-    text = (
-        f"Fetched build: {marker.get('version')} ({marker.get('build')}, "
-        f"{marker.get('platform')}) in {install_dir}."
-    )
-    installed = builds.installed if builds is not None else None
-    if builds is not None and installed is not None and installed.outdated:
-        pinned = next((b.version for b in builds.builds if b.name == installed.name), None)
+def installed_text(installed: Sequence[InstalledToolBuild], builds: ToolBuilds | None) -> str:
+    """The line about the installed builds in ``reframe tools status``, and whether the one that
+    Reframe uses without an override is outdated."""
+    if not installed:
+        return 'Installed builds: none ("reframe tools fetch" downloads one).'
+    text = f'Installed builds: {len(installed)} ("reframe tools list" shows them).'
+    chosen = None if builds is None else builds.installed
+    if builds is not None and chosen is not None and chosen.outdated:
+        pinned = next((b.version for b in builds.builds if b.name == chosen.name), None)
         what = f"{pinned} as" if pinned else "another version of"
         text += (
-            f' It is outdated: this release pins {what} "{installed.name}" '
-            f'("reframe tools fetch --build {installed.name}" installs it).'
+            f' FFmpeg {chosen.version} is outdated: this release pins {what} "{chosen.name}" '
+            f'("reframe tools fetch --build {chosen.name}" installs it).'
         )
     return text
 
@@ -3359,28 +3390,27 @@ async def _cached_encoders(subscription: Subscription, app: Reframe) -> list[Enc
 
 
 async def run_tools_status(*, as_json: bool) -> int:
-    """``reframe tools status``: the discovery result, the downloaded build and, when the cached
-    detection result says so, the build-mismatch hints. Returns the exit code."""
+    """``reframe tools status``: the discovery result, the number of installed builds and, when
+    the cached detection result says so, the build-mismatch hints. Returns the exit code."""
     hints: list[str] = []
+    summary = ""
     async with open_reframe() as app:
         # Subscribed before the first await: the detection publishes the cached statuses once.
         subscription = app.events.subscribe(types={"capabilities.changed"})
         tools = await app.tools.status()
-        data_dir = app.data_dir
-        builds = None
         if as_json:
             subscription.close()
         else:
             async with subscription:
                 statuses = await _cached_encoders(subscription, app)
-            builds = await _builds(app)
-            hints = _hints(statuses, tools, builds, data_dir)
+            summary = installed_text(await app.tools.installed(), await _builds(app))
+            hints = await _hints(app, statuses, tools)
     if as_json:
         _write_json(tools)
     else:
         console = make_console()
         _print_tool_lines(console, tools)
-        _say(console, fetched_text(data_dir, builds), "dim")
+        _say(console, summary, "dim")
         for hint in hints:
             _say(console, hint)
     problems = [tools.get(name) for name in REQUIRED_TOOLS if not tools.get(name).usable]
@@ -3439,18 +3469,22 @@ class FetchView:
 
 
 async def _follow_task(
-    app: Reframe, subscription: Subscription, task_id: str, view: FetchView
+    app: Reframe,
+    subscription: Subscription,
+    task_id: str,
+    update: Callable[[TaskInfo], object] | None,
 ) -> TaskInfo:
-    """Show the progress of ``task_id`` until it ends; its final info."""
+    """Give the progress of ``task_id`` to ``update`` until it ends; its final info."""
+    update = update or (lambda _info: None)
     async for event in subscription:
         if isinstance(event, (TaskProgressEvent, TaskDoneEvent)) and event.task.id == task_id:
-            view.update(event.task)
+            update(event.task)
             if isinstance(event, TaskDoneEvent):
                 break
         elif isinstance(event, ResyncEvent):
             info = app.tasks.get(task_id)
             if info is not None:
-                view.update(info)
+                update(info)
     return await app.tasks.wait(task_id)
 
 
@@ -3498,122 +3532,472 @@ async def run_tools_fetch(
     console = make_console()
     source = archive if archive is not None else pinned.url
     _say(console, f"FFmpeg {chosen.version} ({chosen.name}, {target}): {source}")
+
+    def start(app: Reframe, use: bool, held: HeldBuilds | None) -> TaskInfo:
+        if archive is not None:
+            return app.tools.install_file(archive, build=chosen.name, use=use, held=held)
+        return app.tools.fetch(build=chosen.name, platform=target, use=use, held=held)
+
+    def hint(failed: TaskInfo) -> str | None:
+        if failed.error_code != FETCH_OFFLINE:
+            return None
+        return (
+            f"download {pinned.url} on another computer, then run "
+            '"reframe tools fetch --file ARCHIVE" here.'
+        )
+
+    return await run_install_task(
+        console,
+        start,
+        what="install" if archive is not None else "fetch",
+        native=target == host,
+        hint=hint,
+    )
+
+
+async def run_install_task(
+    console: Console,
+    start: Callable[[Reframe, bool, HeldBuilds | None], TaskInfo],
+    *,
+    what: str,
+    native: bool = True,
+    use: bool = True,
+    hint: Callable[[TaskInfo], str | None] = lambda _failed: None,
+) -> int:
+    """Install a build in this process, whatever its archive comes from, and use it (``use``):
+    a server that owns the data folder switches by itself. ``start(app, use, held)`` starts the
+    task. ``what`` names it in messages. ``native=False``: a build for another computer. Returns
+    the exit code; Ctrl+C stops the task (exit 130)."""
+    from reframe.remote import RemoteError, connect_tools
+
+    remote: RemoteTools | None = None
+    blocked: str | None = None
+    if native:
+        try:
+            remote = await connect_tools(paths.data_dir())
+        except RemoteError as exc:
+            blocked = str(exc)
     # The command prints the task's progress and result itself; without a handler, Python
     # would print the task's error log record on stderr as well.
     quiet = logging.NullHandler()
-    fetch_logger = logging.getLogger(fetch_module.__name__)
-    fetch_logger.addHandler(quiet)
+    loggers = [
+        logging.getLogger(m.__name__) for m in (fetch_module, install_module, releases_module)
+    ]
+    for logger in loggers:
+        logger.addHandler(quiet)
     try:
-        return await _fetch_task(console, chosen, pinned, target, host, archive)
-    finally:
-        fetch_logger.removeHandler(quiet)
-
-
-async def _fetch_task(
-    console: Console,
-    chosen: Build,
-    pinned: PlatformBuild,
-    target: str,
-    host: str | None,
-    archive: Path | None,
-) -> int:
-    async with open_reframe() as app:
-        install_dir = install_dir_for(app.data_dir, target, host)
-        before = _marker_identity(install_dir)
-        subscription = app.events.subscribe(types={"task.progress", "task.done"})
-        if archive is not None:
-            info = app.tools.install_file(archive, build=chosen.name)
-        else:
-            info = app.tools.fetch(build=chosen.name, platform=target)
-        view = FetchView(console)
-        try:
-            final = await _follow_task(app, subscription, info.id, view)
-        except asyncio.CancelledError:
-            _uncancel()
-            view.close()
-            what = "download" if archive is None else "install"
-            print(f"Interrupted: stopping the {what}…", file=sys.stderr)
-            app.tasks.cancel(info.id)
-            ended = await app.tasks.wait(info.id)
-            marker = installed_build(install_dir)
-            replaced = _marker_identity(install_dir) != before
-            if ended.state is TaskState.DONE or (
-                # The interrupt came after the swap (tool discovery, the clean-up): the new
-                # build is in place.
-                replaced and marker is not None and marker.get("sha256") == pinned.sha256
-            ):
-                print(
-                    printable(
-                        f"FFmpeg {chosen.version} was installed into {install_dir} before the "
-                        "interrupt."
-                    ),
-                    file=sys.stderr,
+        async with open_reframe(detect=False) as app:
+            subscription = app.events.subscribe(types={"task.progress", "task.done"})
+            here = use and native and remote is None and blocked is None
+            info = start(app, here, None if remote is None else _held_by(remote))
+            view = FetchView(console)
+            try:
+                final = await _follow_task(app, subscription, info.id, view.update)
+            except asyncio.CancelledError:
+                _uncancel()
+                view.close()
+                print(f"Interrupted: stopping the {what}…", file=sys.stderr)
+                app.tasks.cancel(info.id)
+                ended = await app.tasks.wait(info.id)
+                left = _interrupted_text(ended, app.tasks.value(info.id), used=here)
+                print(left, file=sys.stderr)
+                return EXIT_INTERRUPTED
+            finally:
+                subscription.close()
+                view.close()
+            if final.state is not TaskState.DONE:
+                failed = final.state is TaskState.FAILED
+                reason = (final.error or "no reason given") if failed else "it was cancelled"
+                _error(f"the {what} failed: {reason}")
+                advice = hint(final)
+                if advice is not None:
+                    print(printable(f"hint: {advice}"), file=sys.stderr)
+                return EXIT_FAILED
+            result = app.tasks.value(info.id)
+            assert isinstance(result, ToolFetchResult)
+            _installed_report(console, result, what)
+            if not native:
+                _say(
+                    console,
+                    f"This build is for {result.platform}: tool discovery on this computer "
+                    f"does not use it. Copy {result.install_dir} to <data dir>/tools/ffmpeg "
+                    "on that computer.",
                 )
-            else:
-                print("Nothing was installed.", file=sys.stderr)
-            return EXIT_INTERRUPTED
-        finally:
-            subscription.close()
-            view.close()
-        if final.state is not TaskState.DONE:
-            failed = final.state is TaskState.FAILED
-            reason = (final.error or "no reason given") if failed else "it was cancelled"
-            _error(f"the {'fetch' if archive is None else 'install'} failed: {reason}")
-            if final.error_code == FETCH_OFFLINE:
-                print(
-                    printable(
-                        f"hint: download {pinned.url} on another computer, then run "
-                        '"reframe tools fetch --file ARCHIVE" here.'
-                    ),
-                    file=sys.stderr,
-                )
+                return EXIT_OK
+            if here:
+                assert app.tools.current is not None
+                _print_tool_lines(console, app.tools.current)
+                if result.not_used is not None:
+                    _warn(f"FFmpeg {result.version} is not used: {result.not_used}")
+                return EXIT_OK if result.switch is None else _switched(result.switch, saved=False)
+        if not use:
+            _say(console, f'It is not in use: "reframe tools use {result.id}" switches to it.')
+            return EXIT_OK
+        if remote is None:
+            _error(
+                f"FFmpeg {result.id} is installed, but not in use: {blocked}. Close that "
+                f'process, then run "reframe tools use {result.id}".'
+            )
             return EXIT_FAILED
-        result = app.tasks.value(info.id)
-        assert isinstance(result, ToolFetchResult)
-        tools = app.tools.current if target == host else None
-    _fetch_report(console, result, tools, from_file=archive is not None)
-    return EXIT_OK
+        return await _switch_installed(console, remote, result.id)
+    finally:
+        for logger in loggers:
+            logger.removeHandler(quiet)
+        if remote is not None:
+            await remote.close()
 
 
-def _marker_identity(install_dir: Path) -> tuple[int, int, int] | None:
-    """The install marker's file (device, inode, modification time): a fetch writes a new
-    one, so a change says that the build was replaced."""
+async def _switch_installed(console: Console, remote: RemoteTools, build_id: str) -> int:
+    """The second half of an install beside a server: it switches to the installed build."""
+    from reframe.remote import RemoteError
+
     try:
-        info = (install_dir / MARKER_NAME).stat()
-    except OSError:
-        return None
-    return info.st_dev, info.st_ino, info.st_mtime_ns
+        return await _use_build(console, remote, build_id)
+    except RemoteError as exc:
+        if exc.code == PATH_OVERRIDES_BUILD:
+            _warn(f"FFmpeg {build_id} is not used: {exc}")
+            return EXIT_OK
+        _error(f"FFmpeg {build_id} is installed, but {remote.server} does not use it: {exc}")
+        return EXIT_FAILED
 
 
-def _fetch_report(
-    console: Console, result: ToolFetchResult, tools: ToolSet | None, *, from_file: bool
-) -> None:
+def _held_by(remote: RemoteTools) -> HeldBuilds:
+    """The jobs of the server that use a build."""
+    from reframe.remote import RemoteError
+
+    async def held(build_id: str) -> Sequence[str]:
+        try:
+            installed = await remote.installed()
+        except RemoteError as exc:
+            # The server is gone with its jobs, or it is too old to use the builds' folders.
+            if exc.code in ("connection.lost", "protocol"):
+                return []
+            raise FetchError(str(exc)) from None
+        return next((build.used_by_jobs for build in installed if build.id == build_id), [])
+
+    return held
+
+
+def _interrupted_text(ended: TaskInfo, result: object, *, used: bool) -> str:
+    """What a stopped install left: a stop that came too late does not undo it. ``used``: an
+    install by this process also switches to the build."""
+    if isinstance(result, ToolFetchResult):
+        text = f"Installed FFmpeg {result.version} into {result.install_dir} before the interrupt"
+    elif ended.progress == 100.0 and ended.message:
+        text = ended.message
+    else:
+        return "Nothing was installed."
+    return printable(f"{text}." if used else f"{text}. It is not in use.")
+
+
+def _installed_report(console: Console, result: ToolFetchResult, what: str) -> None:
     if result.downloaded:
         line = f"Installed FFmpeg {result.version} into {result.install_dir}."
     else:
         line = (
             f"FFmpeg {result.version} is already installed in {result.install_dir} and every "
-            f"file is intact: nothing was {'installed' if from_file else 'downloaded'}."
+            f"file is intact: nothing was {'installed' if what == 'install' else 'downloaded'}."
         )
     _say(console, line, "bold green")
-    if tools is None:
-        _say(
-            console,
-            f"This build is for {result.platform}: tool discovery on this computer "
-            f"does not use it. Copy {result.install_dir} to <data dir>/tools/ffmpeg "
-            "on that computer.",
+
+
+def _switched(switch: ToolBuildSwitch, *, saved: bool) -> int:
+    """The warnings and the exit code after a switch. ``saved``: a server goes on with the
+    build even when the setting could not be saved."""
+    if switch.lost_encoders:
+        back = (
+            "" if switch.previous is None else f' "reframe tools use {switch.previous}" goes back.'
         )
-        return
-    _print_tool_lines(console, tools)
-    for name in REQUIRED_TOOLS:
-        info = tools.get(name)
-        installed = result.ffmpeg if name == "ffmpeg" else result.ffprobe
-        if info.path is not None and Path(info.path) == installed:
-            continue
         _warn(
-            f"{name} is not the fetched build: {origin_text(info)}. An environment variable "
-            "or Settings > Tools takes precedence over the bundled build."
+            f"{', '.join(switch.lost_encoders)} worked with the FFmpeg used before, and "
+            f"{'does' if len(switch.lost_encoders) == 1 else 'do'} not work with this build.{back}"
         )
+    if switch.not_saved is None:
+        return EXIT_OK
+    if saved:
+        _warn(f"the choice lasts until Reframe ends, because it was not saved: {switch.not_saved}")
+        return EXIT_OK
+    _error(f"the choice of FFmpeg {switch.build} could not be saved: {switch.not_saved}")
+    return EXIT_FAILED
+
+
+class _Builds(Protocol):
+    """The installed builds: this process's, or those of the server that owns the data folder.
+    A refusal is a ``FetchError`` or a ``RemoteError``."""
+
+    async def installed(self) -> list[InstalledToolBuild]: ...
+
+    async def use(
+        self, build_id: str, on_progress: Callable[[TaskInfo], object] | None = None
+    ) -> ToolBuildSwitch: ...
+
+    async def remove(self, build_id: str) -> None: ...
+
+
+class _LocalBuilds:
+    """The builds of ``app`` when no other process uses the data folder."""
+
+    def __init__(self, app: Reframe) -> None:
+        self._app = app
+
+    async def installed(self) -> list[InstalledToolBuild]:
+        return await self._app.tools.installed()
+
+    async def use(
+        self, build_id: str, on_progress: Callable[[TaskInfo], object] | None = None
+    ) -> ToolBuildSwitch:
+        app = self._app
+        async with app.events.subscribe(types={"task.progress", "task.done"}) as subscription:
+            started = await app.tools.use(build_id)
+            if isinstance(started, ValidationIssue):
+                raise FetchError(started.message, code=started.code)
+            try:
+                final = await _follow_task(app, subscription, started.id, on_progress)
+            except asyncio.CancelledError:
+                app.tasks.cancel(started.id)
+                await app.tasks.wait(started.id)
+                raise
+        if final.state is not TaskState.DONE:
+            raise FetchError(final.error or "the switch was cancelled", code=final.error_code)
+        switch = app.tasks.value(started.id)
+        assert isinstance(switch, ToolBuildSwitch)
+        return switch
+
+    async def remove(self, build_id: str) -> None:
+        removed = await self._app.tools.remove(build_id)
+        if isinstance(removed, ValidationIssue):
+            raise FetchError(removed.message, code=removed.code)
+
+
+@asynccontextmanager
+async def _open_builds(*, wait: float | None = None) -> AsyncIterator[_Builds]:
+    """The server that owns the data folder, else this process. :raises RemoteError: another
+    process uses the data folder (after ``wait`` seconds)."""
+    from reframe.remote import connect_tools
+
+    remote = await connect_tools(paths.data_dir(), wait=wait)
+    if remote is not None:
+        try:
+            yield remote
+        finally:
+            await remote.close()
+        return
+    async with open_reframe(detect=False) as app:
+        yield _LocalBuilds(app)
+
+
+async def _use_build(console: Console, builds: _Builds, build_id: str) -> int:
+    """Switch and say what came of it. :raises FetchError: :raises RemoteError: a refusal."""
+    shown = ""
+
+    def progress(task: TaskInfo) -> None:
+        nonlocal shown
+        if task.message and task.message != shown:
+            shown = task.message
+            _say(console, shown, "dim")
+
+    switch = await builds.use(build_id, progress)
+    if switch.previous == switch.build:
+        _say(console, f"FFmpeg {switch.build} is already in use.")
+    else:
+        _say(console, f"FFmpeg {switch.build} is in use.", "bold green")
+    return _switched(switch, saved=not isinstance(builds, _LocalBuilds))
+
+
+def build_rows(installed: Sequence[InstalledToolBuild]) -> list[str]:
+    """The lines of ``reframe tools list``: a ``*`` for the build in use, then the columns and a
+    legend."""
+    header = ("", "Id", "FFmpeg", "Build", "Trust", "Size", "")
+    rows = []
+    for build in installed:
+        notes = []
+        if build.problem is not None:
+            notes.append(f"damaged: {_one_line(build.problem)}")
+        if build.outdated:
+            notes.append("outdated")
+        if build.selected and not build.in_use:
+            notes.append("chosen, but not in use")
+        if build.used_by_jobs:
+            notes.append(f"used by {_plural(len(build.used_by_jobs), 'job')}")
+        rows.append(
+            (
+                "*" if build.in_use else "",
+                build.id,
+                build.release_series or NONE,
+                printable(build.name or NONE),
+                build.trust,
+                fmt_bytes(build.size),
+                printable("; ".join(notes)),
+            )
+        )
+    return [*_columns(header, rows), "", f"* in use · {_plural(len(rows), 'build')}"]
+
+
+def _columns(header: tuple[str, ...], rows: Sequence[tuple[str, ...]]) -> list[str]:
+    widths = [max(len(row[i]) for row in [header, *rows]) for i in range(len(header))]
+    return [
+        "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
+        for row in [header, *rows]
+    ]
+
+
+def release_rows(
+    offers: Sequence[ToolBuildOffer], releases: Sequence[ToolRelease], installed: Collection[str]
+) -> list[str]:
+    """The lines of ``reframe tools list --available``: the pinned builds, then ``releases``,
+    and the notes on them. ``installed``: the ids of the installed builds."""
+    shown = [
+        (offer.version, offer.release_version, offer.name, offer.date, offer.size, offer.notes)
+        for offer in offers
+        if offer.archive_url is not None
+    ] + [(r.id, r.release_version, NONE, r.date, r.size, r.notes) for r in releases]
+    rows = []
+    notes: dict[str, list[str]] = {}
+    for build_id, release, name, date, size, build_notes in shown:
+        numbers = []
+        for note in build_notes:
+            text = _one_line(note.text)
+            if note.nvenc_tested_driver is not None:
+                text += f" NVENC was tried with driver {note.nvenc_tested_driver}."
+            notes.setdefault(text, [])
+            numbers.append(str(list(notes).index(text) + 1))
+        rows.append(
+            (
+                build_id,
+                release,
+                printable(name),
+                NONE if date is None else date.isoformat(),
+                fmt_bytes(size),
+                ", ".join(numbers) or NONE,
+                "installed" if build_id in installed else "",
+            )
+        )
+    lines = _columns(("Id", "FFmpeg", "Build", "Date", "Download", "Notes", ""), rows)
+    if notes:
+        lines += ["", *(f"{number}: {printable(text)}" for number, text in enumerate(notes, 1))]
+    return lines
+
+
+async def _installed_builds() -> list[InstalledToolBuild]:
+    from reframe.remote import RemoteError
+
+    try:
+        async with _open_builds(wait=0) as builds:
+            return await builds.installed()
+    except RemoteError as exc:
+        _warn(f"the jobs that use a build are not shown: {exc}")
+    async with open_reframe(detect=False) as app:
+        return await app.tools.installed()
+
+
+async def run_tools_list(*, as_json: bool) -> int:
+    """``reframe tools list``: every installed build."""
+    installed = await _installed_builds()
+    if as_json:
+        _write_json(installed)
+        return EXIT_OK
+    console = make_console()
+    if not installed:
+        _say(console, 'No FFmpeg build is installed: "reframe tools fetch" downloads one.')
+        return EXIT_OK
+    for line in build_rows(installed):
+        console.print(Text(line), soft_wrap=True, crop=False)
+    return EXIT_OK
+
+
+async def run_tools_available(*, every: bool, refresh: bool, as_json: bool) -> int:
+    """``reframe tools list --available``: the builds that can be downloaded; ``every``: also the
+    older ones."""
+    async with open_reframe(detect=False) as app:
+        found = await app.tools.releases(refresh=refresh)
+        offers = (await app.tools.builds()).builds
+        installed = {build.id for build in await app.tools.installed()}
+    if as_json:
+        _write_json(found)
+    else:
+        console = make_console()
+        releases = [*found.newest, *(found.older if every else [])]
+        for line in release_rows(offers, releases, installed):
+            console.print(Text(line), soft_wrap=True, crop=False)
+        if found.older and not every:
+            _say(console, f"{_plural(len(found.older), 'older build')}: add --all.", "dim")
+    if found.problem is None:
+        return EXIT_OK
+    if found.fetched_at is None:
+        _error(f"the other FFmpeg releases cannot be listed: {found.problem.message}")
+        return EXIT_FAILED
+    _warn(f"the list is of {found.fetched_at.astimezone():%Y-%m-%d %H:%M}: {found.problem.message}")
+    return EXIT_OK
+
+
+async def run_tools_use(build_id: str) -> int:
+    """``reframe tools use``: another installed build. Ctrl+C after the switch leaves it."""
+    from reframe.remote import RemoteError
+
+    try:
+        async with _open_builds() as builds:
+            try:
+                return await _use_build(make_console(), builds, build_id)
+            except asyncio.CancelledError:
+                _uncancel()
+                in_use = any(b.in_use and b.id == build_id for b in await builds.installed())
+                what = f"FFmpeg {build_id} is in use" if in_use else "the build was not changed"
+                print(printable(f"Interrupted: {what}."), file=sys.stderr)
+                return EXIT_INTERRUPTED
+    except (FetchError, RemoteError) as exc:
+        _error(_with_list_hint(exc))
+        return EXIT_FAILED
+
+
+async def run_tools_remove(build_id: str) -> int:
+    """``reframe tools remove``: delete an installed build."""
+    from reframe.remote import RemoteError
+
+    try:
+        async with _open_builds() as builds:
+            await builds.remove(build_id)
+    except (FetchError, RemoteError) as exc:
+        _error(_with_list_hint(exc))
+        return EXIT_FAILED
+    _say(make_console(), f"Removed FFmpeg {build_id}.")
+    return EXIT_OK
+
+
+def _with_list_hint(exc: FetchError | QueueError) -> str:
+    if getattr(exc, "code", None) == BUILD_NOT_INSTALLED:
+        return f'{exc} "reframe tools list" shows the installed builds.'
+    return str(exc)
+
+
+async def run_tools_install_release(version: str, *, use: bool) -> int:
+    """``reframe tools install VERSION``: a released build, or a pinned one by its version."""
+
+    def start(app: Reframe, use: bool, held: HeldBuilds | None) -> TaskInfo:
+        return app.tools.install(version, use=use, held=held)
+
+    def hint(failed: TaskInfo) -> str | None:
+        if failed.error_code != RELEASE_UNKNOWN:
+            return None
+        return '"reframe tools list --available --all --refresh" shows the versions.'
+
+    return await run_install_task(make_console(), start, what="install", use=use, hint=hint)
+
+
+async def run_tools_install_file(archive: Path, *, allow_unknown: bool, use: bool) -> int:
+    """``reframe tools install --file ARCHIVE``: any FFmpeg archive."""
+    if not await asyncio.to_thread(archive.is_file):
+        _error(f"{archive}: there is no such file.")
+        return EXIT_NOT_FOUND
+
+    def start(app: Reframe, here: bool, held: HeldBuilds | None) -> TaskInfo:
+        return app.tools.install_file(archive, use=here, allow_unknown=allow_unknown, held=held)
+
+    def hint(failed: TaskInfo) -> str | None:
+        if failed.error_code != ARCHIVE_UNKNOWN:
+            return None
+        return "--allow-unknown installs it."
+
+    return await run_install_task(make_console(), start, what="install", use=use, hint=hint)
 
 
 _EXIT_HELP_PRESETS_LIST = "Exit codes: 0 listed."
@@ -4080,7 +4464,7 @@ def build_app() -> typer.Typer:
 
     tools_app = typer.Typer(
         no_args_is_help=True,
-        help="Which FFmpeg and ffprobe Reframe uses; fetch a pinned FFmpeg build.",
+        help="Which FFmpeg and ffprobe Reframe uses; fetch, use and remove FFmpeg builds.",
     )
     app.add_typer(tools_app, name="tools")
 
@@ -4091,12 +4475,12 @@ def build_app() -> typer.Typer:
         ] = False,
     ) -> None:
         """Show each tool: status, origin (env, settings, bundled, path), path, version and
-        the reason when it cannot be used, then the build that "reframe tools fetch"
-        installed (and whether this release pins another version of it), and a hint when the
-        last encoder check found encoders that need newer system software than the build.
+        the reason when it cannot be used, then how many builds are installed (and whether this
+        release pins another version of the one in use), and a hint when the last encoder check
+        found encoders that need newer system software than the build.
 
         The order of the search: the REFRAME_FFMPEG / REFRAME_FFPROBE variables, Settings >
-        Tools, the bundled build (also the fetched one in <data dir>/tools/ffmpeg), then PATH
+        Tools, the installed build that "reframe tools use" chose, a bundled build, then PATH
         (only without a bundled build)."""
         _run(run_tools_status(as_json=as_json))
 
@@ -4132,14 +4516,108 @@ def build_app() -> typer.Typer:
             ),
         ] = None,
     ) -> None:
-        """Download a pinned FFmpeg build (or take its archive file) and install it as the
-        bundled build in <data dir>/tools/ffmpeg, where tool discovery finds it.
+        """Download a pinned FFmpeg build (or take its archive file), install it into <data
+        dir>/tools/builds beside the other builds, and use it.
 
         The size and SHA-256 of the archive are checked before anything is extracted;
-        ffmpeg -version and ffprobe -version must print the pinned version before the build
-        replaces the one installed before. A build that is installed and intact is not
-        downloaded again."""
+        ffmpeg -version and ffprobe -version must print the pinned version before the build is
+        used. A build that is installed and intact is not downloaded again."""
         _run(run_tools_fetch(build=build, platform=target, archive=archive))
+
+    @tools_app.command("list", epilog=_EXIT_HELP_TOOLS_LIST)
+    def tools_list(
+        as_json: Annotated[
+            bool,
+            typer.Option(
+                "--json",
+                help="Print the InstalledToolBuild models as JSON; with --available, the "
+                "ToolReleaseList model, which has no pinned builds.",
+            ),
+        ] = False,
+        available: Annotated[
+            bool,
+            typer.Option(
+                "--available",
+                help="List the builds to download instead: the pinned ones, and the newest of "
+                "each FFmpeg release branch from GitHub.",
+            ),
+        ] = False,
+        every: Annotated[
+            bool, typer.Option("--all", help="With --available: also the older builds.")
+        ] = False,
+        refresh: Annotated[
+            bool,
+            typer.Option(
+                "--refresh",
+                help="With --available: ask GitHub again. Without it, a list is used for an hour.",
+            ),
+        ] = False,
+    ) -> None:
+        """List the installed FFmpeg builds, the newest release first: the id that "use" and
+        "remove" take, the FFmpeg release, the name of a pinned build, how the build was checked
+        (pinned, release, unknown), its size, and whether it is damaged, outdated or used by a
+        job."""
+        if available:
+            _run(run_tools_available(every=every, refresh=refresh, as_json=as_json))
+        elif every or refresh:
+            _error("--all and --refresh need --available.")
+            raise typer.Exit(EXIT_USAGE)
+        else:
+            _run(run_tools_list(as_json=as_json))
+
+    @tools_app.command("use", epilog=_EXIT_HELP_TOOLS_CHANGE)
+    def tools_use(build_id: _BuildId) -> None:
+        """Use another installed build, without a download. Running jobs go on with the build
+        they started with. Names the encoders that worked before and do not work with this
+        build."""
+        _run(run_tools_use(build_id))
+
+    @tools_app.command("remove", epilog=_EXIT_HELP_TOOLS_CHANGE)
+    def tools_remove(build_id: _BuildId) -> None:
+        """Delete an installed build, without asking. The build in use and the build of a
+        running or paused job are refused."""
+        _run(run_tools_remove(build_id))
+
+    @tools_app.command("install", epilog=_EXIT_HELP_TOOLS_INSTALL)
+    def tools_install(
+        version: Annotated[
+            str | None,
+            typer.Argument(
+                metavar="VERSION", help='An id that "reframe tools list --available" shows.'
+            ),
+        ] = None,
+        archive: Annotated[
+            Path | None,
+            typer.Option(
+                "--file",
+                metavar="ARCHIVE",
+                help="Install the build in this archive file: a zip, or a tar with xz, gz, bz2 or "
+                "zstd, with ffmpeg and ffprobe in one folder.",
+            ),
+        ] = None,
+        allow_unknown: Annotated[
+            bool,
+            typer.Option(
+                "--allow-unknown",
+                help="With --file: also install an archive that Reframe does not know. It runs "
+                "the programs in it, so use it only for a file whose source you trust.",
+            ),
+        ] = False,
+        no_use: Annotated[
+            bool, typer.Option("--no-use", help="Keep the FFmpeg that is in use now.")
+        ] = False,
+    ) -> None:
+        """Install an FFmpeg build beside the others and use it. A release that is no pinned
+        build is not tested with Reframe: its archive is checked against the checksums of the
+        release before anything is extracted. An archive file is known by its SHA-256, whatever it
+        is called; any other one needs --allow-unknown."""
+        if (version is None) == (archive is None):
+            _error("give a VERSION, or --file ARCHIVE.")
+            raise typer.Exit(EXIT_USAGE)
+        if version is not None:
+            _run(run_tools_install_release(version, use=not no_use))
+        elif archive is not None:
+            _run(run_tools_install_file(archive, allow_unknown=allow_unknown, use=not no_use))
 
     presets_app = typer.Typer(
         no_args_is_help=True, help="List, export and import presets (built-in and user)."

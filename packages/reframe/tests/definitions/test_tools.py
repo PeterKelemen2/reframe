@@ -27,7 +27,9 @@ from reframe.definitions import (
     EncoderOption,
     QualityMode,
     VideoEncoderDef,
+    choice_supported,
     load_definitions,
+    mapping_supported,
     supported_presets,
 )
 from reframe.definitions.models import TRACK_FLAGS
@@ -123,10 +125,39 @@ def _series() -> tuple[int, int]:
 
 
 #: Choices that older FFmpeg builds do not have: (encoder, setting, value) → the first
-#: ``(major, minor)`` with it.
+#: ``(major, minor)`` with it. The product does not offer them on an older build.
 _ADDED_IN: dict[tuple[str, str, str], tuple[int, int]] = {
     ("h264_amf", "presets", "high_quality"): (9, 0),
     ("hevc_amf", "presets", "high_quality"): (9, 0),
+    ("h264_nvenc", "profiles", "high10"): (8, 0),
+    ("hevc_nvenc", "tunes", "uhq"): (8, 0),
+}
+
+#: Private options, their values and rate control arguments that older builds do not list:
+#: (encoder, name) → the first ``(major, minor)`` with it. The product hides the options and the
+#: values; av1_amf's ``-qp_b`` stays, and FFmpeg only warns that nothing used it.
+_OPTIONS_ADDED_IN: dict[tuple[str, str], tuple[int, int]] = {
+    **{
+        (encoder, name): (8, 0)
+        for encoder, names in {
+            "h264_nvenc": ("lookahead_level", "tf_level", "qmin", "qmax"),
+            "hevc_nvenc": (
+                "lookahead_level",
+                "tf_level",
+                "qmin",
+                "qmax",
+                "unidir_b",
+                "split_encode_mode",
+            ),
+            "h264_amf": ("async_depth",),
+            "hevc_amf": ("async_depth",),
+            "av1_amf": ("async_depth", "pa_adaptive_mini_gop", "qp_b"),
+        }.items()
+        for name in names
+    },
+    ("hevc_nvenc", "b_adapt"): (8, 1),
+    ("hevc_nvenc", "split_encode_mode=4"): (8, 1),
+    ("av1_nvenc", "split_encode_mode=4"): (8, 1),
 }
 
 
@@ -145,6 +176,18 @@ def _help_range(encoder: str, option: str) -> tuple[float, float]:
     )
     assert match is not None, f"{encoder} -{option}"
     return float(match.group(1)), float(match.group(2))
+
+
+def _build_status(encoder: str) -> EncoderStatus:
+    """The encoder's lists as the product reads them from this build."""
+    parsed = parse_encoder_help(_help_text(encoder))
+    assert parsed is not None
+    return EncoderStatus(
+        id=encoder,
+        presets=parsed.presets,
+        private_options=parsed.private_options,
+        option_values=parsed.option_values,
+    )
 
 
 @cache
@@ -197,29 +240,36 @@ def test_private_options_and_choices_exist_in_the_build(encoder_id: str) -> None
             }
             if set(missing) != older:
                 problems.append(f"{name}: {missing} not constants of -{opt}, expected {older}")
-            if name == "presets" and older:
-                # The product hides them: supported_presets offers only the presets that
-                # the build lists.
-                parsed = parse_encoder_help(_help_text(encoder_id))
-                assert parsed is not None
-                status = EncoderStatus(
-                    id=encoder_id, presets=parsed.presets, private_options=parsed.private_options
+            status = _build_status(encoder_id)
+            offered = {
+                c.value
+                for c in (
+                    supported_presets(enc, status)
+                    if name == "presets"
+                    else [
+                        c for c in setting.choices if choice_supported(setting.mapping, c, status)
+                    ]
                 )
-                offered = {c.value for c in supported_presets(enc, status)}
-                if offered & older:
-                    problems.append(f"presets {sorted(offered & older)} offered by the build")
+            }
+            if offered != set(setting.values()) - older:
+                problems.append(f"{name}: the product offers {sorted(offered)} with this build")
+    lacked: set[str] = set()
     for option in enc.options:
         if option.mapping.kind == "private_opt":
-            if option.mapping.name not in known:
-                problems.append(f"option {option.key}: -{option.mapping.name}")
-            elif option.type == "enum" and known[option.mapping.name]:
-                missing = [
-                    c.value
+            name = option.mapping.name
+            if name not in known:
+                lacked.add(name)
+                if mapping_supported(enc, option.mapping, _build_status(encoder_id)):
+                    problems.append(f"option {option.key} offered by the build")
+            elif option.type == "enum" and known[name]:
+                missing_values = [c for c in option.choices or [] if c.value not in known[name]]
+                lacked |= {f"{name}={c.value}" for c in missing_values}
+                status = _build_status(encoder_id)
+                problems += [
+                    f"option {option.key}: {c.value} offered {c not in missing_values}"
                     for c in option.choices or []
-                    if c.value not in known[option.mapping.name]
+                    if choice_supported(option.mapping, c, status) == (c in missing_values)
                 ]
-                if missing:
-                    problems.append(f"option {option.key}: {missing}")
     rc_args: list[str] = []
     if enc.rate_control.quality is not None:
         rc_args += enc.rate_control.quality.args
@@ -234,7 +284,7 @@ def test_private_options_and_choices_exist_in_the_build(encoder_id: str) -> None
             continue
         name = arg[1:]
         if name not in known:
-            problems.append(f"rate control / extra argument {arg}")
+            lacked.add(name)
             continue
         value = rc_args[i + 1] if i + 1 < len(rc_args) else ""
         if (
@@ -244,6 +294,13 @@ def test_private_options_and_choices_exist_in_the_build(encoder_id: str) -> None
             and value not in known[name]
         ):
             problems.append(f"{arg} {value}: not a constant")
+    older_options = {
+        name for (e, name), since in _OPTIONS_ADDED_IN.items() if e == encoder_id and series < since
+    }
+    # A missing option has no values to look for.
+    older_options = {n for n in older_options if n.partition("=")[0] not in older_options - {n}}
+    if lacked != older_options:
+        problems.append(f"not in the build: {sorted(lacked)}, expected {sorted(older_options)}")
     assert problems == []
 
 
@@ -1410,7 +1467,6 @@ _MKV_SOURCES: dict[str, tuple[str, str, str]] = {
             "adpcm_adx",
             "adpcm_argo",
             "adpcm_ima_alp",
-            "adpcm_ima_amv",
             "adpcm_ima_apm",
             "adpcm_ima_ssi",
             "adpcm_ima_ws",
@@ -1421,6 +1477,8 @@ _MKV_SOURCES: dict[str, tuple[str, str, str]] = {
     },
     "roq_dpcm": ("roq_dpcm", "direct", "22050/stereo"),
     "adpcm_g726le": ("g726le", "direct", "8000/mono"),
+    # FFmpeg 8.0 and older encode it at this rate only.
+    "adpcm_ima_amv": ("adpcm_ima_amv", "direct", "22050/mono"),
     "adpcm_ima_qt": ("adpcm_ima_qt", "mov", "48000/stereo"),
     "gsm": ("libgsm", "mov", "8000/mono"),
     "nellymoser": ("nellymoser", "mov", "44100/mono"),
@@ -1447,11 +1505,12 @@ _MKV_SOURCES: dict[str, tuple[str, str, str]] = {
             "pcm_f64le",
             "pcm_alaw",
             "pcm_mulaw",
-            "adpcm_ima_wav",
             "mp2",
             "wavpack",
         )
     },
+    # FFmpeg 8.0 and older cannot read it back from NUT.
+    "adpcm_ima_wav": ("adpcm_ima_wav", "wav", "48000/stereo"),
     "adpcm_ms": ("adpcm_ms", "wav", "48000/stereo"),
     "adpcm_g722": ("g722", "nut", "16000/mono"),
     "alac": ("alac", "matroska", "48000/stereo"),
@@ -1925,10 +1984,11 @@ def test_hardware_choices_rate_control_and_options_encode(encoder_id: str) -> No
     rate = _quality_args(q, q.default)[0] if enc.family == "nvenc" else []
     refused: list[tuple[str, list[str], int]] = []  # levels too low for the test picture
     for label, args, _params, depth in _choice_jobs(enc):
-        if depth == 10 and not _hw_usable(enc, 10):
+        absent_choice = label.split("@", 1)[0] in missing
+        if depth == 10 and not absent_choice and not _hw_usable(enc, 10):
             continue
         job = (label, [*rate, *args], depth)
-        if label.split("@", 1)[0] in missing:
+        if absent_choice:
             absent.append(job)
         elif enc.family == "nvenc" and label.startswith("levels=") and not _fits(enc, label):
             refused.append(job)
@@ -1950,6 +2010,8 @@ def test_hardware_choices_rate_control_and_options_encode(encoder_id: str) -> No
     for option in enc.options:
         if enc.family == "qsv" and option.key in _QSV_GPU_FEATURES:
             continue
+        if not mapping_supported(enc, option.mapping, _build_status(encoder_id)):
+            continue  # hidden in the app for this build
         args, _ = mapping_args(option.mapping, _option_test_value(option, enc.family))
         for need in option.requires:  # an option that needs another one set to a value
             other = options.get(need.field.removeprefix("option:"))

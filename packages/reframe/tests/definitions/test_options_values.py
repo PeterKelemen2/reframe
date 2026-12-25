@@ -4,10 +4,12 @@ without an error."""
 from __future__ import annotations
 
 import re
+from functools import cache
 
 import pytest
 
 from reframe.definitions import EncoderOption, load_definitions
+from reframe.tools.versions import parse_ffmpeg_version
 from reframe_testing.encoders import encode_args, mapping_args, parallel, run_ffmpeg_capture
 
 pytestmark = pytest.mark.needs_ffmpeg
@@ -27,6 +29,21 @@ _COMPANIONS: dict[tuple[str, str, str], dict[str, str]] = {
         "colormatrix": "bt2020nc",
     },
 }
+
+
+#: Values the SVT-AV1 4.0 of the FFmpeg 8.0 build refuses; the manifest note names them.
+_REFUSED_BY_8_0 = {
+    ("libsvtav1", "hierarchical-levels", "0"),
+    ("libsvtav1", "hierarchical-levels", "1"),
+}
+
+
+@cache
+def _series() -> tuple[int, int]:
+    version = parse_ffmpeg_version(run_ffmpeg_capture(["-version"]).stdout)
+    assert version is not None
+    assert version.series is not None
+    return version.series
 
 
 def _values(option: EncoderOption) -> list[str]:
@@ -57,6 +74,8 @@ def test_every_enum_and_bool_value_encodes(encoder_id: str) -> None:
             [*encode_args(encoder, args, params, depth=depth, frames=2), "-f", "null", "-"]
         )
         refused = [ln for ln in result.stderr.splitlines() if _REFUSED.search(ln)]
+        if _series() == (8, 0) and (encoder_id, option.key, value) in _REFUSED_BY_8_0:
+            return None if result.returncode else f"{option.key}={value}: works on 8.0"
         if result.returncode or refused:
             # The matched line alone can be cut short (`Svt[error]: `): the rest says why.
             tail = result.stderr.splitlines()[-6:]

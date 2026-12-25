@@ -33,6 +33,7 @@ const editorState = reactive({
   lastMerged: null as JobSettings | null,
   resolution: null as BatchResolution | null,
   resolving: false,
+  queuedJobId: null as string | null,
 })
 const editor = reactive({
   ...toRefs(editorState),
@@ -134,6 +135,7 @@ beforeEach(() => {
   editor.lastMerged = null
   editor.resolution = null
   editor.resolving = false
+  editor.queuedJobId = null
   editor.flushEdits.mockReset()
   validation.issues = []
   validation.pending = false
@@ -791,5 +793,71 @@ describe('a job that is in the queue already', () => {
     expect(toasts()[0]?.detail).toBe(
       'movie.mkv: a job in the queue writes the same output with other settings',
     )
+  })
+})
+
+describe('a job of the queue that is open for a change', () => {
+  const old = queued(settings('movie'), { id: 'old' })
+  const changed = { ...settings('movie'), preset_name: 'Changed' }
+
+  function openQueued(state: QueueJob['state'] = 'waiting'): void {
+    useQueueStore().jobs = [{ ...old, state }]
+    open('movie', changed)
+    editor.queuedJobId = 'old'
+  }
+
+  it('gets its new settings in place, and so does the next change', async () => {
+    openQueued()
+    server.on('PUT /api/queue/old', queued(changed, { id: 'new' }))
+    const { addLabel, updating, addCurrent } = actions()
+    expect([updating.value, addLabel.value]).toEqual([true, 'Update in queue'])
+    await addCurrent()
+    expect(queueBodies()).toEqual([])
+    expect(server.requests.at(-1)).toMatchObject({ method: 'PUT', body: { job: changed } })
+    expect(editor.queuedJobId).toBe('new')
+    expect(toasts()[0]?.summary).toBe('Updated in the queue · movie.mkv')
+  })
+
+  it('is what the add changes also when the file belongs to a group', async () => {
+    season()
+    useQueueStore().jobs = [queued(settings('s1'), { id: 'old' })]
+    open('s1', { ...settings('s1'), preset_name: 'Changed' })
+    editor.queuedJobId = 'old'
+    server.on('PUT /api/queue/old', queued(changed, { id: 'new' }))
+    await actions().addCurrent()
+    expect(queueGroup).not.toHaveBeenCalled()
+    expect(editor.queuedJobId).toBe('new')
+  })
+
+  it('waits again after a failure', () => {
+    openQueued('failed')
+    expect(actions().updating.value).toBe(true)
+  })
+
+  it.each(['running', 'paused', 'done'] as const)('is left alone while it is %s', (state) => {
+    openQueued(state)
+    const { addLabel, updating } = actions()
+    expect([updating.value, addLabel.value]).toEqual([false, 'Add to queue'])
+  })
+
+  it('can stay as it is: the settings go into a job of their own', async () => {
+    openQueued()
+    const other = settings('movie', '/out/other.mkv')
+    open('movie', other)
+    server.on('POST /api/queue', [queued(other, { id: 'second' })])
+    await actions().addOnly()
+    expect(queueBodies()).toEqual([[other]])
+  })
+
+  it('is not changed when it starts while the settings are checked', async () => {
+    openQueued()
+    validation.pending = true
+    const adding = actions().addCurrent()
+    await settle()
+    useQueueStore().jobs = [{ ...old, state: 'running' }]
+    validation.pending = false
+    await adding
+    expect(server.requests.some((request) => request.method === 'PUT')).toBe(false)
+    expect(toasts()[0]?.summary).toBe('The job in the queue was not changed')
   })
 })

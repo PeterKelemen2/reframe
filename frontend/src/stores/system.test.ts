@@ -288,7 +288,7 @@ describe('the system store', () => {
     const fetching = store.fetchTools('compat')
     await settle()
     expect(store.toolsFetch).toBe('f1')
-    expect(server.requests.at(-1)?.body).toEqual({ build: 'compat' })
+    expect(server.requests.at(-1)?.body).toEqual({ build: 'compat', use: true })
     tasks.onTaskDone({ type: 'task.done', task: { id: 'f1', kind: 'tools_fetch', state: 'done' } })
     expect((await fetching).state).toBe('done')
     expect(store.toolsFetch).toBeNull()
@@ -324,7 +324,7 @@ describe('the system store', () => {
     expect(useToastStore().items).toHaveLength(1)
   })
 
-  it('installs an archive file as the chosen build; a download without a build sends none', async () => {
+  it('installs an archive file, an unknown one with consent; a download without a build sends none', async () => {
     const store = useSystemStore()
     const tasks = useTasksStore()
     server.on(
@@ -336,9 +336,14 @@ describe('the system store', () => {
       () => new Response(JSON.stringify({ task_id: 'f2' }), { status: 202 }),
     )
     server.on('GET /api/system/tools/builds', { builds: [], installed: null })
-    const installing = store.installToolsFile('/media/ffmpeg.tar.xz', 'compat')
+    const installing = store.installToolsFile('/media/ffmpeg.tar.xz', { sha256: 'ab12' })
     await settle()
-    expect(server.requests.at(-1)?.body).toEqual({ path: '/media/ffmpeg.tar.xz', build: 'compat' })
+    expect(server.requests.at(-1)?.body).toEqual({
+      path: '/media/ffmpeg.tar.xz',
+      use: true,
+      allow_unknown: true,
+      sha256: 'ab12',
+    })
     tasks.onTaskDone({ type: 'task.done', task: { id: 'i1', kind: 'tools_fetch', state: 'done' } })
     expect((await installing).state).toBe('done')
 

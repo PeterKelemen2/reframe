@@ -135,6 +135,14 @@ export function bandFor(mode: QualityMode, lines: number | null): QualityBand | 
   return bands.find((band) => lines <= band.max_height) ?? bands.at(-1) ?? null
 }
 
+/** The values that this FFmpeg build names for a private option; none are known without a list. */
+export function listedValues(
+  status: EncoderStatus | undefined,
+  mapping: ChoiceSetting['mapping'],
+): string[] {
+  return (mapping.kind === 'private_opt' && status?.option_values?.[mapping.name]) || []
+}
+
 /** The choice setting of a video field (`preset` → `presets`). */
 export const CHOICE_FIELDS = {
   preset: 'presets',

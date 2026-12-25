@@ -68,6 +68,11 @@ export function inQueue(job: JobSettings, jobs: readonly QueueJob[]): InQueue | 
   return found
 }
 
+/** Whether the queue can give the job new settings: it waits, or it ended without an output. */
+export function replaceable(job: QueueJob): boolean {
+  return job.state !== 'running' && job.state !== 'paused' && job.state !== 'done'
+}
+
 /** Whether a job of the queue, an ended one too, has these settings. */
 export function isQueued(job: JobSettings, jobs: readonly QueueJob[]): boolean {
   return jobs.some(

@@ -8,10 +8,13 @@ import QueueControls from '@/components/queue/QueueControls.vue'
 import QueueJobs from '@/components/queue/QueueJobs.vue'
 import WhenDoneSelect from '@/components/queue/WhenDoneSelect.vue'
 import { focusView } from '@/components/shell/focus'
+import { useStages } from '@/composables/useStages'
 import { useSettingsStore } from '@/stores/settings'
 
 const { t } = useI18n()
 const settings = useSettingsStore()
+
+const { shown } = useStages(() => 1)
 
 const logJob = ref<string | null>(null)
 const jobs = useTemplateRef<InstanceType<typeof QueueJobs>>('jobs')
@@ -42,7 +45,7 @@ async function closeLog(): Promise<void> {
       <WhenDoneSelect v-if="settings.loaded" class="queue-view__when-done" />
     </header>
     <div class="queue-view__body">
-      <QueueJobs ref="jobs" @open-log="openLog" />
+      <QueueJobs v-if="shown > 0" ref="jobs" @open-log="openLog" />
     </div>
     <QueueConfirm />
     <JobLog :job-id="logJob" @close="closeLog" />

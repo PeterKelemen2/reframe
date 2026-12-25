@@ -70,7 +70,7 @@ root = "libva-9.9"
         return sorted(
             p.relative_to(self.dest).as_posix()
             for p in self.dest.rglob("*")
-            if p.name != bt.fetch.MARKER_NAME and not p.is_dir()
+            if p.name != bt.builds.MARKER_NAME and not p.is_dir()
         )
 
 
@@ -142,7 +142,7 @@ def test_a_tool_folder_of_an_earlier_layout_does_not_stay_to_be_shipped(
     old = setup.dest / folder / "bin"
     old.mkdir(parents=True)
     (old / "tool.exe").write_bytes(b"MZ")
-    (setup.dest / folder / bt.fetch.MARKER_NAME).write_text(
+    (setup.dest / folder / bt.builds.MARKER_NAME).write_text(
         f'{{"build": "{folder}", "layout": "bundled"}}'
     )
     (setup.dest / ".bundle-killed").mkdir()  # the work folder of a killed run

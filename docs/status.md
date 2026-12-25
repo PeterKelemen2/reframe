@@ -1,7 +1,7 @@
 # Implementation status
 
-Last updated: 2026-12-23. Milestones M0 to M9 and M11 are built, and merged into `main`. v0.12.0
-is tagged and released. M10 and M10b are started and not finished. M12 and M13 are not started.
+Last updated: 2026-12-24. Milestones M0 to M9 and M11 are built, and merged into `main`. v0.12.0
+is tagged and released. M10 and M10b are started and not finished. M12 is started, M13 is not.
 v1.0.0 waits for both ([08](plan/08-roadmap.md#release-checklist)).
 
 This file says which parts of the plan (`docs/plan/`) are built, what is not verified and what is
@@ -36,7 +36,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | M10 | Started | Built: the Windows testing phase, D-7 to D-10, F-16 to F-20, C-18 to C-21, Q-4 to Q-7. Left: D-8 and Q-3 (Partial), and the [release checklist](plan/08-roadmap.md#release-checklist) |
 | M10b Help and docs | Started | [0134](decisions/0134-help-in-the-app-and-hosted-docs.md). F-24, D-11 and Q-9 are done. Q-8 is partial |
 | M11 Small screens (0.12.0) | **Done on Linux** but for an iPhone (F-23) | Merged 2026-12-23 after the owner's test on an Android phone. [m11-breakdown.md](m11-breakdown.md), [0132](decisions/0132-small-screens-in-m11.md), [0142](decisions/0142-phone-layout-choices.md), [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
-| M12 FFmpeg builds (0.13.0) | Not started | [0139](decisions/0139-choose-any-ffmpeg-build.md), [0146](decisions/0146-desktop-identifier.md): C-22 to C-25, S-9, F-25, Q-10, D-12. v1.0.0 waits for it |
+| M12 FFmpeg builds (0.13.0) | Started | [0139](decisions/0139-choose-any-ffmpeg-build.md), [0146](decisions/0146-desktop-identifier.md): C-22 to C-25, S-9, F-25, Q-10, D-12. v1.0.0 waits for it |
 | M13 Android app (0.14.0) | Not started | [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
 
 ## Steps
@@ -56,7 +56,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | C-8 Validation | **Done** | M2. Rules by area, every issue code with a positive and a negative case, fixes re-validated, custom-parameter dry run. Severities: [0014](decisions/0014-validation-rules-and-severities.md), [0026](decisions/0026-builder-and-validation-agree.md), [0035](decisions/0035-advanced-option-sets-and-dry-run.md). Collision `ask` has no per-job overwrite: the fixes are another name or the *Always overwrite* setting |
 | C-9 Presets and settings stores | **Done** | M2. 26 built-ins from HandBrake, user presets, import / export, migrations, atomic writes, newer and damaged files kept. [0015](decisions/0015-presets-and-settings-stores.md), [0028](decisions/0028-preset-export-keeps-newer-presets.md), [0085](decisions/0085-unused-preset-and-facade-members-removed.md) |
 | C-10 Preview and analysis tasks | **Done** | M6, M8. Bitrate, subtitle and loudness scans; source and output frames, crop detection, preview clips, frame cache. [0032](decisions/0032-analysis-scans-and-their-fixtures.md), [0033](decisions/0033-preview-frames-crop-and-clips.md). Output frames draw no burned-in subtitles |
-| C-11 Queue and job runner | **Done** ("Done when" passes) | M2. SQLite queue, one owning process, progress, pause / cancel / retry, `.part` output checked before the rename, stall watchdog, when done, notifications. [0016](decisions/0016-queue-and-job-runner.md), [0027](decisions/0027-one-process-owns-the-queue-store.md), [0037](decisions/0037-when-done-power-actions-and-job-notifications.md), [0108](decisions/0108-own-migration-runner-for-the-queue-store.md) |
+| C-11 Queue and job runner | **Done** ("Done when" passes) | M2. SQLite queue, one owning process, progress, pause / cancel / retry, `.part` output checked before the rename, stall watchdog, when done, notifications. [0016](decisions/0016-queue-and-job-runner.md), [0027](decisions/0027-one-process-owns-the-queue-store.md), [0037](decisions/0037-when-done-power-actions-and-job-notifications.md), [0108](decisions/0108-own-migration-runner-for-the-queue-store.md) `replace` ([0150](decisions/0150-owner-changes-after-trying-m12.md)) |
 | C-12 Batch engine | **Done** (M2, M6 and M7 core parts; the M6 / M7 UI parts are F-x) | Audio and subtitle defaults, one rule engine for presets and batch, grouping, *Apply to group*, per-file overrides, crop detection per file, `reframe batch`. [0019](decisions/0019-audio-codec-rule-details.md), [0031](decisions/0031-audio-and-subtitle-selection-stage.md), [0040](decisions/0040-batch-engine-and-reframe-batch.md), [0090](decisions/0090-batch-api-and-draft-path.md) |
 | C-13 Metadata edit and remux | **Done** | M6. Remux drafts and in-place metadata edits with a re-probe check; a running edit is never killed. [0034](decisions/0034-metadata-edit-in-place.md); the writer is Reframe's own (C-18) |
 | C-14 Platform services | **Done** | M2. Sleep inhibit (Linux session and logind, Windows), power actions after a 60 s countdown. [0011](decisions/0011-sleep-inhibit.md), [0022](decisions/0022-linux-sleep-inhibit-mechanism.md), [0036](decisions/0036-power-actions.md). The real power calls have never run |
@@ -67,10 +67,10 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | C-19 Probe without MediaInfo | Done on Linux (2026-11-15) | M10. A sampled bitrate estimate for Matroska, shown as `≈` with **Measure**. MediaInfo is in no package. Few samples on variable audio can be far off. [0081](decisions/0081-probe-without-mediainfo.md) |
 | C-20 Language data table | Done on Linux (2026-11-15) | M10. Generated tables, checked in CI; the language libraries are dev tools only. [0082](decisions/0082-own-language-data-table.md) |
 | C-21 FFmpeg builds to choose and the build-mismatch cause | Done on Linux (2026-11-18) | M10. Offered builds, install from an archive file, the packaged libva copied into the build, the mismatch hint. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0101](decisions/0101-nvenc-session-limit-and-older-build-hint.md) |
-| C-22 FFmpeg builds side by side | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
-| C-23 The list of FFmpeg releases | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
-| C-24 Any FFmpeg archive | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
-| C-25 The FFmpeg version of a job | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
+| C-22 FFmpeg builds side by side | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). On Linux and on Windows 10: a folder for each build, `tools.build`, a job keeps its build, `reframe tools list`, `use`, `remove`. On Windows with real builds: an install and a switch while a 2-pass job runs |
+| C-23 The list of FFmpeg releases | Done on Linux (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). BtbN's releases from GitHub's API, cached for an hour; an install checks the release's `checksums.sha256` and GitHub's digest and stays on GitHub's hosts; notes per branch in the manifest; `reframe tools list --available`, `reframe tools install VERSION`. Not tried on Windows or arm64 |
+| C-24 Any FFmpeg archive | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). On Linux and on Windows 10: `reframe tools install --file` finds the programs in a zip or tar, knows a pinned or listed build by its SHA-256, asks for `--allow-unknown`, and refuses each wrong archive with its own code. Installed on Windows: BtbN's shared and static zips, gyan.dev's and jellyfin-ffmpeg's |
+| C-25 The FFmpeg version of a job | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). A job's plan holds `ffmpeg_version` and `ffmpeg_build_id`, and its log names both first. F-25 shows them in the job details |
 
 ### Server (`reframe-server`, 06-web-app.md Part A)
 
@@ -78,7 +78,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 |------|--------|-------|
 | S-0 Package skeleton | **Done** | M3. FastAPI app, `ServerConfig`, desktop ready line, `--parent-pid`, health, problem+json errors. [0045](decisions/0045-m3-server-order-and-contract.md), [0054](decisions/0054-d0-spike-layout-and-parent-watch.md) |
 | S-1 Security | **Done** | M3. Token and password login, `Host` / `Origin` checks, security headers, signed media URLs, path jail, filtered free filter text. [0046](decisions/0046-s1-login-sessions-jail-and-request-checks.md) |
-| S-2 REST API (queue, power, tasks) | **Done** | M3. [0048](decisions/0048-queue-power-and-task-routes.md). Sleep, shut down and (web) quit are refused where they cannot work ([0103](decisions/0103-owner-decisions-before-v1.md) item 7) |
+| S-2 REST API (queue, power, tasks) | **Done** | M3. [0048](decisions/0048-queue-power-and-task-routes.md). Sleep, shut down and (web) quit are refused where they cannot work ([0103](decisions/0103-owner-decisions-before-v1.md) item 7) `PUT /api/queue/{id}` ([0150](decisions/0150-owner-changes-after-trying-m12.md)) |
 | S-2 REST API (system, fs, settings, sources, preview) | **Done** (task 1d) | M3. [0049](decisions/0049-s2-system-fs-settings-sources-preview.md) |
 | S-2 REST API (definitions, languages, jobs, naming, batch, presets) | **Done** | M3, extended in M6. [0050](decisions/0050-s2-jobs-batch-presets-routes.md), [0065](decisions/0065-m6-tracks-and-metadata.md) |
 | S-2 facade coverage | **Done** | M3. Tests fail on a facade member that no route reaches, on an untested route, and on a path that leaves its root. [0051](decisions/0051-openapi-types-and-route-coverage.md) |
@@ -89,7 +89,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | S-6 (0094 item) No FFmpeg in the Docker image | **Done** on Linux | M10. The image has no FFmpeg; it downloads into `/data`, or installs from a file. [0094](decisions/0094-docker-image-without-ffmpeg.md). *Install from file* in the web UI was not run in the container |
 | S-7 Local owner mode | **Done** | M3b. `server.json`, `--owner-only`, idle exit, jobs attached to a connection. [0056](decisions/0056-s7-owner-endpoint-file-and-idle-exit.md), [0057](decisions/0057-s7-attachments-client-id-and-detach.md) |
 | S-8 FFmpeg builds | Done on Linux | M10. Build list and install-from-file routes, `REFRAME_FFMPEG_BUILD`, start-up warnings. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0094](decisions/0094-docker-image-without-ffmpeg.md) |
-| S-9 FFmpeg build manager | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
+| S-9 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Routes for the installed builds and the releases, install by version and from a file; a web client installs no unknown archive and sets no path. `api_version` is 2. The screen is F-25 |
 | S-10 Logins survive a restart | Not started | M13, [0145](decisions/0145-android-app.md) |
 | S-11 Push messages | Not started | M13, [0145](decisions/0145-android-app.md) |
 
@@ -100,7 +100,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | F-0 Scaffold | **Done** | M0. Vue 3, Vite, Pinia, PrimeVue 4, vue-i18n, the `Platform` interface. PrimeVue 4 and TypeScript 6 are held back ([0003](decisions/0003-frontend-held-back-majors.md)) |
 | F-1 Design system | **Done** (Linux) | M4. Tokens, light and dark themes, density, base components, contrast and i18n checks. [0063](decisions/0063-m4-frontend-mvp.md), [0113](decisions/0113-the-spotting-list-visual-world.md) (`DESIGN.md`) |
 | F-2 API layer and events | **Done** (task B) | M4. Typed client, token and cookie login, event connection with reconnect, store mirroring. [0063](decisions/0063-m4-frontend-mvp.md) |
-| F-3 App shell | **Done** (task C) | M4. Login screens, rail, workspace, status bar, first-run screen, shortcuts. [0063](decisions/0063-m4-frontend-mvp.md), [0111](decisions/0111-the-season-is-the-primary-queue-action.md), [0112](decisions/0112-editor-room-at-1440-px.md), [0117](decisions/0117-one-place-to-add-to-the-queue.md) |
+| F-3 App shell | **Done** (task C) | M4. Login screens, rail, workspace, status bar, first-run screen, shortcuts. [0063](decisions/0063-m4-frontend-mvp.md), [0111](decisions/0111-the-season-is-the-primary-queue-action.md), [0112](decisions/0112-editor-room-at-1440-px.md), [0117](decisions/0117-one-place-to-add-to-the-queue.md) The tabs share their row ([0150](decisions/0150-owner-changes-after-trying-m12.md)) |
 | F-4 Editor state | **Done** (task D) for the job target; **Done** (M7 task A) for the group target | M4, M7. Job and group editing with undo, presets, validation 250 ms after an edit. [0063](decisions/0063-m4-frontend-mvp.md), [0066](decisions/0066-m7-batch-season.md) |
 | F-5 Sources panel and opening files | **Done** (task E) for the web; the desktop pickers and drop are D-4's | M4. Open files and folders, the server file browser, season groups, keyboard tree. [0063](decisions/0063-m4-frontend-mvp.md), [0114](decisions/0114-a-season-opens-as-its-group.md), [0119](decisions/0119-a-season-s-crop-title-and-new-files-before-queueing.md) |
 | F-6 Summary tab | **Done** (task G) | M4, M6. Cards for source, output, picture, video, tracks, issues, estimate and job type (with *Edit in place* and *Remux only*). [0063](decisions/0063-m4-frontend-mvp.md), [0065](decisions/0065-m6-tracks-and-metadata.md), [0126](decisions/0126-the-summary-reads-as-a-receipt.md) |
@@ -111,7 +111,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | F-11 Chapters and tags tabs | **Done** (task F) | M6. Chapter names, markers, import, export, generation; the eight tags with variables. [0065](decisions/0065-m6-tracks-and-metadata.md) |
 | F-12 Presets UI | **Done** (task J) | M4. Picker with the *modified* marker and the presets view: save, update, duplicate, rename, delete, default, import, export. [0063](decisions/0063-m4-frontend-mvp.md) |
 | F-13 Batch UI | **Done** on Linux | M7. Group rows and banner, *Apply to group*, copy / paste, resolution matrix, per-file overrides, queueing a group. [0066](decisions/0066-m7-batch-season.md), [0103](decisions/0103-owner-decisions-before-v1.md), [0115](decisions/0115-matrix-cells-that-differ-from-the-shown-file.md), [0120](decisions/0120-the-matrix-shows-what-differs.md), [0127](decisions/0127-queue-only-the-files-like-the-shown-one.md). No grouping by hand ([0066](decisions/0066-m7-batch-season.md#not-built-in-m7)) |
-| F-14 Queue and activity | **Done** (task K) for the web; reveal in folder is in the desktop app only | M4. Queue table, global controls, when done, countdown, job log, activity view. [0063](decisions/0063-m4-frontend-mvp.md), [0103](decisions/0103-owner-decisions-before-v1.md) |
+| F-14 Queue and activity | **Done** (task K) for the web; reveal in folder is in the desktop app only | M4. Queue table, global controls, when done, countdown, job log, activity view. [0063](decisions/0063-m4-frontend-mvp.md), [0103](decisions/0103-owner-decisions-before-v1.md) *Update in queue* for an edited job ([0150](decisions/0150-owner-changes-after-trying-m12.md)) |
 | F-15 Settings view | **Done** on Linux | M4, M6, M8. Tools, Encoders, Output, Queue, Appearance, Languages, Preview; each control saves at once. [0063](decisions/0063-m4-frontend-mvp.md), [0065](decisions/0065-m6-tracks-and-metadata.md), [0067](decisions/0067-m8-picture.md) |
 | F-16 i18n and accessibility | **Done on Linux** (2026-11-14) | M10. An accessibility gate (axe WCAG 2.2 AA, keyboard walk, reduced motion) in the end-to-end tests. Server messages are in English. No screen reader test. [0076](decisions/0076-f16-i18n-and-accessibility-audit.md) |
 | F-17 End-to-end tests | **Done on Linux** (2026-11-14) | M4 to M10. Five flows and the gate in Chromium, Firefox and WebKit (WPE on Linux, close to WebKitGTK, not the same). [0077](decisions/0077-f17-webkit.md) |
@@ -122,7 +122,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | F-22 Navigation, workspace and other views on small screens | **Done on Linux** (2026-12-23) | M11. Bottom bar, *Sources* / *Edit* / *Preview* switch, every view and dialog fits 320 px, *Back* closes an overlay. [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
 | F-23 Touch | Partial | M11. Touch for crop, split, zoom, range, strip and sliders (tested in Chromium), tooltips open with a tap, 44 px targets. The owner tried it on an Android phone. Missing: an iPhone ([Not verified](#not-verified)). [0143](decisions/0143-m11-small-screens-build.md) |
 | F-24 Help panel | **Done** on Linux (2026-12-22) | M10b. `docs/user/` in the app with search, *Help* and `F1`; a broken page fails the build. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
-| F-25 FFmpeg build manager | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
+| F-25 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The build list in Settings (install, use, remove, from a file), the first-run screen's link to it, the NVIDIA driver hint with the tried builds (not for AV1: none was tried) and the FFmpeg version in the queue's jobs. Items 1, 3, 5 and 6 of the demo run in the end-to-end tests with a local release server; the new screens are in the accessibility gate and hold at 360 px. In the installed app on Windows 10: an install from GitHub, *Use*, and a gyan.dev zip through the file dialog |
 | F-26 The web UI in the Android app | Not started | M13, [0145](decisions/0145-android-app.md) |
 
 ### Desktop (`desktop/`, 07-desktop-app.md)
@@ -130,7 +130,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | Step | Status | Notes |
 |------|--------|-------|
 | D-0 Spike | **Done** on Linux | M3. Tauri 2 with a PyInstaller sidecar is confirmed; the spike is in `desktop/spike/`. [0001](decisions/0001-desktop-shell.md), [0053](decisions/0053-linux-first-windows-testing-phase.md), [0054](decisions/0054-d0-spike-layout-and-parent-watch.md). Windows checked in [0070](decisions/0070-windows-testing-phase.md) |
-| D-1 Project scaffold | **Done** on Linux | M5. Tauri shell, capabilities and a loopback-only CSP. Identifier `org.reframe.desktop` until D-12. [0069](decisions/0069-m5-desktop-shell.md) |
+| D-1 Project scaffold | **Done** on Linux | M5. Tauri shell, capabilities and a loopback-only CSP. Identifier `hu.petidev.reframe.desktop` (D-12). [0069](decisions/0069-m5-desktop-shell.md) |
 | D-2 Sidecar build | **Done** on Linux | M5. One frozen folder with `reframe-server` and the `reframe` CLI; `.deb` / `.rpm` link the CLI. The frozen-sidecar tests are skipped in CI. [0069](decisions/0069-m5-desktop-shell.md) |
 | D-3 Sidecar manager | **Done** on Linux | M5. Uses a running owner or starts the sidecar, restarts it, quit flow; a private queue is said in the app. [0069](decisions/0069-m5-desktop-shell.md). Windows Job Object checked in [0070](decisions/0070-windows-testing-phase.md) |
 | D-4 Desktop platform adapter | **Done** on Linux | M5. Native dialogs, drop, reveal, external player, notifications, taskbar progress. [0069](decisions/0069-m5-desktop-shell.md), [0100](decisions/0100-desktop-app-with-intel-qsv-on-linux.md). Windows taskbar progress is not verified |
@@ -141,7 +141,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | D-9 Desktop smoke tests | **Done** on Linux (an Ubuntu 22.04 container) and on the Windows VM | M10. `npm run smoke` in `desktop/`, a CI job on Ubuntu and Windows. [0072](decisions/0072-m10-bundling-packaging-smoke-tests.md) |
 | D-10 Packages without FFmpeg | **Done** on Linux | M10. No package contains FFmpeg; the app downloads it or installs a file. [0093](decisions/0093-ffmpeg-download-and-build-choice.md). The Windows installers' contents were not checked by hand. The .deb and .rpm were not run on a host's Intel driver stack |
 | D-11 External links from the help | **Done** on Linux (2026-12-22) | M10b. Listed hosts only; the smoke test opens a link on Linux. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md). Not checked: a link from an installed AppImage or .deb, and Windows |
-| D-12 The identifier `hu.petidev.reframe.desktop` | Not started | M12, [0146](decisions/0146-desktop-identifier.md) |
+| D-12 The identifier `hu.petidev.reframe.desktop` | **Done** (2026-12-24) | M12. The app moves the folders of `org.reframe.desktop` at its start. An installed 0.12.0 was updated with real packages and kept the tray, the dark theme, the window and its FFmpeg: the `.deb` in a Debian 12 container, the NSIS installer on Windows 10 in a folder of the user's choice (also through the updater's own offer). A locked old folder is a log line. Not checked: a notification after the update, the MSI, the `.rpm` and the AppImage. [0146](decisions/0146-desktop-identifier.md), [0148](decisions/0148-desktop-identifier-build.md) |
 
 ### Android (`android/`, 10-android-app.md)
 
@@ -203,9 +203,10 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | Q-7.13 Speed (B; Windows VM for the launcher) | Done on Linux and the Windows VM (2026-11-18) | M10. A 600 s per-test timeout, cached queue test media. The CLI tests still poll (not changed) |
 | Q-8 User docs | Partial | M10b. The pages in `docs/user/` are written and the owner accepted them. Missing: pictures, and trying the desktop app's procedures, Windows, an NVIDIA or AMD card, Docker, the reverse proxy and the systemd unit. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md), [0138](decisions/0138-user-docs-for-readers-who-know-video-basics.md) |
 | Q-9 Hosted docs | **Done** (2026-12-22) | M10b. `website/` and `docs.yml`; `https://reframe.petidev.hu/docs/`. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
-| Q-10 Tests with other FFmpeg builds | Not started | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md) |
+| Q-10 Tests with other FFmpeg builds | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The core tests pass with the newest 7.1, 8.0, 8.1, 9.0 and 9.1 release on Linux; notes on the builds and the tried releases in the help; NVENC tried with 8.1 and 7.1 on driver 580. Missing: the weekly job (`ffmpeg-releases.yml`) has not run on GitHub, and no driver from 470 to 569 was tried on Linux (on Windows: 566.36, through Reframe) |
 | Q-11 The Android release | Not started | M13, [0145](decisions/0145-android-app.md) |
 | Q-12 Docs for the Android app and Traefik | Not started | M13, [0145](decisions/0145-android-app.md) |
+| Q-13 Tests on ARM | Not started | Before v1.0.0, [0149](decisions/0149-back-the-arm64-claim.md). The `linux/arm64` image is published, but no run on ARM is recorded |
 
 ## Features
 
@@ -243,8 +244,9 @@ uv run reframe encode FILE|DIR… [--preset NAME] [-o OUT] [-r]   # one job per 
 uv run reframe name PATH… [--template T]                # name source, parsed fields, output name
 uv run reframe batch DIR… [--preset NAME] [--level L] [--dry-run] [-r] [--json]   # season mode: groups, the resolution matrix, encode
 uv run python -m reframe.tools       # which ffmpeg / ffprobe is used, and why
-uv run reframe tools status [--json]   # the same, plus the fetched build; exit 4 without ffmpeg / ffprobe
-uv run reframe tools fetch [--build NAME] [--file ARCHIVE] [--platform P]   # an offered FFmpeg build into <data dir>/tools/ffmpeg
+uv run reframe tools status [--json]   # the same, plus the number of installed builds; exit 4 without ffmpeg / ffprobe
+uv run reframe tools fetch [--build NAME] [--file ARCHIVE] [--platform P]   # an offered FFmpeg build into <data dir>/tools/builds/<id>
+uv run reframe tools list|use ID|remove ID   # the installed FFmpeg builds
 uv run reframe presets list [--json]   # built-in and user presets, * = default
 uv run reframe presets export [NAME…] [-o FILE]   # no names: every user preset
 uv run reframe presets import FILE|- [--on-conflict rename|replace|skip]   # - reads stdin
@@ -281,6 +283,11 @@ hands its jobs to the server or desktop app that owns the queue, or starts one.
 - **File identity** ([0041](decisions/0041-core-complete-review.md)): the name checks compare
   `(st_dev, st_ino)`. A volume that reports `st_ino` 0 is mock-tested only.
 - **macOS**: nothing has run.
+- **ARM** (Q-13): the `linux/arm64` Docker image is built and published. No start, encode or FFmpeg
+  install on ARM is recorded.
+- **FFmpeg build manager in a browser** (F-25): the tests use a local release server and fake
+  builds, and reach the desktop question through a desktop-mode server in a browser. GitHub, a
+  gyan.dev zip and the installed app on Windows 10 were tried by hand on 2026-12-24.
 - **Tests that skip on Windows**: the `reframe-server` SIGINT subprocess test and the read-only
   config folder test.
 - **CI** does not run the libplacebo and GPU tests. The MKVToolNix oracle tests run on Ubuntu only.

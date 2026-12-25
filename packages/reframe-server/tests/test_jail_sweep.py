@@ -290,6 +290,12 @@ INPUTS = [
         ),
     ),
     PathInput(
+        "queue_replace",
+        "job",
+        "media",
+        lambda api, p, _: Request("put", "/api/queue/gone", {"job": job(api, p)}),
+    ),
+    PathInput(
         "settings_update",
         "patch",
         "output",

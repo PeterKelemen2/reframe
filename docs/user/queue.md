@@ -92,16 +92,20 @@ before you remove it. No button removes all finished jobs.
 
 ## Change a job that waits
 
-A change in the editor does not change a queued job, so replace the job.
+This also works for a failed, cancelled or interrupted job, which then waits again.
 
 First, add the settings that are in the editor now to the queue, or save them as a
 [preset](presets.md). Step 1 replaces them.
 
 1. Click **Edit in the workspace** on the job's row.
 2. Change the settings.
-3. In the queue, click **Remove** on the old job. If you do not, Reframe refuses the new one.
-4. In the **Workspace**, click **Add to queue**. For a file of a group, click the arrow next to the
-   button, then **Add only E01 to queue**.
+3. Click **Update in queue**. The job keeps its place in the queue.
+
+To keep the old job too, change the output name, then click the arrow next to the button and
+**Add as a new job**.
+
+You can't update a job that runs, is paused or is done: there the button is **Add to queue**. A
+job that starts while you edit it keeps its old settings.
 
 ## Run a finished job again
 
@@ -133,9 +137,17 @@ memory, and graphics cards limit how many encodes they run at once.
 | **Size** | The size of the output so far. A finished job can also show its share of the source size. |
 
 The buttons at the end of a row are icons: point at one to read its name. In the desktop app, a
-finished job also has **Show in folder**. In a narrow window each job is a card instead: **Start
-this job only** reads **Start**, and **Move up**, **Move down**, **Edit in the workspace**,
-**Duplicate** and **Remove** are in the card's **⋯** menu.
+finished job also has **Show in folder**.
+
+Under the output name, a job that has started shows the version of **FFmpeg** it ran with, and the
+**Build** ID if that differs. A **Metadata edit** job, and a job run by an older Reframe, show none.
+
+At a window width of about 1350 px and less, **FPS**, **Speed** and **Time left** are under the progress
+bar.
+
+In a narrow window each job is a card instead: **Start this job only** reads **Start**, and
+**Move up**, **Move down**, **Edit in the workspace**, **Duplicate** and **Remove** are in the card's
+**⋯** menu.
 
 The **Activity** page lists what happened in this session. See [Settings](settings.md).
 
@@ -185,6 +197,9 @@ The row can show these buttons under the error:
 - **Choose encoder** opens the job in the **Workspace** at its encoder,
 - **Use another FFmpeg…** opens **Settings → Tools**. It shows only when another FFmpeg build can
   help,
+- **Show the FFmpeg builds** opens the list of builds. It shows for a too old NVIDIA driver, below
+  the builds of an older FFmpeg whose H.264 and H.265 NVENC worked with the driver they name, if
+  there are any,
 - **Check again** tests the encoders again, and retries the job if its encoder works now.
 
 See [an encoder is not available](video.md#an-encoder-is-not-available).

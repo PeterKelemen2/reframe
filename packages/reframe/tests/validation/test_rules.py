@@ -328,6 +328,25 @@ NVENC_FEW_PRESETS = EncoderStatus(
     in_build=True,
     presets=["p1", "p2", "p3", "p4"],
 )
+#: What FFmpeg 7.1 (`tune`, `profile`) and 8.0 (`split_encode_mode`) list.
+NVENC_OLD_BUILD = caps(
+    {
+        name: EncoderStatus(
+            id=name,
+            state=EncoderState.AVAILABLE,
+            in_build=True,
+            supports_10bit=True,
+            option_values=values,
+        )
+        for name, values in {
+            "hevc_nvenc": {
+                "tune": ["hq", "ll", "ull", "lossless"],
+                "split_encode_mode": ["disabled", "auto", "forced", "2", "3"],
+            },
+            "h264_nvenc": {"profile": ["baseline", "main", "high", "high444p"]},
+        }.items()
+    }
+)
 NVENC_OPTIONS = ["preset", "tune", "rc", "cq", "multipass", "spatial-aq"]
 
 
@@ -546,6 +565,39 @@ CASES: list[Case] = [
         ERR,
         both(video(encoder="hevc_nvenc", preset="p7"), caps({"hevc_nvenc": NVENC_FEW_PRESETS})),
         both(video(encoder="hevc_nvenc", preset="p4"), caps({"hevc_nvenc": NVENC_FEW_PRESETS})),
+    ),
+    Case(
+        "tune not in this build",
+        "encoder.tune_unsupported",
+        "video.tune",
+        ERR,
+        both(video(encoder="hevc_nvenc", preset="p5", tune="uhq"), NVENC_OLD_BUILD),
+        both(video(encoder="hevc_nvenc", preset="p5", tune="hq"), NVENC_OLD_BUILD),
+    ),
+    Case(
+        "profile not in this build",
+        "encoder.profile_unsupported",
+        "video.profile",
+        ERR,
+        both(
+            video(encoder="h264_nvenc", preset="p5", profile="high10", bit_depth=10),
+            NVENC_OLD_BUILD,
+        ),
+        both(video(encoder="h264_nvenc", preset="p5", profile="high"), NVENC_OLD_BUILD),
+    ),
+    Case(
+        "option value not in this build",
+        "encoder.option_invalid",
+        "video.advanced.split_encode_mode",
+        ERR,
+        both(
+            video(encoder="hevc_nvenc", preset="p5", advanced={"split_encode_mode": "4"}),
+            NVENC_OLD_BUILD,
+        ),
+        both(
+            video(encoder="hevc_nvenc", preset="p5", advanced={"split_encode_mode": "3"}),
+            NVENC_OLD_BUILD,
+        ),
     ),
     Case(
         "unknown tune",

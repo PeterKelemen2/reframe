@@ -14,6 +14,7 @@ import OutputSection from '@/components/settings/OutputSection.vue'
 import PreviewSection from '@/components/settings/PreviewSection.vue'
 import QueueSection from '@/components/settings/QueueSection.vue'
 import ToolsSection from '@/components/settings/ToolsSection.vue'
+import { useStages } from '@/composables/useStages'
 import { platform } from '@/platform'
 import type { DesktopMenuEntry } from '@/platform/types'
 import { useSettingsStore } from '@/stores/settings'
@@ -78,10 +79,14 @@ const readOnly = computed(() => system.info?.settings_read_only === true)
 /** The sections need the server's tools and the settings. */
 const ready = computed(() => system.info !== null && settings.settings !== null)
 
+const { shown, finish } = useStages(() => (ready.value ? SECTIONS.value.length : 0))
+
 /** Moves the focus to the section that the hash names. */
 async function focusHash(): Promise<void> {
   const id = route.hash.slice(1)
   if (!(SECTIONS.value as readonly string[]).includes(id)) return
+  // The page can only scroll to a section once the ones around it have their height.
+  finish()
   await nextTick()
   const target = document.getElementById(`settings-${id}`)
   target?.focus()
@@ -135,7 +140,7 @@ watch([() => route.hash, ready, menuEntry], focusHash)
         </p>
 
         <div
-          v-for="id in ready ? SECTIONS : []"
+          v-for="id in ready ? SECTIONS.slice(0, shown) : []"
           :id="`settings-${id}`"
           :key="id"
           class="settings-view__section"

@@ -6,7 +6,7 @@
 # The web UI is on http://<host>:8765/. See docs/user/deployment.md.
 #
 # The image contains no FFmpeg. The first start downloads it (the web UI's first-run screen, or
-# REFRAME_FFMPEG_BUILD below) into /data/tools/ffmpeg: keep /data a persistent folder of the
+# REFRAME_FFMPEG_BUILD below) into /data/tools/builds: keep /data a persistent folder of the
 # host, or every new container downloads it again. See docs/user/ffmpeg.md.
 #
 # `docker compose up` starts the Intel/AMD service. On an NVIDIA host start the other one, and
@@ -49,7 +49,7 @@ x-reframe: &reframe
     # REFRAME_FFPROBE: /opt/custom-ffmpeg/bin/ffprobe
   volumes:
     - /srv/reframe/config:/config
-    # The queue, the logs and the downloaded FFmpeg (/data/tools/ffmpeg).
+    # The queue, the logs and the downloaded FFmpeg (/data/tools/builds).
     - /srv/reframe/data:/data
     - /srv/media:/media:ro
     - /srv/encoded:/output

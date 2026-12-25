@@ -85,7 +85,7 @@ fn endpoint_json(port: u16, instance: &str, token: &str) -> String {
 fn endpoint_json_of(pid: u32, port: u16, instance: &str, token: &str) -> String {
     serde_json::json!({
         "pid": pid, "instance": instance, "port": port, "token": token,
-        "version": "0.0.test", "api_version": 1, "started_at": "2026-11-03T00:00:00Z",
+        "version": "0.0.test", "api_version": 2, "started_at": "2026-11-03T00:00:00Z",
     })
     .to_string()
 }
@@ -311,7 +311,7 @@ fn gone(pid: u32) -> bool {
 #[tokio::test(flavor = "multi_thread")]
 async fn without_an_owner_the_sidecar_starts_and_stops_on_the_shutdown_request() {
     let temp = Temp::new();
-    let server = FakeServer::start("run-1", 1, Some(temp.path("stop"))).await;
+    let server = FakeServer::start("run-1", 2, Some(temp.path("stop"))).await;
     let run = Run::start(&temp, temp.script(&until_shutdown(server.port)), timing());
     let info = run.ready().await;
     let token = temp.read("tokens").trim().to_owned();
@@ -353,7 +353,7 @@ async fn without_an_owner_the_sidecar_starts_and_stops_on_the_shutdown_request()
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sidecar_whose_first_answer_is_slower_than_a_health_check_is_used() {
     let temp = Temp::new();
-    let server = FakeServer::start("run-1", 1, Some(temp.path("stop"))).await;
+    let server = FakeServer::start("run-1", 2, Some(temp.path("stop"))).await;
     server.slow_first_health(timing().health * 2);
     let run = Run::start(&temp, temp.script(&until_shutdown(server.port)), timing());
     assert_eq!(run.ready().await.instance, "run-1");
@@ -363,7 +363,7 @@ async fn a_sidecar_whose_first_answer_is_slower_than_a_health_check_is_used() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sidecar_that_ignores_the_shutdown_request_is_killed_after_the_stop_time() {
     let temp = Temp::new();
-    let server = FakeServer::start("run-1", 1, None).await;
+    let server = FakeServer::start("run-1", 2, None).await;
     let script = temp.script(&format!("{}\nexec sleep 30", ready(server.port)));
     let timing = Timing {
         stop: Duration::from_millis(400),
@@ -421,7 +421,7 @@ async fn a_sidecar_that_ends_before_its_ready_line_fails_and_its_stderr_is_in_th
 #[tokio::test(flavor = "multi_thread")]
 async fn a_crashed_sidecar_is_restarted_with_a_new_token_three_times_then_fails() {
     let temp = Temp::new();
-    let server = FakeServer::start("run-1", 1, None).await;
+    let server = FakeServer::start("run-1", 2, None).await;
     let script = temp.script(&format!("{}\nsleep 0.1\nexit 1", ready(server.port)));
     let run = Run::start(&temp, script, timing());
     let error = run.failed().await;
@@ -465,7 +465,7 @@ async fn a_crashed_sidecar_is_restarted_with_a_new_token_three_times_then_fails(
 #[tokio::test(flavor = "multi_thread")]
 async fn crashes_further_apart_than_the_restart_window_are_always_restarted() {
     let temp = Temp::new();
-    let server = FakeServer::start("run-1", 1, None).await;
+    let server = FakeServer::start("run-1", 2, None).await;
     let script = temp.script(&format!("{}\nsleep 0.15\nexit 1", ready(server.port)));
     let timing = Timing {
         restart_window: Duration::from_millis(100),
@@ -484,7 +484,7 @@ async fn crashes_further_apart_than_the_restart_window_are_always_restarted() {
 #[tokio::test(flavor = "multi_thread")]
 async fn info_waits_while_the_sidecar_starts() {
     let temp = Temp::new();
-    let server = FakeServer::start("run-1", 1, Some(temp.path("stop"))).await;
+    let server = FakeServer::start("run-1", 2, Some(temp.path("stop"))).await;
     let script = temp.script(&format!("sleep 0.3\n{}", until_shutdown(server.port)));
     let run = Run::start(&temp, script, timing());
     let info = run.backend.info().await.unwrap();
@@ -495,7 +495,7 @@ async fn info_waits_while_the_sidecar_starts() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_running_owner_is_used_no_sidecar_starts_and_stop_leaves_it_running() {
     let temp = Temp::new();
-    let owner = FakeServer::start("cli-owner", 1, None).await;
+    let owner = FakeServer::start("cli-owner", 2, None).await;
     temp.endpoint(owner.port, "cli-owner", "cli-token");
     let run = Run::start(&temp, temp.script("exit 9"), timing());
     let info = run.ready().await;
@@ -526,9 +526,9 @@ async fn a_running_owner_is_used_no_sidecar_starts_and_stop_leaves_it_running() 
 #[tokio::test(flavor = "multi_thread")]
 async fn when_the_owner_ends_the_app_starts_its_own_sidecar() {
     let temp = Temp::new();
-    let owner = FakeServer::start("cli-owner", 1, None).await;
+    let owner = FakeServer::start("cli-owner", 2, None).await;
     temp.endpoint(owner.port, "cli-owner", "cli-token");
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     let run = Run::start(&temp, temp.script(&until_shutdown(sidecar.port)), timing());
     assert!(!run.ready().await.owned);
     owner.task.abort();
@@ -548,7 +548,7 @@ async fn when_the_owner_ends_the_app_starts_its_own_sidecar() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_endpoint_file_of_another_run_is_stale() {
     let temp = Temp::new();
-    let server = FakeServer::start("new-run", 1, Some(temp.path("stop"))).await;
+    let server = FakeServer::start("new-run", 2, Some(temp.path("stop"))).await;
     temp.endpoint(server.port, "old-run", "old-token");
     let run = Run::start(&temp, temp.script(&until_shutdown(server.port)), timing());
     let info = run.ready().await;
@@ -560,15 +560,15 @@ async fn an_endpoint_file_of_another_run_is_stale() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_owner_of_another_api_version_makes_the_sidecar_use_a_private_queue() {
     let temp = Temp::new();
-    let other = FakeServer::start("other", 2, None).await;
+    let other = FakeServer::start("other", 3, None).await;
     temp.endpoint(other.port, "other", "other-token");
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     let run = Run::start(&temp, temp.script(&until_shutdown(sidecar.port)), timing());
     let info = run.ready().await;
     assert!(info.owned);
     assert!(!temp.read("args").contains("--owner-only"));
     let detail = format!(
-        "Reframe 0.0.test (pid {DEAD_PID}) owns the queue, and it speaks API version 2, not 1 as this app does"
+        "Reframe 0.0.test (pid {DEAD_PID}) owns the queue, and it speaks API version 3, not 2 as this app does"
     );
     assert_eq!(
         info.private_queue,
@@ -588,9 +588,9 @@ async fn an_owner_of_another_api_version_makes_the_sidecar_use_a_private_queue()
 #[tokio::test(flavor = "multi_thread")]
 async fn an_owner_whose_token_cannot_be_sent_makes_the_sidecar_use_a_private_queue() {
     let temp = Temp::new();
-    let other = FakeServer::start("other", 1, None).await;
+    let other = FakeServer::start("other", 2, None).await;
     temp.endpoint(other.port, "other", "bad\ntoken");
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     let run = Run::start(&temp, temp.script(&until_shutdown(sidecar.port)), timing());
     let info = run.ready().await;
     assert!(info.owned);
@@ -608,7 +608,7 @@ async fn an_owner_whose_token_cannot_be_sent_makes_the_sidecar_use_a_private_que
 #[tokio::test(flavor = "multi_thread")]
 async fn a_sidecar_that_loses_the_lock_uses_the_winner() {
     let temp = Temp::new();
-    let winner = FakeServer::start("winner", 1, None).await;
+    let winner = FakeServer::start("winner", 2, None).await;
     let json = endpoint_json(winner.port, "winner", "winner-token");
     // The winner publishes its file just after the sidecar lost.
     let body = format!(
@@ -629,7 +629,7 @@ async fn a_sidecar_that_loses_the_lock_uses_the_winner() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_lock_held_without_an_endpoint_makes_the_sidecar_use_a_private_queue() {
     let temp = Temp::new();
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     let body = format!(
         "case \"$*\" in *--owner-only*) exit 75;; esac\n{}",
         until_shutdown(sidecar.port)
@@ -713,9 +713,9 @@ async fn the_child_that_missed_the_ready_line_is_reaped_before_the_failure_is_sh
 #[tokio::test(flavor = "multi_thread")]
 async fn a_web_mode_owner_is_not_used_and_the_sidecar_runs_on_a_private_queue() {
     let temp = Temp::new();
-    let web = FakeServer::start_in("web", 1, "web", None).await;
+    let web = FakeServer::start_in("web", 2, "web", None).await;
     temp.endpoint(web.port, "web", "web-token");
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     let run = Run::start(&temp, temp.script(&until_shutdown(sidecar.port)), timing());
     let info = run.ready().await;
     assert!(info.owned, "{info:?}");
@@ -737,9 +737,9 @@ async fn a_web_mode_owner_is_not_used_and_the_sidecar_runs_on_a_private_queue() 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_owner_that_does_not_say_its_mode_is_not_used() {
     let temp = Temp::new();
-    let unknown = FakeServer::start_in("unknown", 1, "", None).await;
+    let unknown = FakeServer::start_in("unknown", 2, "", None).await;
     temp.endpoint(unknown.port, "unknown", "unknown-token");
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     let run = Run::start(&temp, temp.script(&until_shutdown(sidecar.port)), timing());
     let info = run.ready().await;
     assert_eq!((info.instance.as_str(), info.owned), ("app-sidecar", true));
@@ -749,9 +749,9 @@ async fn an_owner_that_does_not_say_its_mode_is_not_used() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_private_sidecar_that_got_the_lock_after_all_reports_a_shared_queue() {
     let temp = Temp::new();
-    let other = FakeServer::start("other", 2, None).await;
+    let other = FakeServer::start("other", 3, None).await;
     temp.endpoint(other.port, "other", "other-token");
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     // The other owner ended while the sidecar started: the sidecar owns the queue.
     let mine = endpoint_json(sidecar.port, "app-sidecar", "t");
     let body = format!(
@@ -800,9 +800,9 @@ fn backend_info_is_sent_to_the_page_in_camel_case_with_its_private_queue() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_owner_that_stops_answering_is_waited_for_and_used_again() {
     let temp = Temp::new();
-    let owner = FakeServer::start("cli-owner", 1, None).await;
+    let owner = FakeServer::start("cli-owner", 2, None).await;
     temp.endpoint_of(std::process::id(), owner.port, "cli-owner", "cli-token");
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     // The owner holds the queue lock.
     let body = format!(
         "case \"$*\" in *--owner-only*) exit 75;; esac\n{}",
@@ -830,10 +830,10 @@ async fn an_owner_that_stops_answering_is_waited_for_and_used_again() {
 #[tokio::test(flavor = "multi_thread")]
 async fn an_owner_that_does_not_answer_at_start_is_waited_for_while_it_runs() {
     let temp = Temp::new();
-    let owner = FakeServer::start("cli-owner", 1, None).await;
+    let owner = FakeServer::start("cli-owner", 2, None).await;
     owner.silent(true);
     temp.endpoint_of(std::process::id(), owner.port, "cli-owner", "cli-token");
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     let body = format!(
         "case \"$*\" in *--owner-only*) exit 75;; esac\n{}",
         until_shutdown(sidecar.port)
@@ -851,7 +851,7 @@ async fn an_owner_that_does_not_answer_at_start_is_waited_for_while_it_runs() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_waited_for_owner_that_ends_is_replaced_by_the_sidecar() {
     let temp = Temp::new();
-    let owner = FakeServer::start("cli-owner", 1, None).await;
+    let owner = FakeServer::start("cli-owner", 2, None).await;
     owner.silent(true);
     let mut process = std::process::Command::new("sleep")
         .arg("30")
@@ -859,7 +859,7 @@ async fn a_waited_for_owner_that_ends_is_replaced_by_the_sidecar() {
         .unwrap();
     temp.endpoint_of(process.id(), owner.port, "cli-owner", "cli-token");
     fs::write(temp.path("locked"), "").unwrap();
-    let sidecar = FakeServer::start("app-sidecar", 1, Some(temp.path("stop"))).await;
+    let sidecar = FakeServer::start("app-sidecar", 2, Some(temp.path("stop"))).await;
     let body = format!(
         "case \"$*\" in *--owner-only*) [ -e \"$D/locked\" ] && exit 75;; esac\n{}",
         until_shutdown(sidecar.port)

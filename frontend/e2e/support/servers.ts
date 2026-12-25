@@ -16,6 +16,8 @@ const SCENARIO = `${E2E}fake-ffmpeg.json`
 // Hardware test encodes on: without them a hardware encoder is only "not tested".
 const SETTINGS = `${E2E}settings.json`
 const DEFAULT_FIRST_PORT = 8750
+// Nothing listens there: no server of the suite may ask GitHub for the FFmpeg releases.
+export const NO_RELEASES = 'http://127.0.0.1:9/releases'
 // Longer than dev-server.py's own stop (10 s), so the home is removed before Playwright's
 // SIGKILL. Shorter than Playwright's 30 s exit.
 const STOP_TIMEOUT = 20_000
@@ -52,7 +54,7 @@ function quote(value: string): string {
 }
 
 /** The PATH of the servers: the pinned FFmpeg first when there is one, for the fake's `exec`. */
-function toolsPath(): Record<string, string> {
+export function toolsPath(): Record<string, string> {
   const tools = pinnedTools()
   if (tools === null) return {}
   return { PATH: [tools, process.env.PATH].filter(Boolean).join(delimiter) }
@@ -78,6 +80,7 @@ export function webServers(
       '--output-fixtures chapters',
       `--fake-ffmpeg ${quote(SCENARIO)}`,
       `--settings ${quote(SETTINGS)}`,
+      `--releases-url ${NO_RELEASES}`,
     ].join(' ')
     return {
       name: project,

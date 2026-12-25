@@ -15,7 +15,7 @@ import { job, mountQueue, queueDouble, resetQueue } from './testing'
 
 const queue = queueDouble()
 const editor = reactive({
-  loadJob: vi.fn<(settings: JobSettings) => Promise<void>>(async () => {}),
+  loadJob: vi.fn<(settings: JobSettings, jobId?: string) => Promise<void>>(async () => {}),
 })
 const platform = vi.hoisted(() => ({
   kind: 'web' as 'web' | 'desktop',
@@ -109,7 +109,67 @@ const sizeCell = (id: string) =>
     row(id).querySelector(`[data-field="${field}"]`)?.textContent?.trim(),
   )
 
+const PINNED = 'n9.1-7-gb19b76de55-20261130'
+
+/** A job that started, planned with `plan`. */
+function started(id: string, state: QueueJob['state'], plan: object = {}): QueueJob {
+  return job(id, state, {
+    started_at: '2026-10-29T10:01:00Z',
+    plan: {
+      job_type: 'encode',
+      ffmpeg_version: PINNED,
+      ffmpeg_build_id: PINNED,
+      ...plan,
+    } as QueueJob['plan'],
+  })
+}
+
+const NVENC_DRIVER = {
+  id: 'hevc_nvenc',
+  state: 'unavailable',
+  build_mismatch: true,
+  build_mismatch_cause: 'driver',
+}
+
+const ffmpeg = (id: string) =>
+  row(id).querySelector('[data-field="ffmpeg"]')?.textContent?.replace(/\s+/g, ' ').trim()
+
 describe('the queue table', () => {
+  it('names the tried builds under a job that failed on a too old driver', async () => {
+    queue.jobs = [unavailable()]
+    await mountTable()
+    const system = useSystemStore()
+    system.info = { tools: { ffmpeg: { release_series: '9.1' } } } as never
+    system.builds = {
+      nvenc_tested: [{ id: 'n7.1.5-12-g1fdbca85aa-20260731', branch: '7.1', driver: '566.36' }],
+    } as never
+    system.capabilities = { encoders: { hevc_nvenc: NVENC_DRIVER } } as never
+    await flushPromises()
+    expect(encoderFixes()?.querySelector('[data-nvenc-build]')?.textContent?.trim()).toBe(
+      'FFmpeg 7.1 (n7.1.5-12-g1fdbca85aa-20260731) worked with driver 566.36',
+    )
+  })
+
+  it('names the FFmpeg of a job that has started, and its build only when that says more', async () => {
+    queue.jobs = [
+      started('same', 'done'),
+      started('file', 'failed', {
+        ffmpeg_version: '8.1.3-Jellyfin',
+        ffmpeg_build_id: 'file-0123456789ab',
+      }),
+      started('path', 'running', { ffmpeg_build_id: null }),
+      { ...started('retried', 'waiting'), started_at: null },
+      started('edit', 'done', { job_type: 'metadata_edit' }),
+      started('old', 'done', { ffmpeg_version: undefined, ffmpeg_build_id: undefined }),
+      job('new'),
+    ]
+    await mountTable()
+    expect(ffmpeg('same')).toBe(`FFmpeg ${PINNED}`)
+    expect(ffmpeg('file')).toBe('FFmpeg 8.1.3-JellyfinBuild file-0123456789ab')
+    expect(ffmpeg('path')).toBe(`FFmpeg ${PINNED}`)
+    for (const id of ['retried', 'edit', 'old', 'new']) expect(ffmpeg(id)).toBeUndefined()
+  })
+
   it('shows the jobs in queue order with state, identity, output, preset and live progress', async () => {
     queue.jobs = [
       job('a', 'running', {
@@ -304,7 +364,7 @@ describe('the queue table', () => {
     const { router } = await mountTable()
     button('a', '[data-action="edit"]').click()
     await flushPromises()
-    expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings)
+    expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings, 'a')
     expect(router.currentRoute.value.name).toBe('workspace')
   })
 
@@ -574,7 +634,7 @@ describe('the queue table', () => {
       const ui = useUiStore()
       fixButton('Choose encoder').click()
       await flushPromises()
-      expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings)
+      expect(editor.loadJob).toHaveBeenCalledWith(queue.jobs[0]?.settings, 'a')
       expect(router.currentRoute.value.name).toBe('workspace')
       expect(ui.activeTab).toBe('video')
       expect(ui.revealed?.path).toBe('video.encoder')

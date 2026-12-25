@@ -16,20 +16,20 @@ v1.0.0 is M12, M13 and the rest of the release checklist.
 | M10 Hardening and v1.0 | Partial: D-8, Q-3 and the release checklist are open |
 | M10b Help and docs | Partial: released, but some procedures in the pages are not tried (Q-8) |
 | M11 Small screens (0.12.0) | Done on Linux, released. Not tried on an iPhone (F-23) |
-| M12 FFmpeg builds (0.13.0) | Not started |
+| M12 FFmpeg builds (0.13.0) | Started on the branch `m12-ffmpeg-builds` |
 | M13 Android app (0.14.0) | Not started |
 
 ## Steps
 
 | Area | Done | Partial | Not started |
 |---|---|---|---|
-| Core `C` | 22 | — | 4 (C-22 to C-25) |
-| Server `S` | 9 | — | 3 (S-9 to S-11) |
-| Frontend `F` | 24 | 1 (F-23) | 2 (F-25, F-26) |
-| Desktop `D` | 11 | 1 (D-8) | 1 (D-12) |
+| Core `C` | 26 | — | — |
+| Server `S` | 10 | — | 2 (S-10, S-11) |
+| Frontend `F` | 25 | 1 (F-23) | 1 (F-26) |
+| Desktop `D` | 12 | 1 (D-8) | — |
 | Android `A` | — | — | 6 (A-0 to A-5) |
-| Quality `Q` | 42 | 2 (Q-3, Q-8) | 4 (Q-2.4, Q-10 to Q-12) |
-| **All 132 steps** | **108** | **4** | **20** |
+| Quality `Q` | 42 | 3 (Q-3, Q-8, Q-10) | 4 (Q-2.4, Q-11, Q-12, Q-13) |
+| **All 133 steps** | **115** | **5** | **13** |
 
 ## Release checklist for v1.0.0
 
@@ -43,6 +43,7 @@ below are from the repository and GitHub. Some are ahead of the roadmap's boxes.
 | Q-6 Tier A | Done |
 | Every must-have checked against its demo | Partly. The [audit](audit/must-have-audit.md) has 186 pass, 0 fail, 16 partial, 3 not checkable. [Decision 0103](decisions/0103-owner-decisions-before-v1.md) answers the partials. The audit was not run again |
 | Docker image published, compose example works | Image published: `ghcr.io/peterkelemen2/reframe`, 0.9.0 to 0.12.0 and `latest`. VAAPI and NVENC were checked with local builds. The compose example still builds `reframe:local` |
+| Tests on ARM (Q-13) | Open. No run on ARM is recorded |
 | Installers on the release | Done for 0.12.0: AppImage, deb, rpm, NSIS, MSI, signed checksums. Windows installers are unsigned, and the notes say so |
 | Updater: installed 0.9.0 updates to 1.0.0 | Open until v1.0.0. It works against a local test release. `latest.json` has only the Windows NSIS installer, so Linux installs get no update offer |
 | Performance budgets | Partly (Q-3). Probe, 4K frame and desktop cold start are checked. A slow Windows laptop misses the cold start ([0071](decisions/0071-server-start-and-windows-cold-start.md)). No result is recorded for validation time, UI reaction or event rate |

@@ -51,6 +51,7 @@ const unavailable = computed(() => encoderUnavailable(props.job))
 <style scoped>
 .job-problem {
   display: grid;
+  overflow-wrap: anywhere;
   gap: var(--rf-space-2);
 }
 

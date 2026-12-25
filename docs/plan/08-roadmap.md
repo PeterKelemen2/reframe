@@ -235,6 +235,8 @@ Done after [M12](#m12--ffmpeg-builds-0130) and [M13](#m13--android-app-0140): v1
 - [ ] Docker image published. The compose example works with VAAPI, and with NVENC when an
       NVIDIA host is available ([decision 0043](../decisions/0043-plan-review-before-m3.md)
       item 7).
+- [ ] The `linux/arm64` image and the source code are tested on ARM
+      ([09 §Q-13](09-quality-and-release.md#q-13-tests-on-arm)).
 - [ ] Windows installer (unsigned in v1, said in the release notes:
       [decision 0105](../decisions/0105-release-rehearsal-and-unsigned-windows-installers.md)) and Linux AppImage/deb/rpm attached to the release (or the set
       chosen in [01 open question 6](01-scope.md#open-questions-owner-to-decide)).

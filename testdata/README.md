@@ -2948,6 +2948,100 @@ Checked on 2026-10-15 (Arch Linux, Python 3.14, the pinned BtbN n9.0.2 build of
   latest step. The plain-line output of `tools fetch` therefore never relies on seeing every
   step, and the tests read the events while the task runs.
 
+### FFmpeg builds side by side (C-22)
+
+Checked on 2026-12-23 (Arch Linux with FFmpeg 9.1 in the system) with the pinned 9.1 and 8.1.3 builds and
+with BtbN's `n8.1.2-34-g9b6c8969e0` of 2026-07-31. Tests: `packages/reframe/tests/tools/test_builds.py`,
+`test_build_switch.py`, `test_discovery_builds.py`, `packages/reframe/tests/queue/test_build_hold.py`.
+
+- **A broken library path.** `bin/ffmpeg` and `bin/ffprobe` of 2026-07-31 have `DT_RPATH`
+  `-Wl:../lib`, a linker option that became the path. Without `LD_LIBRARY_PATH` they do not start here:
+  "error while loading shared libraries: libavdevice.so.62: cannot open shared object file". With
+  `LD_LIBRARY_PATH=<build>/lib`, `ldd` shows each FFmpeg library from the build, and an encode names
+  `Lavc62.28.102 libx265`. The pinned builds have `$ORIGIN/../lib`.
+- **The path is relative to the current folder, and it comes first.** The loader splits `-Wl:../lib` at
+  the colon, and `../lib` of a `DT_RPATH` is searched before `LD_LIBRARY_PATH`. Started in a folder whose
+  `../lib` has FFmpeg libraries of the same major version, the build loads those, also with
+  `LD_LIBRARY_PATH`: `libavcodec     62. 28.102 / 62. 28.103` (built with / running with). A process that
+  starts in `/` or in `/usr/bin` of a system with FFmpeg 8.x in `/usr/lib` is such a case. Reframe does not
+  prevent it.
+- **Another build's `lib` first in `LD_LIBRARY_PATH`** also gives wrong libraries, so Reframe puts the
+  build's own before the user's value.
+- **A folder of Reframe 0.12.** `reframe tools fetch` of v0.12.0 wrote `tools/ffmpeg` with a marker without
+  `trust`, `size`, `bin_dir` and `installed_at`. It is found, listed and used without a download, left for
+  the 8.1 build, and used again.
+
+### FFmpeg archives from elsewhere (C-24)
+
+Checked on 2026-12-24 (Arch Linux, Python 3.14.8). Tests: `packages/reframe/tests/tools/test_archive.py`,
+`test_install_file.py`.
+
+| Archive | Layout | Members, unpacked | Programs |
+|---------|--------|-------------------|----------|
+| BtbN `n9.1-56-ge31618adba-linux64-gpl-shared-9.1.tar.xz` | `<name>/bin`, `lib` with 14 links | 257, 257 MB | ELF, x86-64, OS ABI 0 |
+| BtbN `n9.1-56-ge31618adba-linux64-gpl-9.1.tar.xz` (static) | `<name>/bin`, no `lib` | 73, 560 MB | ELF, x86-64, OS ABI 3 |
+| BtbN `n9.1-56-ge31618adba-win64-gpl-shared-9.1.zip` | `<name>/bin` with the DLLs, `lib` | 239, 236 MB | PE, 0x8664 |
+| gyan.dev `ffmpeg-9.1-essentials_build.zip` | `<name>/bin`, no Unix modes | 49, 345 MB | PE, 0x8664 |
+| `jellyfin-ffmpeg_8.1.3-2_portable_linux64-gpl.tar.xz` | `ffmpeg` and `ffprobe`, no folder | 2, 220 MB | ELF, x86-64, OS ABI 3 |
+| ffmpeg.org `ffmpeg-9.1.tar.xz` (source code) | `ffmpeg-9.1/configure`, `libavcodec/` | 11 153, 94 MB | none |
+
+- The three Linux builds install with `reframe tools install --file … --allow-unknown` and encode
+  `multitrack`. They print `n9.1-56-ge31618adba-20261223` and `8.1.3-Jellyfin`. The two Windows zips were
+  read and unpacked on Linux, not run.
+- An xz file names the memory that unpacking it takes. BtbN's archives of 9.1 and the newest 8.1 name
+  256 MiB, the older ones and jellyfin-ffmpeg's 8 MiB. A file of 76 KB that names 3 GiB took 500 MB with
+  Python's `lzma.open`, so Reframe has a limit of 512 MiB.
+- The zips use only the methods *stored* and *deflated*. Python 3.14.8 limits what one read of a zip
+  member gives for every method (100 MB of zeros in 233 bytes of bzip2: 4 KB in memory for a read of
+  4 KB), and an LZMA member takes its dictionary (8 MB) on top.
+- `ntpath.isreserved()` knows Windows' device names, a dot or space at the end and wildcards on every
+  system. It takes the `a:` of `a:b` for a drive, so the colon has a check of its own.
+- `tar -c .` writes a member `.` for the folder itself.
+
+### Other FFmpeg releases (Q-10)
+
+Checked on 2026-12-23 and 24, Linux x86-64, BtbN `gpl-shared` builds: `n8.1.4-43-gfc652537fd-20261223`
+and `n7.1.5-12-g1fdbca85aa-20260731` (the newest of each branch), and `n8.0.1-66-g27b8d1a017-20260228`,
+`n9.0.2-39-g7adfbe40dc-20261031` and `n9.1-56-ge31618adba-20261223`, which the weekly job tests
+too. The media fixtures were made with the pinned `n9.1-7`, so only the tested build differs
+(`scripts/ffmpeg-builds.py keep-fixtures`). The 7.1 and 8.0 builds start only with
+`LD_LIBRARY_PATH=<build>/lib`; `scripts/ffmpeg-builds.py env` sets it for a test run.
+
+What differs, apart from the NVENC results below. The tests expect each by version:
+
+| Build | Behaviour |
+|-------|-----------|
+| 7.1 | `-filters` prints no `------` line after its legend (8.0 and later do), so Reframe read no filter list and skipped the filter checks. Fixed. |
+| 7.1 | Layout `5.1.2` has the back speakers (later `5.1.2(back)`), and there is no `binaural`. |
+| 7.1 | `-print_graphs_file` is an unrecognised option. The AMF encoders list `log_to_dbg`. |
+| 7.1 | `hevc_nvenc` has no `-tune uhq`, and `b_adapt`, `lookahead_level`, `tf_level`, `unidir_b` and `split_encode_mode` are missing (`h264_nvenc`: `-profile high10`, `lookahead_level`, `tf_level`). The app hides the tune, the profile and the options. No `av1_nvenc`. |
+| 7.1 | The AMF encoders have no `async_depth`; `av1_amf` also no `pa_adaptive_mini_gop` and no `-qp_b`, which FFmpeg only warns about (checked with `-c:v mpeg4 -qp_b 1`: exit 0). |
+| 7.1, 8.0 | MP4 track names (the `udta` `name` atom) are written but not read, so an output made from such an MP4 has none. |
+| 7.1, 8.0 | The AAC encoder delay of an MKV counts as time: `ffprobe` gives `start_time=-0.021` for AAC and `-0.005` for AC-3 (8.1: 0), so Reframe shows "delay -21 ms". In an output made from MKV the video can start up to a frame late (white frame 2.04 s, beeps 2.02 s; 9.1: 2.00 and 2.00), and a range of 2.5 s has 62 frames, not 63. |
+| 7.1, 8.0 | `libx265` does not know `fovea-gaze-file`; there is no `-alpha_mode`; `adpcm_ima_amv` encodes 22 050 Hz only; `adpcm_ima_wav` cannot be read back from NUT. |
+| 8.0 | `split_encode_mode` has no value `4`, and `hevc_nvenc` no `b_adapt`. Its SVT-AV1 4.0.1 takes `hierarchical-levels` 2 to 5 only (rc 234 "Only hierarchical levels 2-5 is currently supported"); 7.1.5-12 (4.1.0) and 8.1.4 (4.3.0) take 0 to 5. |
+| all but 8.1 | `-noautorotate` copies the display matrix to the output. |
+
+The range of decision [0131](../docs/decisions/0131-range-deadlock-in-ffmpeg-8-1-and-9-0.md)
+(800 runs, 8 at a time, on the development computer) did not hang with 7.1.5-12 or 8.0.1-66. It
+did not hang with 8.1.4-43 or 9.0.2-39 either, so this does not show that 7.1 and 8.0 are free of
+the deadlock.
+
+**NVENC.** GeForce GTX 1050 Ti, driver 580.159.04, Debian, through Reframe with the installed build:
+`n8.1.4-43` and `n7.1.5-12` both have `h264_nvenc` (8-bit only) and `hevc_nvenc`, and the preset
+`h265-nvenc-1080p` gives an HEVC Main file. 8.1 names `av1_nvenc` unavailable ("No NVIDIA GPU
+that can encode AV1"), 7.1 "Not in this FFmpeg build". The pinned 9.1 needs driver 610.00 and
+refuses there. The minimum drivers in the libraries: 7.1 `470.57.02` (Linux) and `471.41`
+(Windows), 8.1 `570.0`. The Windows 7.1 `avcodec-61.dll` has no `uhq` tune and no `av1_nvenc`
+either.
+
+Windows, GeForce GTX 1070, driver 566.36, the `win64` builds with FFmpeg alone (not through
+Reframe), 2026-12-23: `9.1-7` of 2026-11-30 refuses NVENC (610.00 or newer), `8.1.2-34` of
+2026-07-31 refuses (570.0 or newer), and `7.1.5-12` of 2026-07-31 encodes H.264 and H.265 (100
+of 100 frames). Through Reframe, 2026-12-24: the installed `7.1.5-12` has `h264_nvenc` (8-bit
+only) and `hevc_nvenc`, and `h265-nvenc-1080p` makes its file; the pinned 9.1 has neither. A
+driver from 470 to 569 has not been tried on Linux.
+
 ### Offline downloads and file installs (C-21)
 
 Checked on 2026-11-18 (Arch Linux, Python 3.14) with `reframe.tools.fetch.download` and one

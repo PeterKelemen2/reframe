@@ -261,7 +261,7 @@ export interface paths {
         put?: never;
         /**
          * Fetch Tools
-         * @description Download, check and install an offered FFmpeg build, then run discovery again: a task
+         * @description Download, check and install an offered FFmpeg build beside the others and use it: a task
          *     whose result is a ``ToolFetchResult``. A build that is not offered is refused (422,
          *     ``tools.build_not_offered``). A download server that cannot be reached ends the task
          *     ``failed`` with ``error_code`` ``tools.fetch_offline``.
@@ -282,8 +282,8 @@ export interface paths {
         };
         /**
          * Tool Builds
-         * @description The FFmpeg builds the user may download or install from a file, and the build
-         *     installed in the data folder (``outdated`` when this release pins another version).
+         * @description The FFmpeg builds the user may download or install from a file, and the installed build
+         *     that the settings choose (``outdated`` when this release pins another version).
          */
         get: operations["system_tool_builds"];
         put?: never;
@@ -305,13 +305,128 @@ export interface paths {
         put?: never;
         /**
          * Install Tools File
-         * @description Install an FFmpeg archive file from the server's disk, checked like a download (size
-         *     and SHA-256 against the manifest), then run discovery again: a task whose result is a
-         *     ``ToolFetchResult``. Web mode: the path must be inside a media root. A build that is not
-         *     offered is refused (422, ``tools.build_not_offered``).
+         * @description Install an FFmpeg archive file from the server's disk, checked like a download, and use
+         *     it: a task whose result is a ``ToolFetchResult``. Web mode: the path must be inside a media
+         *     root. A build that is not offered is refused (422, ``tools.build_not_offered``).
+         *
+         *     An archive that is no pinned or listed build ends the task with ``error_code``
+         *     ``tools.archive_unknown`` and an ``UnknownArchive`` as ``error_data``, before any program of
+         *     it runs. Desktop mode: ask the user, then send the request again with ``allow_unknown`` and
+         *     that ``sha256`` (without it: 422). Web mode: ``allow_unknown`` is 403
+         *     ``tools.archive_unknown``.
          */
         post: operations["system_install_tools_file"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tool Releases
+         * @description The released FFmpeg builds for this computer that are no offered ones. Asks GitHub when
+         *     the last answer is more than an hour old, or with ``refresh``; can take 20 seconds. When
+         *     GitHub gives no list, the answer is still a 200: ``problem`` says why, and the list is the
+         *     old one, or empty without ``fetched_at``.
+         */
+        get: operations["system_tool_releases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Release
+         * @description Download, check and install a released FFmpeg build beside the others: a ``tools_fetch``
+         *     task whose result is a ``ToolFetchResult``. An ``id`` that is not the version of a build is
+         *     refused (422, ``tools.release_unknown``); a version that the list does not have ends the
+         *     task with that ``error_code``.
+         */
+        post: operations["system_install_release"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/installed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Installed Builds
+         * @description Every installed FFmpeg build, the newest release first. Waits for a tool discovery that
+         *     is running.
+         */
+        get: operations["system_installed_builds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/installed/{build_id}/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Build
+         * @description Use an installed FFmpeg build; running jobs go on with theirs. A task whose result is a
+         *     ``ToolBuildSwitch``. Refused with 404 (``tools.build_not_installed``) or 409
+         *     (``tools.build_damaged``, ``tools.path_overrides_build``).
+         */
+        post: operations["system_use_build"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/system/tools/installed/{build_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Build
+         * @description Delete an installed FFmpeg build. Refused with 404 (``tools.build_not_installed``) or 409
+         *     (``tools.build_in_use``, ``tools.build_used_by_job``, ``tools.build_busy``).
+         */
+        delete: operations["system_remove_build"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1588,6 +1703,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace
+         * @description Put a new waiting job with these settings, with an id of its own, in the place of a
+         *     waiting, failed, cancelled or interrupted job, and remove that job (409 for a running,
+         *     paused or done job). Settings with errors change nothing: 422 with the issues.
+         */
+        put: operations["queue_replace"];
+        post?: never;
+        /**
+         * Remove
+         * @description Remove a job and its log (409 while it runs or is paused: cancel it first).
+         */
+        delete: operations["queue_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/queue/{job_id}/pause": {
         parameters: {
             query?: never;
@@ -1684,26 +1825,6 @@ export interface paths {
          */
         post: operations["queue_duplicate"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/queue/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove
-         * @description Remove a job and its log (409 while it runs or is paused: cancel it first).
-         */
-        delete: operations["queue_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3691,6 +3812,18 @@ export interface components {
              *     the outcome (2-pass statistics). A file that does not exist is skipped.
              */
             temp_files?: string[];
+            /**
+             * Ffmpeg Version
+             * @description The version of the FFmpeg that the plan was made for, as it prints it; ``None`` when it
+             *     is not known.
+             */
+            ffmpeg_version?: string | null;
+            /**
+             * Ffmpeg Build Id
+             * @description The installed build of that FFmpeg (:attr:`InstalledToolBuild.id`); ``None`` for any
+             *     other FFmpeg.
+             */
+            ffmpeg_build_id?: string | null;
         };
         /**
          * EncoderDefault
@@ -3825,6 +3958,15 @@ export interface components {
              * @description Speed presets this build offers, if the encoder lists them.
              */
             presets?: string[];
+            /**
+             * Option Values
+             * @description The named values this build has for a private option (``tune``: ``hq``, ``ll``, …), for the
+             *     options of the definitions that have choices. An option that is not a key has no list: all
+             *     its choices can be offered.
+             */
+            option_values?: {
+                [key: string]: string[];
+            };
             /**
              * Pix Fmts
              * @description Pixel formats the encoder accepts in this build (the ``Supported pixel formats`` line of
@@ -3995,6 +4137,12 @@ export interface components {
              * @default default
              */
             build: string;
+            /**
+             * Use
+             * @description Use the build once it is installed.
+             * @default true
+             */
+            use: boolean;
         };
         /**
          * FfmpegArg
@@ -4699,32 +4847,117 @@ export interface components {
             path: string;
             /**
              * Build
-             * @description The offered build the archive is checked against. ``None``: the offered build whose
-             *     archive has the file's name.
+             * @description The offered build that the archive must be. ``None``: the file's SHA-256 tells which
+             *     build it is.
              */
             build?: string | null;
+            /**
+             * Use
+             * @description Use the build once it is installed.
+             * @default true
+             */
+            use: boolean;
+            /**
+             * Allow Unknown
+             * @description Install an archive that Reframe does not know. Desktop mode only, with ``sha256``.
+             * @default false
+             */
+            allow_unknown: boolean;
+            /**
+             * Sha256
+             * @description Install only the file with this SHA-256: the one of the ``UnknownArchive`` that the user
+             *     agreed to.
+             */
+            sha256?: string | null;
+        };
+        /** InstallRequest */
+        InstallRequest: {
+            /**
+             * Id
+             * @description The ``id`` of a release of ``GET /api/system/tools/releases``, or the ``version`` of an
+             *     offered build.
+             */
+            id: string;
+            /**
+             * Use
+             * @description Use the build once it is installed.
+             * @default true
+             */
+            use: boolean;
         };
         /**
          * InstalledToolBuild
-         * @description The build that a download or a file install put in ``<data dir>/tools/ffmpeg``.
+         * @description An FFmpeg build in Reframe's data folder. Several can be installed; one is in use.
          */
         InstalledToolBuild: {
             /**
-             * Name
-             * @description The manifest's build name it was installed as.
+             * Id
+             * @description What ``AppSettings.tools.build`` names: the FFmpeg version with its date
+             *     (``n9.1-7-gb19b76de55-20261130``), or ``file-`` and 12 digits of the archive's SHA-256.
              */
-            name: string;
+            id: string;
+            /**
+             * Name
+             * @description The manifest's build name (``default``); ``None`` for a build that is no pin.
+             */
+            name: string | null;
+            /**
+             * Label
+             * @description The pin's label ("Recommended"); ``None`` without one.
+             */
+            label: string | null;
             /**
              * Version
              * @description Its FFmpeg version string.
              */
             version: string;
             /**
+             * Release Series
+             * @description The FFmpeg release series (``8.1``); ``None`` when the version does not tell it.
+             */
+            release_series: string | null;
+            /**
+             * Trust
+             * @enum {string}
+             */
+            trust: "pinned" | "release" | "unknown";
+            /**
              * Outdated
              * @description ``True`` when this release's manifest pins another version for that build name.
              * @default false
              */
             outdated: boolean;
+            /**
+             * Size
+             * @description Bytes on disk.
+             */
+            size: number;
+            /**
+             * Path
+             * Format: path
+             * @description The build's folder.
+             */
+            path: string;
+            /**
+             * In Use
+             * @description Reframe uses this build now.
+             */
+            in_use: boolean;
+            /**
+             * Selected
+             * @description The settings choose this build. An environment variable or a Settings path still wins.
+             */
+            selected: boolean;
+            /**
+             * Used By Jobs
+             * @description The ids of the running and paused jobs that use this build until they end.
+             */
+            used_by_jobs: string[];
+            /**
+             * Problem
+             * @description Why the build is damaged and cannot be used.
+             */
+            problem: string | null;
         };
         /**
          * JobDraft
@@ -5540,6 +5773,27 @@ export interface components {
             level: "info" | "success" | "warning" | "error";
             /** Job Id */
             job_id?: string | null;
+        };
+        /**
+         * NvencTestedBuild
+         * @description A released FFmpeg build whose NVIDIA NVENC was tried on this kind of computer.
+         */
+        NvencTestedBuild: {
+            /**
+             * Id
+             * @description What an install takes (:attr:`ToolRelease.id`).
+             */
+            id: string;
+            /**
+             * Branch
+             * @description The FFmpeg release branch (``7.1``).
+             */
+            branch: string;
+            /**
+             * Driver
+             * @description The driver version that it worked with (``566.36``). An older one can be enough.
+             */
+            driver: string;
         };
         /**
          * OutputChapter
@@ -6474,6 +6728,11 @@ export interface components {
              */
             issues?: components["schemas"]["ValidationIssue"][];
         };
+        /** ReplaceJob */
+        ReplaceJob: {
+            /** @description The settings of the new job. It needs ``output.path``. */
+            job: components["schemas"]["JobSettings"];
+        };
         /**
          * ReplaceOp
          * @description RFC 6902 ``replace``.
@@ -7124,6 +7383,11 @@ export interface components {
              *     (``tools.fetch_offline``); ``None`` for the others.
              */
             error_code?: string | null;
+            /**
+             * @description What a client needs to go on after the failure (its shape depends on ``error_code``;
+             *     ``tools.archive_unknown``: ``UnknownArchive``).
+             */
+            error_data?: components["schemas"]["JsonValue"];
         };
         /** TaskProgressEvent */
         TaskProgressEvent: {
@@ -7170,6 +7434,23 @@ export interface components {
             start: number;
             /** End */
             end?: number | null;
+        };
+        /**
+         * ToolBuildNote
+         * @description Something to know about an FFmpeg build before it is installed.
+         */
+        ToolBuildNote: {
+            /**
+             * Text
+             * @description One or two short sentences.
+             */
+            text: string;
+            /**
+             * Nvenc Tested Driver
+             * @description NVIDIA NVENC of the build was tried with this driver version (``580.159``) and works;
+             *     ``None``: it was not tried.
+             */
+            nvenc_tested_driver?: string | null;
         };
         /**
          * ToolBuildOffer
@@ -7228,15 +7509,113 @@ export interface components {
              *     checks; ``None`` when the build has none for this platform.
              */
             sha256?: string | null;
+            /**
+             * Date
+             * @description The day of the build; ``None`` when its version does not tell it.
+             */
+            date?: string | null;
+            /**
+             * Notes
+             * @description What to know about the build on this platform.
+             */
+            notes?: components["schemas"]["ToolBuildNote"][];
+        };
+        /**
+         * ToolBuildSwitch
+         * @description Another installed build is in use.
+         */
+        ToolBuildSwitch: {
+            /**
+             * Build
+             * @description The id of the build in use from now on.
+             */
+            build: string;
+            /**
+             * Previous
+             * @description The id of the build in use before; ``None`` when it was no installed build.
+             */
+            previous: string | null;
+            /**
+             * Lost Encoders
+             * @description The encoders that were available with the FFmpeg used before and are not with this one.
+             */
+            lost_encoders: string[];
+            /**
+             * Not Saved
+             * @description Why the settings could not be saved: the switch lasts only until Reframe ends.
+             */
+            not_saved?: string | null;
         };
         /**
          * ToolBuilds
-         * @description The builds the user may install, and the one installed in the data folder.
+         * @description The builds the user may install, and the one that is chosen.
          */
         ToolBuilds: {
             /** Builds */
             builds?: components["schemas"]["ToolBuildOffer"][];
+            /** @description The build that the settings choose, or the one in ``<data dir>/tools/ffmpeg``. */
             installed?: components["schemas"]["InstalledToolBuild"] | null;
+            /**
+             * Nvenc Tested
+             * @description For a computer whose NVIDIA driver is too old for the build in use: the builds whose NVENC
+             *     was tried, the newest FFmpeg first. Known without the release list.
+             */
+            nvenc_tested?: components["schemas"]["NvencTestedBuild"][];
+        };
+        /**
+         * ToolFetchResult
+         * @description An FFmpeg build that was checked and installed into a folder of its own.
+         */
+        ToolFetchResult: {
+            /**
+             * Id
+             * @description The build's id (:attr:`InstalledToolBuild.id`).
+             */
+            id: string;
+            /**
+             * Build
+             * @description The manifest's build name (``default``); empty for a build that is no pin.
+             */
+            build: string;
+            /**
+             * Platform
+             * @description ``linux-x64``, ``linux-arm64`` or ``windows-x64``.
+             */
+            platform: string;
+            /**
+             * Version
+             * @description The version that the build prints.
+             */
+            version: string;
+            /**
+             * Install Dir
+             * Format: path
+             */
+            install_dir: string;
+            /**
+             * Ffmpeg
+             * Format: path
+             */
+            ffmpeg: string;
+            /**
+             * Ffprobe
+             * Format: path
+             */
+            ffprobe: string;
+            /**
+             * Downloaded
+             * @description ``False``: the build was already installed and every file still had its hash.
+             * @default true
+             */
+            downloaded: boolean;
+            /** @description The change of the build in use; ``None`` when the same FFmpeg is still used. */
+            switch?: components["schemas"]["ToolBuildSwitch"] | null;
+            /**
+             * Not Used
+             * @description Why the build is installed and chosen but not used: an environment variable or a Settings
+             *     path decides.
+             */
+            not_used?: string | null;
         };
         /**
          * ToolInfo
@@ -7299,7 +7678,8 @@ export interface components {
             /**
              * Env
              * @description Extra environment variables to set when running this tool (for example
-             *     ``LIBVA_DRIVERS_PATH`` for the bundled FFmpeg on Linux).
+             *     ``LIBVA_DRIVERS_PATH`` for the bundled FFmpeg on Linux, and ``LD_LIBRARY_PATH`` for a build
+             *     that does not find its own libraries).
              */
             env?: {
                 [key: string]: string;
@@ -7322,6 +7702,12 @@ export interface components {
              * @default false
              */
             bundled: boolean;
+            /**
+             * Build Id
+             * @description The installed build that the tool belongs to (:attr:`InstalledToolBuild.id`); ``None``
+             *     for any other FFmpeg.
+             */
+            build_id?: string | null;
             /** Fixes */
             fixes?: components["schemas"]["Fix"][];
         };
@@ -7333,14 +7719,93 @@ export interface components {
         ToolOrigin: "env" | "settings" | "bundled" | "path";
         /**
          * ToolPaths
-         * @description Tool path overrides (``None`` = no override). A path may name the binary or its folder.
-         *     The "Use bundled" fix removes the key.
+         * @description Which FFmpeg to use. ``ffmpeg`` and ``ffprobe`` are path overrides (``None`` = no
+         *     override): a path may name the binary or its folder, and the "Use bundled" fix removes the
+         *     key.
          */
         ToolPaths: {
             /** Ffmpeg */
             ffmpeg?: string | null;
             /** Ffprobe */
             ffprobe?: string | null;
+            /**
+             * Build
+             * @description The id of the installed build in use, unless an override decides. ``None``: a build at a
+             *     bundled location, else the FFmpeg on ``PATH``.
+             */
+            build?: string | null;
+        };
+        /**
+         * ToolRelease
+         * @description A released FFmpeg build for this computer that is no pinned build.
+         */
+        ToolRelease: {
+            /**
+             * Id
+             * @description The version that the build prints (``n8.1.4-43-gfc652537fd-20261223``), which is its id
+             *     once it is installed (:attr:`InstalledToolBuild.id`).
+             */
+            id: string;
+            /**
+             * Branch
+             * @description The FFmpeg release branch (``8.1``).
+             */
+            branch: string;
+            /**
+             * Release Version
+             * @description The upstream release the build is based on (``8.1.4``).
+             */
+            release_version: string;
+            /**
+             * Date
+             * Format: date
+             * @description The day of the build.
+             */
+            date: string;
+            /**
+             * Size
+             * @description Bytes of the archive.
+             */
+            size: number;
+            /**
+             * License
+             * @description SPDX expression of the build (``GPL-3.0-or-later``).
+             */
+            license: string;
+            /** Archive Url */
+            archive_url: string;
+            /**
+             * Sha256
+             * @description The SHA-256 that GitHub gives for the archive (64 lowercase hex digits); ``None`` for a
+             *     build from before GitHub gave one. An install also checks the release's own checksums.
+             */
+            sha256: string | null;
+            /** Notes */
+            notes?: components["schemas"]["ToolBuildNote"][];
+        };
+        /**
+         * ToolReleaseList
+         * @description The released FFmpeg builds for this computer, without the pinned ones.
+         */
+        ToolReleaseList: {
+            /**
+             * Newest
+             * @description The newest build of each release branch, the newest branch first. A branch whose newest
+             *     build is a pinned one is left out.
+             */
+            newest?: components["schemas"]["ToolRelease"][];
+            /**
+             * Older
+             * @description The last build of each month that is not in ``newest``, the newest first.
+             */
+            older?: components["schemas"]["ToolRelease"][];
+            /**
+             * Fetched At
+             * @description When GitHub gave the list; ``None`` when there is no list.
+             */
+            fetched_at?: string | null;
+            /** @description Why the list is old or empty. */
+            problem?: components["schemas"]["ValidationIssue"] | null;
         };
         /**
          * ToolSet
@@ -7939,6 +8404,25 @@ export interface components {
             full_params?: {
                 [key: string]: string;
             };
+        };
+        /**
+         * UnknownArchive
+         * @description An FFmpeg archive that no pinned or listed build has: the user decides whether to install
+         *     it. The ``error_data`` of a task that failed with ``tools.archive_unknown``.
+         */
+        UnknownArchive: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Size
+             * @description Bytes.
+             */
+            size: number;
+            /**
+             * Sha256
+             * @description Goes back with the user's consent, so that only this file is installed.
+             */
+            sha256: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -8759,6 +9243,159 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TaskAccepted"];
                 };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_tool_releases: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolReleaseList"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_install_release: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAccepted"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_installed_builds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstalledToolBuild"][];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_use_build: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskAccepted"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    system_remove_build: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                build_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description An expected failure */
             "4XX": {
@@ -10918,6 +11555,70 @@ export interface operations {
             };
         };
     };
+    queue_replace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceJob"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueJob"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    queue_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     queue_pause_job: {
         parameters: {
             query?: never;
@@ -11055,35 +11756,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["QueueJob"];
                 };
-            };
-            /** @description An expected failure */
-            "4XX": {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    queue_remove: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description An expected failure */
             "4XX": {

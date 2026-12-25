@@ -13,6 +13,7 @@ import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { fileName } from '@/components/shell/format'
 
 import { type JobAction, jobStateLabel, outputPath, sourceName, STATE_TONE } from './format'
+import JobFfmpeg from './JobFfmpeg.vue'
 import JobProblem from './JobProblem.vue'
 import JobStateMark from './JobStateMark.vue'
 import type { JobRow } from './useJobActions'
@@ -21,6 +22,8 @@ import { ACTION_ICON, useJobText } from './useJobText'
 /** The queue's jobs as a table, where it has the room (`QueueJobs`). */
 const props = defineProps<{
   rows: JobRow[]
+  /** The speed and the time left stand under the progress bar, not in columns. */
+  narrow?: boolean
   /** The job being loaded into the editor. */
   editing: string | null
 }>()
@@ -63,7 +66,7 @@ function onReorder(event: DataTableRowReorderEvent): void {
 </script>
 
 <template>
-  <div class="queue-table">
+  <div class="queue-table" :class="{ 'queue-table--narrow': narrow }">
     <DataTable
       :value="rows"
       data-key="job.id"
@@ -119,6 +122,7 @@ function onReorder(event: DataTableRowReorderEvent): void {
           >
             {{ fileName(outputPath(data.job) ?? '') }}
           </span>
+          <JobFfmpeg :job="data.job" />
         </template>
       </Column>
       <Column :header="t('queue.columns.preset')" body-class="queue-table__preset">
@@ -144,10 +148,19 @@ function onReorder(event: DataTableRowReorderEvent): void {
             <span v-if="data.live.step" class="queue-table__step" data-field="step">
               {{ data.live.step }}
             </span>
+            <span v-if="narrow && data.live.fps" class="queue-table__figures">
+              <span data-field="fps">{{ data.live.fps }}</span>
+              <span data-field="speed">{{ data.live.speed }}</span>
+            </span>
+            <span v-if="narrow && data.live.eta" class="queue-table__figures">
+              {{ t('queue.columns.eta') }}
+              <span data-field="eta">{{ data.live.eta }}</span>
+            </span>
           </template>
         </template>
       </Column>
       <Column
+        v-if="!narrow"
         :header="t('queue.columns.fps')"
         header-class="queue-table__number"
         body-class="queue-table__number rf-mono"
@@ -157,6 +170,7 @@ function onReorder(event: DataTableRowReorderEvent): void {
         </template>
       </Column>
       <Column
+        v-if="!narrow"
         :header="t('queue.columns.speed')"
         header-class="queue-table__number"
         body-class="queue-table__number rf-mono"
@@ -166,6 +180,7 @@ function onReorder(event: DataTableRowReorderEvent): void {
         </template>
       </Column>
       <Column
+        v-if="!narrow"
         :header="t('queue.columns.eta')"
         header-class="queue-table__number"
         body-class="queue-table__number rf-mono"
@@ -312,7 +327,11 @@ function onReorder(event: DataTableRowReorderEvent): void {
 }
 
 .queue-table :deep(.queue-table__state) {
-  white-space: nowrap;
+  min-width: 8rem;
+}
+
+.queue-table :deep(.job-state) {
+  white-space: normal;
 }
 
 .queue-table :deep(.queue-table__job) {
@@ -359,6 +378,15 @@ function onReorder(event: DataTableRowReorderEvent): void {
   min-width: 7rem;
 }
 
+/* It has the speed and the time left too. */
+.queue-table--narrow :deep(.queue-table__job) {
+  width: 32%;
+}
+
+.queue-table--narrow :deep(.queue-table__progress) {
+  width: 22%;
+}
+
 .queue-table__bar {
   height: 0.25rem;
   margin-block: var(--rf-space-1);
@@ -373,6 +401,7 @@ function onReorder(event: DataTableRowReorderEvent): void {
 
 .queue-table__percent,
 .queue-table__step,
+.queue-table__figures,
 .queue-table__encoder,
 .queue-table__share {
   display: block;
@@ -383,6 +412,13 @@ function onReorder(event: DataTableRowReorderEvent): void {
 .queue-table__percent {
   color: var(--rf-color-text);
   font-size: var(--rf-font-size-sm);
+}
+
+.queue-table__figures {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--rf-space-2);
+  font-variant-numeric: tabular-nums;
 }
 
 .queue-table__share {
@@ -435,7 +471,9 @@ function onReorder(event: DataTableRowReorderEvent): void {
   }
 }
 
+/* Like the file name, it takes the table's width and never widens it. */
 .queue-table__problem {
+  contain: inline-size;
   padding-inline-start: var(--rf-space-6);
 }
 </style>

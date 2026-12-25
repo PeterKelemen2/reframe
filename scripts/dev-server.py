@@ -4,7 +4,8 @@ end-to-end tests.
 Every folder the server uses (config, data, cache, a media root, an output root) is below one
 new temporary home, so nothing reads or writes the owner's own queue, settings or cache. The
 server gets ``REFRAME_POWER_DRY_RUN=1`` (a when-done power action never runs) and serves
-``frontend/dist`` as its static folder unless ``--no-static`` is given.
+``frontend/dist`` as its static folder unless ``--no-static`` is given. ``--mode desktop`` and
+``--releases-url`` are for the end-to-end tests (``reframe_testing.e2e_server``).
 
 Once ``GET /api/health`` answers, one JSON line goes to stdout: ``url``, ``token``, ``open``
 (the address with ``#token=`` for a browser), ``home``, ``media``, ``output``, ``pid``. Ctrl+C,
@@ -80,6 +81,21 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--no-static", action="store_true", help="API only (no frontend/dist)")
     parser.add_argument(
+        "--releases-url",
+        help="read the FFmpeg releases from this address, not from GitHub, and resolve no name "
+        "but loopback's",
+    )
+    parser.add_argument(
+        "--manifest", type=Path, help="with --releases-url: the pinned FFmpeg builds from this file"
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["web", "desktop"],
+        default="web",
+        help="desktop (needs --releases-url): no media roots, the home folder is the media "
+        "folder, and the built page is served as the desktop shell would have it",
+    )
+    parser.add_argument(
         "--cors-origin",
         action="append",
         default=[],
@@ -146,7 +162,10 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.releases_url is None and (args.manifest is not None or args.mode == "desktop"):
+        parser.error("--manifest and --mode desktop need --releases-url")
 
     stopping = False
 
@@ -262,7 +281,8 @@ def _prepare(
     if not args.no_static:
         if not (DIST / "index.html").is_file():
             raise SystemExit("dev-server: no frontend/dist/index.html (run npm run build:web)")
-        env["REFRAME_STATIC_DIR"] = str(DIST)
+        if args.mode == "web":
+            env["REFRAME_STATIC_DIR"] = str(DIST)
 
     if args.password is not None:
         # From a pipe, --set-password reads the first line as the password.
@@ -273,25 +293,39 @@ def _prepare(
             check=True,
             capture_output=True,
         )
+    desktop = args.mode == "desktop"
     command = [
         sys.executable,
         "-m",
         "reframe_server",
         "--mode",
-        "web",
+        args.mode,
         "--auth",
         args.auth,
         "--host",
         "127.0.0.1",
         "--port",
         str(args.port),
-        "--media-root",
-        str(folders["media"]),
-        "--output-root",
-        str(folders["output"]),
     ]
-    if args.output_fixtures.strip():
-        command += ["--media-root", str(folders["output"])]
+    if desktop:
+        # The file browser of a desktop server starts in the home folder.
+        env["HOME"] = str(folders["media"])
+    else:
+        command += ["--media-root", str(folders["media"])]
+        command += ["--output-root", str(folders["output"])]
+        if args.output_fixtures.strip():
+            command += ["--media-root", str(folders["output"])]
+    if args.releases_url is not None:
+        launcher = [sys.executable, "-m", "reframe_testing.e2e_server"]
+        launcher += ["--releases-url", args.releases_url]
+        if args.manifest is not None:
+            launcher += ["--manifest", str(args.manifest)]
+        if desktop:
+            launcher += ["--page", str(DIST)]
+        command = [*launcher, "--", *command[3:]]
+        env["PYTHONPATH"] = os.pathsep.join(
+            filter(None, [str(ROOT / "testing"), env.get("PYTHONPATH")])
+        )
     return command, env, folders, token
 
 

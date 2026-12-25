@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { openApp, openFile, waitForStore } from './support/app'
+import { showStates } from './support/queueStates'
 import { expect, test } from './support/test'
 
 // Its encoder is unavailable under the fake FFmpeg: its issue's fix has a long label.
@@ -270,6 +271,26 @@ test('the queue view with a job is one window high', async ({ page }) => {
   await expectOneWindowHigh(page, 'Queue')
 })
 
+for (const width of [1100, 1280, 1440, 1920]) {
+  test(`the queue's table shows every column in a window of ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await showStates(page)
+    const box = page.locator('.queue-table .p-datatable-table-container')
+    const room = await box.evaluate((element) => {
+      const { scrollWidth, clientWidth } = element as unknown as Record<string, number>
+      return { scrollWidth, clientWidth }
+    })
+    expect(room.scrollWidth).toBeLessThanOrEqual(room.clientWidth!)
+    await Promise.all(
+      ['fps', 'speed', 'eta', 'size', 'error'].map((field) =>
+        expect(page.locator(`.queue-table [data-field="${field}"]`).first()).toBeInViewport({
+          ratio: 1,
+        }),
+      ),
+    )
+  })
+}
+
 test("the status bar's issue list keeps a message readable beside a long fix", async ({ page }) => {
   await openApp(page)
   await openFile(page, 'multitrack.mkv')
@@ -416,4 +437,46 @@ test("the season's Summary has one solid ink block, the status bar's add, in lig
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await expect(page.locator('html')).toHaveClass(/reframe-dark/)
   expectOneBlock('dark', await inkReport(page, segments))
+})
+
+/** Where the editor's tabs lie in their row, in pixels from its left edge. */
+async function tabRow(page: Page) {
+  const row = page.locator('.editor-tabs .p-tablist-content')
+  const box = (await row.boundingBox())!
+  const tabs = await page.locator('.editor-tabs [role="tab"]').all()
+  const boxes = await Promise.all(tabs.map(async (tab) => (await tab.boundingBox())!))
+  return {
+    width: box.width,
+    scrolls: await row.evaluate((element) => element.scrollWidth > element.clientWidth + 1),
+    end: Math.max(...boxes.map((tab) => tab.x + tab.width)) - box.x,
+    rows: new Set(boxes.map((tab) => Math.round(tab.y))).size,
+  }
+}
+
+test('the editor tabs share the whole row, and scroll in one row where they do not fit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await openApp(page)
+  await openFile(page, 'multitrack.mkv')
+  await expect
+    .poll(async () => {
+      const { width, end } = await tabRow(page)
+      return width - end
+    })
+    .toBeLessThan(2)
+  expect((await tabRow(page)).rows).toBe(1)
+
+  // The last tab folds the preview: the row narrows when a tab opens it again.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('tab', { name: 'Tags' }).click()
+  await page.getByRole('tab', { name: 'Video' }).click()
+  await expect(page.getByRole('heading', { name: 'Preview', exact: true })).toBeVisible()
+  await expect(page.locator('.editor-tabs .p-tablist-nav-button')).toHaveCount(0)
+
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await expect.poll(async () => (await tabRow(page)).scrolls).toBe(true)
+  expect((await tabRow(page)).rows).toBe(1)
+  await page.keyboard.press('Control+8')
+  await expect(page.getByRole('tab', { name: 'Tags' })).toBeInViewport({ ratio: 0.9 })
 })

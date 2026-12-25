@@ -290,11 +290,13 @@ async def test_an_expected_failure_is_its_message_without_a_traceback(
     assert final.error_code is None
 
 
-async def test_an_expected_failure_carries_its_error_code() -> None:
+async def test_an_expected_failure_carries_its_error_code_and_data() -> None:
     tasks = TaskManager()
 
     async def offline(ctx: TaskContext) -> None:
-        raise TaskFailed("cannot reach the download server", code="tools.fetch_offline")
+        raise TaskFailed(
+            "cannot reach the download server", code="tools.fetch_offline", data={"host": "x"}
+        )
 
     async def bug(ctx: TaskContext) -> None:
         raise RuntimeError("a bug")
@@ -305,8 +307,9 @@ async def test_an_expected_failure_carries_its_error_code() -> None:
         "cannot reach the download server",
         "tools.fetch_offline",
     )
+    assert final.error_data == {"host": "x"}
     other = await tasks.wait(tasks.start("k", bug).id)
-    assert (other.state, other.error_code) == (TaskState.FAILED, None)
+    assert (other.state, other.error_code, other.error_data) == (TaskState.FAILED, None, None)
 
 
 class Result(BaseModel):

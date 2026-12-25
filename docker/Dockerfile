@@ -1,5 +1,5 @@
 # Reframe web server, for linux/amd64 and linux/arm64. It contains no FFmpeg: the first start
-# downloads it into /data/tools/ffmpeg (docs/user/ffmpeg.md). Write
+# downloads it into /data/tools/builds (docs/user/ffmpeg.md). Write
 # docker/notices/THIRD_PARTY_NOTICES for the platform first (docs/user/deployment.md), then build from
 # the repository root:
 #   docker build -f docker/Dockerfile -t reframe:local .

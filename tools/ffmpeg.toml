@@ -161,3 +161,79 @@ root = "ffmpeg-n8.1.3-9-g29e619e767-win64-gpl-shared-8.1"
 bin_dir = "bin"
 ffmpeg = "bin/ffmpeg.exe"
 ffprobe = "bin/ffprobe.exe"
+
+# What to know about a build before it is installed: Reframe shows it in the list of the FFmpeg
+# releases, and on a pinned build of the same branch. Only what was tried or what FFmpeg itself
+# says; the sources are in testdata/README.md and docs/decisions/0131, 0139.
+#
+# branches             release branches
+# platforms            optional: only these (missing: all)
+# builds               optional: only these versions, as `ffmpeg -version` prints them
+# text                 one or two short sentences
+# nvenc_tested_driver  optional: NVENC of these builds was tried on a card with this driver
+#                      (a pinned build or the last one of a month: BtbN deletes the others after
+#                      two weeks)
+
+[[notes]]
+branches = ["8.1", "9.0"]
+text = "A part of a file with several audio tracks can stall. Reframe stops the job after 10 minutes; a second try usually works."
+
+[[notes]]
+branches = ["8.1", "9.0"]
+platforms = ["windows-x64"]
+text = "An encode with Detelecine sometimes crashes. A second try usually works."
+
+[[notes]]
+branches = ["9.0", "9.1"]
+text = "NVIDIA NVENC needs driver 610 or newer."
+
+[[notes]]
+branches = ["8.1"]
+text = "NVIDIA NVENC needs driver 570 or newer."
+
+[[notes]]
+branches = ["8.1"]
+platforms = ["linux-x64"]
+builds = ["n8.1.3-9-g29e619e767-20260930"]
+text = "NVIDIA NVENC encodes H.264 and H.265 with this build."
+nvenc_tested_driver = "580.159.04"
+
+[[notes]]
+branches = ["8.1"]
+platforms = ["windows-x64"]
+builds = ["n8.1.3-9-g29e619e767-20260930"]
+text = "NVIDIA NVENC encodes H.264 and H.265 with this build."
+nvenc_tested_driver = "582.78"
+
+[[notes]]
+branches = ["8.0"]
+platforms = ["windows-x64"]
+text = "NVIDIA NVENC needs driver 570 or newer."
+
+[[notes]]
+branches = ["7.1"]
+platforms = ["linux-x64"]
+builds = ["n7.1.5-12-g1fdbca85aa-20260731"]
+text = "NVIDIA NVENC needs driver 470.57.02 or newer."
+nvenc_tested_driver = "580.159.04"
+
+[[notes]]
+branches = ["7.1"]
+platforms = ["windows-x64"]
+builds = ["n7.1.5-12-g1fdbca85aa-20260731"]
+text = "NVIDIA NVENC needs driver 471.41 or newer."
+nvenc_tested_driver = "566.36"
+
+[[notes]]
+branches = ["7.1"]
+builds = ["n7.1.5-12-g1fdbca85aa-20260731"]
+text = "NVIDIA NVENC has no AV1 encoder and no Ultra high quality tune in this build."
+
+[[notes]]
+branches = ["8.0"]
+builds = ["n8.0.1-66-g27b8d1a017-20260228"]
+text = "An SVT-AV1 job with hierarchical levels set to 1 or 2 frames fails."
+
+[[notes]]
+branches = ["7.1", "8.0"]
+text = "Track names in MP4 files are not read: an output made from an MP4 file loses them."

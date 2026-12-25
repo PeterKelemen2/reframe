@@ -61,14 +61,15 @@ TaskFn = Callable[["TaskContext"], Awaitable[Any]]
 
 class TaskFailed(Exception):
     """An expected failure inside a task function, with a message for the user. The task ends
-    ``failed`` with that message as ``TaskInfo.error`` and ``code`` as ``TaskInfo.error_code``,
-    and no traceback is logged. Any other exception is a bug: the task ends ``failed`` too, and
-    the traceback is logged.
+    ``failed`` with that message as ``TaskInfo.error``, ``code`` as ``TaskInfo.error_code`` and
+    ``data`` as ``TaskInfo.error_data``, and no traceback is logged. Any other exception is a
+    bug: the task ends ``failed`` too, and the traceback is logged.
     """
 
-    def __init__(self, *args: object, code: str | None = None) -> None:
+    def __init__(self, *args: object, code: str | None = None, data: JsonValue = None) -> None:
         super().__init__(*args)
         self.code = code
+        self.data = data
 
 
 def _now() -> datetime:
@@ -236,6 +237,7 @@ class TaskManager:
             task.info.state = TaskState.FAILED
             task.info.error = str(exc) or type(exc).__name__
             task.info.error_code = exc.code
+            task.info.error_data = exc.data
         except Exception as exc:
             log.exception("task %s (%s) failed", task.info.id, task.info.kind)
             task.info.state = TaskState.FAILED

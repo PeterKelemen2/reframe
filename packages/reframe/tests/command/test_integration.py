@@ -211,6 +211,29 @@ async def test_single_stream_gets_its_default_flag(
     assert [flags(a) for a in out.audio] == [{"default"}]
 
 
+def series_of(ffmpeg: str) -> tuple[int, int]:
+    """``(major, minor)`` of the FFmpeg build under test."""
+    version = parse_ffmpeg_version(media.ffmpeg_version(ffmpeg))
+    assert version is not None
+    assert version.series is not None
+    return version.series
+
+
+def before_8_1(ffmpeg: str) -> bool:
+    """FFmpeg 8.0 and older take the 21 ms of AAC encoder delay in an MKV for time: AAC starts
+    at -0.021, the video up to a frame late. They also cannot read an MP4 track name."""
+    return series_of(ffmpeg) < (8, 1)
+
+
+def sync_marks(old: bool, mark: float) -> Any:
+    """Where the white frame and both beeps are."""
+    return pytest.approx([mark + 0.02] * 3, abs=0.021) if old else [mark] * 3
+
+
+def near_zero(times: list[float], old: bool) -> bool:
+    return all(abs(t) <= (0.04 if old else 0.0) for t in times)
+
+
 async def test_mp4_iso639_2t_mov_text_hvc1(
     fixture_media: Media, prober: Prober, tool_paths: dict[str, str], tmp_path: Path
 ) -> None:
@@ -240,9 +263,11 @@ async def test_mp4_iso639_2t_mov_text_hvc1(
         "eng",
     ]
     # MP4 track titles read back as "name" (FFmpeg's mov demuxer), not "title".
-    assert streams[4]["tags"].get("name") == "Magyar"
+    title = None if before_8_1(tool_paths["ffmpeg"]) else "Magyar"
+    assert b"nameMagyar" in (tmp_path / "out.m4v").read_bytes()  # every build writes it
+    assert streams[4]["tags"].get("name") == title
     out = await probe(prober, tmp_path / "out.m4v")
-    assert out.subtitles[0].title == "Magyar"  # the probe reads "name" as the title
+    assert out.subtitles[0].title == title  # the probe reads "name" as the title
     assert [a.language for a in out.audio] == ["deu", "eng", "eng"]
     assert flags(out.audio[2]) >= {"comment"}
     # +faststart: the moov box comes before mdat.
@@ -385,7 +410,12 @@ def test_layout_tables_match_ffmpeg(tool_paths: dict[str, str], tmp_path: Path) 
         for parts in (line.split() for line in listed.splitlines())
         if len(parts) == 2 and parts[0] != "NAME" and len(parts[1].split("+")) <= 8
     }  # fmt: skip
-    assert named == LAYOUT_CHANNELS
+    expected = dict(LAYOUT_CHANNELS)
+    if series_of(ffmpeg) < (8, 0):
+        # "5.1.2" is the one with back speakers, there is no side one and no binaural.
+        expected["5.1.2"] = expected.pop("5.1.2(back)")
+        del expected["binaural"]
+    assert named == expected
     takes: list[str] = []
     for name, channels in named.items():
         n = len(channels)
@@ -460,9 +490,10 @@ async def test_time_range_cuts_the_copied_chapters(
     run_plan(plan, tool_paths)
     out = await probe(prober, tmp_path / "range.mkv")
     assert out.container.duration == pytest.approx(2.0, abs=0.05)
+    cut = 1.32 if before_8_1(tool_paths["ffmpeg"]) else 1.3
     assert [(c.title, round(c.start, 2), round(c.end, 2)) for c in out.chapters] == [
-        ("Part One", 0.0, 1.3),
-        ("Part Two", 1.3, 2.0),
+        ("Part One", 0.0, cut),
+        ("Part Two", cut, 2.0),
     ]
 
 
@@ -565,7 +596,8 @@ async def test_burn_in_text_subtitles_with_a_range(
     ranged.output.path = tmp_path / "ranged.mkv"
     run_plan(plan_for(ranged, src), tool_paths)
     part = frame_hashes(tool_paths["ffmpeg"], tmp_path / "ranged.mkv")
-    assert len(part) == 63  # 2.5 s at 25 fps: the frame at 2.48 s starts inside the range
+    # 2.5 s at 25 fps: the frame at 2.48 s starts inside the range. Before 8.1 it is cut.
+    assert len(part) == (62 if before_8_1(tool_paths["ffmpeg"]) else 63)
     assert part == burned[25 : 25 + len(part)]
 
 
@@ -729,7 +761,9 @@ async def test_external_subtitles_with_offset_and_charset(
     out = await probe(prober, tmp_path / "ext.mkv")
     assert [(s.language, s.title, s.codec) for s in out.subtitles] == [("hun", "Külső", "subrip")]
     text = subtitle_text(tool_paths["ffmpeg"], tmp_path / "ext.mkv")
-    assert "00:00:01,000 --> 00:00:02,300" in text  # 0.5 s + 0.5 s offset
+    ms = "021" if before_8_1(tool_paths["ffmpeg"]) else "000"
+    ms_end = "321" if before_8_1(tool_paths["ffmpeg"]) else "300"
+    assert f"00:00:01,{ms} --> 00:00:02,{ms_end}" in text  # 0.5 s + 0.5 s offset
     assert "Árvíztűrő tükörfúrógép" in text  # decoded from ISO-8859-2, written as UTF-8
 
 
@@ -770,11 +804,17 @@ async def test_external_subtitle_with_a_range_starts_at_zero(
     srt = ExternalSubtitle(path=fixture_media("text-subs-srt"), language="en")
     job.subtitles = [SubtitleOutputTrack(source=srt, metadata=TrackMetadata(language="en"))]
     run_plan(plan_for(job, src), tool_paths)
+    old = before_8_1(tool_paths["ffmpeg"])
     starts, chapters = timeline(tool_paths["ffprobe"], output)
-    assert starts == [("video", 0.0), ("audio", 0.0)]
-    assert chapters == [(0.0, 1.3), (1.3, 2.5)]
+    assert [kind for kind, _ in starts] == ["video", "audio"]
+    assert near_zero([t for _, t in starts], old)
+    cut = 1.32 if old else 1.3
+    assert chapters == [(0.0, cut), (cut, 2.5)]
     cues = srt_cues(subtitle_text(tool_paths["ffmpeg"], output))
-    assert [c[0] for c in cues] == ["00:00:00,800 --> 00:00:02,400"]  # 2.0 to 3.6 s, -1.2 s
+    expected = "00:00:00,800 --> 00:00:02,400"  # 2.0 to 3.6 s, -1.2 s
+    if old and container == "mkv":
+        expected = "00:00:00,821 --> 00:00:02,421"
+    assert [c[0] for c in cues] == [expected]
 
 
 @pytest.mark.parametrize("container", ["mkv", "mp4"])
@@ -790,11 +830,16 @@ async def test_external_subtitle_with_a_negative_offset_starts_at_zero(
     srt = ExternalSubtitle(path=fixture_media("text-subs-srt"), offset_ms=-700)
     job.subtitles = [SubtitleOutputTrack(source=srt)]
     run_plan(plan_for(job, src), tool_paths)
+    old = before_8_1(tool_paths["ffmpeg"])
     starts, chapters = timeline(tool_paths["ffprobe"], output)
-    assert starts == [("video", 0.0), ("audio", 0.0)]
-    assert chapters[0] == (0.0, 1.0)
+    assert [kind for kind, _ in starts] == ["video", "audio"]
+    assert near_zero([t for _, t in starts], old)
+    assert chapters[0] == pytest.approx((0.0, 1.0), abs=0.021 if old else 0.0)
     cues = srt_cues(subtitle_text(tool_paths["ffmpeg"], output))
-    assert [c[0] for c in cues] == ["00:00:01,300 --> 00:00:02,900"]
+    expected = "00:00:01,300 --> 00:00:02,900"
+    if old and container == "mkv":
+        expected = "00:00:01,321 --> 00:00:02,921"
+    assert [c[0] for c in cues] == [expected]
 
 
 async def test_remux_with_a_negative_subtitle_offset_starts_at_zero(
@@ -811,9 +856,11 @@ async def test_remux_with_a_negative_subtitle_offset_starts_at_zero(
     plan = plan_for(job, src)
     assert plan.job_type == "remux"
     run_plan(plan, tool_paths)
+    old = before_8_1(tool_paths["ffmpeg"])
     starts, chapters = timeline(tool_paths["ffprobe"], output)
-    assert starts == [("video", 0.0), ("audio", 0.0)]
-    assert chapters[0] == (0.0, 1.0)
+    assert [kind for kind, _ in starts] == ["video", "audio"]
+    assert near_zero([t for _, t in starts], old)
+    assert chapters[0] == pytest.approx((0.0, 1.0), abs=0.021 if old else 0.0)
     cues = srt_cues(subtitle_text(tool_paths["ffmpeg"], output))
     assert [c[0] for c in cues] == ["00:00:01,300 --> 00:00:02,900"]
 
@@ -938,21 +985,31 @@ async def test_align_av_start_starts_every_stream_at_zero_in_sync(
         plain.range = TimeRange(start=start, end=4.0)
     run_plan(plan_for(plain, src), tool_paths)
     starts = stream_starts(ffprobe, tmp_path / f"plain.{container}")
+    old = before_8_1(ffmpeg)
     late = media.AV_OFFSET_LATE_AUDIO_START - start
-    assert starts[0] == pytest.approx(media.AV_OFFSET_VIDEO_START - start, abs=0.021)
+    video_start = media.AV_OFFSET_VIDEO_START - start
+    if old and not start:
+        video_start += 0.04
+    assert starts[0] == pytest.approx(video_start, abs=0.021)
     # Where an encoded audio track starts after -ss moves within one frame between FFmpeg
     # versions; the marks below check the sync.
     assert starts[2] == pytest.approx(late, abs=0.03)
     marks = flash_and_beeps(ffmpeg, tmp_path / f"plain.{container}", 2)
     mark = round(media.AV_OFFSET_MARK - start, 2)
-    assert marks == ([mark, mark, mark] if not start else [mark + 0.02, mark, mark])
+    if old:
+        assert marks == sync_marks(old, mark)
+    else:
+        assert marks == ([mark, mark, mark] if not start else [mark + 0.02, mark, mark])
 
     aligned = plain.model_copy(deep=True)
     aligned.output.path = tmp_path / f"aligned.{container}"
     aligned.output.align_av_start = True
     run_plan(plan_for(aligned, src), tool_paths)
-    assert stream_starts(ffprobe, tmp_path / f"aligned.{container}") == [0.0, 0.0, 0.0]
-    assert flash_and_beeps(ffmpeg, tmp_path / f"aligned.{container}", 2) == marks
+    assert near_zero(stream_starts(ffprobe, tmp_path / f"aligned.{container}"), old)
+    # Before 8.1 the picture of the plain encode is a frame late, and aligning puts it back.
+    assert flash_and_beeps(ffmpeg, tmp_path / f"aligned.{container}", 2) == (
+        sync_marks(old, mark) if old else marks
+    )
 
 
 async def test_align_av_start_leaves_a_copied_track_as_it_is(
@@ -965,9 +1022,11 @@ async def test_align_av_start_leaves_a_copied_track_as_it_is(
     job.audio[1].action = "passthru"
     job.output.align_av_start = True
     run_plan(plan_for(job, src), tool_paths)
-    assert stream_starts(tool_paths["ffprobe"], out) == [0.0, 0.0, 1.0]
-    mark = media.AV_OFFSET_MARK
-    assert flash_and_beeps(tool_paths["ffmpeg"], out, 2) == [mark, mark, mark]
+    old = before_8_1(tool_paths["ffmpeg"])
+    starts = stream_starts(tool_paths["ffprobe"], out)
+    assert starts == pytest.approx([0.0, 0.0, 1.0], abs=0.022 if old else 0.0)
+    marks = flash_and_beeps(tool_paths["ffmpeg"], out, 2)
+    assert marks == sync_marks(old, media.AV_OFFSET_MARK)
 
 
 def add_subtitle(ffmpeg: str, source: Path, subtitle: Path, path: Path) -> Path:
@@ -998,9 +1057,9 @@ async def test_align_av_start_with_a_bitmap_burn_in_and_loudnorm(
     plan = plan_for(job, src)
     assert [s.kind for s in plan.steps][:2] == ["analyse", "encode"]
     run_plan(plan, tool_paths)
-    assert stream_starts(tool_paths["ffprobe"], out) == [0.0, 0.0, 0.0]
-    mark = media.AV_OFFSET_MARK
-    assert flash_and_beeps(ffmpeg, out, 2) == [mark, mark, mark]
+    old = before_8_1(ffmpeg)
+    assert near_zero(stream_starts(tool_paths["ffprobe"], out), old)
+    assert flash_and_beeps(ffmpeg, out, 2) == sync_marks(old, media.AV_OFFSET_MARK)
 
 
 def make_telecined_source(ffmpeg: str, path: Path) -> Path:

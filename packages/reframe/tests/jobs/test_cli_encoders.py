@@ -9,6 +9,7 @@ import pytest
 
 from reframe.cli import EXIT_NO_TOOL, EXIT_OK, encoder_text
 from reframe.models import CapabilitySnapshot, EncoderState, EncoderStatus
+from reframe.tools.fetch import BuildNote
 from reframe_testing import fake_tools as ft
 from reframe_testing.capabilities import detect_rule
 from reframe_testing.cli import invoke, run_cli
@@ -55,6 +56,14 @@ def test_the_cache_is_printed_then_the_changes(cli_env: ft.FakeTools) -> None:
     assert "hevc_nvenc — available" in out[:checking_again]
     assert NVENC_LINE in out[checking_again:]
     assert out[-1].endswith("(1 changed since the cached result).")
+
+
+@pytest.fixture(autouse=True)
+def notes(monkeypatch: pytest.MonkeyPatch) -> list[BuildNote]:
+    """The manifest's notes on the FFmpeg builds: none, unless a test adds one."""
+    found: list[BuildNote] = []
+    monkeypatch.setattr("reframe.service.load_notes", lambda *_: found)
+    return found
 
 
 def nvenc_driver_too_old(encoder: str) -> ft.Rule:
@@ -105,6 +114,24 @@ def test_a_build_mismatch_ends_with_a_hint(cli_env: ft.FakeTools) -> None:
     cli_env.set_scenario(ft.Scenario([]))
     assert not any(line.startswith("hint:") for line in lines(invoke("encoders").stdout))
     assert not any(line.startswith("hint:") for line in lines(invoke("tools", "status").stdout))
+
+
+def test_the_hint_names_a_build_that_nvenc_was_tried_with(
+    cli_env: ft.FakeTools, notes: list[BuildNote]
+) -> None:
+    build = "n7.1.5-12-g1fdbca85aa-20260731"
+    notes.append(BuildNote("", ("7.1",), builds=(build,), nvenc_tested_driver="566.36"))
+    cli_env.set_scenario(ft.Scenario([nvenc_driver_too_old("hevc_nvenc")]))
+    assert lines(invoke("encoders").stdout)[-2:] == [
+        HINT.format("hevc_nvenc needs"),
+        f"hint: H.264 and H.265 NVENC worked with these builds: {build} (driver 566.36). "
+        '"reframe tools install ID" installs one.',
+    ]
+
+    # no build was tried with AV1
+    cli_env.set_scenario(ft.Scenario([nvenc_driver_too_old("av1_nvenc")]))
+    out = lines(invoke("encoders").stdout)
+    assert out[-1] == HINT.format("av1_nvenc needs")
 
 
 def system_library_missing(encoder: str) -> ft.Rule:

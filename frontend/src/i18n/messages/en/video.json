@@ -124,5 +124,10 @@
     "invalid": "There is no command while the job has errors:",
     "failed": "The command could not be made: {reason}",
     "headerEdit": "header_edit is not a program: Reframe itself writes these values into the header of the MKV file."
+  },
+  "nvencBuilds": {
+    "label": "FFmpeg builds that NVENC was tried with",
+    "item": "FFmpeg {branch} ({id}) worked with driver {driver}",
+    "link": "Show the FFmpeg builds"
   }
 }

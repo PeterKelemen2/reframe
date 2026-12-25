@@ -9,13 +9,19 @@ const severityLabel = useSeverityLabel()
 </script>
 
 <template>
-  <ul v-if="issues.length > 0" class="refusal-list" role="alert">
-    <li v-for="(issue, index) in issues" :key="`${issue.code}:${index}`" class="refusal-list__item">
-      <component :is="SEVERITY_ICON[issue.severity]" :size="14" aria-hidden="true" />
-      <span class="rf-sr-only">{{ severityLabel(issue.severity) }}: </span>
-      <span>{{ issue.message }}</span>
-    </li>
-  </ul>
+  <div v-if="issues.length > 0" role="alert">
+    <ul class="refusal-list">
+      <li
+        v-for="(issue, index) in issues"
+        :key="`${issue.code}:${index}`"
+        class="refusal-list__item"
+      >
+        <component :is="SEVERITY_ICON[issue.severity]" :size="14" aria-hidden="true" />
+        <span class="rf-sr-only">{{ severityLabel(issue.severity) }}: </span>
+        <span>{{ issue.message }}</span>
+      </li>
+    </ul>
+  </div>
 </template>
 
 <style scoped>

@@ -10,14 +10,16 @@ import tarfile
 import threading
 import time
 import zipfile
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 
-from reframe.tools.fetch import host_platform
+from reframe.tasks import TaskContext
+from reframe.tools.builds import host_platform
+from reframe.tools.install import PLACE_PERCENT, BuildStore, Placed, to_the_end
 from reframe_testing import fake_tools as ft
 from reframe_testing.capabilities import PINNED_VERSION
 
@@ -92,11 +94,19 @@ def zip_bytes(files: Mapping[str, bytes], *, symlink: str | None = None) -> byte
     return buf.getvalue()
 
 
-def fake_archive(platform: str, work: Path, *, version_ok: bool = True) -> bytes:
-    """A small build for ``platform`` in the layout of the BtbN archives. ``version_ok=False``:
-    the Linux ffmpeg prints another version."""
+def fake_archive(
+    platform: str,
+    work: Path,
+    *,
+    version: str = FAKE_VERSION,
+    root: str | None = None,
+    rules: Sequence[ft.Rule] = (),
+) -> bytes:
+    """A small build for ``platform`` in the layout of the BtbN archives. ``version``: what the
+    Linux ffmpeg and ffprobe print. ``root``: the top folder (default: the one of
+    :func:`write_manifest`). ``rules``: what the Linux programs do besides ``-version``."""
+    root = root or ROOTS[platform]
     if platform == "windows-x64":
-        root = WINDOWS_ROOT
         return zip_bytes(
             {
                 f"{root}/bin/ffmpeg.exe": b"MZ fake ffmpeg",
@@ -105,8 +115,8 @@ def fake_archive(platform: str, work: Path, *, version_ok: bool = True) -> bytes
                 f"{root}/LICENSE.txt": b"GPL",
             }
         )
-    root = LINUX_ROOT
-    scenario = None if version_ok else ft.Scenario([ft.Rule(actions=[ft.version("n8.0")])])
+    says = ft.Rule(argv_has=["-version"], actions=[ft.version(version)])
+    scenario = ft.Scenario([says, *rules])
     tools = ft.make_fake_tools(work / "launchers", scenario, platform="linux")
     return tar_xz(
         [
@@ -120,6 +130,38 @@ def fake_archive(platform: str, work: Path, *, version_ok: bool = True) -> bytes
             (tar_file(f"{root}/LICENSE.txt"), b"GPL"),
         ]
     )
+
+
+class StubStore:
+    """A build store without tool discovery: a placed build is only moved into its folder.
+    ``scans`` counts what would be discoveries, ``used`` the builds that came into use."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self.data_dir = data_dir
+        self.scans = 0
+        self.used: list[str] = []
+
+    def __call__(self, libva: Path | None = None) -> BuildStore:
+        return BuildStore(data_dir=self.data_dir, place=self.place, libva=libva)
+
+    async def place(
+        self,
+        ctx: TaskContext,
+        build_id: str,
+        put: Callable[[], Awaitable[None]] | None,
+        *,
+        use: bool,
+    ) -> Placed:
+        if put is not None:
+            await put()
+        ctx.progress(PLACE_PERCENT, "Running tool discovery")
+        await to_the_end(self.scan(), ctx.cancel)
+        if use:
+            self.used.append(build_id)
+        return Placed()
+
+    async def scan(self) -> None:
+        self.scans += 1
 
 
 @dataclass(frozen=True)
@@ -146,6 +188,8 @@ def write_manifest(
     version: str = FAKE_VERSION,
     versions: Mapping[str, str] | None = None,
     offered: Collection[str] = (),
+    labels: Mapping[str, str] | None = None,
+    release_versions: Mapping[str, str] | None = None,
 ) -> Path:
     """A manifest with one build per key of ``archives`` (``default`` must be one); ``versions``
     by build name override ``version``; the builds in ``offered`` are offered."""
@@ -154,7 +198,7 @@ def write_manifest(
         lines += [
             f"[builds.{name}]",
             f'version = "{(versions or {}).get(name, version)}"',
-            'release_version = "9.0.2"',
+            f'release_version = "{(release_versions or {}).get(name, "9.0.2")}"',
             'release_tag = "test"',
             'license = "GPL-3.0-or-later"',
             'source_repository = "https://example.invalid/ffmpeg"',
@@ -163,7 +207,7 @@ def write_manifest(
         if name in offered:
             lines += [
                 "offered = true",
-                f'label = "Label of {name}"',
+                f'label = "{(labels or {}).get(name, f"Label of {name}")}"',
                 f'summary = "Summary of {name}."',
             ]
         lines.append("")
@@ -194,25 +238,45 @@ class Route:
     """Seconds before each 64 KiB block."""
     extra: bytes = b""
     """Bytes sent after ``data`` (a response longer than the pinned size)."""
+    redirect: str | None = None
+    """Answer every request with a redirect to this URL."""
+    fail_headers: dict[str, str] = field(default_factory=dict)
+    """Headers of the answers of ``fail``."""
     requests: int = 0
+    asked: dict[str, str] = field(default_factory=dict)
+    """The headers of the last request, their names in lower case."""
 
 
 class LocalServer:
-    """``http.server`` on 127.0.0.1 (a free port) in a thread."""
+    """``http.server`` on 127.0.0.1 (a free port) in a thread. ``on_request``: gets each path,
+    before its answer is sent."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_request: Callable[[str], None] | None = None) -> None:
         self.routes: dict[str, Route] = {}
         routes = self.routes
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self) -> None:
+                if on_request is not None:
+                    on_request(self.path)
                 route = routes.get(self.path)
                 if route is None:
                     self.send_error(404)
                     return
                 route.requests += 1
+                route.asked = {name.lower(): value for name, value in self.headers.items()}
+                if route.redirect is not None:
+                    self.send_response(302)
+                    self.send_header("Location", route.redirect)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 if route.fail:
-                    self.send_error(route.fail.pop(0))
+                    self.send_response(route.fail.pop(0))
+                    for name, value in route.fail_headers.items():
+                        self.send_header(name, value)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
                     return
                 body = route.data + route.extra
                 self.send_response(200)

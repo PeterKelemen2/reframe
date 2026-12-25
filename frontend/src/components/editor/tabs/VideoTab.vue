@@ -21,6 +21,7 @@ import {
   bandFor,
   bitDepthOps,
   defaultBitrate,
+  listedValues,
   no10BitReason,
   switchEncoderOps,
 } from '@/components/video/encoders'
@@ -434,6 +435,7 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
           <template #default="{ id, labelId, invalid }">
             <ChoiceSelect
               :setting="encoder.tunes"
+              :listed="listedValues(system.encoderStatus(encoder.id), encoder.tunes.mapping)"
               :model-value="video.tune"
               :none-label="defaultLabel('tune')"
               :input-id="id"
@@ -453,6 +455,7 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
           <template #default="{ id, labelId, invalid }">
             <ChoiceSelect
               :setting="encoder.profiles"
+              :listed="listedValues(system.encoderStatus(encoder.id), encoder.profiles.mapping)"
               :model-value="video.profile"
               :none-label="defaultLabel('profile')"
               :bit-depth="video.bit_depth"
@@ -473,6 +476,7 @@ function defaultLabel(field: 'tune' | 'profile' | 'level'): string {
           <template #default="{ id, labelId, invalid }">
             <ChoiceSelect
               :setting="encoder.levels"
+              :listed="listedValues(system.encoderStatus(encoder.id), encoder.levels.mapping)"
               :model-value="video.level"
               :none-label="defaultLabel('level')"
               :input-id="id"

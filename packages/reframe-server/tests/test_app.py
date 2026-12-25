@@ -44,7 +44,7 @@ async def test_health_answers_without_credentials(api: Api) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["version"] == reframe_server.__version__
-    assert body["api_version"] == 1
+    assert body["api_version"] == 2
     assert body["instance"] == api.app.state.instance
     assert body["uptime"] >= 0
 

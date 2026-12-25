@@ -1,7 +1,8 @@
 """Find the external tools and check that they work.
 
-An override (an environment variable or a Settings path) that is missing, broken or too old is
-reported, never replaced: discovery never falls back to the bundled build or to ``PATH``
+The order: an environment variable, a Settings path, the installed build that the settings
+choose, a build at a bundled location, ``PATH``. A choice of the user (one of the first three)
+that is missing, broken or too old is reported, never replaced: discovery never falls back
 behind the user's back. A bundled FFmpeg folder without ffprobe leaves ffprobe missing.
 
 On Windows only ``.exe`` programs run: a ``.cmd`` or ``.bat`` file goes through ``cmd.exe``,
@@ -20,10 +21,17 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from reframe import paths
-from reframe.models.issues import Fix, RemoveOp
+from reframe.models.issues import Fix, RemoveOp, ReplaceOp
 from reframe.models.tools import ToolInfo, ToolName, ToolOrigin, ToolSet, ToolStatus
 from reframe.platform.longpath import missing_text
 from reframe.tools import versions
+from reframe.tools.builds import (
+    InstalledBuild,
+    build_containing,
+    find_build,
+    library_env,
+    list_builds,
+)
 from reframe.tools.runner import run
 
 __all__ = [
@@ -60,7 +68,8 @@ VERSION_TIMEOUT = 20.0
 
 _DISPLAY: Mapping[ToolName, str] = {"ffmpeg": "FFmpeg", "ffprobe": "ffprobe"}
 
-#: Tool paths by tool name. A model with the same fields (``AppSettings.tools``) is accepted too.
+#: Tool paths by tool name, and the id of the chosen build as ``build``. A model with the same
+#: fields (``AppSettings.tools``) is accepted too.
 ToolPathSettings = Mapping[str, str | os.PathLike[str] | None]
 
 
@@ -81,6 +90,8 @@ class ToolLocation:
     """The status that ``problem`` gives (``broken`` for a script tool on Windows)."""
     bundled: bool = False
     """A bundled build of the tool's family exists."""
+    build_id: str | None = None
+    """The installed build that has ``path`` in its folder."""
 
 
 @dataclass(frozen=True)
@@ -90,6 +101,11 @@ class _Context:
     roots: Sequence[Path]
     search_path: str | None
     platform: str
+    data_dir: Path | None
+    chosen: str | None
+    """``AppSettings.tools.build``."""
+    build: InstalledBuild | None
+    """The installed build that ``chosen`` names."""
 
     @property
     def windows(self) -> bool:
@@ -220,8 +236,65 @@ def _locate(
     ctx: _Context, tool: ToolName, located: Mapping[ToolName, ToolLocation]
 ) -> ToolLocation:
     bundled, family_dir = _bundled_dir(ctx, tool)
-    loc = _locate_in(ctx, tool, located, bundled, family_dir)
-    return replace(loc, bundled=family_dir is not None)
+    has_bundled = family_dir is not None if ctx.chosen is None else ctx.build is not None
+    loc = _locate_in(ctx, tool, located, bundled, family_dir, has_bundled)
+    owner = None
+    if ctx.data_dir is not None and loc.path is not None:
+        owner = build_containing(ctx.data_dir, loc.path)
+    folder = family_dir if owner is None and loc.origin is ToolOrigin.BUNDLED else None
+    if owner is not None:
+        folder = owner.path
+    env = loc.env
+    if folder is not None and loc.path is not None:
+        env = env | library_env(folder, loc.path, environ=ctx.environ, platform=ctx.platform)
+    return replace(loc, bundled=has_bundled, build_id=None if owner is None else owner.id, env=env)
+
+
+def _use_build_fixes(ctx: _Context) -> list[Fix]:
+    """*Use* for each installed build that is not damaged, but the chosen one."""
+    if ctx.data_dir is None:
+        return []
+    return [
+        Fix(
+            label=f"Use FFmpeg {build.version}",
+            patch=[ReplaceOp(path="/tools/build", value=build.id)],
+            target="settings",
+        )
+        for build in list_builds(ctx.data_dir)
+        if build.id != ctx.chosen and build.problem() is None
+    ]
+
+
+def _chosen_build(ctx: _Context, tool: ToolName) -> ToolLocation:
+    """``tool`` of the build that the settings choose."""
+    env_var, build = ENV_VARS[tool], ctx.build
+    fixes = _use_build_fixes(ctx)
+    other = " Use another installed build, or install" if fixes else " Install"
+    if build is None:
+        problem = (
+            f"The FFmpeg build {ctx.chosen}, which the settings choose, is not installed.{other} "
+            "one in Settings > Tools or with `reframe tools fetch`."
+        )
+        return ToolLocation(tool, None, ToolOrigin.BUNDLED, problem, env_var, fixes=fixes)
+    path = _find_in_dirs(ctx, tool, build.tool_dirs())
+    if path is None:
+        command = f"fetch --build {build.name}" if build.name else "install"
+        problem = (
+            f"The FFmpeg build {build.id} in {build.path} has no {tool}: it is damaged.{other} "
+            f"it again in Settings > Tools or with `reframe tools {command}`."
+        )
+        return ToolLocation(
+            tool,
+            None,
+            ToolOrigin.BUNDLED,
+            problem,
+            env_var,
+            fixes=fixes,
+            problem_status=ToolStatus.BROKEN,
+        )
+    return ToolLocation(
+        tool, path, ToolOrigin.BUNDLED, None, env_var, env=_libva_env(ctx), fixes=fixes
+    )
 
 
 def _locate_in(
@@ -230,9 +303,9 @@ def _locate_in(
     located: Mapping[ToolName, ToolLocation],
     bundled: Path | None,
     family_dir: Path | None,
+    bundled_exists: bool,
 ) -> ToolLocation:
     env_var = ENV_VARS[tool]
-    bundled_exists = family_dir is not None
 
     env_value = ctx.environ.get(env_var, "").strip()
     if env_value:
@@ -261,6 +334,9 @@ def _locate_in(
                     fixes=list(ffmpeg.fixes),
                 )
 
+    if ctx.chosen is not None:
+        return _chosen_build(ctx, tool)
+
     if family_dir is not None:
         env = _libva_env(ctx)
         if bundled is None:
@@ -268,17 +344,25 @@ def _locate_in(
                 f"The bundled FFmpeg in {family_dir} has no {tool}: the "
                 f"installation is damaged. Reinstall Reframe (or run `reframe tools fetch`)."
             )
-            return ToolLocation(tool, None, ToolOrigin.BUNDLED, problem, env_var)
+            fixes = _use_build_fixes(ctx)
+            return ToolLocation(tool, None, ToolOrigin.BUNDLED, problem, env_var, fixes=fixes)
         return ToolLocation(tool, bundled, ToolOrigin.BUNDLED, None, env_var, env=env)
 
     found = _search_path(ctx, tool)
     if found is not None:
         return ToolLocation(tool, found, ToolOrigin.PATH, None, env_var)
-    problem = (
-        f"{tool} was not found: no bundled build, nothing on PATH. Set its path in "
-        f"Settings or {env_var}, or run `reframe tools fetch`."
-    )
-    return ToolLocation(tool, None, None, problem, env_var)
+    fixes = _use_build_fixes(ctx)
+    if fixes:
+        problem = (
+            f"{tool} was not found: an FFmpeg build is installed, but none is chosen, and there "
+            "is nothing on PATH. Choose a build in Settings > Tools or with `reframe tools use`."
+        )
+    else:
+        problem = (
+            f"{tool} was not found: no bundled build, nothing on PATH. Install a build in "
+            f"Settings > Tools or with `reframe tools fetch`, or set its path in {env_var}."
+        )
+    return ToolLocation(tool, None, None, problem, env_var, fixes=fixes)
 
 
 def locate_tools(
@@ -286,14 +370,23 @@ def locate_tools(
     *,
     environ: Mapping[str, str] | None = None,
     bundled_roots: Sequence[Path] | None = None,
+    data_dir: Path | None = None,
     search_path: str | None = None,
     platform: str | None = None,
 ) -> dict[ToolName, ToolLocation]:
-    """Find every tool without running it (file checks only)."""
+    """Find every tool without running it (file checks only). ``data_dir``: the data folder with
+    the installed builds; ``None``: this user's, or no folder when ``bundled_roots`` is given."""
     env = dict(os.environ if environ is None else environ)
+    if data_dir is None and bundled_roots is None:
+        data_dir = paths.data_dir(env)
+    choices = _settings_mapping(settings)
+    chosen = str(choices.get("build") or "").strip() or None
     ctx = _Context(
         environ=env,
-        settings=_settings_mapping(settings),
+        settings=choices,
+        data_dir=data_dir,
+        chosen=chosen,
+        build=find_build(data_dir, chosen) if chosen and data_dir is not None else None,
         roots=list(
             paths.bundled_tool_roots(environ=env, platform=platform)
             if bundled_roots is None
@@ -335,6 +428,7 @@ def _info(loc: ToolLocation, status: ToolStatus, reason: str | None, **kw: objec
             "env_var": loc.env_var,
             "next_to_ffmpeg": loc.next_to_ffmpeg,
             "bundled": loc.bundled,
+            "build_id": loc.build_id,
             "fixes": fixes,
             **kw,
         }
@@ -347,6 +441,9 @@ def _with_origin_note(loc: ToolLocation, reason: str) -> str:
             f"{reason} The path comes from {loc.env_var}, so it cannot be changed in Reframe: "
             f"change or unset {loc.env_var} and restart."
         )
+    if loc.origin is ToolOrigin.BUNDLED and loc.build_id is not None:
+        other = ", or use another installed build" if loc.fixes else ""
+        return f"{reason} Install the build again{other}."
     if loc.origin is ToolOrigin.SETTINGS and loc.next_to_ffmpeg:
         return f"{reason} (found next to the ffmpeg set in Settings)"
     return reason
@@ -410,6 +507,7 @@ async def discover_tools(
     *,
     environ: Mapping[str, str] | None = None,
     bundled_roots: Sequence[Path] | None = None,
+    data_dir: Path | None = None,
     search_path: str | None = None,
     platform: str | None = None,
     timeout: float = VERSION_TIMEOUT,  # noqa: ASYNC109 - passed to run()
@@ -421,6 +519,7 @@ async def discover_tools(
         settings,
         environ=environ,
         bundled_roots=bundled_roots,
+        data_dir=data_dir,
         search_path=search_path,
         platform=platform,
     )
