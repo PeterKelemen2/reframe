@@ -356,13 +356,18 @@ describe('the desktop app', { concurrency: 1 }, () => {
     await button.click()
     await chooseFile(appProc.pid, archive)
 
-    const installed = join(dataDir, 'tools', 'ffmpeg')
+    // Each build has a folder of its own there.
+    const builds = join(dataDir, 'tools', 'builds')
+    let ffmpeg = ''
     await waitFor(
       'the first-run screen shows the installed FFmpeg',
-      async () =>
-        isInside(await textContent('[data-tool="ffmpeg"] [data-field="path"]'), installed),
+      async () => {
+        ffmpeg = await textContent('[data-tool="ffmpeg"] [data-field="path"]')
+        return isInside(ffmpeg, builds)
+      },
       INSTALL_TIMEOUT,
     )
+    const installed = dirname(dirname(ffmpeg))
     if (!WINDOWS) {
       // The packaged libva goes into the build, which loads it from its own lib/.
       const packaged = join(dirname(dirname(sidecar.exe)), 'tools', 'libva')
