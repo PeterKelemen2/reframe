@@ -146,7 +146,82 @@ Checked against the code of 51f4c87f. A section is written before the wave that 
 - **A lost phone**: `--set-password`, then a restart. `PUT /api/auth/password` ends every session at
   once, but no screen offers it (checked: only the API types name it).
 
-### Push (S-11), the bridge (F-26, A-4), the app (A-1 to A-5)
+### Push messages (S-11)
+
+New `push.py` (store, sender) and `routers/push.py`. Web mode only.
+
+**File** `<data dir>/push.json`, `0600`, through `JsonDocumentFile`; unknown top-level fields are kept:
+
+```json
+{"schema_version": 1, "vapid_private_key": "<base64url, 32 bytes>", "login": "<login id>",
+ "devices": [{"id": "<16 hex>", "name": "Redmi 12", "created_at": "…Z",
+              "endpoint": "https://…", "p256dh": "…", "auth": "…", "last_result": null}]}
+```
+
+- **Login id**: password mode: the password id of S-10. Token mode: the SHA-256 of `reframe push` and the
+  token (a random token of a run ends with the run, and so do its logins). `none`: `none`. It is compared at
+  the start, before each message and at each route: another one removes every device. So
+  `--set-password` stops the messages without a restart. `PUT /api/auth/password` removes them at once.
+- The VAPID key is made at the first `GET /api/push` and stays when the devices go. A damaged file: a log
+  line, the file is kept as a backup, a new key, no devices; the server starts.
+- Only the process that owns the queue reads, writes and sends.
+
+**Routes** (behind `require_auth`, tag `push`)
+
+| Route | Answer |
+|-------|--------|
+| `GET /api/push` | `PushInfo {public_key, devices: [PushDevice]}`; `public_key`: base64url of the 65-byte point, no padding |
+| `POST /api/push/devices` `PushRegistration {name, endpoint, p256dh, auth, id?}` | 201 `PushDevice`. `id` or the same `endpoint`: that device gets the new values and keeps its id and date; an unknown `id` makes a new device |
+| `DELETE /api/push/devices/{id}` | 204 |
+| `POST /api/push/devices/{id}/test` | `PushDevice` with its new `last_result`, after one try of at most 10 s |
+
+`PushDevice {id, name, created_at, last_result: PushResult | None}`, `PushResult {at, ok, problem: DisplayText | None}`.
+No answer, error, log line or event has an endpoint, `p256dh`, `auth` or the private key.
+
+| Code | Status | When |
+|------|--------|------|
+| `push.not_available` | 409 | desktop mode, no cryptography library, or another process owns the queue |
+| `push.address_invalid` | 422 | no `https`/`http` URL, a user name in it, a fragment, over 2048 characters |
+| `push.host_refused` | 422 | the host is not in the list; the message names it and `REFRAME_PUSH_HOSTS` |
+| `push.keys_invalid` | 422 | `p256dh` is no point of P-256 (65 bytes), or `auth` is not 16 bytes |
+| `push.too_many_devices` | 409 | 50 are registered |
+| `push.unknown_device` | 404 | |
+| `push.device_gone` | 409 | the test got a 404 or 410; the device is removed |
+
+**`REFRAME_PUSH_HOSTS`** (`ServerConfig.push_hosts`, a JSON list as the other lists): `host`, `host:port`,
+`https://host[:port]` or `http://host[:port]`, added to `https://fcm.googleapis.com` and `https://ntfy.sh`.
+No port: the scheme's own port only. An entry with a path, a wildcard or a user name is a configuration
+error at the start. Compared after lower case, without a trailing dot. The list is checked again before
+each message: a host that the administrator removed gets nothing.
+
+**The message**: JSON in UTF-8, encrypted as one `aes128gcm` record (RFC 8188, 8291), with a VAPID header
+(RFC 8292, `sub` `https://github.com/PeterKelemen2/reframe`, `exp` at most 12 h ahead), `TTL: 86400`,
+`Urgency: high`. No redirect is followed, and at most 4 KB of an answer is read.
+
+```json
+{"v": 1, "title": "Job done", "message": "Movie.mkv", "level": "success", "job_id": "…", "at": 1800000000}
+```
+
+- The fields are those of `NotificationEvent`, and `at` is the time in seconds. The encrypted body stays
+  within 4096 bytes: a long `message` is cut at a character with `…`.
+- The app knows the server from its own registration, so the message does not name it. An app ignores fields
+  it does not know. `v` rises only when an older app would show something wrong.
+- A test is `{"v": 1, "title": "Test from Reframe", "message": "", "level": "info", "job_id": null, "at": …}`.
+
+**The sender**: one subscription to the event bus (`types={"notification"}`), one bounded queue and one task
+per device, so that a slow device holds up neither the queue nor another device. One try: 10 s in all, also
+when the answer comes byte by byte. Network error, 408, 429 and 5xx: up to 4 tries, with `Retry-After`
+(seconds or a date) or 5 s, 30 s and 2 min; a message older than 24 h is dropped. 404 and 410 remove the
+device. Any other answer: no retry, a log line with the device's name, the host and the status. The end of
+the server waits at most 2 s for messages under way.
+
+**Library**: `cryptography`, imported only when push is used. The desktop sidecar excludes it (checked in
+the built folder); the size of the Docker image before and after goes into the record. HTTP: `httpx` is in
+the image and the sidecar already, for the command line.
+
+`API_VERSION` stays 2: new routes break no client.
+
+### The bridge (F-26, A-4), the app (A-1 to A-5)
 
 Written after the gate, from A-0's answers.
 
