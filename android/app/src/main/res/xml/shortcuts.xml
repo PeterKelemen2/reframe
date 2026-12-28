@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_shortcut_list"
+        android:shortcutId="manage"
+        android:shortcutShortLabel="@string/manage_servers">
+        <intent
+            android:action="hu.petidev.reframe.android.LIST"
+            android:targetClass="hu.petidev.reframe.android.MainActivity"
+            android:targetPackage="hu.petidev.reframe.android" />
+    </shortcut>
+</shortcuts>

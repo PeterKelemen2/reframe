@@ -2,4 +2,53 @@
 <resources>
     <string name="app_name" translatable="false">Reframe</string>
     <string name="version">Version %1$s</string>
+
+    <string name="servers">Servers</string>
+    <string name="manage_servers">Manage servers</string>
+    <string name="add_server">Add server</string>
+    <string name="edit_server">Edit server</string>
+    <string name="server_options">Options for %1$s</string>
+    <string name="edit">Edit</string>
+    <string name="remove">Remove</string>
+    <string name="cancel">Cancel</string>
+    <string name="remove_title">Remove %1$s?</string>
+    <string name="remove_message">The app forgets this server, its login and its certificate. Nothing changes on the server.</string>
+    <string name="shortcut_removed">This server was removed.</string>
+
+    <string name="name_label">Name (optional)</string>
+    <string name="address_label">Address</string>
+    <string name="address_help">The address that opens Reframe in a browser, such as 192.168.1.10:8765.</string>
+    <string name="save">Save</string>
+    <string name="save_unencrypted">Save without encryption</string>
+    <string name="checking">Checking the address…</string>
+    <string name="not_encrypted">Not encrypted</string>
+    <string name="unencrypted_warning">Not encrypted: others on the network can read what you send, also the password.</string>
+    <string name="unencrypted_found">%1$s has no HTTPS. Without it, the connection is not encrypted: others on the network can read what you send, also the password.</string>
+    <string name="server_taken">This server is saved already, as %1$s.</string>
+    <string name="save_failed">The list of servers could not be saved.</string>
+
+    <string name="address_empty">Enter the address of the server.</string>
+    <string name="address_scheme">The address starts with http:// or https://, or with neither.</string>
+    <string name="address_user">Leave the user name and password out of the address. Reframe asks for the password itself.</string>
+    <string name="address_path">Leave out the path: only the name or IP address and the port, such as 192.168.1.10:8765.</string>
+    <string name="address_query">Leave out everything after ? or #.</string>
+    <string name="address_port">The port is a number from 1 to 65535.</string>
+    <string name="address_brackets">Put an IPv6 address in square brackets, such as [fd00::2]:8765.</string>
+    <string name="address_host">This is not a host name or an IP address.</string>
+
+    <string name="check_no_answer">No answer from %1$s. Check that the server runs and that the phone is in the same Wi-Fi, or connected to your VPN. Android\'s Private DNS can skip the DNS server that knows a name of your home network.</string>
+    <string name="check_not_https">%1$s does not answer with HTTPS. Check the address and the port. If the server has no HTTPS, start the address with http://.</string>
+    <string name="check_tls_failed">The secure connection to %1$s failed. Check the HTTPS settings of the server or of its proxy.</string>
+    <string name="check_untrusted">The phone does not trust the certificate of %1$s, so nothing was sent.</string>
+    <string name="check_not_reframe">%1$s answers, but not as a Reframe server does. Check the address and the port.</string>
+    <string name="check_not_reframe_status">%1$s answers with error %2$d, so it is not a Reframe server, or its proxy cannot reach Reframe.</string>
+    <string name="check_host_refused">The server does not accept the name %1$s. Add it to REFRAME_ALLOWED_HOSTS on the server, for example REFRAME_ALLOWED_HOSTS=\'[\"%1$s\"]\', and restart the server. The list replaces the default, so put every name and address that you use in it.</string>
+    <string name="check_api_version">This app does not understand the Reframe on %1$s. Update Reframe on the server.</string>
+    <string name="check_redirect">%1$s sends the phone on to %2$s. If that is your server, enter that address.</string>
+
+    <string name="webview_title">Android System WebView is too old</string>
+    <string name="webview_old">This phone has version %1$s of WebView, which shows web pages in apps. Reframe needs version %2$d or newer. Update it in the app store, then open Reframe again.</string>
+    <string name="webview_unknown">(unknown)</string>
+    <string name="open_store">Open the app store</string>
+    <string name="no_store">No app store or browser could be opened.</string>
 </resources>

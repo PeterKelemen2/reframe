@@ -150,7 +150,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 |------|--------|-------|
 | A-0 Prototype | **Partial** (2026-12-25) | M13. Answered on the owner's phone (Android 15) and in the emulator (17 and 10): push without a Firebase project and through ntfy, certificates, cookies, safe areas, *Back*, files, log and inspection of a release build, size (0.4 MB). Missing on the phone: push while the phone sleeps for a night; the owner tests it later, and it does not hold up the release. [0151](decisions/0151-android-prototype.md) |
 | A-1 Project scaffold | **Partial** (2026-12-28) | M13. The job's commands pass on the laptop: the APKs, unit tests and lint, and the start in the emulator with Android 10 and 17. Partial because the CI run is missing: nothing is pushed. [0145](decisions/0145-android-app.md) |
-| A-2 Server list | Not started | M13, [0145](decisions/0145-android-app.md) |
+| A-2 Server list | **Done** (2026-12-28) | M13. Unit tests, lint and the instrumented tests in the emulator with Android 10 and 17; tried by hand in both against `dev-server.py`. A removed server's push registration waits for A-5, which has the one place for it. Not checked: a real phone, CI, a backup or transfer on a device. [0145](decisions/0145-android-app.md), [0153](decisions/0153-android-server-list.md) |
 | A-3 Certificates | Not started | M13, [0145](decisions/0145-android-app.md) |
 | A-4 The web UI in the app | Not started | M13, [0145](decisions/0145-android-app.md) |
 | A-5 Notifications | Not started | M13, [0145](decisions/0145-android-app.md) |

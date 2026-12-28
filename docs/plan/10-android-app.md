@@ -73,18 +73,19 @@ where an answer is no.
 Done when: CI makes a debug APK that starts in the emulator with Android 10 and with the newest one.
 
 ### A-2 Server list
-- [ ] Add, rename, change and remove a server. The first start opens the form.
-- [ ] The app checks an address with `GET /api/health` before it saves it. Without a scheme it tries
+- [x] Add, rename, change and remove a server. The first start opens the form.
+- [x] The app checks an address with `GET /api/health` before it saves it. Without a scheme it tries
       HTTPS, then HTTP. It shows that an HTTP connection is not encrypted.
-- [ ] Each failure has its own text: no answer (with a hint about the Wi-Fi, a VPN, and Android's
+- [x] Each failure has its own text: no answer (with a hint about the Wi-Fi, a VPN, and Android's
       *Private DNS*, which can skip a home DNS server), a server that is not Reframe, a name that
       the server does not accept (400 `request.host`, with the `REFRAME_ALLOWED_HOSTS` to set), and an
       `api_version` that the app does not know.
-- [ ] The app starts with the last server. A long press on the icon lists the servers.
-- [ ] Each server has a WebView profile of its own: servers at one address share cookies otherwise.
-- [ ] Removing a server removes its login, its certificate and its push registration. A profile in use
+- [x] The app starts with the last server. A long press on the icon lists the servers, and *Manage servers*
+      opens the list ([0153](../decisions/0153-android-server-list.md)).
+- [x] Each server has a WebView profile of its own: servers at one address share cookies otherwise.
+- [x] Removing a server removes its login, its certificate and its push registration. A profile in use
       can be deleted only at the next start, so its data is cleared first.
-- [ ] Nothing of it is in Android's cloud backup or in a transfer to a new phone. Turning the backup
+- [x] Nothing of it is in Android's cloud backup or in a transfer to a new phone. Turning the backup
       off is not enough: on some phones the transfer still copies the data. Both are excluded by rules.
 
 Done when: tests cover the parsing of addresses such as `10.0.0.2:8765`, `[::1]:8765`,

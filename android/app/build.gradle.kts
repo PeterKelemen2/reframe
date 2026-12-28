@@ -1,3 +1,5 @@
+import com.android.build.api.artifact.SingleArtifact
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -40,10 +42,33 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+
+    // The test server of the unit tests and of the instrumented ones.
+    sourceSets {
+        getByName("test").kotlin.directories.add("src/sharedTest/java")
+        getByName("androidTest").kotlin.directories.add("src/sharedTest/java")
+    }
+}
+
+// A test reads the merged manifest: a library can add to the app's own.
+androidComponents {
+    onVariants { variant ->
+        val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+        val unitTest = "test${variant.name.replaceFirstChar(Char::uppercase)}UnitTest"
+        tasks.withType<Test>().matching { it.name == unitTest }.configureEach {
+            inputs.file(manifest).withPropertyName("mergedManifest")
+            inputs.dir("src/main/res").withPropertyName("resources")
+            jvmArgumentProviders.add(
+                CommandLineArgumentProvider { listOf("-Dreframe.manifest=${manifest.get().asFile}") },
+            )
+        }
+    }
 }
 
 dependencies {
+    implementation(libs.androidx.webkit)
     testImplementation(libs.junit)
+    testImplementation(libs.json)
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
