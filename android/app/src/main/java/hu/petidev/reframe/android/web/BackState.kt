@@ -1,7 +1,16 @@
 package hu.petidev.reframe.android.web
 
 /** What one press of *Back* does. */
-enum class BackStep { ASK_PAGE, HISTORY, LEAVE }
+enum class BackStep {
+    ASK_PAGE,
+    HISTORY,
+
+    /** Out of the app. The page stays, with everything typed in it. */
+    LEAVE,
+
+    /** Out of the app, and the page ends: it hangs. */
+    END,
+}
 
 /**
  * The way of *Back* through a page: an open overlay, the page's history, out of the app. Only the
@@ -14,13 +23,10 @@ class BackState {
     private var asked = 0
     private var silent = false
 
-    /** Whether a press does something else than leave the app. */
-    fun isWanted(history: Boolean): Boolean = overlay || asked > 0 || history
-
     fun press(history: Boolean): BackStep =
         when {
             // It did not answer the last press: its history can be stuck, too.
-            silent -> BackStep.LEAVE
+            silent -> BackStep.END
             overlay -> {
                 asked++
                 BackStep.ASK_PAGE
@@ -40,7 +46,7 @@ class BackState {
         if (asked == 0) return null
         newPage()
         silent = true
-        return next(history)
+        return if (history) BackStep.HISTORY else BackStep.END
     }
 
     fun overlay(open: Boolean) {

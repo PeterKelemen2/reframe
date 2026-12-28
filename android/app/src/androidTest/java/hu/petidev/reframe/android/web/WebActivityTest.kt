@@ -32,6 +32,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -393,6 +394,14 @@ class WebActivityTest : WebScreenTest() {
         (field.get(null) as MutableSet<*>).clear()
     }
 
+    /** Out of the app, with the page as it was. */
+    private fun setAside() {
+        Shown.await({ "the app is still there: ${scenario.state}" }) {
+            if (scenario.state == Lifecycle.State.CREATED) true else null
+        }
+        assertTrue(Shown.packageOnTop() != context.packageName)
+    }
+
     @Test
     fun backClosesWhatIsOpenThenGoesBackThenLeaves() {
         val site = reframe("/" to bridged("<button id=next onclick=\"history.pushState({}, '', '/queue')\">next</button>"))
@@ -410,8 +419,14 @@ class WebActivityTest : WebScreenTest() {
         Shown.back()
         awaitRun("\"/\"", "location.pathname")
         assertEquals("[\"back\"]", run("notices"))
+        run("window.edit = 'kept'")
         Shown.back()
-        left()
+        setAside()
+        context.startActivity(
+            MainActivity.openIntent(context, book.store.servers().single().id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+        Shown.await("the app does not come back") { if (scenario.state == Lifecycle.State.RESUMED) true else null }
+        awaitRun("\"kept\"", "window.edit")
     }
 
     @Test
@@ -437,10 +452,10 @@ class WebActivityTest : WebScreenTest() {
         awaitTitle("old")
         scenario.onActivity { activity ->
             val back = WebActivity::class.java.getDeclaredField("back").apply { isAccessible = true }
-            assertEquals(false, (back.get(activity) as BackState).isWanted(history = false))
+            assertEquals(BackStep.LEAVE, (back.get(activity) as BackState).press(history = false))
         }
         Shown.back()
-        left()
+        setAside()
     }
 
     @Test
@@ -470,6 +485,7 @@ class WebActivityTest : WebScreenTest() {
     @Test
     fun aFileOfThePageIsSavedWhereTheUserWants() {
         val target = emptyFile("saved.json")
+        assertTrue(SavedDocument(context.contentResolver, target).isEmpty())
         val caught = catching(Intent.ACTION_CREATE_DOCUMENT, Intent().setData(target))
         show(reframe("/" to bridged()))
         awaitTitle("bridged")
@@ -484,6 +500,7 @@ class WebActivityTest : WebScreenTest() {
         assertEquals(true, ask("saveEnd", "{file: $file}").get("ok"))
         val saved = context.contentResolver.openInputStream(target)!!.use { it.readBytes() }
         assertTrue(bytes.contentEquals(saved))
+        assertFalse(SavedDocument(context.contentResolver, target).isEmpty())
     }
 
     @Test

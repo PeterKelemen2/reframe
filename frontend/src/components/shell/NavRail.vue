@@ -93,10 +93,12 @@ const { canSwitchServer, switchServer } = useSwitchServer()
   gap: var(--rf-space-3);
   position: sticky;
   top: 0;
-  width: 5rem;
+  box-sizing: border-box;
+  width: calc(5rem + var(--rf-safe-left));
   height: 100dvh;
   overflow-y: auto;
-  padding: var(--rf-space-2) 0.3125rem;
+  padding: calc(var(--rf-space-2) + var(--rf-safe-top)) 0.3125rem
+    calc(var(--rf-space-2) + var(--rf-safe-bottom)) calc(0.3125rem + var(--rf-safe-left));
   border-right: 1px solid var(--rf-color-border);
   background: var(--rf-color-surface);
 }

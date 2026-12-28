@@ -128,8 +128,7 @@ watch(
   flex-direction: column;
   min-width: 0;
   height: 100dvh;
-  padding-inline: var(--rf-safe-left) var(--rf-safe-right);
-  padding-top: var(--rf-safe-top);
+  padding: var(--rf-safe-top) var(--rf-safe-right) var(--rf-safe-bottom) 0;
 }
 
 :root[data-layout='phone'] .app-shell {
@@ -141,6 +140,8 @@ watch(
 :root[data-layout='phone'] .app-shell__main {
   height: auto;
   min-height: 0;
+  padding-bottom: 0;
+  padding-left: var(--rf-safe-left);
 }
 
 /* Each view fills what the banner leaves; a view's own height would push the page past the window. */

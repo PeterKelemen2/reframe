@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SavingTest {
-    private class Target(private val failAt: String? = null) : Place {
+    private class Target(private val failAt: String? = null, private val empty: Boolean = true) : Place {
         val bytes = ByteArrayOutputStream()
         var closed = false
         var removed = false
@@ -39,6 +39,8 @@ class SavingTest {
                 }
             }
         }
+
+        override fun isEmpty() = empty
 
         override fun remove() {
             removed = true
@@ -266,6 +268,26 @@ class SavingTest {
         timers.last()()
         assertTrue(target.closed && target.removed)
         assertError("failed", chunk(file, ByteArray(2)))
+    }
+
+    @Test
+    fun aFileOfTheUserStaysUntilItIsWrittenOver() {
+        // The page went away under the Save screen.
+        val late = Target(empty = false)
+        start()
+        saving.drop()
+        saving.chosen(late)
+        assertFalse(late.removed)
+
+        val closed = Target("open", empty = false)
+        start()
+        saving.chosen(closed)
+        assertFalse(closed.removed)
+
+        val half = Target(empty = false)
+        open(half)
+        saving.drop()
+        assertTrue(half.removed)
     }
 
     @Test

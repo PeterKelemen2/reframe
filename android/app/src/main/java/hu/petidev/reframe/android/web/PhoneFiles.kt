@@ -8,6 +8,7 @@ import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
 import android.webkit.WebChromeClient
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.OutputStream
 
 /** Android's *Save* screen. */
@@ -47,6 +48,15 @@ class SavedDocument(private val resolver: ContentResolver, private val uri: Uri)
     // The user can choose a file that is there already: without `t` a longer one keeps its end.
     override fun open(): OutputStream =
         resolver.openOutputStream(uri, "wt") ?: throw FileNotFoundException("the place gives no file")
+
+    override fun isEmpty(): Boolean =
+        try {
+            resolver.openFileDescriptor(uri, "r")?.use { it.statSize } == 0L
+        } catch (_: IOException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
 
     override fun remove() {
         try {

@@ -9,13 +9,16 @@ import java.util.concurrent.Executor
 interface Place {
     fun open(): OutputStream
 
+    /** Whether nothing is in the file. False when nobody knows. Never throws. */
+    fun isEmpty(): Boolean
+
     /** Never throws. */
     fun remove()
 }
 
 /**
  * Takes one file at a time from the page, in chunks, to where the user chose. A file that failed or
- * was left is removed. Holds one chunk, never the file. [work] runs one task at a time and in order;
+ * was left is removed, but never one of the user's that was not yet written over. Holds one chunk, never the file. [work] runs one task at a time and in order;
  * everything else is on the main thread, where [main] brings the results back.
  */
 class Saving(
@@ -58,8 +61,7 @@ class Saving(
         val choice = this.choice
         this.choice = null
         if (choice == null || choice.left) {
-            // Android has made an empty file already.
-            if (place != null) work.execute(place::remove)
+            if (place != null) work.execute { removeEmpty(place) }
             return
         }
         if (place == null) return choice.answer.failed(CANCELLED)
@@ -98,13 +100,23 @@ class Saving(
         val open = file ?: return
         file = null
         work.execute {
-            try {
-                open.stream?.close()
-            } catch (_: IOException) {
-                // It is removed next.
+            val stream = open.stream
+            if (stream == null) {
+                removeEmpty(open.place)
+            } else {
+                try {
+                    stream.close()
+                } catch (_: IOException) {
+                    // It is removed next.
+                }
+                open.place.remove()
             }
-            open.place.remove()
         }
+    }
+
+    /** The *Save* screen has made an empty file, or the user chose one with something in it. */
+    private fun removeEmpty(place: Place) {
+        if (place.isEmpty()) place.remove()
     }
 
     private fun find(number: Any?): Open? = file?.takeIf { (number as? Number)?.toInt() == it.number }

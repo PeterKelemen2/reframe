@@ -429,19 +429,20 @@ class WebActivity : Activity(), PageEvents, PageHost {
                 handler.postDelayed({ go(back.expired(hasHistory)) }, BACK, ANSWER_MILLIS)
             }
             BackStep.HISTORY -> page?.view?.goBack()
-            BackStep.LEAVE -> finish()
+            BackStep.LEAVE -> moveTaskToBack(true)
+            BackStep.END -> finish()
             null -> Unit
         }
         updateBack()
     }
 
     /**
-     * From Android 13 on, *Back* comes through a callback. It is registered only while *Back* does
-     * something here: without it Android leaves the app, with its own animation.
+     * From Android 13 on, *Back* comes through a callback. Without one, Android ends this screen, and
+     * the edits in the page with it.
      */
     private fun updateBack() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val wanted = largeView?.isOpen == true || state == State.OPEN && back.isWanted(hasHistory)
+        val wanted = largeView?.isOpen == true || state == State.OPEN
         val current = backCallback
         if (wanted && current == null) {
             val callback = OnBackInvokedCallback(::pressBack)

@@ -297,6 +297,7 @@ function onVisible(visible: boolean): void {
 <style>
 .p-drawer-right .help-panel.p-drawer {
   width: clamp(70vw, 75rem, 80vw);
+  padding: var(--rf-safe-top) var(--rf-safe-right) var(--rf-safe-bottom) 0;
   border-width: 0;
   border-inline-start-width: 1px;
 }
@@ -311,6 +312,7 @@ function onVisible(visible: boolean): void {
 :root[data-layout='phone'] .p-drawer-right .help-panel.p-drawer {
   width: 100vw;
   height: 100dvh;
+  padding: 0;
   border-width: 0;
 }
 

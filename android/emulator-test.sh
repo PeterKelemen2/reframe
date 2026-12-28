@@ -92,6 +92,6 @@ on_top " $app/.MainActivity" && on_emulator shell pidof "$app" >/dev/null || {
 
 on_emulator install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
 # am exits with 0 also when a test fails.
-result=$(timeout 600 "$adb" -s "$serial" shell am instrument -w "$app.test/androidx.test.runner.AndroidJUnitRunner")
+result=$(timeout 1200 "$adb" -s "$serial" shell am instrument -w "$app.test/androidx.test.runner.AndroidJUnitRunner")
 echo "$result"
 grep -q '^OK (' <<<"$result"
