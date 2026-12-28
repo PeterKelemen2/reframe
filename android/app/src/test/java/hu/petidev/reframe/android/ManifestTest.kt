@@ -26,9 +26,32 @@ class ManifestTest {
     }
 
     @Test
-    fun theOnlyPermissionIsTheNetworkAndTheOnlyOpenScreenTheFirst() {
-        assertEquals(listOf("android.permission.INTERNET"), all("uses-permission").map { it.android("name") })
-        val open = all("activity").filter { it.android("exported") == "true" }.map { it.android("name") }
-        assertEquals(listOf("hu.petidev.reframe.android.MainActivity"), open)
+    fun noPermissionIsUnknown() {
+        val permissions = setOf(
+            "android.permission.INTERNET",
+            "android.permission.POST_NOTIFICATIONS",
+            // The library keeps the phone awake while it decrypts a message, and fails without it.
+            "android.permission.WAKE_LOCK",
+        )
+        assertEquals(permissions, all("uses-permission").map { it.android("name") }.toSet())
+        assertEquals(emptyList<Element>(), all("permission") + all("uses-permission-sdk-23"))
+    }
+
+    /** What other apps can reach, with the permission that they need for it. */
+    @Test
+    fun onlyTheFirstScreenAndTheWaysOfUnifiedPushAreOpen() {
+        val parts = listOf("activity", "activity-alias", "service", "receiver", "provider").flatMap(::all)
+        val open = parts.filter { it.android("exported") != "false" }
+        val library = "org.unifiedpush.android"
+        assertEquals(
+            mapOf(
+                "hu.petidev.reframe.android.MainActivity" to "",
+                "$library.connector.internal.MessagingReceiverImpl" to "",
+                "$library.connector.internal.RaiseToForegroundService" to "",
+                "$library.embedded_fcm_distributor.impl.FirebaseReceiver" to "com.google.android.c2dm.permission.SEND",
+            ),
+            open.associate { it.android("name") to it.android("permission") },
+        )
+        assertEquals("false", parts.single { it.android("name").endsWith(".PushEvents") }.android("exported"))
     }
 }

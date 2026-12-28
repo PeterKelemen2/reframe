@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".ReframeApp"
@@ -39,6 +41,18 @@
             android:name=".NoticesActivity"
             android:exported="false"
             android:label="@string/licences" />
+
+        <service
+            android:name=".push.PushEvents"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- The library's own way to choose a UnifiedPush app: the page has the choice. -->
+        <activity
+            android:name="org.unifiedpush.android.connector.internal.LinkActivity"
+            tools:node="remove" />
 
         <!-- Each of these would send something to Google: Safe Browsing asks about addresses, and only
              pages of the user's own server are shown. -->

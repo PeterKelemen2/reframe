@@ -14,6 +14,7 @@ import hu.petidev.reframe.android.certs.TestCertificate
 import hu.petidev.reframe.android.certs.TlsSite
 import hu.petidev.reframe.android.servers.Origin
 import hu.petidev.reframe.android.servers.Server
+import hu.petidev.reframe.android.servers.TestServer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -26,6 +27,7 @@ abstract class WebScreenTest {
     protected val instrumentation = InstrumentationRegistry.getInstrumentation()!!
     protected lateinit var scenario: ActivityScenario<WebActivity>
     private val sites = mutableListOf<TlsSite>()
+    protected val certificate = TestCertificate("nas")
 
     @Before
     fun needsProfiles() {
@@ -124,5 +126,57 @@ abstract class WebScreenTest {
             listOf(corner[0].toFloat(), corner[1].toFloat(), view.resources.displayMetrics.density)
         }
         Shown.tap(left + at.getDouble("x").toFloat() * scale, top + at.getDouble("y").toFloat() * scale)
+    }
+
+    protected fun html(body: String) = TlsSite.Reply("text/html", "<!doctype html>$VIEWPORT$body".toByteArray())
+
+    protected fun bridged(body: String = "") = html("<script>$BRIDGE</script><title>bridged</title>$body")
+
+    /** A server of [pages]; it answers the app's own check as Reframe does. */
+    protected fun reframe(vararg pages: Pair<String, TlsSite.Reply>): TlsSite {
+        val all = pages.toMap()
+        return site(certificate) { path ->
+            if (path == "/api/health") TlsSite.Reply("application/json", TestServer.HEALTH.toByteArray()) else all[path]
+        }
+    }
+
+    protected fun show(site: TlsSite): Server = save(site, certificate).also(::open)
+
+    /** The answer of the app to a request of the page. */
+    protected fun ask(type: String, fields: String = "{}"): JSONObject {
+        run("window.answer = null; ask('$type', $fields).then((a) => { window.answer = a }); 1")
+        return JSONObject(Shown.await("no answer to $type") { run("window.answer")!!.takeIf { it != "null" } })
+    }
+
+    protected companion object {
+        /** The body begins well below the status bar: a finger there never reaches the page. */
+        const val VIEWPORT = "<meta name=viewport content='width=device-width, initial-scale=1, viewport-fit=cover'>" +
+            "<style>body { margin: 100px 40px }</style>"
+
+        /** The least of a page that knows the bridge. */
+        const val BRIDGE = """
+            window.heard = [];
+            window.notices = [];
+            const waiting = new Map();
+            let last = 0;
+            addEventListener('message', (e) => heard.push(e.data));
+            reframeAndroid.onmessage = (event) => {
+              const message = JSON.parse(event.data);
+              if (message.id !== undefined) return waiting.get(message.id)(message);
+              notices.push(message.type + (message.path ?? ''));
+              if (message.type !== 'back') return;
+              const handled = window.sheet === true;
+              window.sheet = false;
+              if (handled) tell('overlay', { open: false });
+              tell('backDone', { handled });
+            };
+            function tell(type, fields) { reframeAndroid.postMessage(JSON.stringify({ type, ...fields })) }
+            function ask(type, fields) {
+              const id = ++last;
+              reframeAndroid.postMessage(JSON.stringify({ id, type, ...fields }));
+              return new Promise((resolve) => waiting.set(id, resolve));
+            }
+            ask('hello', { bridge: 1 });
+        """
     }
 }

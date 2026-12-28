@@ -19,6 +19,17 @@ data class Server(val id: String, val name: String, val origin: Origin, val cert
     val acceptance: Acceptance? get() = certificate?.let { Acceptance(origin, it) }
 }
 
+/** Where the messages of one server go, and what they are encrypted with. A secret, so no text shows it. */
+data class PushAddress(val endpoint: String, val p256dh: String, val auth: String) {
+    override fun toString() = "PushAddress"
+}
+
+/**
+ * One server's notifications. [device]: the server's id of this phone. [publicKey]: the server's key,
+ * as its page gave it. [address]: null while the phone has none. [sent]: the server has [address].
+ */
+data class PushEntry(val device: String?, val publicKey: String, val sent: Boolean, val address: PushAddress?)
+
 /**
  * The saved servers, in one JSON file. Fields that this version does not know are written back
  * unchanged. A damaged file starts an empty list and is kept beside the new one. Changes throw
@@ -101,6 +112,61 @@ class ServerStore(private val file: File) {
     @Synchronized
     fun forgetVanished(ids: Collection<String>) {
         if (ids.isNotEmpty()) change { it.put("vanished", JSONArray(vanished() - ids.toSet())) }
+    }
+
+    /** What brings the messages of every server, once one was chosen. */
+    @Synchronized
+    fun way(): String? = root.opt("way") as? String
+
+    @Synchronized
+    fun setWay(way: String) {
+        if (way() != way) change { it.put("way", way) }
+    }
+
+    /** Another way ends the address of every server. */
+    @Synchronized
+    fun changeWay(way: String?) {
+        change { json ->
+            json.put("way", way)
+            for (entry in entries(json)) entry.optJSONObject("push")?.setAddress(null)
+        }
+    }
+
+    @Synchronized
+    fun push(id: String): PushEntry? {
+        val push = entry(root, id)?.optJSONObject("push") ?: return null
+        fun text(name: String) = (push.opt(name) as? String)?.takeIf { it.isNotEmpty() }
+        val key = text("publicKey") ?: return null
+        val endpoint = text("endpoint")
+        val p256dh = text("p256dh")
+        val auth = text("auth")
+        val address =
+            if (endpoint == null || p256dh == null || auth == null) null else PushAddress(endpoint, p256dh, auth)
+        return PushEntry(text("device"), key, address != null && push.opt("sent") == true, address)
+    }
+
+    /** Null ends the entry. Changes nothing for a server that is gone. */
+    @Synchronized
+    fun setPush(id: String, push: PushEntry?) {
+        if (push == push(id)) return
+        change { json ->
+            val entry = entry(json, id) ?: return@change
+            if (push == null) {
+                entry.remove("push")
+                return@change
+            }
+            val saved = entry.optJSONObject("push") ?: JSONObject().also { entry.put("push", it) }
+            saved.put("device", push.device).put("publicKey", push.publicKey)
+            saved.setAddress(push.address)
+            saved.put("sent", push.sent)
+        }
+    }
+
+    private fun JSONObject.setAddress(address: PushAddress?) {
+        put("sent", false)
+        put("endpoint", address?.endpoint)
+        put("p256dh", address?.p256dh)
+        put("auth", address?.auth)
     }
 
     private fun entry(json: JSONObject, id: String): JSONObject? = entries(json).find { it.opt("id") == id }

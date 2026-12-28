@@ -196,4 +196,61 @@ class ServerStoreTest {
         assertEquals(emptyList<String>(), phone.listed)
         assertEquals(emptyList<Server>(), book.store.servers())
     }
+
+    private val address = PushAddress("https://push/one", "point", "secret")
+    private val push = PushEntry("d1", "key", true, address)
+
+    @Test
+    fun theNotificationsOfAServerComeBackAtTheNextStart() {
+        val store = ServerStore(file)
+        val first = store.add("NAS", origin("https://nas"), null)
+        val second = store.add("PC", origin("https://pc"), null)
+        assertNull(store.push(first.id))
+        assertNull(store.way())
+        store.changeWay("google")
+        store.setPush(first.id, push)
+        store.setPush(second.id, push.copy(device = null, sent = false))
+        store.setPush("gone", push)
+
+        val next = ServerStore(file)
+        assertEquals("google", next.way())
+        assertEquals(push, next.push(first.id))
+        assertEquals(push.copy(device = null, sent = false), next.push(second.id))
+
+        // Another way: no address counts any more, and each server still knows the phone.
+        next.changeWay("ntfy")
+        assertEquals(PushEntry("d1", "key", false, null), next.push(first.id))
+        assertEquals(PushEntry(null, "key", false, null), next.push(second.id))
+        next.setWay("sunup")
+        next.setPush(first.id, null)
+        next.changeWay(null)
+        val last = ServerStore(file)
+        assertNull(last.way())
+        assertNull(last.push(first.id))
+        assertFalse("secret" in file.readText())
+    }
+
+    @Test
+    fun aDamagedEntryIsOffAndUnknownFieldsStay() {
+        file.writeText(
+            """{"version": 1, "way": 7, "servers": [
+                {"id": "a", "origin": "http://a", "push": {"device": "d", "sent": true}},
+                {"id": "b", "origin": "http://b", "push": {"publicKey": "k", "endpoint": "e", "auth": "x", "sent": true}},
+                {"id": "c", "origin": "http://c", "push": {"publicKey": "k", "later": 1}},
+                {"id": "d", "origin": "http://d", "push": "yes"}]}""",
+        )
+        val store = ServerStore(file)
+        assertNull(store.way())
+        assertNull(store.push("a"))
+        assertEquals(PushEntry(null, "k", false, null), store.push("b"))
+        assertNull(store.push("d"))
+        store.setPush("c", push)
+        assertEquals(1, saved().getJSONArray("servers").getJSONObject(2).getJSONObject("push").get("later"))
+        assertEquals(push, store.push("c"))
+    }
+
+    @Test
+    fun anAddressIsInNoText() {
+        assertFalse(Regex("secret|push/one|point").containsMatchIn("$address $push"))
+    }
 }

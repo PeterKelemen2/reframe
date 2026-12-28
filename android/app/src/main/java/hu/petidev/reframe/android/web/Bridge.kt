@@ -39,12 +39,30 @@ interface PageHost {
     fun backDone(handled: Boolean)
 }
 
+/** The notifications of the page's server. The page's values are as they came. */
+interface PagePush {
+    fun state(answer: Answer)
+
+    fun turnOn(publicKey: Any?, way: Any?, answer: Answer)
+
+    fun registered(device: Any?, answer: Answer)
+
+    fun turnOff(answer: Answer)
+
+    fun openSettings(answer: Answer)
+}
+
 /**
  * The app's side of `window.reframeAndroid`: one JSON object in each message, with an `id` when the
  * page wants an answer. What it does not understand it ignores, and it logs nothing: a message can
  * hold a secret. Main thread.
  */
-class Bridge(private val host: PageHost, private val saving: Saving, private val app: String) {
+class Bridge(
+    private val host: PageHost,
+    private val saving: Saving,
+    private val push: PagePush,
+    private val app: String,
+) {
     private var page: ((String) -> Unit)? = null
 
     /** [reply] sends to the page that the message came from. */
@@ -70,8 +88,10 @@ class Bridge(private val host: PageHost, private val saving: Saving, private val
     /** Whether the page that is shown knows the bridge. */
     val greeted: Boolean get() = page != null
 
-    fun notify(type: String) {
-        page?.invoke(JSONObject().put("type", type).toString())
+    fun notify(type: String, vararg fields: Pair<String, Any>) {
+        val message = JSONObject().put("type", type)
+        for ((name, value) in fields) message.put(name, value)
+        page?.invoke(message.toString())
     }
 
     private fun notice(type: String?, message: JSONObject) {
@@ -101,12 +121,17 @@ class Bridge(private val host: PageHost, private val saving: Saving, private val
             "saveStart" -> saving.start(message.opt("name"), message.opt("mime"), message.opt("size"), answer)
             "saveChunk" -> saving.chunk(message.opt("file"), message.opt("data"), answer)
             "saveEnd" -> saving.end(message.opt("file"), answer)
+            "pushState" -> push.state(answer)
+            "pushOn" -> push.turnOn(message.opt("publicKey"), message.opt("way"), answer)
+            "pushRegistered" -> push.registered(message.opt("device"), answer)
+            "pushOff" -> push.turnOff(answer)
+            "pushSettings" -> push.openSettings(answer)
             else -> answer.failed("unknown_type")
         }
     }
 
     private companion object {
         const val VERSION = 1
-        val FEATURES = listOf("back", "save", "servers", "theme")
+        val FEATURES = listOf("back", "push", "save", "servers", "theme")
     }
 }

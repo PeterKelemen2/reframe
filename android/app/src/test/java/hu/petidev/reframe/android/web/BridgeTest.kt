@@ -34,7 +34,30 @@ class BridgeTest {
     }
     private val chosen = mutableListOf<String>()
     private val saving = Saving({ name, _ -> chosen.add(name) }, { it.run() }, { it.run() }, { _, _ -> })
-    private val bridge = Bridge(host, saving, "0.14.0")
+    private val push = object : PagePush {
+        override fun state(answer: Answer) = answer.ok("on" to false)
+
+        override fun turnOn(publicKey: Any?, way: Any?, answer: Answer) {
+            seen.add("turnOn $publicKey $way")
+            answer.failed("busy")
+        }
+
+        override fun registered(device: Any?, answer: Answer) {
+            seen.add("registered $device")
+            answer.ok()
+        }
+
+        override fun turnOff(answer: Answer) {
+            seen.add("turnOff")
+            answer.ok()
+        }
+
+        override fun openSettings(answer: Answer) {
+            seen.add("openSettings")
+            answer.ok()
+        }
+    }
+    private val bridge = Bridge(host, saving, push, "0.14.0")
     private val sent = mutableListOf<String>()
 
     private fun receive(text: String) = bridge.receive(text) { sent.add(it) }
@@ -52,14 +75,14 @@ class BridgeTest {
         assertEquals(true, answer.get("ok"))
         assertEquals(1, answer.get("bridge"))
         assertEquals("0.14.0", answer.get("app"))
-        assertEquals("""["back","save","servers","theme"]""", answer.getJSONArray("features").toString())
+        assertEquals("""["back","push","save","servers","theme"]""", answer.getJSONArray("features").toString())
         assertEquals(listOf("newPage"), seen)
         assertEquals(1, answer("""{"id":1,"type":"hello","bridge":2}""").get("bridge"))
     }
 
     @Test
     fun aRequestThatIsNotKnownGetsAnAnswerAndANoticeNone() {
-        for (type in listOf("\"pushState\"", "\"theme\"", "\"\"", "7", "null")) {
+        for (type in listOf("\"reboot\"", "\"theme\"", "\"\"", "7", "null")) {
             val answer = answer("""{"id":9007199254740991,"type":$type}""")
             assertEquals(9007199254740991, answer.get("id"))
             assertEquals(false, answer.get("ok"))
@@ -114,12 +137,35 @@ class BridgeTest {
     }
 
     @Test
+    fun thePushRequestsReachTheirPlace() {
+        assertFalse(answer("""{"id":1,"type":"pushState"}""").getBoolean("on"))
+        assertEquals("busy", answer("""{"id":2,"type":"pushOn","publicKey":"k=","way":"google"}""").get("error"))
+        for (type in listOf("pushRegistered", "pushOff", "pushSettings")) {
+            assertTrue(answer("""{"id":3,"type":"$type","device":7}""").getBoolean("ok"))
+        }
+        assertEquals(listOf("turnOn k= google", "registered 7", "turnOff", "openSettings"), seen)
+    }
+
+    @Test
+    fun aNoticeCanHaveFields() {
+        receive("""{"id":1,"type":"hello"}""")
+        sent.clear()
+        bridge.notify("open", "path" to "/queue")
+        val notice = JSONObject(sent.single())
+        assertEquals("open", notice.get("type"))
+        assertEquals("/queue", notice.get("path"))
+        assertFalse(notice.has("id"))
+    }
+
+    @Test
     fun theThreeStepsOfAFile() {
         receive("""{"id":3,"type":"saveStart","name":"a.json","mime":"application/json","size":3}""")
         assertEquals(listOf("a.json"), chosen)
         val written = ByteArrayOutputStream()
         saving.chosen(object : Place {
             override fun open() = written
+
+            override fun isEmpty() = true
 
             override fun remove() = error("removed")
         })
