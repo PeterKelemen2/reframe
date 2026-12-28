@@ -7,6 +7,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLContext
 import kotlin.concurrent.thread
 
@@ -23,6 +24,9 @@ class TestServer(
     private val answer: TestServer.(Socket) -> Unit,
 ) : Closeable {
     val seen = CopyOnWriteArrayList<String>()
+
+    /** How many bytes came in, at a TLS server those inside the encryption. */
+    val received = AtomicInteger()
 
     /** How many connections the client has ended while the server still sent or waited. */
     @Volatile
@@ -59,6 +63,7 @@ class TestServer(
                 val input = socket.getInputStream()
                 val first = input.read()
                 if (first < 0) return
+                received.incrementAndGet()
                 if (plain && first == TLS_HELLO) {
                     seen.add("TLS")
                     // Read what came: closing with it unread resets the connection.
@@ -70,6 +75,7 @@ class TestServer(
                 while (!head.endsWith("\r\n\r\n")) {
                     val next = input.read()
                     if (next < 0) return
+                    received.incrementAndGet()
                     head.append(next.toChar())
                 }
                 seen.add(head.lineSequence().first())

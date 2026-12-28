@@ -1,5 +1,6 @@
 package hu.petidev.reframe.android.servers
 
+import hu.petidev.reframe.android.certs.Acceptance
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
@@ -11,7 +12,12 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-data class Server(val id: String, val name: String, val origin: Origin)
+private val SHA256 = Regex("[0-9a-f]{64}")
+
+/** [certificate]: the SHA-256 of the certificate that the user accepted for [origin]. */
+data class Server(val id: String, val name: String, val origin: Origin, val certificate: String? = null) {
+    val acceptance: Acceptance? get() = certificate?.let { Acceptance(origin, it) }
+}
 
 /**
  * The saved servers, in one JSON file. Fields that this version does not know are written back
@@ -43,26 +49,39 @@ class ServerStore(private val file: File) {
     }
 
     @Synchronized
-    fun add(name: String, origin: Origin): Server {
-        val server = Server(UUID.randomUUID().toString(), name, origin)
+    fun add(name: String, origin: Origin, certificate: String?): Server {
+        val server = Server(UUID.randomUUID().toString(), name, origin, certificate)
         change { json ->
-            json.getJSONArray("servers")
-                .put(JSONObject().put("id", server.id).put("name", name).put("origin", origin.toString()))
+            val entry = JSONObject().put("id", server.id).put("name", name).put("origin", origin.toString())
+            entry.setCertificate(certificate)
+            json.getJSONArray("servers").put(entry)
         }
         return server
     }
 
-    /** Another origin drops the certificate and the push entry: they belong to the old one. */
     @Synchronized
-    fun update(id: String, name: String, origin: Origin) {
+    fun rename(id: String, name: String) {
+        change { json -> entry(json, id)?.put("name", name) }
+    }
+
+    /** Another origin drops the push entry: it belongs to the old one. */
+    @Synchronized
+    fun update(id: String, name: String, origin: Origin, certificate: String?) {
         change { json ->
-            val entry = entries(json).find { it.opt("id") == id } ?: return@change
-            if (server(entry)?.origin != origin) {
-                entry.remove("certificate")
-                entry.remove("push")
-            }
+            val entry = entry(json, id) ?: return@change
+            if (server(entry)?.origin != origin) entry.remove("push")
             entry.put("name", name).put("origin", origin.toString())
+            entry.setCertificate(certificate)
         }
+    }
+
+    /** Changes nothing and returns false unless the server is still at [origin] with the certificate [old]. */
+    @Synchronized
+    fun replaceCertificate(id: String, origin: Origin, old: String?, new: String?): Boolean {
+        val server = find(id)
+        if (server?.origin != origin || server.certificate != old) return false
+        if (old != new) change { json -> entry(json, id)?.setCertificate(new) }
+        return true
     }
 
     @Synchronized
@@ -84,6 +103,12 @@ class ServerStore(private val file: File) {
         if (ids.isNotEmpty()) change { it.put("vanished", JSONArray(vanished() - ids.toSet())) }
     }
 
+    private fun entry(json: JSONObject, id: String): JSONObject? = entries(json).find { it.opt("id") == id }
+
+    private fun JSONObject.setCertificate(sha256: String?) {
+        if (sha256 == null) remove("certificate") else put("certificate", sha256)
+    }
+
     private fun entries(json: JSONObject): List<JSONObject> {
         val all = json.getJSONArray("servers")
         return (0 until all.length()).mapNotNull(all::optJSONObject)
@@ -93,7 +118,8 @@ class ServerStore(private val file: File) {
         val id = (entry.opt("id") as? String)?.takeIf { it.isNotEmpty() } ?: return null
         val origin = (entry.opt("origin") as? String)?.let(Origin::parse) ?: return null
         val name = (entry.opt("name") as? String)?.takeIf { it.isNotEmpty() } ?: origin.authority
-        return Server(id, name, origin)
+        val certificate = (entry.opt("certificate") as? String)?.takeIf(SHA256::matches)
+        return Server(id, name, origin, certificate)
     }
 
     private fun load(): JSONObject {

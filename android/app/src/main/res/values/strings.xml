@@ -46,6 +46,23 @@
     <string name="check_api_version">This app does not understand the Reframe on %1$s. Update Reframe on the server.</string>
     <string name="check_redirect">%1$s sends the phone on to %2$s. If that is your server, enter that address.</string>
 
+    <string name="certificate_ask_title">Is this your server?</string>
+    <string name="certificate_ask">The phone does not trust the certificate of %1$s. That is normal for a certificate that you made yourself. It is also what you see when another computer answers in place of your server. The fingerprint tells which it is.</string>
+    <string name="certificate_fingerprint">SHA-256 fingerprint</string>
+    <string name="certificate_compare">Accept it only if the server has the same fingerprint. This command shows it there, for the certificate file of Reframe\'s proxy:</string>
+    <string name="certificate_command" translatable="false">openssl x509 -noout -fingerprint -sha256 -in FILE</string>
+    <string name="certificate_name">Name in the certificate</string>
+    <string name="certificate_no_name">(none)</string>
+    <string name="certificate_validity">Valid</string>
+    <string name="certificate_from_to">From %1$s to %2$s</string>
+    <string name="certificate_accept">Accept</string>
+    <string name="certificate_changed_title">Warning: new certificate</string>
+    <string name="certificate_changed">%1$s has another certificate than the one you accepted. If nobody changed it on the server, another computer may answer in its place, and would get your password.</string>
+    <string name="certificate_old_fingerprint">Accepted before (SHA-256 fingerprint)</string>
+    <string name="certificate_new_fingerprint">Now (SHA-256 fingerprint)</string>
+    <string name="certificate_changed_compare">Accept the new one only if the certificate was changed on purpose and the server has the same fingerprint. This command shows it there, for the certificate file of Reframe\'s proxy:</string>
+    <string name="certificate_refuse">Refuse</string>
+
     <string name="webview_title">Android System WebView is too old</string>
     <string name="webview_old">This phone has version %1$s of WebView, which shows web pages in apps. Reframe needs version %2$d or newer. Update it in the app store, then open Reframe again.</string>
     <string name="webview_unknown">(unknown)</string>

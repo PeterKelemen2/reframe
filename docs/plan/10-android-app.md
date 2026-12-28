@@ -93,11 +93,11 @@ Done when: tests cover the parsing of addresses such as `10.0.0.2:8765`, `[::1]:
 failure text against a test server, and that the backup and transfer rules exclude all of the app's data.
 
 ### A-3 Certificates
-- [ ] For a certificate that Android does not trust, the app shows the name, the validity and the
+- [x] For a certificate that Android does not trust, the app shows the name, the validity and the
       SHA-256 fingerprint, and asks. The answer is kept for that server only.
-- [ ] Another certificate later is a warning with both fingerprints. Nothing is sent before the user
+- [x] Another certificate later is a warning with both fingerprints. Nothing is sent before the user
       accepts it.
-- [ ] A certificate that Android trusts needs no question. A CA that the user installed on the phone
+- [x] A certificate that Android trusts needs no question. A CA that the user installed on the phone
       counts.
 
 Done when: tests with two self-signed certificates show the question, the silent second start and

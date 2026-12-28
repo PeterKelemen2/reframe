@@ -6,9 +6,11 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Bundle
 import android.view.View
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -27,6 +29,7 @@ import java.io.IOException
 class WebActivity : Activity() {
     private lateinit var server: Server
     private var web: WebView? = null
+    private var certificates: WebCertificates? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,7 +56,15 @@ class WebActivity : Activity() {
         WebViewCompat.setProfile(view, Profiles.name(server.id))
         view.settings.javaScriptEnabled = true
         view.settings.domStorageEnabled = true
+        val certificates = WebCertificates(this, view, server, accepted = ::load, refused = ::leaveWithoutPage)
+        this.certificates = certificates
         view.webViewClient = object : WebViewClient() {
+            @SuppressLint("WebViewClientOnReceivedSslError")
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
+                certificates.onSslError(handler, error)
+
+            override fun onPageFinished(view: WebView, url: String?) = certificates.onPageFinished()
+
             // The default ends the app's process when the page's process dies.
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 finish()
@@ -65,7 +76,23 @@ class WebActivity : Activity() {
         frame.addView(view)
         setContentView(frame)
         frame.keepClearOfBars()
-        view.loadUrl(server.origin.toString())
+        load()
+    }
+
+    /** Loads the page that is open again, or the server's first one. */
+    private fun load() {
+        val view = web ?: return
+        certificates?.forgetRefusals()
+        if (hasPage(view)) view.reload() else view.loadUrl(server.origin.toString())
+    }
+
+    private fun hasPage(view: WebView) = view.copyBackForwardList().currentItem != null
+
+    /** An open page stays: the right certificate can come back, as after a stranger's Wi-Fi. */
+    private fun leaveWithoutPage() {
+        if (web?.let(::hasPage) == true) return
+        startActivity(MainActivity.listIntent(this))
+        finish()
     }
 
     private fun showOldWebView() {
@@ -108,6 +135,7 @@ class WebActivity : Activity() {
     }
 
     override fun onDestroy() {
+        certificates?.close()
         web?.destroy()
         super.onDestroy()
     }

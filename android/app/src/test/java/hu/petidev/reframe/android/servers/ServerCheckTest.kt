@@ -1,6 +1,9 @@
 package hu.petidev.reframe.android.servers
 
 import hu.petidev.reframe.android.R
+import hu.petidev.reframe.android.certs.Acceptance
+import hu.petidev.reframe.android.certs.Question
+import hu.petidev.reframe.android.certs.TestCertificate
 import hu.petidev.reframe.android.servers.TestServer.Companion.HEALTH
 import hu.petidev.reframe.android.servers.TestServer.Companion.answering
 import hu.petidev.reframe.android.servers.TestServer.Companion.refuseTls
@@ -10,18 +13,13 @@ import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
-import java.security.KeyStore
-import javax.net.ssl.KeyManagerFactory
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManagerFactory
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
-import org.junit.ClassRule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.w3c.dom.Element
 
 class ServerCheckTest {
@@ -82,31 +80,87 @@ class ServerCheckTest {
         }
     }
 
+    private fun tlsServer(shown: TestCertificate) = TestServer(shown.context) { it.respond(200, HEALTH) }
+
+    private fun TestServer.origin() = Origin(Scheme.HTTPS, "127.0.0.1", port)
+
+    private fun question(result: CheckResult): Question = (failure(result) as Failure.Untrusted).question
+
     @Test
-    fun aTlsServerIsFoundWhenItsCertificateIsTrusted() {
-        tlsServer(good).use { server ->
-            val secured = ServerCheck(5_000) { it.sslSocketFactory = trusting(good).socketFactory }
-            val result = secured.check(typed("127.0.0.1:${server.port}")) as CheckResult.Found
-            assertEquals(Scheme.HTTPS, result.origin.scheme)
+    fun aCertificateThatThePhoneTrustsNeedsNoQuestion() {
+        tlsServer(one).use { server ->
+            val check = ServerCheck(5_000, one.trusted())
+            // Also in place of an accepted one, which is then over: the result has no certificate.
+            for (accepted in listOf(null, one, other)) {
+                val stored = accepted?.let { Acceptance(server.origin(), it.sha256) }
+                assertEquals(CheckResult.Found(server.origin()), check.check(typed("127.0.0.1:${server.port}"), stored))
+            }
         }
     }
 
     @Test
-    fun anUntrustedCertificateNeverLeadsToHttp() {
-        tlsServer(good).use { server ->
+    fun anUnknownCertificateIsAskedAboutBeforeAnythingIsSent() {
+        tlsServer(one).use { server ->
             val result = server.check(prefix = "")
-            assertEquals(Failure.Untrusted, failure(result))
-            assertEquals(Scheme.HTTPS, (result as CheckResult.Failed).origin.scheme)
+            assertEquals(server.origin(), (result as CheckResult.Failed).origin)
+            assertEquals(one.leaf, question(result).leaf)
+            assertEquals(server.origin(), question(result).origin)
+            assertNull(question(result).old)
             assertEquals(emptyList<String>(), server.seen)
+            assertEquals(0, server.received.get())
             assertTrue(text(result).contains("does not trust the certificate"))
         }
     }
 
     @Test
-    fun aTrustedCertificateForAnotherNameIsUntrusted() {
+    fun anAcceptedCertificateNeedsNoSecondQuestion() {
+        // The name, the dates and the issuer do not count: expired, and for another host.
+        for (shown in listOf(one, TestCertificate(from = -10, to = -8), other)) {
+            tlsServer(shown).use { server ->
+                val accepted = Acceptance(server.origin(), shown.sha256)
+                val result = ServerCheck(5_000).check(typed("127.0.0.1:${server.port}"), accepted)
+                assertEquals(CheckResult.Found(server.origin(), shown.sha256), result)
+                assertEquals(listOf("GET /api/health HTTP/1.1"), server.seen)
+            }
+        }
+    }
+
+    @Test
+    fun anotherCertificateInPlaceOfTheAcceptedOneGetsNothing() {
+        // The same name and host with another key, and the same key with another certificate.
+        for (shown in listOf(TestCertificate(), TestCertificate(key = one.key))) {
+            tlsServer(shown).use { server ->
+                val accepted = Acceptance(server.origin(), one.sha256)
+                val result = ServerCheck(5_000).check(typed("127.0.0.1:${server.port}"), accepted)
+                assertEquals(one.sha256, question(result).old)
+                assertEquals(shown.leaf, question(result).leaf)
+                assertEquals(emptyList<String>(), server.seen)
+                assertEquals(0, server.received.get())
+            }
+        }
+    }
+
+    @Test
+    fun aCertificateAcceptedForOneServerIsAskedAboutAtAnother() {
+        tlsServer(one).use { first ->
+            tlsServer(one).use { second ->
+                val accepted = Acceptance(first.origin(), one.sha256)
+                val result = ServerCheck(5_000).check(typed("127.0.0.1:${second.port}"), accepted)
+                assertNull(question(result).old)
+                assertEquals(0, second.received.get())
+            }
+        }
+    }
+
+    @Test
+    fun aTrustedCertificateForAnotherNameIsAskedAbout() {
         tlsServer(other).use { server ->
-            val secured = ServerCheck(5_000) { it.sslSocketFactory = trusting(other).socketFactory }
-            assertEquals(Failure.Untrusted, failure(secured.check(typed("127.0.0.1:${server.port}"))))
+            val check = ServerCheck(5_000, other.trusted())
+            val address = typed("127.0.0.1:${server.port}")
+            assertEquals(other.leaf, question(check.check(address)).leaf)
+            assertEquals(0, server.received.get())
+            val accepted = check.check(address, Acceptance(server.origin(), other.sha256))
+            assertEquals(CheckResult.Found(server.origin(), other.sha256), accepted)
         }
     }
 
@@ -271,7 +325,7 @@ class ServerCheckTest {
             Failure.NoAnswer,
             Failure.NotHttps,
             Failure.TlsFailed,
-            Failure.Untrusted,
+            Failure.Untrusted(Question(origin, one.leaf, null)),
             Failure.NotReframe(200),
             Failure.NotReframe(404),
             Failure.HostRefused,
@@ -290,57 +344,19 @@ class ServerCheckTest {
     }
 
     companion object {
-        @ClassRule
-        @JvmField
-        val folder = TemporaryFolder()
-
-        private lateinit var good: KeyStore
-        private lateinit var other: KeyStore
+        private val one = TestCertificate()
+        private val other = TestCertificate(dns = listOf("other.example"), ip = null)
         private lateinit var strings: Map<String, String>
-        private val password = "throwaway".toCharArray()
 
         @BeforeClass
         @JvmStatic
         fun prepare() {
-            good = selfSigned("good", "ip:127.0.0.1")
-            other = selfSigned("other", "dns:other.example")
             val document = DocumentBuilderFactory.newInstance().newDocumentBuilder()
                 .parse(File("src/main/res/values/strings.xml"))
             val elements = document.getElementsByTagName("string")
             strings = (0 until elements.length).map { elements.item(it) as Element }.associate {
                 it.getAttribute("name") to it.textContent.replace(Regex("""\\(.)"""), "$1")
             }
-        }
-
-        private fun selfSigned(name: String, san: String): KeyStore {
-            val file = File(folder.root, "$name.p12")
-            val keytool = File(System.getProperty("java.home"), "bin/keytool").path
-            val command = listOf(
-                keytool, "-genkeypair", "-keyalg", "EC", "-alias", name, "-dname", "CN=$name",
-                "-ext", "SAN=$san", "-validity", "2", "-storetype", "PKCS12",
-                "-keystore", file.path, "-storepass", "throwaway",
-            )
-            val process = ProcessBuilder(command).inheritIO().start()
-            check(process.waitFor() == 0) { "keytool failed" }
-            return KeyStore.getInstance("PKCS12").apply { file.inputStream().use { load(it, password) } }
-        }
-
-        private fun tlsServer(keys: KeyStore): TestServer {
-            val factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
-            factory.init(keys, password)
-            val context = SSLContext.getInstance("TLS").apply { init(factory.keyManagers, null, null) }
-            return TestServer(context) { it.respond(200, HEALTH) }
-        }
-
-        private fun trusting(keys: KeyStore): SSLContext {
-            val alias = keys.aliases().nextElement()
-            val trusted = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-                load(null)
-                setCertificateEntry(alias, keys.getCertificate(alias))
-            }
-            val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
-            factory.init(trusted)
-            return SSLContext.getInstance("TLS").apply { init(null, factory.trustManagers, null) }
         }
     }
 }
