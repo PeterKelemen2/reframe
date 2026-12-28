@@ -320,7 +320,7 @@ Done when: the results for 8.1 and 7.1 are recorded, and the weekly job has run 
       GitHub. `docs/release.md` says where it is used and what its loss means.
 - [ ] The release workflow builds the APK, signs it and adds it to the release and to `SHA256SUMS`. A
       wrong or missing key fails the release. A pull request from a fork never sees the key.
-- [ ] The APK carries the notices of its libraries. Dependabot covers `android/`.
+- [x] The APK carries the notices of its libraries. Dependabot covers `android/`.
 - [ ] The APK installs over the one of the release before it and keeps the servers.
 
 Done when: a release has the APK, and an installed older one is updated by it on the real phone.
