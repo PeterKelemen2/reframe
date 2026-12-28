@@ -532,21 +532,21 @@ For a reverse proxy on the same computer, use `--host 127.0.0.1` and keep `--aut
 
 ## Reverse proxy
 
-Use a reverse proxy, such as nginx or Caddy, to add HTTPS. It must meet these conditions:
+Use a reverse proxy to add HTTPS. Below are [nginx](#nginx), [Traefik](#traefik) and
+[Caddy](#caddy), with Reframe on the computer itself or [in Docker](#reverse-proxy-in-docker). With
+any proxy:
 
 - Reframe has the root of a host name. `https://reframe.example.org/` works. A path such as
   `/reframe/` does not.
-- The host name is allowed. Add the public name of the proxy to `REFRAME_ALLOWED_HOSTS`, and make
-  the proxy send the `Host` of the browser. Without it, every request gets the error "The Host
-  header names a host this server does not serve". On bare metal, add the line
+- The host name is allowed. Add it to `REFRAME_ALLOWED_HOSTS`, and make the proxy send the `Host` of
+  the browser. Otherwise every request gets the error "The Host header names a host this server does
+  not serve". On bare metal, add the line
   `Environment='REFRAME_ALLOWED_HOSTS=["reframe.example.org"]'` under `[Service]` in the service
   file. Then run `systemctl --user daemon-reload` and `systemctl --user restart reframe`.
-- The proxy passes the WebSocket at `/api/events`, which carries the live progress. It must pass
-  `Upgrade` and `Connection`, with an idle timeout longer than 15 seconds.
-- Slow requests are allowed. A preview of a 4K video can take some seconds. Allow a few minutes
-  (`proxy_read_timeout 300s`).
-- Large requests are allowed. Many jobs added at once can pass the default limit of nginx (1 MB).
-  Set `client_max_body_size 16m`.
+- The proxy passes the WebSocket at `/api/events`, which carries the live progress, with an idle
+  timeout longer than 15 seconds.
+- Requests up to 64 MB pass, also over a slow link. Subtitle files and large sets of jobs are big.
+- Answers may take a while: a preview of a 4K video can take some seconds.
 - The server trusts only the proxy. The server limits wrong passwords for each client address, and
   it marks the login cookie as secure only over HTTPS. It reads the real address and HTTPS from the
   proxy (`X-Forwarded-For` and `X-Forwarded-Proto`) only for the addresses in `FORWARDED_ALLOW_IPS`.
@@ -557,10 +557,24 @@ an address that a client can connect from, that client can fake its address and 
 can also get a secure cookie over plain HTTP.
 
 With the proxy on the same computer and no Docker, the default is correct. For a proxy on another
-computer, set `FORWARDED_ALLOW_IPS` to its address. For Docker, see
-[Reverse proxy in Docker](#reverse-proxy-in-docker).
+computer, set `FORWARDED_ALLOW_IPS` to its address.
 
-nginx:
+The nginx and Traefik examples use HTTPS. Over HTTP, the password and everything else cross the
+network unencrypted.
+They read the certificate and key from `certs/reframe.crt` and `certs/reframe.key`. To make a
+self-signed pair, which browsers warn about:
+
+```sh
+mkdir -p certs
+openssl req -x509 -newkey rsa:2048 -nodes -days 825 -keyout certs/reframe.key \
+    -out certs/reframe.crt -subj /CN=reframe.example.org \
+    -addext subjectAltName=DNS:reframe.example.org,IP:192.168.1.10
+```
+
+### nginx
+
+On the computer itself, save this as `/etc/nginx/conf.d/reframe.conf`, with the certificate folder
+as `/etc/nginx/certs`:
 
 ```nginx
 map $http_upgrade $connection_upgrade {
@@ -571,31 +585,82 @@ map $http_upgrade $connection_upgrade {
 server {
     listen 443 ssl;
     server_name reframe.example.org;
-    # ssl_certificate …
+    ssl_certificate /etc/nginx/certs/reframe.crt;
+    ssl_certificate_key /etc/nginx/certs/reframe.key;
 
-    client_max_body_size 16m;
+    client_max_body_size 64m;
 
     location / {
-        # A proxy container on the compose network: proxy_pass http://reframe:8765;
         proxy_pass http://127.0.0.1:8765;
         proxy_http_version 1.1;
-        proxy_set_header Host $host;
+        proxy_set_header Host $http_host;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $connection_upgrade;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 300s;
-        proxy_send_timeout 300s;
     }
 }
 ```
 
-Caddy passes the WebSocket and `Host` without extra lines:
+For HTTP, use `listen 80;` and delete the two `ssl_certificate` lines.
+
+### Traefik
+
+On the computer itself, save these two files in `/etc/traefik`, with the certificate folder as
+`/etc/traefik/certs`. Start Traefik with `traefik --configFile=/etc/traefik/traefik.yml`.
+
+`traefik.yml`:
+
+```yaml
+entryPoints:
+  web:
+    address: ":443"
+    transport:
+      respondingTimeouts:
+        # The default, 60s, cuts off a large upload over a slow link.
+        readTimeout: 600s
+providers:
+  file:
+    filename: /etc/traefik/reframe.yml
+```
+
+`reframe.yml`:
+
+```yaml
+http:
+  routers:
+    reframe:
+      rule: Host(`reframe.example.org`)
+      service: reframe
+      tls: {}
+  services:
+    reframe:
+      loadBalancer:
+        servers:
+          - url: http://127.0.0.1:8765
+tls:
+  stores:
+    default:
+      defaultCertificate:
+        certFile: /etc/traefik/certs/reframe.crt
+        keyFile: /etc/traefik/certs/reframe.key
+```
+
+For HTTP, use `address: ":80"` and delete `tls: {}` and everything from the line `tls:` on. To open
+Reframe by IP address too, extend the rule: ``Host(`reframe.example.org`) || Host(`192.168.1.10`)``.
+
+Traefik needs no line for the WebSocket, the `Host`, the forwarded headers or large requests.
+
+### Caddy
+
+Caddy passes the WebSocket and `Host` without extra lines. It gets the certificate for a public name
+by itself:
 
 ```caddy
 reframe.example.org {
     request_body {
-        max_size 16MB
+        max_size 64MiB
     }
     reverse_proxy 127.0.0.1:8765
 }
@@ -608,65 +673,29 @@ set `FORWARDED_ALLOW_IPS`. Set it to the one address that the proxy connects fro
 client away from the port of the server. Do not trust a range such as `172.16.0.0/12`, because every
 computer and container in the range can then fake its address.
 
-Use one of the two set-ups below. The YAML is for the compose file from [Build the image
-yourself](#build-the-image-yourself). In the file from [Start Reframe](#start-reframe) or in
-`compose.nvidia.yml`, put the `environment` lines under the `reframe` service, and add `networks` at
-the top level. For a proxy on the host, change `ports` too. For a proxy container, delete `ports`
-and add the `proxy` service under `services`.
-
-The subnet `172.30.87.0/24` is an example. Use one that no other network of the host uses (check
-with `ip route` and `docker network inspect`). A fixed subnet keeps the trusted address the same
-when Compose makes the network again.
-
-For a proxy on the Docker host (nginx or Caddy installed on the host, with
-`proxy_pass http://127.0.0.1:8765`), publish the port on `127.0.0.1` only, and trust the gateway of
-the network. A connection from the host to a published port comes from the gateway.
+For a proxy container, save this as `compose.override.yml`, next to the `compose.yml` of [Start
+Reframe](#start-reframe) or of `compose.nvidia.yml`. Docker Compose 2.24.4 or newer merges the two.
+(With the file of [Build the image yourself](#build-the-image-yourself), add `-f
+docker/compose.override.yml` to your commands, and on an NVIDIA host write `reframe-nvidia` for
+`reframe`.)
 
 ```yaml
-x-reframe: &reframe
-  # … the rest of the example
-  ports:
-    - "127.0.0.1:8765:8765"
-  environment:
-    FORWARDED_ALLOW_IPS: "172.30.87.1"
-    REFRAME_ALLOWED_HOSTS: '["reframe.example.org"]'
-    # … PUID, PGID, TZ
-
-networks:
-  default:
-    ipam:
-      config:
-        - subnet: 172.30.87.0/24
-          gateway: 172.30.87.1
-```
-
-A client on the LAN cannot reach the port. Each program on the host can connect from the gateway and
-fake a client address. Do not publish the port on another address while you trust the gateway.
-Connections that Docker forwards, for example over IPv6, also come from the gateway.
-
-For a proxy container in the same compose file, delete the `ports` lines of the Reframe services, so
-that only the proxy publishes a port. Give the proxy a fixed address and trust that address.
-`ip_range` keeps the other containers away from the address of the proxy.
-
-```yaml
-x-reframe: &reframe
-  # … the rest of the example, with no ports
-  environment:
-    FORWARDED_ALLOW_IPS: "172.30.87.10"
-    REFRAME_ALLOWED_HOSTS: '["reframe.example.org"]'
-    # … PUID, PGID, TZ
-
 services:
-  # … reframe and reframe-nvidia as in the example
+  reframe:
+    # Only the proxy publishes a port.
+    ports: !reset []
+    environment:
+      FORWARDED_ALLOW_IPS: "172.30.87.10"
+      REFRAME_ALLOWED_HOSTS: '["reframe.example.org"]'
 
   proxy:
-    image: nginx:1.31.8-alpine-slim
+    image: nginx:1.30
     restart: unless-stopped
     ports:
       - "443:443"
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - /srv/reframe/certs:/etc/nginx/certs:ro
+      - ./certs:/etc/nginx/certs:ro
     networks:
       default:
         ipv4_address: 172.30.87.10
@@ -680,6 +709,48 @@ networks:
           gateway: 172.30.87.1
 ```
 
-Name the gateway. With `ip_range` and no `gateway`, Docker takes the first address of the range. In
-`nginx.conf`, use `proxy_pass http://reframe:8765`. Users that reach the proxy over IPv6, or from
-the host, share one login limit.
+`nginx.conf` is the [nginx](#nginx) file with `proxy_pass http://reframe:8765;`.
+
+For Traefik, give `proxy` this `image` and these `volumes` instead, and in `reframe.yml` use
+`url: http://reframe:8765`:
+
+```yaml
+    image: traefik:v3.8
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./reframe.yml:/etc/traefik/reframe.yml:ro
+      - ./certs:/etc/traefik/certs:ro
+```
+
+For HTTP, publish `"80:80"`.
+
+- The subnet `172.30.87.0/24` is an example. Use one that no other network of the host uses (check
+  with `ip route` and `docker network inspect`).
+- Keep `gateway`: without it, Docker takes the first address of `ip_range`. `ip_range` keeps other
+  containers away from the proxy's address.
+- Users that reach the proxy over IPv6, or from the host, share one login limit.
+
+For a proxy installed on the Docker host, with the [nginx](#nginx) or [Traefik](#traefik) files as
+they are, use this `compose.override.yml`. It publishes the port on `127.0.0.1` only and trusts the
+network's gateway, where connections from the host come from:
+
+```yaml
+services:
+  reframe:
+    ports: !override
+      - "127.0.0.1:8765:8765"
+    environment:
+      FORWARDED_ALLOW_IPS: "172.30.87.1"
+      REFRAME_ALLOWED_HOSTS: '["reframe.example.org"]'
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.87.0/24
+          gateway: 172.30.87.1
+```
+
+Each program on the host can connect from the gateway and fake a client address. Do not publish the
+port on another address while you trust the gateway. Connections that Docker forwards, for example
+over IPv6, also come from the gateway.

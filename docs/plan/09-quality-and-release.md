@@ -336,7 +336,7 @@ M13. By the `user-docs` skill.
       registration), that Google or the ntfy server sees when a message comes and for which phone but not
       its text, that the project gets nothing, that HTTP is not encrypted, and what to do when the phone
       is lost.
-- [ ] `docs/user/deployment.md`: Traefik next to nginx, bare and in Docker, for HTTP and HTTPS, with
+- [x] `docs/user/deployment.md`: Traefik next to nginx, bare and in Docker, for HTTP and HTTPS, with
       `REFRAME_ALLOWED_HOSTS` and `FORWARDED_ALLOW_IPS`; `REFRAME_PUSH_HOSTS`. Both examples are run
       with a self-signed certificate.
 - [ ] `known-limits.md`, `settings.md`, `queue.md` and the README name the app.
