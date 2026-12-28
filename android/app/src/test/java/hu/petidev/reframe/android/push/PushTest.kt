@@ -418,6 +418,10 @@ class PushTest {
         phone.front = nas.id
         push.onMessage(nas.id, message(), true)
         assertEquals(emptyList<String>(), phone.shown)
+        // The page in front says nothing of a test.
+        push.onMessage(nas.id, """{"v":1,"title":"Test","message":"","level":"info","job_id":null}""".toByteArray(), true)
+        assertEquals(listOf("NAS Test true"), phone.shown)
+        phone.shown.clear()
         phone.front = pc.id
         store.remove(pc.id)
         push.onMessage(nas.id, message(), true)

@@ -14,10 +14,13 @@ class PushMessageTest {
             parse("""{"v":1,"title":"Job done","message":"<b>é😀.mkv</b>","level":"success","job_id":"j1","at":1800000000,"later":[1]}"""),
         )
         assertEquals(
-            PushMessage("Test from Reframe", "", "Test from Reframe", 1800000000),
+            PushMessage("Test from Reframe", "", "Test from Reframe", 1800000000, isTest = true),
             parse("""{"v":1,"title":"Test from Reframe","message":"","level":"info","job_id":null,"at":1800000000}"""),
         )
-        assertEquals(PushMessage("Queue finished", "", "Queue finished", null), parse("""{"v":1,"title":"Queue finished","message":""}"""))
+        assertEquals(
+            PushMessage("Queue finished", "2 done.", "Queue finished", null),
+            parse("""{"v":1,"title":"Queue finished","message":"2 done.","level":"info","job_id":null}"""),
+        )
     }
 
     @Test

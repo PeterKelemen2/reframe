@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.view.accessibility.AccessibilityNodeInfo
@@ -83,7 +82,7 @@ class PushOnDeviceTest : WebScreenTest() {
     private fun address(server: Server): PushAddress = book.store.push(server.id)!!.address!!
 
     /** The secret that the library and the way share. */
-    private fun token(server: Server) = address(server).endpoint.substringAfterLast('/')
+    private fun token(server: Server) = address(server).endpoint.substringAfter("/up")
 
     private fun sealed(server: Server, title: String, job: String?): ByteArray {
         val text = JSONObject().put("v", 1).put("title", title).put("message", "Movie.mkv").put("level", "success")
@@ -247,7 +246,6 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitShown("Real")
         assertEquals(listOf("Real"), titles())
         assertEquals(before, address(server))
-        assertEquals("test", "push.test", Uri.parse(before.endpoint).host)
     }
 
     @Test

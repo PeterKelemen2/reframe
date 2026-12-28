@@ -252,7 +252,7 @@ class Push(private val store: ServerStore, private val ways: Ways, private val p
         }
         if (!isDecrypted) return
         val message = PushMessage.parse(content) ?: return
-        if (!phone.isShowing(id)) phone.notify(server, message, store.servers().size > 1)
+        if (message.isTest || !phone.isShowing(id)) phone.notify(server, message, store.servers().size > 1)
     }
 
     private fun registration(address: PushAddress) =

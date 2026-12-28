@@ -38,7 +38,7 @@ public class OtherApp extends BroadcastReceiver {
                 context.sendBroadcast(new Intent("org.unifiedpush.android.connector.NEW_ENDPOINT")
                     .setPackage("hu.petidev.reframe.android")
                     .putExtra("token", token)
-                    .putExtra("endpoint", "https://push.test/" + token));
+                    .putExtra("endpoint", "https://ntfy.sh/up" + token));
                 break;
             case "org.unifiedpush.android.distributor.UNREGISTER":
                 saved.edit().putString("ended", saved.getString("ended", "") + token + " ").commit();
