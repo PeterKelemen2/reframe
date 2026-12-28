@@ -402,8 +402,13 @@ The owner may take the PC back at any time; then its tests stop at once. Nothing
 9. `packages/reframe/tests/remote/test_shared_queue_real.py` runs alone with `-n 1`
    ([remote-tests.md](remote-tests.md)): beside other tests the container runs out of memory. Leave it out
    of every other run.
+10. **Android on the server**: `~/reframe-tests/home/Android` there has the JDK, platform 36 and the build
+    tools (checksums checked, same licence). `/var/tmp/m13/remote/android.sh TASKS…`, run in the worktree's
+    root, builds the last commit there under the lock: APKs, unit tests and lint in 2 minutes. No emulator:
+    the container has no `/dev/kvm`. The checksum file of Gradle is still written on the laptop.
 
-On the laptop: lint, format and type checks, single test files, builds and Android work.
+On the laptop: lint, format and type checks, single test files, the emulator and the builds for it. What
+can run on the server runs there: the laptop's memory is the bottleneck.
 
 ## Rules for every agent
 
@@ -447,3 +452,4 @@ On the laptop: lint, format and type checks, single test files, builds and Andro
 | 2026-12-28 | **For F-26 and A-5**: every push route can answer `503 auth.no_password`; a new registration clears `last_result`; `REFRAME_*` variables do not get through `scripts/dev-server.py` |
 | 2026-12-28 | **F-26 and Q-12a launched**, A-2 goes on. Q-12a depends on nothing, and `deployment.md` is free |
 | 2026-12-28 | **S-11 merged, tests on the server** (58e2b63d): 2463 passed, 15 skipped (8 need a sidecar, 3 cargo, 2 Windows, 1 `desktop/node_modules`, 1 user namespaces). Two tests of `test_shared_queue_real.py` failed in that run, as on `main` in M12: the container's memory. Alone with one worker all 10 pass. The rest of the core suite has not run yet |
+| 2026-12-28 | **Android builds, unit tests and lint run on the server too** (the owner asked for it): `BUILD SUCCESSFUL` in 2 minutes for 1dcc65ef |
