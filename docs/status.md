@@ -38,7 +38,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | M10b Help and docs | Started | [0134](decisions/0134-help-in-the-app-and-hosted-docs.md). F-24, D-11 and Q-9 are done. Q-8 is partial |
 | M11 Small screens (0.12.0) | **Done on Linux** but for an iPhone (F-23) | Merged 2026-12-23 after the owner's test on an Android phone. [m11-breakdown.md](m11-breakdown.md), [0132](decisions/0132-small-screens-in-m11.md), [0142](decisions/0142-phone-layout-choices.md), [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
 | M12 FFmpeg builds (0.13.0) | **Done** but for Q-10 (partial) | Merged and released 2026-12-25 after the owner's test. [0150](decisions/0150-owner-changes-after-trying-m12.md), [0139](decisions/0139-choose-any-ffmpeg-build.md), [0146](decisions/0146-desktop-identifier.md): C-22 to C-25, S-9, F-25, Q-10, D-12. v1.0.0 waits for it |
-| M13 Android app (0.14.0) | Started | [m13-breakdown.md](m13-breakdown.md). S-10, S-11, F-26, A-1 and A-2 are done, A-0 partial. [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
+| M13 Android app (0.14.0) | Started | [m13-breakdown.md](m13-breakdown.md). S-10, S-11, F-26 and A-1 to A-3 are done, A-0, Q-11 and Q-12 partial. [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
 
 ## Steps
 
