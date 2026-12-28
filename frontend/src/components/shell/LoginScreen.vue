@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { KeyRound } from '@lucide/vue'
+import { KeyRound, Server } from '@lucide/vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
 import { computed, onMounted, ref, useTemplateRef } from 'vue'
@@ -10,8 +10,11 @@ import type { ValidationIssue } from '@/api/types'
 import Field from '@/components/base/Field.vue'
 import { useSystemStore } from '@/stores/system'
 
+import { useSwitchServer } from './navigation'
+
 const { t } = useI18n()
 const system = useSystemStore()
+const { canSwitchServer, switchServer } = useSwitchServer()
 
 const passwordMode = computed(() => system.auth?.mode === 'password')
 const value = ref<string | undefined>('')
@@ -91,6 +94,19 @@ async function submit(): Promise<void> {
         :label="t('shell.login.submit')"
         :loading="busy"
       />
+      <Button
+        v-if="canSwitchServer"
+        type="button"
+        text
+        severity="secondary"
+        :label="t('shell.nav.switchServer')"
+        data-action="switch-server"
+        @click="switchServer"
+      >
+        <template #icon>
+          <Server :size="18" aria-hidden="true" />
+        </template>
+      </Button>
     </form>
   </main>
 </template>

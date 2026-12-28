@@ -1,11 +1,18 @@
 import { text } from '@/api/text'
 import { browse } from '@/components/sources/fileBrowser'
 
+import { createAndroidApp, nativeBridge } from './android'
+import { download } from './download'
 import type { Platform } from './types'
 
-/** Browser implementation. The server serves the UI, so the backend is the page's origin. */
+/**
+ * Browser implementation, also of the page in the Android app. The server serves the UI, so the
+ * backend is the page's origin.
+ */
 export function createWebPlatform(): Platform {
   let baseTitle: string | null = null
+  const native = nativeBridge()
+  const app = native === null ? null : createAndroidApp(native)
 
   return {
     kind: 'web',
@@ -47,7 +54,8 @@ export function createWebPlatform(): Platform {
     },
 
     async notify(title, body) {
-      if (typeof Notification === 'undefined') return
+      // The app shows the server's push messages itself.
+      if (app !== null || typeof Notification === 'undefined') return
       const permission =
         Notification.permission === 'default'
           ? await Notification.requestPermission()
@@ -65,6 +73,13 @@ export function createWebPlatform(): Platform {
           : text('app.progressTitle', { progress: label, title: baseTitle })
     },
 
+    async saveFile(blob, name) {
+      if (app?.has('save')) return app.save(blob, name)
+      download(blob, name)
+      return 'saved'
+    },
+
     desktop: null,
+    app,
   }
 }

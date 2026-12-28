@@ -15,18 +15,17 @@ import SelectButton from 'primevue/selectbutton'
 
 import { mountBase } from '@/components/base/testing'
 import ChaptersTab from '@/components/editor/tabs/ChaptersTab.vue'
-import { download } from '@/components/presets/format'
 import { issue, sampleDraft, sampleJob, samplePreset } from '@/editor/testing/samples'
 import { templateOfPreset } from '@/stores/presets'
 import { platform } from '@/platform'
+import { download } from '@/platform/download'
 import { useEditorStore } from '@/stores/editor'
 import { useSourcesStore } from '@/stores/sources'
 import { useValidationStore } from '@/stores/validation'
 
 import { chapter, chaptersOf } from './testing'
 
-vi.mock(import('@/components/presets/format'), async (original) => ({
-  ...(await original()),
+vi.mock(import('@/platform/download'), () => ({
   download: vi.fn<(blob: Blob, name: string) => void>(),
 }))
 

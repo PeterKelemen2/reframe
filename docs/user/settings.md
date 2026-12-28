@@ -85,6 +85,33 @@ See [Preview](preview.md).
 In the web app, **Sleep** and **Shut down** act on the server, not on the computer with your
 browser. See [Queue](queue.md#when-the-queue-is-done).
 
+### Notifications on phones
+
+**Notifications on this phone**, only in the Android app, sends the server's messages to the phone,
+also while the app is closed: a finished or failed job (with **Notifications** on) and
+"Queue finished" (with **When done** on **Notify**).
+
+**Sent through** shows if the phone has several ways: Google, or a UnifiedPush app such as ntfy. It
+applies to every server in the app. After a change, each server gets the phone's new address when you
+next open it.
+
+| If the switch says | Do this |
+|---|---|
+| **Android blocks Reframe's notifications.** | Click **Open Android's settings**, allow them, then turn the switch on. |
+| The app, such as ntfy, **did not answer.** | Open that app, then turn the switch on again. |
+| **This phone has no way to get notifications** | Install a UnifiedPush app such as ntfy. |
+| A push service **is not a push service that this server may use.** | [Add it on the server](deployment.md#push-services). |
+
+**Phones that get notifications**, also in a browser, lists each phone with the result of its last
+message.
+
+- **Send a test** sends one message.
+- **Remove** only stops the messages: the phone stays signed in. See
+  [a lost phone](deployment.md#a-lost-phone).
+
+A phone stays on the list after its login ends. It leaves the list when you sign out on it, **Remove**
+it, or change the server's password or token. The desktop app sends nothing to phones.
+
 ## Appearance
 
 | Setting | What it does | Default |

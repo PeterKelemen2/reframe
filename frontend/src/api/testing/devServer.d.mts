@@ -12,5 +12,12 @@ export interface DevServer {
   stop(): Promise<void>
 }
 
-/** Starts `scripts/dev-server.py --no-static`; `args` are its other options. */
-export function startServer(options: { port: number; args?: string[] }): Promise<DevServer>
+/**
+ * Starts `scripts/dev-server.py`, with `--no-static` unless `page` serves the built page; `args`
+ * are its other options.
+ */
+export function startServer(options: {
+  port: number
+  page?: boolean
+  args?: string[]
+}): Promise<DevServer>

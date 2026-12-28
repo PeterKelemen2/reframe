@@ -1,0 +1,186 @@
+<script setup lang="ts">
+import Button from 'primevue/button'
+import { computed, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { platform } from '@/platform'
+import { useHelpStore } from '@/stores/help'
+import { type PushDevice, usePushStore } from '@/stores/push'
+import { useToastStore } from '@/stores/toasts'
+
+/** The phones that get the server's notifications. */
+const { t, locale } = useI18n()
+const push = usePushStore()
+const help = useHelpStore()
+const toasts = useToastStore()
+const titleId = useId()
+const noteId = useId()
+
+const devices = computed(() => push.list?.devices ?? [])
+const testing = ref(new Set<string>())
+const removing = ref(new Set<string>())
+
+function when(value: string): string {
+  const at = new Date(value)
+  if (Number.isNaN(at.getTime())) return ''
+  return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
+    at,
+  )
+}
+
+function lastResult({ last_result: result }: PushDevice): string {
+  if (!result) return t('push.list.never')
+  return result.ok
+    ? t('push.list.sent', { date: when(result.at) })
+    : t('push.list.failed', { date: when(result.at), problem: result.problem ?? '' })
+}
+
+async function sendTest(id: string): Promise<void> {
+  testing.value.add(id)
+  const failed = await push.sendTest(id)
+  testing.value.delete(id)
+  if (failed !== null) {
+    toasts.push({
+      severity: 'error',
+      summary: t('push.list.testFailed'),
+      detail: failed,
+      life: 10_000,
+    })
+  }
+}
+
+async function remove(id: string): Promise<void> {
+  removing.value.add(id)
+  await push.remove(id)
+  removing.value.delete(id)
+}
+
+function lostPhone(): void {
+  help.showAt({ page: 'deployment', anchor: 'a-lost-phone' })
+}
+</script>
+
+<template>
+  <section class="phone-list" :aria-labelledby="titleId" data-field="phones">
+    <h3 :id="titleId" class="phone-list__title">{{ t('push.list.title') }}</h3>
+    <p v-if="push.listError !== null" class="phone-list__error" role="alert">
+      {{ push.listError }}
+    </p>
+    <p v-if="push.list === null && push.listError === null" class="phone-list__note" role="status">
+      {{ t('push.list.loading') }}
+    </p>
+    <p v-else-if="push.list !== null && devices.length === 0" class="phone-list__note">
+      {{ t('push.list.empty') }}
+      <template v-if="!platform.app?.has('push')">{{ t('push.list.emptyHint') }}</template>
+    </p>
+    <template v-if="devices.length > 0">
+      <p :id="noteId" class="phone-list__note">{{ t('push.list.removeNote') }}</p>
+      <Button
+        class="phone-list__help"
+        link
+        :label="t('push.list.lostPhone')"
+        data-action="lost-phone"
+        @click="lostPhone"
+      />
+      <ul class="phone-list__items">
+        <li v-for="device in devices" :key="device.id" class="phone-list__item" data-phone>
+          <div class="phone-list__about">
+            <strong class="phone-list__name">{{ device.name }}</strong>
+            <span class="phone-list__note">
+              {{ t('push.list.added', { date: when(device.created_at) }) }}
+            </span>
+            <span
+              class="phone-list__note"
+              :class="{ 'phone-list__error': device.last_result?.ok === false }"
+              data-field="last-result"
+            >
+              {{ lastResult(device) }}
+            </span>
+          </div>
+          <div class="phone-list__actions">
+            <Button
+              severity="secondary"
+              size="small"
+              :label="t('push.list.test')"
+              :aria-label="t('push.list.testOf', { name: device.name })"
+              :loading="testing.has(device.id)"
+              data-action="phone-test"
+              @click="sendTest(device.id)"
+            />
+            <Button
+              severity="danger"
+              outlined
+              size="small"
+              :label="t('push.list.remove')"
+              :aria-label="t('push.list.removeOf', { name: device.name })"
+              :aria-describedby="noteId"
+              :loading="removing.has(device.id)"
+              data-action="phone-remove"
+              @click="remove(device.id)"
+            />
+          </div>
+        </li>
+      </ul>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.phone-list {
+  display: grid;
+  gap: var(--rf-space-2);
+}
+
+.phone-list__title {
+  margin: 0;
+  font-size: var(--rf-text-subheading);
+  line-height: var(--rf-line-height-tight);
+}
+
+.phone-list__note {
+  margin: 0;
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
+}
+
+.phone-list__error {
+  margin: 0;
+  color: var(--p-status-error-color);
+  font-size: var(--rf-font-size-sm);
+}
+
+.phone-list__help {
+  justify-self: start;
+  padding: 0;
+  font-size: var(--rf-font-size-sm);
+}
+
+.phone-list__items {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.phone-list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--rf-space-2) var(--rf-space-4);
+  padding: var(--rf-space-2) 0;
+  border-top: 1px solid var(--rf-color-border);
+}
+
+.phone-list__about {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.phone-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--rf-space-2);
+}
+</style>

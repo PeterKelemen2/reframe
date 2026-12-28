@@ -14,6 +14,7 @@ import { useSystemStore } from '@/stores/system'
 
 import { whenDoneChoices, whenDoneHost } from '@/components/queue/whenDone'
 
+import PhonesSettings from './PhonesSettings.vue'
 import { refusalIssues, useSetting, useSettingsLocked } from './useSetting'
 
 const { t, locale } = useI18n()
@@ -142,6 +143,7 @@ function saveParallel(value: number | null): void {
           />
         </template>
       </Field>
+      <PhonesSettings />
     </div>
   </Section>
 </template>

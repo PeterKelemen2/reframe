@@ -16,10 +16,7 @@ import { useSystemStore } from '@/stores/system'
 import PresetsView from './PresetsView.vue'
 
 const download = vi.hoisted(() => vi.fn<(blob: Blob, name: string) => void>())
-vi.mock('@/components/presets/format', async (original) => ({
-  ...(await original<object>()),
-  download,
-}))
+vi.mock('@/platform/download', () => ({ download }))
 
 const editor = reactive({
   job: null as JobSettings | null,

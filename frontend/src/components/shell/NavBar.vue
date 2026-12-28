@@ -4,7 +4,7 @@ export const NAV_BAR_HEIGHT = '--shell-nav-bar-height'
 </script>
 
 <script setup lang="ts">
-import { CircleQuestionMark, Ellipsis, LogOut } from '@lucide/vue'
+import { CircleQuestionMark, Ellipsis, LogOut, Server } from '@lucide/vue'
 import { useResizeObserver } from '@vueuse/core'
 import Drawer from 'primevue/drawer'
 import { computed, nextTick, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
@@ -16,13 +16,14 @@ import { useHelpStore } from '@/stores/help'
 import AppearanceChoices from './AppearanceChoices.vue'
 import ConnectionStatus from './ConnectionStatus.vue'
 import { focusLost, focusNavigation, focusView } from './focus'
-import { useNavigation } from './navigation'
+import { useNavigation, useSwitchServer } from './navigation'
 
 /** The phone's navigation: the two main views in a bar at the bottom, the rest in a sheet. */
 const { t } = useI18n()
 const route = useRoute()
 const help = useHelpStore()
-const { items, settings, canLogout, logout } = useNavigation()
+const { items, settings, canLogout, loggingOut, logout } = useNavigation()
+const { canSwitchServer, switchServer } = useSwitchServer()
 const id = useId()
 
 const main = computed(() => items.value.slice(0, 2))
@@ -45,6 +46,11 @@ function closed(): void {
 function follow(): void {
   followed = true
   open.value = false
+}
+
+function chooseServer(): void {
+  open.value = false
+  void switchServer()
 }
 
 async function showHelp(): Promise<void> {
@@ -118,6 +124,17 @@ onBeforeUnmount(() => {
             {{ t('help.title') }}
           </button>
         </li>
+        <li v-if="canSwitchServer">
+          <button
+            type="button"
+            class="nav-sheet__item"
+            data-action="switch-server"
+            @click="chooseServer"
+          >
+            <Server :size="20" aria-hidden="true" />
+            {{ t('shell.nav.switchServer') }}
+          </button>
+        </li>
       </ul>
       <section class="nav-sheet__appearance" :aria-labelledby="`${id}-appearance`">
         <h3 :id="`${id}-appearance`" class="nav-sheet__heading">{{ t('shell.theme.title') }}</h3>
@@ -128,6 +145,7 @@ onBeforeUnmount(() => {
         type="button"
         class="nav-sheet__item nav-sheet__logout"
         data-action="logout"
+        :disabled="loggingOut"
         @click="logout"
       >
         <LogOut :size="20" aria-hidden="true" />

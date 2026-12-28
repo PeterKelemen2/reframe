@@ -3,7 +3,10 @@ import { type Component, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
+import { platform } from '@/platform'
+import { usePushStore } from '@/stores/push'
 import { useSystemStore } from '@/stores/system'
+import { useToastStore } from '@/stores/toasts'
 
 export interface NavItem {
   to: string
@@ -11,6 +14,21 @@ export interface NavItem {
   name: 'workspace' | 'queue' | 'presets' | 'activity' | 'settings'
   label: string
   icon: Component
+}
+
+/** *Switch server*, which only the Android app has. */
+export function useSwitchServer() {
+  const { t } = useI18n()
+  const toasts = useToastStore()
+  const canSwitchServer = computed(() => platform.app?.has('servers') === true)
+
+  async function switchServer(): Promise<void> {
+    if ((await platform.app?.switchServer()) === false) {
+      toasts.push({ severity: 'error', summary: t('shell.nav.switchServerFailed'), life: 10_000 })
+    }
+  }
+
+  return { canSwitchServer, switchServer }
 }
 
 /** What the rail and the phone's bar offer: the views, and signing out where there is a password. */
@@ -31,9 +49,14 @@ export function useNavigation() {
     icon: Settings,
   }))
   const canLogout = computed(() => system.auth?.mode === 'password')
+  const push = usePushStore()
+  const loggingOut = computed(() => push.leaving)
 
   async function logout(): Promise<void> {
+    if (push.leaving) return
     try {
+      // While the login still allows it: in the app, this phone stops getting notifications.
+      await push.leave()
       await system.logout()
     } catch (error) {
       // The API client has shown the problem as a toast.
@@ -41,5 +64,5 @@ export function useNavigation() {
     }
   }
 
-  return { items, settings, canLogout, logout }
+  return { items, settings, canLogout, loggingOut, logout }
 }

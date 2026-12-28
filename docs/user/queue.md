@@ -255,7 +255,8 @@ does not ask for a password, so your account must have the right to do this.
 
 **Notifications** in **Settings → Queue** is on by default: Reframe shows a message when a job is
 done or fails. If the window is hidden or not in front, you also get a system notification. In the
-web app, your browser asks for permission the first time.
+web app, your browser asks for permission the first time. In the Android app, turn on
+[Notifications on this phone](settings.md#notifications-on-phones) instead.
 
 **Prevent sleep while encoding**, also on by default, stops the computer from sleeping on its own
 while jobs run. Your own **Sleep** choice, the power button and the lid still work. A paused job
