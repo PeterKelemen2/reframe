@@ -1,87 +1,35 @@
 package hu.petidev.reframe.android.web
 
-import android.view.View
-import android.view.ViewGroup
-import android.webkit.WebView
-import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import hu.petidev.reframe.android.ReframeApp
 import hu.petidev.reframe.android.Shown
 import hu.petidev.reframe.android.certs.TestCertificate
 import hu.petidev.reframe.android.certs.TlsSite
 import hu.petidev.reframe.android.certs.fingerprintSpoken
 import hu.petidev.reframe.android.certs.fingerprintText
-import hu.petidev.reframe.android.servers.Origin
 import hu.petidev.reframe.android.servers.Server
 import java.util.Base64
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** The web screen with a real WebView, and servers that write down what reaches them. */
 @RunWith(AndroidJUnit4::class)
-class WebCertificatesTest {
-    private val context = ApplicationProvider.getApplicationContext<ReframeApp>()
-    private val book = context.book
+class WebCertificatesTest : WebScreenTest() {
     private val first = TestCertificate("first")
     private val second = TestCertificate("second")
-    private val sites = mutableListOf<TlsSite>()
-    private lateinit var scenario: ActivityScenario<WebActivity>
 
-    @Before
-    fun needsProfiles() {
-        assumeTrue("this WebView is too old for the app", onMain { Profiles.supported(context) })
-    }
-
-    @After
-    fun clean() {
-        sites.forEach(TlsSite::close)
-        onMain { book.store.servers().forEach { book.remove(it.id) } }
-    }
-
-    private fun <T> onMain(block: () -> T): T {
-        var result: Result<T>? = null
-        InstrumentationRegistry.getInstrumentation().runOnMainSync { result = runCatching(block) }
-        return result!!.getOrThrow()
-    }
-
-    private fun site(certificate: TestCertificate) = TlsSite(certificate, ::page).also(sites::add)
+    private fun site(certificate: TestCertificate) = site(certificate, ::page)
 
     private fun page(path: String) =
         if (path.startsWith("/i.png")) {
             TlsSite.Reply("image/png", Base64.getDecoder().decode(PIXEL))
         } else {
-            TlsSite.Reply("text/html", "<title>page of $path</title>".toByteArray())
+            TlsSite.Reply("text/html", (HELLO + "<title>page of $path</title>").toByteArray())
         }
-
-    private fun save(site: TlsSite, accepted: TestCertificate?): Server =
-        onMain { book.add("NAS", Origin.parse(site.origin)!!, accepted?.sha256) }
 
     private fun stored(server: Server) = book.store.find(server.id)!!.certificate
-
-    private fun open(server: Server) {
-        scenario = ActivityScenario.launch(WebActivity.intent(context, server.id))
-    }
-
-    private fun webView(view: View): WebView? =
-        view as? WebView ?: (view as? ViewGroup)?.let { group ->
-            (0 until group.childCount).firstNotNullOfOrNull { webView(group.getChildAt(it)) }
-        }
-
-    private fun run(code: String): String? {
-        var value: String? = null
-        scenario.onActivity { activity ->
-            webView(activity.window.decorView)!!.evaluateJavascript(code) { value = it }
-        }
-        return Shown.await("no answer of the page") { value }
-    }
 
     private fun awaitPage(path: String = "/") {
         Shown.await("the page did not come") { if (run("document.title") == "\"page of $path\"") true else null }
@@ -130,6 +78,11 @@ class WebCertificatesTest {
         assertEquals(before?.let { fingerprintText(it.sha256) }, old?.text?.toString())
     }
 
+    private fun assertRefused() {
+        assertTrue("nothing was sent" in Shown.await(Shown.app("page_message")).text)
+        Shown.await(Shown.app("page_again"))
+    }
+
     @Test
     fun theQuestionComesOnceAndTheSecondStartIsSilent() {
         val site = site(first)
@@ -176,6 +129,7 @@ class WebCertificatesTest {
         noQuestion()
         assertEquals(before, site.requests.size)
         assertEquals(first.sha256, stored(server))
+        assertNull("the page stays", Shown.find(Shown.app("page_message")))
 
         site.certificate = first
         assertEquals(all("ok"), tries(site.origin))
@@ -227,16 +181,17 @@ class WebCertificatesTest {
                 if (path == "/") TlsSite.Reply("text/plain", ByteArray(0), 302, "${target.origin}/") else page(path)
             }
             open(save(site, first))
-            Shown.await("the redirect was not sent") { if ("/" in site.requests) true else null }
-            Shown.await("the target was not tried") { if (target.connections.get() > 0) true else null }
+            Shown.await("the target is not named") {
+                Shown.find(Shown.app("page_message"))?.takeIf { target.origin in it.text }
+            }
             noQuestion()
-            assertEquals(emptyList<String>(), target.requests)
+            assertEquals(0, target.connections.get())
             scenario.close()
         }
     }
 
     @Test
-    fun whatIsAcceptedForOneServerIsAskedAboutAtAnotherAndANoLeavesTheScreen() {
+    fun whatIsAcceptedForOneServerIsAskedAboutAtAnotherAndANoLoadsNothing() {
         val site = site(first)
         val other = site(first)
         open(save(site, first))
@@ -247,7 +202,7 @@ class WebCertificatesTest {
         open(server)
         assertQuestion(first, before = null)
         Shown.click(Shown.NO)
-        Shown.await(Shown.app("add"))
+        assertRefused()
         assertNull(stored(server))
         assertEquals(emptyList<String>(), other.requests)
     }
@@ -259,9 +214,16 @@ class WebCertificatesTest {
         open(server)
         assertQuestion(first, before = null)
         Shown.tapOutside(Shown.YES)
-        Shown.await(Shown.app("add"))
+        assertRefused()
         assertNull(stored(server))
         assertEquals(emptyList<String>(), site.requests)
+
+        Shown.click(Shown.app("page_again"))
+        assertQuestion(first, before = null)
+        Shown.click(Shown.YES)
+        awaitPage()
+        assertNull(Shown.find(Shown.app("page_message")))
+        assertEquals(first.sha256, stored(server))
     }
 
     @Test
@@ -295,6 +257,8 @@ class WebCertificatesTest {
     }
 
     private companion object {
+        // As Reframe's page does: another one is looked at again, with a request of the app.
+        const val HELLO = "<script>reframeAndroid.postMessage('{\"id\":1,\"type\":\"hello\",\"bridge\":1}')</script>"
         const val PIXEL =
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
     }

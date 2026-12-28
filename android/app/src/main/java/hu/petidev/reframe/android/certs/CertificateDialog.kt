@@ -13,7 +13,12 @@ import java.util.Date
  * Asks the user about one certificate. [answer] comes once: yes only from the button that says so,
  * no from everything else that closes the dialog but [close]. Main thread.
  */
-class CertificateDialog(activity: Activity, question: Question, private val answer: (Boolean) -> Unit) {
+class CertificateDialog(
+    activity: Activity,
+    question: Question,
+    acceptAfterMillis: Long = 1_000,
+    private val answer: (Boolean) -> Unit,
+) {
     private var answered = false
     private val dialog: AlertDialog
 
@@ -50,6 +55,10 @@ class CertificateDialog(activity: Activity, question: Question, private val answ
             .create()
         dialog.setCanceledOnTouchOutside(true)
         dialog.show()
+        // It can come up over a page, under a finger that is about to tap there.
+        val accept = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        accept.isEnabled = false
+        accept.postDelayed({ accept.isEnabled = true }, acceptAfterMillis)
     }
 
     /** Takes the question back, without an answer. */

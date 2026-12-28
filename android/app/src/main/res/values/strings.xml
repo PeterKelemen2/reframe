@@ -63,6 +63,18 @@
     <string name="certificate_changed_compare">Accept the new one only if the certificate was changed on purpose and the server has the same fingerprint. This command shows it there, for the certificate file of Reframe\'s proxy:</string>
     <string name="certificate_refuse">Refuse</string>
 
+    <string name="connecting">Connecting to %1$s…</string>
+    <string name="try_again">Try again</string>
+    <string name="page_died">The page of the server ended twice within a minute. The phone may be short of memory.</string>
+    <string name="leave_page">Leave the page? Your changes may be lost.</string>
+    <string name="leave">Leave</string>
+    <string name="stay">Stay</string>
+    <string name="ok">OK</string>
+    <string name="no_app_for_link">No app on this phone opens this link.</string>
+    <string name="no_file_app">No app on this phone shows files.</string>
+    <string name="no_download">The app cannot save this file. Open the server in a browser to download it. Files of Reframe 0.14.0 or newer on the server can be saved in the app.</string>
+    <string name="licences">Open-source licences</string>
+
     <string name="webview_title">Android System WebView is too old</string>
     <string name="webview_old">This phone has version %1$s of WebView, which shows web pages in apps. Reframe needs version %2$d or newer. Update it in the app store, then open Reframe again.</string>
     <string name="webview_unknown">(unknown)</string>

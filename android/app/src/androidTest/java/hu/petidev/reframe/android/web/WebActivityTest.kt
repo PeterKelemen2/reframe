@@ -1,0 +1,742 @@
+package hu.petidev.reframe.android.web
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import android.view.View
+import android.view.accessibility.AccessibilityEvent
+import androidx.lifecycle.Lifecycle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import hu.petidev.reframe.android.MainActivity
+import hu.petidev.reframe.android.R
+import hu.petidev.reframe.android.Shown
+import hu.petidev.reframe.android.certs.PageTrust
+import hu.petidev.reframe.android.certs.TestCertificate
+import hu.petidev.reframe.android.certs.TlsSite
+import hu.petidev.reframe.android.certs.fingerprintText
+import hu.petidev.reframe.android.servers.Origin
+import hu.petidev.reframe.android.servers.Server
+import hu.petidev.reframe.android.servers.TestServer
+import java.io.File
+import java.io.IOException
+import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The web screen with small pages that use its bridge. */
+@RunWith(AndroidJUnit4::class)
+class WebActivityTest : WebScreenTest() {
+    /** Newer versions of Android do not let an app turn it. */
+    private val isTablet get() = context.resources.configuration.smallestScreenWidthDp >= 600
+
+    private val certificate = TestCertificate("nas")
+    private val monitors = mutableListOf<Instrumentation.ActivityMonitor>()
+
+    /** What to undo in the phone's settings. */
+    private val undo = mutableListOf<String>()
+    private val files = mutableListOf<Uri>()
+
+    @After
+    fun tidy() {
+        monitors.forEach(instrumentation::removeMonitor)
+        undo.forEach(Shown::shell)
+        files.forEach { context.contentResolver.delete(it, null, null) }
+    }
+
+    private fun html(body: String) = TlsSite.Reply("text/html", "<!doctype html>$VIEWPORT$body".toByteArray())
+
+    private fun bridged(body: String = "") = html("<script>$BRIDGE</script><title>bridged</title>$body")
+
+    /** A server of [pages]; it answers the app's own check as Reframe does. */
+    private fun reframe(vararg pages: Pair<String, TlsSite.Reply>): TlsSite {
+        val all = pages.toMap()
+        return site(certificate) { path ->
+            if (path == "/api/health") TlsSite.Reply("application/json", TestServer.HEALTH.toByteArray()) else all[path]
+        }
+    }
+
+    private fun show(site: TlsSite): Server = save(site, certificate).also(::open)
+
+    /** The answer of the app to a request of the page. */
+    private fun ask(type: String, fields: String = "{}"): JSONObject {
+        run("window.answer = null; ask('$type', $fields).then((a) => { window.answer = a }); 1")
+        return JSONObject(Shown.await("no answer to $type") { run("window.answer")!!.takeIf { it != "null" } })
+    }
+
+    /** Catches what the app wants to open with [action], and answers [result]. */
+    private fun catching(action: String, result: Intent? = null): MutableList<Intent> {
+        val caught = CopyOnWriteArrayList<Intent>()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != action) return null
+                caught.add(intent)
+                val code = if (result == null) Activity.RESULT_CANCELED else Activity.RESULT_OK
+                return Instrumentation.ActivityResult(code, result)
+            }
+        }
+        instrumentation.addMonitor(monitor)
+        monitors.add(monitor)
+        return caught
+    }
+
+    /** The app's own screen in place of the page says [part]. */
+    private fun awaitNotice(part: String) {
+        var last: CharSequence? = null
+        Shown.await({ "the notice is: $last" }) {
+            last = Shown.find(Shown.app("page_message"))?.text
+            if (last?.contains(part) == true) true else null
+        }
+    }
+
+    private fun canGoBack() = onWebView { it.canGoBack() }
+
+    private fun awaitTitle(title: String) = awaitRun("\"$title\"", "document.title")
+
+    private fun left() {
+        Shown.await({ "the app is still there: ${scenario.state}" }) {
+            if (scenario.state == Lifecycle.State.DESTROYED) true else null
+        }
+    }
+
+    @Test
+    fun onlyThePageOfTheServerItselfTalksToTheApp() {
+        val site = reframe(
+            "/" to bridged("<iframe src='/frame'></iframe><iframe id=box sandbox='allow-scripts' src='/frame'></iframe>"),
+            "/frame" to html(
+                "<script>parent.postMessage(typeof reframeAndroid, '*');" +
+                    "reframeAndroid.onmessage = () => parent.postMessage('answered', '*');" +
+                    "reframeAndroid.postMessage('{\"id\":1,\"type\":\"switchServer\"}')</script>",
+            ),
+        )
+        show(site)
+        awaitTitle("bridged")
+        val hello = ask("hello", "{bridge: 1}")
+        assertEquals("""["back","save","servers","theme"]""", hello.getJSONArray("features").toString())
+        // The frame of the same origin has the object, but nobody listens.
+        awaitRun("[\"object\",\"undefined\"]", "[...heard].sort()")
+        Thread.sleep(500)
+        assertEquals(Lifecycle.State.RESUMED, scenario.state)
+        assertEquals("[\"object\",\"undefined\"]", run("[...heard].sort()"))
+    }
+
+    @Test
+    fun otherAddressesOpenOutsideAndThePageStays() {
+        val other = "https://other.example/page?a=1"
+        val site = reframe(
+            "/" to bridged(
+                "<style>a, button { display: block; margin: 20px }</style>" +
+                    "<a id=link href='$other'>link</a>" +
+                    "<a id=blank href='$other' target=_blank rel='noopener noreferrer'>blank</a>" +
+                    "<button id=open onclick=\"window.open('$other', '_blank', 'noopener,noreferrer')\">open</button>" +
+                    "<button id=own onclick=\"window.open('/clip?token=x', '_blank', 'noopener,noreferrer')\">own</button>" +
+                    "<a id=mail href='mailto:a@b.example'>mail</a>" +
+                    "<a id=intent href='intent://x#Intent;action=android.intent.action.VIEW;end'>intent</a>" +
+                    "<a id=intentblank target=_blank href='intent://x#Intent;action=android.intent.action.VIEW;end'>i</a>" +
+                    "<a id=file href='file:///etc/hosts'>file</a>",
+            ),
+        )
+        val caught = catching(Intent.ACTION_VIEW)
+        show(site)
+        awaitTitle("bridged")
+        run("window.mark = 7")
+        // Before the first tap: one counts for some seconds.
+        run("window.open('$other')")
+        run("location.href = '$other'")
+        Thread.sleep(1_000)
+        assertEquals(emptyList<Intent>(), caught)
+        val targets = listOf(
+            "link" to other,
+            "blank" to other,
+            "open" to other,
+            "own" to "${site.origin}/clip?token=x",
+            "mail" to "mailto:a@b.example",
+        )
+        for ((id, url) in targets) {
+            tap("#$id")
+            val intent = Shown.await("$id opened nothing") { caught.removeFirstOrNull() }
+            assertEquals(url, intent.dataString)
+            assertEquals(setOf(Intent.CATEGORY_BROWSABLE), intent.categories)
+            assertNull(intent.component)
+        }
+        for (id in listOf("intent", "intentblank", "file")) tap("#$id")
+        Thread.sleep(1_000)
+        assertEquals(emptyList<Intent>(), caught)
+        assertEquals("7", run("window.mark"))
+        assertEquals(listOf("/"), site.requests.filter { "favicon" !in it })
+    }
+
+    @Test
+    fun aChangeOfThePhoneOrTheWindowKeepsThePage() {
+        show(reframe("/" to bridged("<input id=field>")))
+        awaitTitle("bridged")
+        run("document.querySelector('#field').value = 'typed'")
+        var screen: Activity? = null
+        scenario.onActivity { screen = it }
+        fun width() = run("innerWidth")!!.toInt()
+
+        undo.add("cmd uimode night no")
+        // The emulator's Android 10 has night mode locked.
+        if ("yes" in Shown.shell("cmd uimode night yes")) {
+            awaitRun("true", "matchMedia('(prefers-color-scheme: dark)').matches")
+            Shown.shell("cmd uimode night no")
+            awaitRun("false", "matchMedia('(prefers-color-scheme: dark)').matches")
+        }
+
+        undo.add("settings put system font_scale 1.0")
+        Shown.shell("settings put system font_scale 1.3")
+        Shown.await("the text did not grow") { if (onWebView { it.settings.textZoom } == 130) true else null }
+
+        val upright = width()
+        undo.add("wm density reset")
+        Shown.shell("wm density ${context.resources.displayMetrics.densityDpi * 3 / 4}")
+        Shown.await("the page is as wide as before") { if (width() > upright) true else null }
+        Shown.shell("wm density reset")
+
+        if (!isTablet) {
+            scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+            awaitRun("true", "innerWidth > innerHeight")
+            scenario.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+            awaitRun("true", "innerWidth < innerHeight")
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            undo.add("cmd locale set-app-locales ${context.packageName} --locales ''")
+            Shown.shell("cmd locale set-app-locales ${context.packageName} --locales ar")
+            Shown.await("still from left to right") {
+                var direction = 0
+                scenario.onActivity { direction = it.resources.configuration.layoutDirection }
+                if (direction == View.LAYOUT_DIRECTION_RTL) true else null
+            }
+        }
+        assertEquals("\"typed\"", run("document.querySelector('#field').value"))
+        scenario.onActivity { assertTrue("the screen was made again", it === screen) }
+    }
+
+    @Test
+    fun theScreenShowsThePhonesThemeUntilThePageNamesItsOwn() {
+        fun background() = onWebView { (it.parent as View).background.let { b -> (b as ColorDrawable).color } }
+        fun lightIcons(): Boolean {
+            var light = false
+            scenario.onActivity {
+                @Suppress("DEPRECATION")
+                light = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    it.window.insetsController!!.systemBarsAppearance == 0
+                } else {
+                    it.window.decorView.systemUiVisibility and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR == 0
+                }
+            }
+            return light
+        }
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        assertEquals("the test begins in the light theme", Configuration.UI_MODE_NIGHT_NO, night)
+        assertEquals(context.getColor(R.color.page_light), background())
+        assertEquals(false, lightIcons())
+        run("tell('theme', { dark: true })")
+        Shown.await("the icons stay dark") { if (lightIcons()) true else null }
+        assertEquals(context.getColor(R.color.page_dark), background())
+        run("tell('theme', { dark: false })")
+        Shown.await("the icons stay light") { if (!lightIcons()) true else null }
+    }
+
+    @Test
+    fun aServerWithoutAPageGetsAScreenOfTheApp() {
+        val gateway = TlsSite.Reply("text/html", "<title>chromium</title>bad gateway".toByteArray(), 502)
+        val site = reframe("/" to gateway)
+        val server = show(site)
+        awaitNotice("answers with error 502")
+        assertEquals("NAS", Shown.await(Shown.app("page_title")).text.toString())
+
+        // Nobody answers.
+        val good = site.answer
+        val port = site.port
+        site.close()
+        Shown.click(Shown.app("page_again"))
+        awaitNotice("No answer from 127.0.0.1:$port")
+
+        Shown.click(Shown.app("page_servers"))
+        Shown.await(Shown.app("add"))
+        val back = site(certificate) { if (it == "/") bridged() else good(it) }
+        onMain { book.edit(server.id, "NAS", Origin.parse(back.origin)!!, certificate.sha256) }
+        Shown.back()
+        awaitTitle("bridged")
+        assertNull(Shown.find(Shown.app("page_message")))
+        assertEquals("the error is no step back", false, canGoBack())
+    }
+
+    @Test
+    fun aPageThatIsNotReframeIsNotShown() {
+        val portal = html("<title>Welcome to the hotel</title>")
+        open(save(site(certificate) { portal }, certificate))
+        awaitNotice("not as a Reframe server")
+        assertEquals(View.INVISIBLE, onWebView { it.visibility })
+    }
+
+    @Test
+    fun anOlderServerWithoutTheBridgeIsShown() {
+        val site = reframe("/" to html("<title>old</title>"))
+        show(site)
+        awaitTitle("old")
+        Shown.await("not looked at") { if ("/api/health" in site.requests) true else null }
+        Thread.sleep(500)
+        assertNull(Shown.find(Shown.app("page_message")))
+    }
+
+    @Test
+    fun anOlderPageStaysWhenTheServerCannotBeAskedWhatItIs() {
+        val site = site(certificate) { path ->
+            if (path == "/api/health") throw IOException("no answer")
+            html("<title>old</title>")
+        }
+        show(site)
+        awaitTitle("old")
+        Shown.await("the app did not ask") { if ("/api/health" in site.requests) true else null }
+        Thread.sleep(2_000)
+        assertNull(Shown.find(Shown.app("page_message")))
+    }
+
+    @Test
+    fun anOpenPageStaysWhenItsServerGoes() {
+        val site = reframe("/" to bridged())
+        show(site)
+        awaitTitle("bridged")
+        site.close()
+        run("window.got = 0; fetch('/x').catch(() => { got = 1 })")
+        awaitRun("1", "got")
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        assertNull(Shown.find(Shown.app("page_message")))
+        // But a page that loads itself again is gone.
+        run("location.reload()")
+        awaitNotice("No answer from")
+    }
+
+    @Test
+    fun aPageWhoseProcessDiesIsLoadedOnceAndNotAgainAndAgain() {
+        val site = reframe("/" to bridged(), "/queue" to bridged())
+        show(site)
+        awaitTitle("bridged")
+        run("history.pushState({}, '', '/queue')")
+        Shown.await("the app does not see it") { if (onWebView { it.url!! }.endsWith("/queue")) true else null }
+        fun die() = scenario.onActivity { webView(it.window.decorView)!!.loadUrl("chrome://crash") }
+        die()
+        Shown.await("it was not loaded again") { if ("/queue" in site.requests) true else null }
+        awaitTitle("bridged")
+        die()
+        awaitNotice("ended twice")
+        assertEquals(1, site.requests.count { it == "/queue" })
+        Shown.click(Shown.app("page_again"))
+        awaitTitle("bridged")
+        assertNull(Shown.find(Shown.app("page_message")))
+    }
+
+    @Test
+    fun theViewThatWasOpenComesBackWithoutThePagesOldState() {
+        val site = reframe("/" to bridged(), "/queue" to bridged())
+        show(site)
+        awaitTitle("bridged")
+        run("history.pushState({}, '', '/queue?secret=1#x')")
+        awaitRun("\"/queue\"", "location.pathname")
+        scenario.recreate()
+        awaitTitle("bridged")
+        assertEquals("\"${site.origin}/queue\"", run("location.href"))
+        assertEquals(listOf("/", "/queue"), site.requests.filter { "favicon" !in it })
+    }
+
+    @Test
+    fun aStartAfterTheProcessEndedKeepsTheAcceptedCertificateAndSeesAnother() {
+        // From its cache WebView would show a page without a connection, and so without a certificate.
+        val cached = TlsSite.Reply("text/html", BRIDGED, headers = listOf("Cache-Control: max-age=3600"))
+        val site = site(certificate) { cached }
+        val server = save(site, certificate)
+        open(server)
+        awaitTitle("bridged")
+        scenario.close()
+
+        afterTheProcessEnded(site)
+        open(server)
+        awaitTitle("bridged")
+        Thread.sleep(500)
+        assertNull(Shown.find(Shown.YES))
+        assertEquals(2, site.requests.count { it == "/" })
+        assertEquals(certificate.sha256, book.store.find(server.id)!!.certificate)
+        scenario.close()
+
+        val another = TestCertificate("another")
+        site.certificate = another
+        afterTheProcessEnded(site)
+        open(server)
+        assertEquals(fingerprintText(another.sha256), Shown.await(Shown.app("fingerprint")).text.toString())
+        assertEquals(fingerprintText(certificate.sha256), Shown.await(Shown.app("fingerprint_old")).text.toString())
+        Shown.click(Shown.NO)
+    }
+
+    /** What the app knows of certificates is in memory. */
+    private fun afterTheProcessEnded(site: TlsSite) {
+        site.dropConnections()
+        val field = PageTrust::class.java.getDeclaredField("reported").apply { isAccessible = true }
+        (field.get(null) as MutableSet<*>).clear()
+    }
+
+    @Test
+    fun backClosesWhatIsOpenThenGoesBackThenLeaves() {
+        val site = reframe("/" to bridged("<button id=next onclick=\"history.pushState({}, '', '/queue')\">next</button>"))
+        show(site)
+        awaitTitle("bridged")
+        ask("hello", "{bridge: 1}")
+        tap("#next")
+        awaitRun("\"/queue\"", "location.pathname")
+        run("window.sheet = true; tell('overlay', { open: true })")
+        awaitRun("1", "1")
+        Shown.back()
+        awaitRun("[\"back\"]", "notices")
+        awaitRun("false", "sheet")
+        awaitRun("\"/queue\"", "location.pathname")
+        Shown.back()
+        awaitRun("\"/\"", "location.pathname")
+        assertEquals("[\"back\"]", run("notices"))
+        Shown.back()
+        left()
+    }
+
+    @Test
+    fun aPageThatDoesNotAnswerBackTrapsNobody() {
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        ask("hello", "{bridge: 1}")
+        run("reframeAndroid.onmessage = null; tell('overlay', { open: true }); 1")
+        run("setTimeout(() => { while (true); }, 300); 1")
+        Thread.sleep(600)
+        Shown.back()
+        left()
+    }
+
+    @Test
+    fun aNewPageHasNoOverlayOfTheOneBefore() {
+        // The server went back to a version without the bridge.
+        val site = reframe("/" to bridged(), "/old" to html("<title>old</title>"))
+        show(site)
+        awaitTitle("bridged")
+        ask("hello", "{bridge: 1}")
+        run("tell('overlay', { open: true }); location.replace('/old'); 1")
+        awaitTitle("old")
+        scenario.onActivity { activity ->
+            val back = WebActivity::class.java.getDeclaredField("back").apply { isAccessible = true }
+            assertEquals(false, (back.get(activity) as BackState).isWanted(history = false))
+        }
+        Shown.back()
+        left()
+    }
+
+    @Test
+    fun theLargeViewTurnsTheScreenAndBackEndsIt() {
+        undo.add("settings put system accelerometer_rotation 1")
+        Shown.shell("settings put system accelerometer_rotation 0")
+        // Android's own hint about the full screen would take the first Back.
+        Shown.shell("settings put secure immersive_mode_confirmations confirmed")
+        show(reframe("/" to bridged("<button id=large onclick=\"document.documentElement.requestFullscreen()\">x</button>")))
+        awaitTitle("bridged")
+        tap("#large")
+        awaitRun("true", "document.fullscreenElement !== null")
+        if (!isTablet) awaitRun("true", "innerWidth > innerHeight")
+        Shown.await("the hidden bars still take room") {
+            onWebView { view -> (view.parent as View).run { paddingLeft + paddingTop + paddingRight + paddingBottom == 0 || rootWindowInsets.displayCutout != null } }
+                .takeIf { it }
+        }
+        Shown.back()
+        awaitRun("true", "document.fullscreenElement === null")
+        scenario.onActivity {
+            assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, it.requestedOrientation)
+        }
+        if (!isTablet) awaitRun("true", "innerWidth < innerHeight")
+        assertEquals(Lifecycle.State.RESUMED, scenario.state)
+    }
+
+    @Test
+    fun aFileOfThePageIsSavedWhereTheUserWants() {
+        val target = emptyFile("saved.json")
+        val caught = catching(Intent.ACTION_CREATE_DOCUMENT, Intent().setData(target))
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        val bytes = ByteArray(300_000) { (it * 7).toByte() }
+        val file = ask("saveStart", "{name: 'dir/My preset.json', mime: 'application/json', size: ${bytes.size}}").getInt("file")
+        assertEquals("My preset.json", caught.single().getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals("application/json", caught.single().type)
+        for (at in bytes.indices step 192_000) {
+            val part = Base64.getEncoder().encodeToString(bytes.copyOfRange(at, minOf(at + 192_000, bytes.size)))
+            assertEquals(true, ask("saveChunk", "{file: $file, data: '$part'}").get("ok"))
+        }
+        assertEquals(true, ask("saveEnd", "{file: $file}").get("ok"))
+        val saved = context.contentResolver.openInputStream(target)!!.use { it.readBytes() }
+        assertTrue(bytes.contentEquals(saved))
+    }
+
+    @Test
+    fun anUploadAndAFileUnderWayEndWhileTheAppIsOutOfSight() {
+        val target = emptyFile("behind.bin")
+        catching(Intent.ACTION_CREATE_DOCUMENT, Intent().setData(target))
+        val site = reframe("/" to bridged(), "/upload" to TlsSite.Reply("text/plain", ByteArray(0)))
+        show(site)
+        awaitTitle("bridged")
+        run(
+            """
+            window.done = [];
+            (async () => {
+              const part = 'A'.repeat(256000);
+              const { file } = await ask('saveStart', { name: 'a.bin', mime: 'a/b', size: 30 * 192000 });
+              for (let i = 0; i < 30; i++) await ask('saveChunk', { file, data: part });
+              const end = await ask('saveEnd', { file });
+              done.push(`saved ${'$'}{end.ok}, hidden ${'$'}{document.hidden}`);
+            })();
+            (async () => {
+              for (let i = 0; i < 30; i++) await fetch('/upload', { method: 'POST', body: 'x'.repeat(200000) });
+              done.push(`sent, hidden ${'$'}{document.hidden}`);
+            })();
+            1
+            """,
+        )
+        scenario.moveToState(Lifecycle.State.CREATED)
+        awaitRun("[\"saved true, hidden true\",\"sent, hidden true\"]", "done.sort()")
+        assertEquals(Lifecycle.State.CREATED, scenario.state)
+        assertEquals(30, site.requests.count { it == "/upload" })
+        val saved = context.contentResolver.openInputStream(target)!!.use { it.readBytes().size }
+        assertEquals(30 * 192_000, saved)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+    }
+
+    @Test
+    fun aCancelledSaveScreenIsSaidToThePage() {
+        catching(Intent.ACTION_CREATE_DOCUMENT)
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        assertEquals("cancelled", ask("saveStart", "{name: 'a', mime: 'a/b', size: 1}").get("error"))
+    }
+
+    /** A new file in *Downloads*, which this app may read and write. */
+    private fun emptyFile(name: String): Uri {
+        val values = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, "${System.nanoTime()}-$name") }
+        return context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)!!.also(files::add)
+    }
+
+    @Test
+    fun theFilesOfThePickerReachThePage() {
+        val picked = listOf("one", "two").map { text ->
+            emptyFile("$text.ass").also { uri ->
+                context.contentResolver.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
+            }
+        }
+        val several = Intent().apply {
+            clipData = ClipData.newRawUri(null, picked[0]).apply { addItem(ClipData.Item(picked[1])) }
+        }
+        val page = bridged(
+            "<style>input { display: block; margin: 30px }</style><script>window.texts = null;" +
+                "async function read(field) { const all = [];" +
+                "for (const file of field.files) all.push(await file.text()); texts = all }</script>" +
+                "<input id=many type=file multiple onchange='read(this)' oncancel='texts = []'>" +
+                "<input id=json type=file accept='.json,application/json' onchange='read(this)' oncancel='texts = []'>",
+        )
+        show(reframe("/" to page))
+        awaitTitle("bridged")
+
+        val many = catching(Intent.ACTION_GET_CONTENT, several)
+        tap("#many")
+        awaitRun("[\"one\",\"two\"]", "texts")
+        assertEquals(true, many.single().getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
+        assertEquals("*/*", many.single().type)
+        monitors.forEach(instrumentation::removeMonitor)
+
+        // A picker must not make the app send its own files.
+        val own = Uri.fromFile(File(context.noBackupFilesDir, "servers.json"))
+        val one = catching(Intent.ACTION_GET_CONTENT, Intent().setData(own))
+        run("texts = null")
+        tap("#json")
+        Shown.await("no picker") { one.firstOrNull() }
+        assertEquals("application/json", one.single().type)
+        assertEquals(false, one.single().getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, true))
+        Thread.sleep(500)
+        assertEquals("0", run("document.querySelector('#json').files.length"))
+        // The next tap opens it again.
+        tap("#json")
+        Shown.await("no second picker") { one.getOrNull(1) }
+    }
+
+    @Test
+    fun aDownloadWithoutTheBridgeIsNotSilent() {
+        show(reframe("/" to html("<a id=save download=a.json href='data:application/json,{}'>save</a><title>old</title>")))
+        awaitTitle("old")
+        val said = CopyOnWriteArrayList<String>()
+        val automation = instrumentation.uiAutomation
+        automation.setOnAccessibilityEventListener { event ->
+            // The class of a toast's event is another one on each Android.
+            if (event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) said.addAll(event.text.map { it.toString() })
+        }
+        try {
+            tap("#save")
+            Shown.await("no word about it") { said.firstOrNull { "cannot save this file" in it } }
+        } finally {
+            automation.setOnAccessibilityEventListener(null)
+        }
+    }
+
+    @Test
+    fun thePageGetsNoPermissionAndNoFileOfThePhone() {
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        run(
+            "window.got = {}; navigator.mediaDevices.getUserMedia({ video: true }).then(() => got.camera = 'yes', (e) => got.camera = e.name);" +
+                "navigator.geolocation.getCurrentPosition(() => got.place = 'yes', (e) => got.place = 'code ' + e.code); 1",
+        )
+        awaitRun("\"NotAllowedError\"", "got.camera")
+        awaitRun("\"code 1\"", "got.place")
+        val settings = onWebView { listOf(it.settings.allowFileAccess, it.settings.allowContentAccess) }
+        assertEquals(listOf(false, false), settings)
+    }
+
+    @Test
+    fun aDialogOfThePageHasTheServersNameAndAnEditIsAskedAbout() {
+        show(reframe("/" to bridged("<button id=edit onclick=\"window.addEventListener('beforeunload', (e) => e.preventDefault())\">e</button>")))
+        awaitTitle("bridged")
+        run("window.mark = 1; setTimeout(() => { window.said = confirm('Sure?') }); 1")
+        Shown.await(Shown.YES)
+        assertEquals("NAS", Shown.await("android:id/alertTitle").text.toString())
+        assertEquals("Sure?", Shown.await("android:id/message").text.toString())
+        Shown.click(Shown.YES)
+        awaitRun("true", "window.said")
+        Shown.awaitGone(Shown.YES)
+
+        tap("#edit")
+        run("setTimeout(() => location.reload()); 1")
+        assertEquals("Stay", Shown.await(Shown.NO).text.toString())
+        Shown.back()
+        Shown.awaitGone(Shown.NO)
+        assertEquals("1", run("window.mark"))
+        run("setTimeout(() => location.reload()); 1")
+        Shown.click(Shown.YES)
+        awaitRun("true", "window.mark === undefined && document.title === 'bridged'")
+    }
+
+    @Test
+    fun theKeyboardMakesThePageSmaller() {
+        undo.add("settings put secure show_ime_with_hard_keyboard 0")
+        Shown.shell("settings put secure show_ime_with_hard_keyboard 1")
+        val page = bridged("<style>input { position: fixed; bottom: 60px; left: 40px }</style><input id=field>")
+        show(reframe("/" to page))
+        awaitTitle("bridged")
+        val before = run("innerHeight")!!.toInt()
+        Shown.await("the page keeps its height") {
+            // The setting reaches the keyboard a little later.
+            tap("#field")
+            Thread.sleep(1_500)
+            if (run("innerHeight")!!.toInt() < before - 100) true else null
+        }
+        val scale = context.resources.displayMetrics.density
+        val field = run("document.querySelector('#field').getBoundingClientRect().bottom")!!.toFloat() * scale
+        val height = onWebView { it.height }
+        assertTrue("the field is at $field of $height", field <= height + 2)
+        Shown.back()
+        awaitRun("$before", "innerHeight")
+        assertEquals(Lifecycle.State.RESUMED, scenario.state)
+    }
+
+    @Test
+    fun theListOverAPageGivesTheSamePageBackUnlessItsLoginIsGone() {
+        val site = reframe("/" to bridged())
+        val server = show(site)
+        awaitTitle("bridged")
+        run("window.mark = 1")
+
+        fun openList() {
+            assertTrue(ask("switchServer").getBoolean("ok"))
+            Shown.await(Shown.app("server_open"))
+        }
+        openList()
+        Shown.click(Shown.app("server_open"))
+        Shown.awaitGone(Shown.app("server_open"))
+        assertEquals("1", run("window.mark"))
+        openList()
+        Shown.back()
+        Shown.awaitGone(Shown.app("server_open"))
+        assertEquals("1", run("window.mark"))
+
+        openList()
+        onMain {
+            book.edit(server.id, "NAS", Origin.parse("https://elsewhere.example")!!, null)
+            book.edit(server.id, "NAS", server.origin, certificate.sha256)
+        }
+        Shown.back()
+        awaitRun("true", "window.mark === undefined && document.title === 'bridged'")
+    }
+
+    @Test
+    fun theOtherServerOfTheListTakesThePlaceOfThePage() {
+        show(reframe("/" to html("<title>one</title>")))
+        awaitTitle("one")
+        val other = save(reframe("/" to html("<title>two</title>")), certificate)
+        context.startActivity(MainActivity.openIntent(context, other.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        awaitTitle("two")
+        assertEquals(other.id, book.store.last()!!.id)
+        assertEquals(false, canGoBack())
+    }
+
+    @Test
+    fun theListShowsTheLicences() {
+        onMain { book.add("NAS", Origin.parse("http://nas")!!) }
+        context.startActivity(
+            MainActivity.listIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+        )
+        Shown.click(Shown.app("licences"))
+        val text = Shown.await(Shown.app("notices")).text
+        assertTrue("androidx.webkit:webkit" in text && "Apache License" in text)
+        Shown.back()
+        Shown.await(Shown.app("licences"))
+        Shown.back()
+    }
+
+    private companion object {
+        /** The body begins well below the status bar: a finger there never reaches the page. */
+        const val VIEWPORT = "<meta name=viewport content='width=device-width, initial-scale=1, viewport-fit=cover'>" +
+            "<style>body { margin: 100px 40px }</style>"
+
+        /** The least of a page that knows the bridge. */
+        const val BRIDGE = """
+            window.heard = [];
+            window.notices = [];
+            const waiting = new Map();
+            let last = 0;
+            addEventListener('message', (e) => heard.push(e.data));
+            reframeAndroid.onmessage = (event) => {
+              const message = JSON.parse(event.data);
+              if (message.id !== undefined) return waiting.get(message.id)(message);
+              notices.push(message.type);
+              if (message.type !== 'back') return;
+              const handled = window.sheet === true;
+              window.sheet = false;
+              if (handled) tell('overlay', { open: false });
+              tell('backDone', { handled });
+            };
+            function tell(type, fields) { reframeAndroid.postMessage(JSON.stringify({ type, ...fields })) }
+            function ask(type, fields) {
+              const id = ++last;
+              reframeAndroid.postMessage(JSON.stringify({ id, type, ...fields }));
+              return new Promise((resolve) => waiting.set(id, resolve));
+            }
+            ask('hello', { bridge: 1 });
+        """
+        val BRIDGED = "<!doctype html>$VIEWPORT<script>$BRIDGE</script><title>bridged</title>".toByteArray()
+    }
+}

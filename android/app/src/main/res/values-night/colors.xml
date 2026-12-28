@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="warning">#FFB95C</color>
+    <color name="page_background">@color/page_dark</color>
 </resources>

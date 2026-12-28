@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="warning">#8A5000</color>
+
+    <!-- The background of the web UI in each theme. -->
+    <color name="page_light">#F7F8FA</color>
+    <color name="page_dark">#101318</color>
+    <color name="page_background">@color/page_light</color>
 </resources>

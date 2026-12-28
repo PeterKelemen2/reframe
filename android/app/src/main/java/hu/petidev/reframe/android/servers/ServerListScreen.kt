@@ -2,11 +2,13 @@ package hu.petidev.reframe.android.servers
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
 import android.widget.TextView
 import hu.petidev.reframe.android.BuildConfig
+import hu.petidev.reframe.android.NoticesActivity
 import hu.petidev.reframe.android.R
 
 class ServerListScreen(
@@ -50,6 +52,9 @@ class ServerListScreen(
         view.findViewById<View>(R.id.add).setOnClickListener { add() }
         view.findViewById<TextView>(R.id.version).text =
             activity.getString(R.string.version, BuildConfig.VERSION_NAME)
+        view.findViewById<View>(R.id.licences).setOnClickListener {
+            activity.startActivity(Intent(activity, NoticesActivity::class.java))
+        }
     }
 
     private fun confirm(server: Server, remove: (Server) -> Unit) {

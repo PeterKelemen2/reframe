@@ -117,11 +117,14 @@ class MainActivity : Activity() {
         if (book.store.servers().isEmpty()) showForm(null) else showList()
     }
 
-    /** Opens the server as the only screen: *Back* leaves the app from there. */
+    /**
+     * Opens the server as the only screen: *Back* leaves the app from there. When its page is open
+     * under this one, the page is kept as it is.
+     */
     private fun open(server: Server) {
         startActivity(
             WebActivity.intent(this, server.id)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
         finish()
     }
