@@ -434,3 +434,4 @@ On the laptop: lint, format and type checks, single test files, builds and Andro
 | 2026-12-25 | **The phone answers**: Google without a Firebase project (0.6 s), one certificate for everything, two ports apart, safe areas, *Back*, files, a release build's log and inspection. ntfy works too, but HyperOS does not start a closed ntfy for a registration. Open: a swipe, a restart, the night |
 | 2026-12-25 | **The gate is open**: on the phone, push through Google also came after a swipe and after a restart with the app not opened ([0151](decisions/0151-android-prototype.md)). Only the night is open. F-26 got one line: the field being typed in stays in view above the keyboard |
 | 2026-12-25 | **Wave 2 launched**: S-11, A-1 |
+| 2026-12-28 | **Push after 2 days 17 hours without use**: it comes, the first message two minutes late, the next in 2 s. The phone was awake and on USB, so a night asleep off the cable is still open |

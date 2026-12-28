@@ -55,7 +55,8 @@ on a real phone (the owner's Redmi 12 with Android 15) and answers:
 - [x] The size of a release APK: 0.4 MB.
 
 The answers are in [0151](../decisions/0151-android-prototype.md). On the phone, push through Google works
-with the app's process gone. The open box waits for a night without use.
+with the app's process gone. It also came after days without use, the first
+message two minutes late. The open box waits for a night in which the phone sleeps, off the cable.
 
 Done when: each answer is in a decision record with what was run and seen, and the plan is changed
 where an answer is no.

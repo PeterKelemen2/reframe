@@ -1,6 +1,6 @@
 # 0151 — What the Android prototype showed
 
-- Status: accepted; push on the phone after a night is open
+- Status: accepted; push to the phone while it sleeps at night is open
 - Date: 2026-12-25
 - Steps: A-0; decides parts of A-1 to A-5, S-11 and F-26
 
@@ -28,7 +28,8 @@ USB*. It reached the servers through `adb reverse`. An emulator's result does no
 | … after a restart, app not opened | Works (17) | Works. A message sent 60 s after the first unlock was shown within a second; the app had no process before |
 | … forced deep doze (17) | `Urgency: high` at once; `normal` only at the wake-up | Not tried |
 | … after *Force stop* | Lost, although Google says 201. After the app is opened, new ones arrive at the same address | Not tried |
-| … a night without use | Not tried | Not tried |
+| … app not opened for 2 days 17 hours | Not tried | **Works, the first one late**: shown two minutes after Google took it, a second one 2 s after. Android had put the app in its "rare" group. The phone was awake and on USB |
+| … phone asleep for a night | Not tried | Not tried |
 | Push through ntfy, same script | **Works** (17, ntfy 1.26.0), also with the app's process gone | **Works** (ntfy 1.25.2) while ntfy runs, also with the app's process gone. **Not when ntfy is closed**: HyperOS does not start it for the registration, and the app hears nothing |
 | Accepted self-signed certificate | **Page, image, video frame, H.264 clip in a `<video>`, `fetch` and `wss://` work** (17). The same without the clip on 10 | **All of it works**, also the frame and the H.264 clip |
 | Another server's certificate, same host, other port | Refused for page (17, 10), image, `fetch` and `wss://` (17) | Refused for page, image, `fetch` and `wss://`; no request reached that server |
@@ -66,7 +67,9 @@ ntfy.sh answers 200 to all of this. It never says 410, cuts a body over 4096 byt
 decrypt it, and names a limit of 250 messages a day.
 
 One message with normal urgency to the open app came only after the emulator's restart, two minutes later. The
-cause is not known; about 25 others took one to three seconds.
+cause is not known; about 25 others took one to three seconds. The first message to the phone after 2 days 17 hours
+also took two minutes, with high urgency and the phone awake. The phone's log has no try to start the app before
+that, so the wait was before the app. The cause is not known either.
 
 - The server sends `TTL`, `Urgency: high`, a body of at most 4096 bytes and a signature of 12 hours with
   `https://github.com/PeterKelemen2/reframe` as `sub`. A 410 removes the phone. A phone with ntfy has to be
@@ -183,7 +186,7 @@ the one that phones have. The WebView of the newest image needs Android 12.
   *Back* goes to the page's history with a dialog open.
 - A phone whose WebView was never updated cannot use the app, and is told why.
 
-Not checked: on the phone, push after a night without use, ntfy after a restart,
+Not checked: on the phone, push while the phone sleeps for a night, ntfy after a restart,
 and gesture navigation; anywhere, WebView 119 to 143, a certificate with a wrong name, push through ntfy in doze, and
 `MediaStore` and the upload on Android 10. On the phone the app is not exempt from Android's battery
 optimizations (`isIgnoringBatteryOptimizations` is false); Xiaomi's own settings cannot be read by an app and
