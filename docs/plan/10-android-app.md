@@ -67,7 +67,7 @@ where an answer is no.
 - [x] A Gradle project with pinned versions and checksums, Kotlin, R8, Reframe's icon and name.
 - [x] The version comes from the core's `__version__`, like the desktop app's. `versionCode` is
       `major × 1000000 + minor × 1000 + patch`.
-- [ ] CI builds it and runs its unit tests and Android's lint on pull requests that touch `android/`.
+- [x] CI builds it and runs its unit tests and Android's lint on pull requests that touch `android/`.
 - [x] `CLAUDE.md` has the commands.
 
 Done when: CI makes a debug APK that starts in the emulator with Android 10 and with the newest one.

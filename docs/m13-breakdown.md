@@ -439,3 +439,4 @@ On the laptop: lint, format and type checks, single test files, builds and Andro
 | 2026-12-28 | **The owner**: ntfy stays as the way for phones without Google services; no connection of the app's own |
 | 2026-12-28 | **A-1 merged, Partial** until CI has run. The wrapper has Gradle's published checksums; the APKs, 2 unit tests and lint pass on the merged branch; the release APK (unsigned, empty app) has 21 KB. The CI cache list lacked the Gradle files: fixed with a test. A library is added as `CLAUDE.md` says, with an empty Gradle home. For Q-11: the CI job does not build the release APK, so a fault of R8 shows only there |
 | 2026-12-28 | **A-2 launched**, S-11 goes on |
+| 2026-12-28 | **First push of the branch** (61745d68), allowed by the owner. The Android job passed on GitHub in 5 minutes, both emulators included. **A-1 is done** |

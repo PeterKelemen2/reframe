@@ -38,7 +38,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | M10b Help and docs | Started | [0134](decisions/0134-help-in-the-app-and-hosted-docs.md). F-24, D-11 and Q-9 are done. Q-8 is partial |
 | M11 Small screens (0.12.0) | **Done on Linux** but for an iPhone (F-23) | Merged 2026-12-23 after the owner's test on an Android phone. [m11-breakdown.md](m11-breakdown.md), [0132](decisions/0132-small-screens-in-m11.md), [0142](decisions/0142-phone-layout-choices.md), [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
 | M12 FFmpeg builds (0.13.0) | **Done** but for Q-10 (partial) | Merged and released 2026-12-25 after the owner's test. [0150](decisions/0150-owner-changes-after-trying-m12.md), [0139](decisions/0139-choose-any-ffmpeg-build.md), [0146](decisions/0146-desktop-identifier.md): C-22 to C-25, S-9, F-25, Q-10, D-12. v1.0.0 waits for it |
-| M13 Android app (0.14.0) | Started | [m13-breakdown.md](m13-breakdown.md). S-10 is done, A-0 partial. [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
+| M13 Android app (0.14.0) | Started | [m13-breakdown.md](m13-breakdown.md). S-10 and A-1 are done, A-0 partial. [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
 
 ## Steps
 
@@ -149,7 +149,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | Step | Status | Notes |
 |------|--------|-------|
 | A-0 Prototype | **Partial** (2026-12-25) | M13. Answered on the owner's phone (Android 15) and in the emulator (17 and 10): push without a Firebase project and through ntfy, certificates, cookies, safe areas, *Back*, files, log and inspection of a release build, size (0.4 MB). Missing on the phone: push while the phone sleeps for a night; the owner tests it later, and it does not hold up the release. [0151](decisions/0151-android-prototype.md) |
-| A-1 Project scaffold | **Partial** (2026-12-28) | M13. The job's commands pass on the laptop: the APKs, unit tests and lint, and the start in the emulator with Android 10 and 17. Partial because the CI run is missing: nothing is pushed. [0145](decisions/0145-android-app.md) |
+| A-1 Project scaffold | **Done** (2026-12-28) | M13. The CI job builds the APKs, runs the unit tests and Android's lint, and starts the app in the emulator with Android 10 and 17: [passed](https://github.com/PeterKelemen2/reframe/actions/runs/52294993492) in a manual run. Its check whether a pull request touches `android/` has run only against a fake `gh`. [0145](decisions/0145-android-app.md) |
 | A-2 Server list | Not started | M13, [0145](decisions/0145-android-app.md) |
 | A-3 Certificates | Not started | M13, [0145](decisions/0145-android-app.md) |
 | A-4 The web UI in the app | Not started | M13, [0145](decisions/0145-android-app.md) |
