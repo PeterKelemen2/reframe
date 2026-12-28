@@ -83,6 +83,7 @@ SERVER_OPTIONS = frozenset(
         "OWNER_ONLY",
         "PARENT_PID",
         "PORT",
+        "PUSH_HOSTS",
         "STATIC_DIR",
         "TOKEN",
     }
