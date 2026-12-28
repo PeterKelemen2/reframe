@@ -82,6 +82,13 @@ def test_set_writes_the_version_and_its_semver_spelling_into_every_field(
     assert _run(tree, "--check") == 0
 
 
+def test_the_android_app_gets_the_version(tree: Path) -> None:
+    # android/app/build.gradle.kts reads this file.
+    _run(tree, "--set", "1.2.0rc3")
+
+    assert tomllib.loads((tree / "android/version.toml").read_text())["version"] == "1.2.0-rc.3"
+
+
 def test_check_names_each_field_that_differs_and_changes_nothing(
     tree: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

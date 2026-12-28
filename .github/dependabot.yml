@@ -47,3 +47,13 @@ updates:
     groups:
       actions-minor-and-patch:
         update-types: [minor, patch]
+
+  # Dependabot does not update android/gradle/verification-metadata.xml
+  # (dependabot-core#1996): its pull request fails until the file is written again (CLAUDE.md).
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    groups:
+      android-minor-and-patch:
+        update-types: [minor, patch]

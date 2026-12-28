@@ -37,7 +37,8 @@ connection that stays open in the background.
 ## Steps
 
 ### A-0 Prototype
-Before any other step of M13, and at any time before it. Throwaway code in `android/spike/`. It runs
+Before any other step of M13, and at any time before it. Throwaway code in `android/spike/` (removed by A-1;
+commit `eec107ae` has it). It runs
 on a real phone (the owner's Redmi 12 with Android 15) and answers:
 
 - [ ] **Push**: a script sends a Web Push message straight to Google, and the phone shows it. Without
@@ -61,11 +62,11 @@ Done when: each answer is in a decision record with what was run and seen, and t
 where an answer is no.
 
 ### A-1 Project scaffold
-- [ ] A Gradle project with pinned versions and checksums, Kotlin, R8, Reframe's icon and name.
-- [ ] The version comes from the core's `__version__`, like the desktop app's. `versionCode` is
+- [x] A Gradle project with pinned versions and checksums, Kotlin, R8, Reframe's icon and name.
+- [x] The version comes from the core's `__version__`, like the desktop app's. `versionCode` is
       `major × 1000000 + minor × 1000 + patch`.
 - [ ] CI builds it and runs its unit tests and Android's lint on pull requests that touch `android/`.
-- [ ] `CLAUDE.md` has the commands.
+- [x] `CLAUDE.md` has the commands.
 
 Done when: CI makes a debug APK that starts in the emulator with Android 10 and with the newest one.
 

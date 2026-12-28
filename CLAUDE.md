@@ -76,6 +76,27 @@ npm test              # vitest run (an agent gets a [progress] line about every 
 npm run build:web     # production build (web); build:desktop for the Tauri build
 ```
 
+Android app (from `android/`; `. ~/Android/env.sh` sets JDK 21 and the SDK):
+
+```sh
+./gradlew --no-daemon assembleDebug assembleDebugAndroidTest   # the APKs; assembleRelease: unsigned
+./gradlew --no-daemon testDebugUnitTest lint                   # unit tests and Android's lint
+./emulator-test.sh 29                                          # the built APKs in a new emulator; also 37.2
+```
+
+Run connected tests with `emulator-test.sh`, not `connectedAndroidTest`: that one installs on
+every connected phone. Gradle refuses a dependency whose checksum is not in
+`gradle/verification-metadata.xml`. After a version or library change (also Dependabot's), write
+it again, with an empty Gradle home (from a filled cache, Gradle leaves out parent POMs that a
+new machine needs), and read the diff:
+
+```sh
+GRADLE_USER_HOME=$(mktemp -d -p /var/tmp) ./gradlew --no-daemon --write-verification-metadata sha256 assembleDebug assembleRelease assembleDebugAndroidTest testDebugUnitTest lint
+```
+
+A new Gradle version: `./gradlew wrapper --gradle-version X --gradle-distribution-sha256-sum SUM`,
+with the sum from gradle.org.
+
 Hosted docs (from `website/`; `docs/user/` at `https://reframe.petidev.hu/docs/`):
 
 ```sh
