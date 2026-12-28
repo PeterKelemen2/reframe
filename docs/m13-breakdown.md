@@ -474,3 +474,4 @@ can run on the server runs there: the laptop's memory is the bottleneck.
 | 2026-12-28 | **For A-4**, from A-3: a refused main page has no `onReceivedError`; `refused` is the signal. "Trusted again" is inferred from WebView's silence since the start of the process, so the app must not restore a saved WebView state (a page from the cache opens no connection). *Accept* gets a short delay: the warning can come over a page in use, under a finger that is about to tap |
 | 2026-12-28 | **For Q-12b**: the help shows how to read a certificate's fingerprint on the server, with the command of the app's dialog |
 | 2026-12-28 | **A-4 launched**, alone |
+| 2026-12-28 | **The merged A-3**: 71 unit tests, lint, the release build, and 23 instrumented tests with Android 17 and 10 (there 9 skip: WebView 74). Two faults of the lead are caught: an acceptance without its origin (2 unit tests), and WebView's memory not cleared (2 tests with a real WebView) |
