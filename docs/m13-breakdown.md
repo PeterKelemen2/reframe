@@ -399,6 +399,9 @@ The owner may take the PC back at any time; then its tests stop at once. Nothing
 6. `setup` copies the last commit. Commit first, and check the commit it prints.
 7. Read pytest's skipped count: a test that skips because a tool is missing is not a pass.
 8. Exit code 75 is the script's refusal: wait, then try again.
+9. `packages/reframe/tests/remote/test_shared_queue_real.py` runs alone with `-n 1`
+   ([remote-tests.md](remote-tests.md)): beside other tests the container runs out of memory. Leave it out
+   of every other run.
 
 On the laptop: lint, format and type checks, single test files, builds and Android work.
 
@@ -443,3 +446,4 @@ On the laptop: lint, format and type checks, single test files, builds and Andro
 | 2026-12-28 | **S-11 merged**. Read line by line; three faults of the lead (no host check and no password check before a message, a 410 ignored) are caught. A message encrypted and signed by the server's own code went through Google to the phone and was decrypted there, about half a minute late. `cryptography` 51.0.1: the image's download grows by 5.8 MB, the sidecar has the same files. A server that reaches the internet only through a proxy sends no messages ([0152](decisions/0152-push-messages-and-cryptography.md)). `testing/reframe_testing/push_service.py` has a fake phone and push service for F-26 and A-5 |
 | 2026-12-28 | **For F-26 and A-5**: every push route can answer `503 auth.no_password`; a new registration clears `last_result`; `REFRAME_*` variables do not get through `scripts/dev-server.py` |
 | 2026-12-28 | **F-26 and Q-12a launched**, A-2 goes on. Q-12a depends on nothing, and `deployment.md` is free |
+| 2026-12-28 | **S-11 merged, tests on the server** (58e2b63d): 2463 passed, 15 skipped (8 need a sidecar, 3 cargo, 2 Windows, 1 `desktop/node_modules`, 1 user namespaces). Two tests of `test_shared_queue_real.py` failed in that run, as on `main` in M12: the container's memory. Alone with one worker all 10 pass. The rest of the core suite has not run yet |
