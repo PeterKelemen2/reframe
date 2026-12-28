@@ -1,6 +1,6 @@
 """The decisions of the release workflow (``.github/workflows/release.yml``), one subcommand per
-step: the checks before a release, the sources release, the notes, the signed ``SHA256SUMS`` and
-the publication of a GitHub release.
+step: the checks before a release, the sources release, the check of the signed Android APK, the
+notes, the signed ``SHA256SUMS`` and the publication of a GitHub release.
 
 GitHub is reached only through ``gh``; any ``gh`` failure stops the step, so an API error is never
 read as "no release". A release is published only after every asset is up with the local bytes,
@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zipfile
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,12 +38,23 @@ _FINAL_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
 # WiX refuses a larger ProductVersion, so the MSI would fail after every other build had run.
 _MSI_LIMITS = (255, 255, 65535)
 _SUMS_LINE = re.compile(r"([0-9a-f]{64}) [ *](\S+)")
+# docs/release.md's line with the public half of the Android signing key.
+_CERTIFICATE_LINE = re.compile(r"^Android signing certificate, SHA-256:(.*)$", re.MULTILINE)
+ANDROID_ID = "hu.petidev.reframe.android"
+ANDROID_MIN_SDK = 29
+ANDROID_MIN_VERSION = "10"
+ANDROID_NOTICES = "assets/THIRD_PARTY_NOTICES"
 _PUBLIC_KEY = re.compile(
     r"^-----BEGIN PGP PUBLIC KEY BLOCK-----$.*?^-----END PGP PUBLIC KEY BLOCK-----$",
     re.DOTALL | re.MULTILINE,
 )
 
-REQUIRED_SECRETS = ("TAURI_SIGNING_PRIVATE_KEY", "RELEASE_GPG_PRIVATE_KEY")
+REQUIRED_SECRETS = (
+    "TAURI_SIGNING_PRIVATE_KEY",
+    "RELEASE_GPG_PRIVATE_KEY",
+    "ANDROID_KEYSTORE",
+    "ANDROID_KEYSTORE_PASSWORD",
+)
 CERTIFICATE = "WINDOWS_CERTIFICATE"
 WITH_CERTIFICATE = ("WINDOWS_CERTIFICATE_PASSWORD",)
 SECRETS = (*REQUIRED_SECRETS, CERTIFICATE, *WITH_CERTIFICATE)
@@ -348,11 +360,36 @@ def _final_key(version: str) -> tuple[int, int, int] | None:
     return major, minor, patch
 
 
+def documented_certificate(doc: Path) -> str:
+    """The SHA-256 of the Android signing certificate that ``doc`` names, as 64 hex digits.
+
+    :raises ReleaseError: the line is missing, is there twice or holds no SHA-256.
+    """
+    lines = _CERTIFICATE_LINE.findall(doc.read_text(encoding="utf-8"))
+    value = lines[0].strip().replace(":", "").lower() if len(lines) == 1 else ""
+    if not re.fullmatch(r"[0-9a-f]{64}", value):
+        raise ReleaseError(
+            f"{doc.name} does not name the SHA-256 of the Android signing certificate: it needs "
+            "one line 'Android signing certificate, SHA-256: ' with the 64 hex digits "
+            "(docs/release.md, 'The Android signing key')"
+        )
+    return value
+
+
 def preflight(
-    tag: str, version: str, repo: str, secrets: set[str], timestamp_url: str
+    tag: str,
+    version: str,
+    repo: str,
+    secrets: set[str],
+    timestamp_url: str,
+    doc: Path | None = None,
 ) -> tuple[list[str], bool]:
     """The reasons not to release, and whether the release is the latest one."""
     problems = version_problems(tag, version) + secret_problems(secrets, timestamp_url)
+    try:
+        documented_certificate(doc or RELEASE_DOC)
+    except ReleaseError as error:
+        problems.append(str(error))
     if gh_json("api", f"repos/{repo}")["private"]:
         problems.append(
             f"{repo} is private: the updater, the packages' sources link and the image need a "
@@ -364,7 +401,7 @@ def preflight(
 
 
 def release_notes(
-    changes: str, *, signed: bool, check_url: str, sources_url: str, sources_sums: str
+    changes: str, *, signed: bool, apk: str, check_url: str, sources_url: str, sources_sums: str
 ) -> str:
     lines = [changes.strip(), ""]
     if not signed:
@@ -374,6 +411,11 @@ def release_notes(
             "",
         ]
     lines += [
+        "### Android app",
+        "",
+        f"`{apk}` is the app for Android {ANDROID_MIN_VERSION} or newer. It is not from Google"
+        " Play: Android asks before it installs it.",
+        "",
         "### Checksums",
         "",
         f"`{SUMS}` holds the SHA-256 of every file of this release, and `{SIGNATURE}` its GPG"
@@ -391,6 +433,107 @@ def release_notes(
         "```",
     ]
     return "\n".join(lines) + "\n"
+
+
+def version_code(version: str) -> int:
+    """The versionCode of ``version``: the rule of android/app/build.gradle.kts."""
+    match = re.match(r"([0-9]+)\.([0-9]+)\.([0-9]+)", version)
+    if match is None:
+        raise ReleaseError(f"{version!r} has no X.Y.Z")
+    major, minor, patch = (int(number) for number in match.groups())
+    return major * 1_000_000 + minor * 1000 + patch
+
+
+def _tool(path: Path, *args: str) -> str:
+    result = subprocess.run([str(path), *args], capture_output=True, check=False)
+    output = result.stdout.decode("utf-8", "replace")
+    if result.returncode != 0:
+        detail = (output + result.stderr.decode("utf-8", "replace")).strip()
+        raise ReleaseError(f"{path.name} {args[0]} failed: {detail[-2000:]}")
+    return output
+
+
+def _verify(build_tools: Path, apk: Path, min_sdk: int, max_sdk: int | None = None) -> str:
+    args = ["verify", "--verbose", "--print-certs", "--min-sdk-version", str(min_sdk)]
+    if max_sdk is not None:
+        args += ["--max-sdk-version", str(max_sdk)]
+    return _tool(build_tools / "apksigner", *args, str(apk))
+
+
+def signature_problems(modern: str, older: str, certificate: str) -> list[str]:
+    """Why ``apksigner verify``'s answers are not those of a release: ``modern`` for the app's
+    minSdk, where Android reads the v3 signature, ``older`` for Android 7 and 8, where apksigner
+    reads the v2 one."""
+    problems = []
+    if not re.search(r"^Verified using v3 scheme .*: true$", modern, re.MULTILINE):
+        problems.append("the APK has no v3 signature")
+    if not re.search(r"^Verified using v2 scheme .*: true$", older, re.MULTILINE):
+        problems.append("the APK has no v2 signature")
+    if not re.search(r"^Number of signers: 1$", modern, re.MULTILINE):
+        problems.append("the APK does not have one signer")
+    found = set(re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", modern + older))
+    if found != {certificate}:
+        problems.append(
+            f"the APK's signing certificate is {', '.join(sorted(found)) or 'unknown'}, not "
+            f"{certificate} as docs/release.md says: the secret ANDROID_KEYSTORE holds another key,"
+            " and installed apps could not be updated with this APK"
+        )
+    return problems
+
+
+def badging_problems(badging: str, version: str) -> list[str]:
+    """Why ``aapt2 dump badging`` does not describe the release ``version`` of the app."""
+    package = re.search(
+        r"^package: name='([^']*)' versionCode='([^']*)' versionName='([^']*)'",
+        badging,
+        re.MULTILINE,
+    )
+    if package is None:
+        return ["aapt2 names no package in the APK"]
+    wanted = {
+        "ID": (package[1], ANDROID_ID),
+        "versionCode": (package[2], str(version_code(version))),
+        "version": (package[3], version),
+    }
+    min_sdk = re.search(r"^(?:minSdkVersion|sdkVersion):'([^']*)'$", badging, re.MULTILINE)
+    wanted["minSdk"] = (min_sdk[1] if min_sdk else "", str(ANDROID_MIN_SDK))
+    problems = [
+        f"the APK's {name} is {found!r}, not {expected!r}"
+        for name, (found, expected) in wanted.items()
+        if found != expected
+    ]
+    if re.search(r"^application-debuggable$", badging, re.MULTILINE):
+        problems.append("the APK is debuggable")
+    return problems
+
+
+def _entries(apk: Path) -> dict[str, str]:
+    with zipfile.ZipFile(apk) as archive:
+        return {
+            info.filename: hashlib.sha256(archive.read(info)).hexdigest()
+            for info in archive.infolist()
+        }
+
+
+def check_apk(
+    apk: Path, unsigned: Path, version: str, certificate: str, build_tools: Path
+) -> list[str]:
+    """Why ``apk`` must not be released: it is not ``unsigned``, signed with the documented key,
+    or it is not the release ``version``."""
+    modern = _verify(build_tools, apk, ANDROID_MIN_SDK)
+    older = _verify(build_tools, apk, 24, ANDROID_MIN_SDK - 2)
+    problems = signature_problems(modern, older, certificate)
+    problems += badging_problems(_tool(build_tools / "aapt2", "dump", "badging", str(apk)), version)
+    _tool(build_tools / "zipalign", "-c", "4", str(apk))
+    entries, built = _entries(apk), _entries(unsigned)
+    if entries != built:
+        changed = sorted(
+            name for name in {*entries, *built} if entries.get(name) != built.get(name)
+        )
+        problems.append(f"the signed APK is not the one that was built: {', '.join(changed[:5])}")
+    if ANDROID_NOTICES not in entries:
+        problems.append(f"the APK has no {ANDROID_NOTICES}")
+    return problems
 
 
 def write_sums(paths: Sequence[Path], out_dir: Path) -> Path:
@@ -485,7 +628,9 @@ def _error(message: str) -> None:
 def _preflight(args: argparse.Namespace) -> int:
     secrets = {name for name in SECRETS if os.environ.get(f"{name}_SET") == "true"}
     timestamp_url = os.environ.get("WINDOWS_TIMESTAMP_URL", "")
-    problems, latest = preflight(args.tag, args.version, args.repo, secrets, timestamp_url)
+    problems, latest = preflight(
+        args.tag, args.version, args.repo, secrets, timestamp_url, args.doc
+    )
     for problem in problems:
         print(f"::error::{problem}")
     if problems:
@@ -503,6 +648,14 @@ def _parser() -> argparse.ArgumentParser:
     check.add_argument("--tag", required=True)
     check.add_argument("--version", required=True, help="stamp-version.py --check's output")
     check.add_argument("--repo", required=True, help="OWNER/NAME")
+    check.add_argument("--doc", type=Path, default=RELEASE_DOC, help="has the certificate's line")
+
+    apk = commands.add_parser("apk-check", help="is the signed APK the release?")
+    apk.add_argument("--apk", type=Path, required=True)
+    apk.add_argument("--unsigned", type=Path, required=True, help="what Gradle built")
+    apk.add_argument("--version", required=True)
+    apk.add_argument("--build-tools", type=Path, required=True, help="the Android SDK's folder")
+    apk.add_argument("--doc", type=Path, default=RELEASE_DOC, help="has the certificate's line")
 
     find = commands.add_parser("sources-find", help="is the sources release complete?")
     find.add_argument("--repo", required=True)
@@ -523,6 +676,7 @@ def _parser() -> argparse.ArgumentParser:
     notes = commands.add_parser("notes", help="write the release notes")
     notes.add_argument("--changes", type=Path, required=True, help="release-notes.py's output")
     notes.add_argument("--signed", required=True, help="'true' when the installers are signed")
+    notes.add_argument("--apk", required=True, help="the file name of the APK")
     notes.add_argument("--check-url", required=True, help="how to check a download")
     notes.add_argument("--sources-url", required=True)
     notes.add_argument("--sources-sums", type=Path, required=True)
@@ -559,10 +713,21 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{args.tag}: {'published and complete' if found else 'not published'}")
         elif args.command == "sources-publish":
             print(publish_sources(args.repo, args.tag, args.manifest, args.files, args.target))
+        elif args.command == "apk-check":
+            certificate = documented_certificate(args.doc)
+            problems = check_apk(
+                args.apk, args.unsigned, args.version, certificate, args.build_tools
+            )
+            for problem in problems:
+                print(f"::error::{problem}")
+            if problems:
+                return 1
+            print(f"{args.apk.name}: {args.version}, signed with the key of {args.doc.name}")
         elif args.command == "notes":
             text = release_notes(
                 args.changes.read_text(encoding="utf-8"),
                 signed=args.signed == "true",
+                apk=args.apk,
                 check_url=args.check_url,
                 sources_url=args.sources_url,
                 sources_sums=args.sources_sums.read_text(encoding="utf-8"),
@@ -591,7 +756,7 @@ def main(argv: list[str] | None = None) -> int:
                     verify_tag=args.verify_tag,
                 )
             )
-    except (ReleaseError, OSError) as error:
+    except (ReleaseError, OSError, zipfile.BadZipFile) as error:
         _error(str(error))
         return 1
     return 0

@@ -587,7 +587,7 @@ jobs:
 
       - name: Build the APKs, run the unit tests and Android's lint
         if: steps.app.outputs.changed == 'true'
-        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest testDebugUnitTest lint
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest assembleRelease testDebugUnitTest lint
         working-directory: android
 
       # The emulator needs KVM, which the runner's user may not open.

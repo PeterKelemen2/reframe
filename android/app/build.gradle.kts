@@ -1,4 +1,9 @@
 import com.android.build.api.artifact.SingleArtifact
+import groovy.json.JsonOutput
+import javax.inject.Inject
+import javax.xml.parsers.DocumentBuilderFactory
+import org.gradle.internal.os.OperatingSystem
+import org.w3c.dom.Element
 
 plugins {
     alias(libs.plugins.android.application)
@@ -33,6 +38,12 @@ android {
 
     buildFeatures {
         buildConfig = true
+    }
+
+    // AGP would add the list of the libraries, encrypted for Google, to the signing block.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildTypes {
@@ -72,4 +83,94 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+}
+
+// The notices of the libraries in the APK, assets/THIRD_PARTY_NOTICES. scripts/third-party-notices.py
+// writes them and fails on a library without a known licence; Gradle only says what is there.
+abstract class ThirdPartyNoticesTask @Inject constructor(private val processes: ExecOperations) : DefaultTask() {
+    /** The script's --libraries file. */
+    @get:Input
+    abstract val libraries: Property<String>
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val libraryFiles: ConfigurableFileCollection
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val script: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val versionFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun write() {
+        val list = temporaryDir.resolve("libraries.json")
+        list.writeText(libraries.get())
+        processes.exec {
+            commandLine(
+                if (OperatingSystem.current().isWindows) "python" else "python3",
+                script.get().asFile,
+                "--platform",
+                "android",
+                "--libraries",
+                list,
+                "--out",
+                outputDirectory.get().file("THIRD_PARTY_NOTICES").asFile,
+            )
+        }
+    }
+}
+
+/** The POM of [coordinates] and of each parent: a library's licence can be declared by a parent. */
+fun pomsOf(coordinates: String): List<File> {
+    val pom =
+        configurations
+            .detachedConfiguration(dependencies.create("$coordinates@pom"))
+            .apply { isTransitive = false }
+            .singleFile
+    val project = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom).documentElement
+    val nodes = project.childNodes
+    val parent =
+        (0 until nodes.length).map(nodes::item).filterIsInstance<Element>().find { it.tagName == "parent" }
+            ?: return listOf(pom)
+    fun part(tag: String) = parent.getElementsByTagName(tag).item(0).textContent.trim()
+    return listOf(pom) + pomsOf("${part("groupId")}:${part("artifactId")}:${part("version")}")
+}
+
+androidComponents {
+    onVariants { variant ->
+        val classpath = variant.runtimeConfiguration.incoming
+        val notices =
+            tasks.register<ThirdPartyNoticesTask>("${variant.name}ThirdPartyNotices") {
+                libraryFiles.from(classpath.artifacts.artifactFiles)
+                libraries.set(
+                    classpath.artifacts.resolvedArtifacts.map { artifacts ->
+                        val found =
+                            artifacts.groupBy { it.id.componentIdentifier }.mapNotNull { (id, files) ->
+                                // A module of this build is Reframe's own.
+                                if (id is ProjectComponentIdentifier) return@mapNotNull null
+                                require(id is ModuleComponentIdentifier) {
+                                    "${id.displayName} is not a Maven library: its licence is unknown"
+                                }
+                                mapOf(
+                                    "group" to id.group,
+                                    "name" to id.module,
+                                    "version" to id.version,
+                                    "files" to files.map { it.file.path },
+                                    "poms" to pomsOf("${id.group}:${id.module}:${id.version}").map { it.path },
+                                )
+                            }
+                        JsonOutput.toJson(found)
+                    },
+                )
+                script.set(rootProject.layout.projectDirectory.file("../scripts/third-party-notices.py"))
+                versionFile.set(rootProject.layout.projectDirectory.file("version.toml"))
+            }
+        variant.sources.assets!!.addGeneratedSourceDirectory(notices, ThirdPartyNoticesTask::outputDirectory)
+    }
 }
