@@ -9,7 +9,8 @@ import { save } from './save'
 
 /** The bridge that the app puts on `window`; `null` in a browser. */
 export function nativeBridge(): NativeBridge | null {
-  const found = (window as { reframeAndroid?: NativeBridge }).reframeAndroid
+  // Not `window`: the stores also load in Node, in the tests against a real server.
+  const found = (globalThis as { reframeAndroid?: NativeBridge }).reframeAndroid
   return typeof found?.postMessage === 'function' ? found : null
 }
 
