@@ -22,6 +22,8 @@ CACHE_INPUTS = (
     ".python-version",
     "*package-lock.json",
     "*pyproject.toml",
+    "android/*.gradle.kts",
+    "android/gradle*",
     "desktop/src-tauri/Cargo.*",
     "frontend/.node-version",
     "scripts/make-testdata.py",

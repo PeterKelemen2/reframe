@@ -95,10 +95,11 @@ def test_a_failed_request_runs_ci(
 
 def test_every_file_a_cache_key_is_made_from_is_a_cache_input() -> None:
     hashed = re.findall(r"'([^']+)'", " ".join(re.findall(r"hashFiles\(([^)]*)\)", WORKFLOW)))
-    lockfiles = re.findall(r"[\w/-]+/package-lock\.json", WORKFLOW)
+    setup = re.findall(r"cache-dependency-path: (?:\|\n((?: {12}\S+\n)+)|(\S+))", WORKFLOW)
+    named = " ".join(block or path for block, path in setup).split()
     assert hashed
-    assert lockfiles
-    for pattern in {*hashed, *lockfiles}:
+    assert len(setup) == WORKFLOW.count("cache-dependency-path:")
+    for pattern in {*hashed, *named}:
         path = pattern.replace("**/", "")
         assert any(fnmatch.fnmatchcase(path, known) for known in script.CACHE_INPUTS), pattern
 
