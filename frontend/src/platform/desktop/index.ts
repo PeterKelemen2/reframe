@@ -13,6 +13,7 @@ import type {
   DesktopShell,
   Platform,
 } from '../types'
+import { download } from '../download'
 
 import { openPreviewWindow, setSettings, settings } from './comfort'
 import { menuEntry, setMenuEntry } from './menuEntry'
@@ -168,6 +169,12 @@ export function createDesktopPlatform(): Platform {
       )
     },
 
+    async saveFile(blob, name) {
+      download(blob, name)
+      return 'saved'
+    },
+
     desktop,
+    app: null,
   }
 }

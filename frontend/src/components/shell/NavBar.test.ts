@@ -94,6 +94,7 @@ describe("the phone's navigation bar", () => {
     const logout = vi.spyOn(useSystemStore(), 'logout').mockResolvedValue()
     await openSheet()
     find('.nav-sheet [data-action="logout"]')!.click()
+    await flushPromises()
     expect(logout).toHaveBeenCalledOnce()
   })
 

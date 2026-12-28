@@ -8,7 +8,8 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
 import type { Preset } from '@/api/types'
-import { download, exportFileName } from '@/components/presets/format'
+import { saveFile } from '@/components/base/saveFile'
+import { exportFileName } from '@/components/presets/format'
 import PresetDetails from '@/components/presets/PresetDetails.vue'
 import PresetImport from '@/components/presets/PresetImport.vue'
 import PresetNameDialog, {
@@ -198,7 +199,8 @@ function makeDefault(preset: Preset): Promise<void> {
 function exportPresets(list: Preset[]): Promise<void> {
   return act(async () => {
     const blob = await presets.exportPresets(list.map((preset) => preset.id))
-    download(blob, exportFileName(list))
+    // Not awaited: the app's Save screen can stay open for long.
+    void saveFile(blob, exportFileName(list))
   })
 }
 

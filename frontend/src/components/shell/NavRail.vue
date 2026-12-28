@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleQuestionMark, LogOut } from '@lucide/vue'
+import { CircleQuestionMark, LogOut, Server } from '@lucide/vue'
 import Button from 'primevue/button'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
@@ -8,12 +8,13 @@ import { vTooltip } from '@/components/base/tooltip'
 import { useHelpStore } from '@/stores/help'
 
 import ConnectionStatus from './ConnectionStatus.vue'
-import { useNavigation } from './navigation'
+import { useNavigation, useSwitchServer } from './navigation'
 import ThemeSwitch from './ThemeSwitch.vue'
 
 const { t } = useI18n()
 const help = useHelpStore()
-const { items, settings, canLogout, logout } = useNavigation()
+const { items, settings, canLogout, loggingOut, logout } = useNavigation()
+const { canSwitchServer, switchServer } = useSwitchServer()
 </script>
 
 <template>
@@ -30,12 +31,27 @@ const { items, settings, canLogout, logout } = useNavigation()
       <ConnectionStatus compact />
       <ThemeSwitch />
       <Button
+        v-if="canSwitchServer"
+        v-tooltip.right="t('shell.nav.switchServer')"
+        class="nav-rail__button"
+        text
+        severity="secondary"
+        :aria-label="t('shell.nav.switchServer')"
+        data-action="switch-server"
+        @click="switchServer"
+      >
+        <template #icon>
+          <Server :size="20" aria-hidden="true" />
+        </template>
+      </Button>
+      <Button
         v-if="canLogout"
         v-tooltip.right="t('shell.nav.logout')"
         class="nav-rail__button"
         text
         severity="secondary"
         :aria-label="t('shell.nav.logout')"
+        :loading="loggingOut"
         @click="logout"
       >
         <template #icon>

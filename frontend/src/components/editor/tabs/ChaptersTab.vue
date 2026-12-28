@@ -13,6 +13,7 @@ import type { ChapterFormat, Fix, OutputChapter } from '@/api/types'
 import Field from '@/components/base/Field.vue'
 import IssueList from '@/components/base/IssueList.vue'
 import Section from '@/components/base/Section.vue'
+import { saveFile } from '@/components/base/saveFile'
 import GroupChapterNames from '@/components/batch/GroupChapterNames.vue'
 import ChapterRow from '@/components/chapters/ChapterRow.vue'
 import {
@@ -25,7 +26,6 @@ import {
 } from '@/components/chapters/chapters'
 import { exportChapters, importChapters } from '@/components/chapters/requests'
 import { useOutputChapters } from '@/components/chapters/useOutputChapters'
-import { download } from '@/components/presets/format'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { focusLost } from '@/components/shell/focus'
 import { useJobSource } from '@/components/summary/useJobSource'
@@ -200,7 +200,7 @@ async function exportAs(format: ChapterFormat): Promise<void> {
   busy.value = true
   try {
     const file = await exportChapters(job, format)
-    download(new Blob([file.content], { type: MIME[format] }), file.file_name)
+    void saveFile(new Blob([file.content], { type: MIME[format] }), file.file_name)
     notice.value = null
   } catch (error) {
     notice.value = {

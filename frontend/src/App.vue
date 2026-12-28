@@ -20,6 +20,7 @@ import { refocusAfterNavigation } from '@/components/shell/focus'
 import ShellToasts from '@/components/shell/ShellToasts.vue'
 import FileBrowserDialog from '@/components/sources/FileBrowserDialog.vue'
 import { useInPlaceReload } from '@/components/summary/useInPlaceReload'
+import { useAndroidApp } from '@/composables/useAndroidApp'
 import { useOpenPaths } from '@/composables/useOpenPaths'
 import { type QuitAnswer, useQuitFlow } from '@/composables/useQuitFlow'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
@@ -41,6 +42,7 @@ useTheme()
 useShortcuts()
 useInPlaceReload()
 useOpenPaths()
+useAndroidApp()
 useUnsavedEdits()
 onUnmounted(refocusAfterNavigation(useRouter()))
 const quit = useQuitFlow()

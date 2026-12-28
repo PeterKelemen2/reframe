@@ -124,7 +124,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | F-23 Touch | Partial | M11. Touch for crop, split, zoom, range, strip and sliders (tested in Chromium), tooltips open with a tap, 44 px targets. The owner tried it on an Android phone. Missing: an iPhone ([Not verified](#not-verified)). [0143](decisions/0143-m11-small-screens-build.md) |
 | F-24 Help panel | **Done** on Linux (2026-12-22) | M10b. `docs/user/` in the app with search, *Help* and `F1`; a broken page fails the build. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
 | F-25 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The build list in Settings (install, use, remove, from a file), the first-run screen's link to it, the NVIDIA driver hint with the tried builds (not for AV1: none was tried) and the FFmpeg version in the queue's jobs. Items 1, 3, 5 and 6 of the demo run in the end-to-end tests with a local release server; the new screens are in the accessibility gate and hold at 360 px. In the installed app on Windows 10: an install from GitHub, *Use*, and a gyan.dev zip through the file dialog |
-| F-26 The web UI in the Android app | Not started | M13, [0145](decisions/0145-android-app.md) |
+| F-26 The web UI in the Android app | **Done** on Linux (2026-12-28) | M13, [0145](decisions/0145-android-app.md). The page's side of the bridge ([contract](m13-breakdown.md#the-bridge-f-26-a-4-a-5)), the phones in Settings and the downloads through the app. Tested in Chromium at phone size with a fake bridge and a push service of the test; not tried in the app (A-4, A-5) |
 
 ### Desktop (`desktop/`, 07-desktop-app.md)
 

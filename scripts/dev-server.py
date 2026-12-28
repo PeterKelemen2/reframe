@@ -102,6 +102,13 @@ def _parser() -> argparse.ArgumentParser:
         help="another origin allowed to call the API and open the event WebSocket (the Vite dev "
         "server's, for example http://127.0.0.1:5173); repeatable",
     )
+    parser.add_argument(
+        "--push-host",
+        action="append",
+        default=[],
+        help="another push service that a registered phone may name (REFRAME_PUSH_HOSTS); "
+        "repeatable",
+    )
     parser.add_argument("--home", type=Path, help="use this empty folder instead of a new one")
     parser.add_argument("--keep", action="store_true", help="keep the home after the stop")
     return parser
@@ -269,6 +276,8 @@ def _prepare(
     )
     if args.cors_origin:
         env["REFRAME_CORS_ORIGINS"] = json.dumps(args.cors_origin)
+    if args.push_host:
+        env["REFRAME_PUSH_HOSTS"] = json.dumps(args.push_host)
     if args.tools_dir is not None:
         env["REFRAME_FFMPEG"] = str(args.tools_dir / "ffmpeg")
         env["REFRAME_FFPROBE"] = str(args.tools_dir / "ffprobe")

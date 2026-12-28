@@ -978,19 +978,19 @@ Playwright test with a local release server.
 ### F-26 The web UI in the Android app
 Needs S-11 and the bridge of A-4.
 
-- [ ] The web build finds the app's bridge when it starts and asks for its features. Without a bridge
+- [x] The web build finds the app's bridge when it starts and asks for its features. Without a bridge
       nothing changes. The platform adapter has the difference, not the components.
-- [ ] *Switch server* in the *More* sheet, in the navigation rail on a tablet, and on the login screen.
-- [ ] A preset export and other downloads go through the bridge.
-- [ ] Settings → Queue: *Notifications on this phone* (only in the app), and the list of phones with
+- [x] *Switch server* in the *More* sheet, in the navigation rail on a tablet, and on the login screen.
+- [x] A preset export and other downloads go through the bridge.
+- [x] Settings → Queue: *Notifications on this phone* (only in the app), and the list of phones with
       *Send a test* and *Remove* (also in a browser). The text at *Remove* says that it only stops the
       messages: the phone stays logged in. It links to the steps for a lost phone.
-- [ ] A logout in the app first removes the phone from the server's list.
-- [ ] The page does not send a system notification of its own in the app.
-- [ ] When the keyboard makes the window smaller, the field being typed in stays in view, also in the
+- [x] A logout in the app first removes the phone from the server's list.
+- [x] The page does not send a system notification of its own in the app.
+- [x] When the keyboard makes the window smaller, the field being typed in stays in view, also in the
       large preview (*Go to a time*): the prototype showed it behind the keyboard
       ([decision 0151](../decisions/0151-android-prototype.md)).
-- [ ] The help, the i18n keys and the F-16 gate cover the new texts.
+- [x] The help, the i18n keys and the F-16 gate cover the new texts.
 
 Done when: a Playwright test at phone size with a fake bridge switches the server, exports a preset,
 turns the notifications on and off and logs out; without the bridge, none of it is in the page but the
