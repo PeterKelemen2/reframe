@@ -5,94 +5,529 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
-import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.View
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.SslErrorHandler
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.view.ViewGroup
+import android.view.WindowInsetsController
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
+import hu.petidev.reframe.android.BuildConfig
 import hu.petidev.reframe.android.MainActivity
 import hu.petidev.reframe.android.R
 import hu.petidev.reframe.android.app
 import hu.petidev.reframe.android.keepClearOfBars
+import hu.petidev.reframe.android.servers.Address
+import hu.petidev.reframe.android.servers.CheckResult
+import hu.petidev.reframe.android.servers.Failure
+import hu.petidev.reframe.android.servers.Message
 import hu.petidev.reframe.android.servers.Server
+import hu.petidev.reframe.android.servers.message
 import java.io.IOException
+import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 
-/** One server's web UI, in the server's own profile. */
-class WebActivity : Activity() {
-    private lateinit var server: Server
-    private var web: WebView? = null
-    private var certificates: WebCertificates? = null
+/** One server's web UI on the whole screen, or why there is none. */
+class WebActivity : Activity(), PageEvents, PageHost {
+    private enum class State { LOADING, OPEN, FAILED }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val work = Executors.newSingleThreadExecutor()
+    private val saving = Saving(
+        choose = { name, mime -> startForResult(saveIntent(name, mime), SAVE) },
+        work = work,
+        main = { handler.post(it) },
+        later = { millis, task -> handler.postDelayed(task, millis) },
+    )
+    private val bridge = Bridge(this, saving, BuildConfig.VERSION_NAME)
+    private val back = BackState()
+
+    private var frame: FrameLayout? = null
+    private var largeView: LargeView? = null
+    private var serverId: String? = null
+    private var page: WebPage? = null
+    private var opened: Server? = null
+    private var isShown = false
+    private var state = State.LOADING
+
+    /** Shown in place of a page. Null while there is one, and while the wait for it is short. */
+    private var notice: View? = null
+    private var reason: Message? = null
+
+    /** The page's theme, once it has named one. */
+    private var pageDark: Boolean? = null
+
+    /** The view to open: the one that was open when Android ended the page. */
+    private var path = "/"
+    private var lastDeath: Long? = null
+    private var check: Thread? = null
+    private var chosenFiles: ValueCallback<Array<Uri>>? = null
+    private var backCallback: OnBackInvokedCallback? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val found = app.book.store.find(intent.getStringExtra(EXTRA_SERVER))
-        if (found == null) {
+        // Android starts a screen that it ended with its first intent, not with the last one.
+        serverId = savedInstanceState?.getString(STATE_SERVER) ?: intent.getStringExtra(EXTRA_SERVER)
+        path = savedInstanceState?.getString(STATE_PATH) ?: "/"
+        if (app.book.store.find(serverId) == null) {
             startActivity(MainActivity.listIntent(this))
             finish()
             return
         }
-        server = found
+        drawBehindBars()
+        if (!Profiles.supported(this)) {
+            showOldWebView()
+            return
+        }
+        val frame = FrameLayout(this)
+        this.frame = frame
+        largeView = LargeView(this, frame)
+        setContentView(frame)
+        frame.makeRoomForPage(Profiles.majorOf(Profiles.webViewVersion(this)) >= SAFE_AREAS)
+        showColours()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        serverId = intent.getStringExtra(EXTRA_SERVER)
+        follow()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        isShown = true
+        follow()
+        page?.view?.onResume()
+    }
+
+    // The list lies over this screen: the server under it can change or go. After a quick way
+    // back this screen was only paused, never stopped.
+    override fun onResume() {
+        super.onResume()
+        follow()
+    }
+
+    override fun onStop() {
+        page?.keepLogin()
+        // JavaScript goes on: an upload and a file that is being saved end by themselves.
+        page?.view?.onPause()
+        isShown = false
+        super.onStop()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(STATE_SERVER, serverId)
+        // Not the WebView's own state: it brings a page back without a connection, and so without a
+        // look at the certificate.
+        outState.putString(STATE_PATH, page?.path ?: path)
+    }
+
+    override fun onDestroy() {
+        closePage()
+        work.shutdown()
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    /** Shows the server as the list has it: the same page, or a new one. */
+    private fun follow() {
+        if (isFinishing) return
+        val server = app.book.store.find(serverId)
+        if (server == null) {
+            finish()
+            return
+        }
         try {
             app.book.store.setLast(server.id)
         } catch (_: IOException) {
             // The next start opens another server: not worth a message.
         }
-        if (Profiles.supported(this)) showServer() else showOldWebView()
+        if (frame == null || page?.fits(server) == true) return
+        val before = opened
+        if (before != null && (before.id != server.id || before.origin != server.origin)) {
+            path = "/"
+            pageDark = null
+            lastDeath = null
+        } else if (page == null && state == State.FAILED) {
+            // Its page died twice: only *Try again* opens it.
+            return
+        }
+        closePage()
+        openPage(server)
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun showServer() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
-        val view = WebView(this)
-        // Before anything else: a WebView that was used keeps its profile.
-        WebViewCompat.setProfile(view, Profiles.name(server.id))
-        view.settings.javaScriptEnabled = true
-        view.settings.domStorageEnabled = true
-        val certificates = WebCertificates(this, view, server, accepted = ::load, refused = ::leaveWithoutPage)
-        this.certificates = certificates
-        view.webViewClient = object : WebViewClient() {
-            @SuppressLint("WebViewClientOnReceivedSslError")
-            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
-                certificates.onSslError(handler, error)
-
-            override fun onPageFinished(view: WebView, url: String?) = certificates.onPageFinished()
-
-            // The default ends the app's process when the page's process dies.
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                finish()
-                return true
-            }
-        }
-        web = view
-        val frame = FrameLayout(this)
-        frame.addView(view)
-        setContentView(frame)
-        frame.keepClearOfBars()
+    private fun openPage(server: Server) {
+        val page = WebPage(this, server, this)
+        this.page = page
+        opened = server
+        frame!!.addView(page.view, 0, matchParent())
+        showColours()
+        page.view.requestFocus()
         load()
     }
 
-    /** Loads the page that is open again, or the server's first one. */
-    private fun load() {
-        val view = web ?: return
-        certificates?.forgetRefusals()
-        if (hasPage(view)) view.reload() else view.loadUrl(server.origin.toString())
+    private fun closePage() {
+        forgetPage()
+        handler.removeCallbacksAndMessages(LOAD)
+        chosenFiles = null
+        val page = page ?: return
+        this.page = null
+        largeView?.remove()
+        frame?.removeView(page.view)
+        page.close()
     }
 
-    private fun hasPage(view: WebView) = view.copyBackForwardList().currentItem != null
+    /** The page in the window is over: what it had begun ends with it. */
+    private fun forgetPage() {
+        handler.removeCallbacksAndMessages(CHECK)
+        check?.interrupt()
+        check = null
+        bridge.newPage()
+        newPage()
+    }
 
-    /** An open page stays: the right certificate can come back, as after a stranger's Wi-Fi. */
-    private fun leaveWithoutPage() {
-        if (web?.let(::hasPage) == true) return
-        startActivity(MainActivity.listIntent(this))
-        finish()
+    private fun load() {
+        val page = page ?: return
+        state = State.LOADING
+        reason = null
+        page.view.visibility = View.VISIBLE
+        page.load(path)
+        handler.removeCallbacksAndMessages(LOAD)
+        // Many servers answer at once: no word about a wait that nobody notices.
+        if (notice != null) showNotice() else handler.postDelayed(::showNotice, LOAD, WAIT_MILLIS)
+        handler.postDelayed({ if (!page.isAsking) giveUp(page) }, LOAD, LIMIT_MILLIS)
+        updateBack()
+    }
+
+    private fun giveUp(page: WebPage) {
+        page.view.stopLoading()
+        fail(Failure.NoAnswer)
+    }
+
+    private fun fail(failure: Failure) {
+        val origin = page?.server?.origin ?: return
+        fail(CheckResult.Failed(origin, failure).message())
+    }
+
+    private fun fail(why: Message) {
+        forgetPage()
+        handler.removeCallbacksAndMessages(LOAD)
+        state = State.FAILED
+        reason = why
+        largeView?.leave()
+        // Chromium's own error page is in it.
+        page?.view?.visibility = View.INVISIBLE
+        showNotice()
+        updateBack()
+    }
+
+    private fun tryAgain() {
+        val server = app.book.store.find(serverId) ?: return
+        // The page's process can have ended, and the view with it.
+        if (page == null) openPage(server) else load()
+    }
+
+    @SuppressLint("InflateParams")
+    private fun showNotice() {
+        val frame = frame ?: return
+        val server = app.book.store.find(serverId) ?: return
+        hideNotice()
+        val view = layoutInflater.inflate(R.layout.screen_no_page, frame, false)
+        view.keepClearOfBars()
+        val why = reason
+        view.findViewById<TextView>(R.id.page_title).text = server.name
+        view.findViewById<TextView>(R.id.page_message).text =
+            why?.text(this) ?: getString(R.string.connecting, server.origin.authority)
+        view.findViewById<View>(R.id.page_progress).visibility = if (why == null) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.page_again).apply {
+            visibility = if (why == null) View.GONE else View.VISIBLE
+            setOnClickListener { tryAgain() }
+        }
+        view.findViewById<View>(R.id.page_servers).setOnClickListener { switchServer() }
+        notice = view
+        frame.addView(view, matchParent())
+        showColours()
+    }
+
+    private fun hideNotice() {
+        frame?.removeView(notice ?: return)
+        notice = null
+        showColours()
+    }
+
+    private fun matchParent() =
+        FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+
+    // The page
+
+    override fun pageStarted() {
+        // An error page of WebView starts, too.
+        if (state == State.FAILED) return
+        forgetPage()
+        handler.removeCallbacksAndMessages(LOAD)
+        state = State.OPEN
+        hideNotice()
+        updateBack()
+    }
+
+    override fun pageFinished() {
+        handler.removeCallbacksAndMessages(CHECK)
+        // A page that says hello while it loads can be heard a little later.
+        if (!bridge.greeted) handler.postDelayed(::checkPage, CHECK, HELLO_MILLIS)
+    }
+
+    /** An old server's page says nothing over the bridge, and neither does a stranger's. */
+    private fun checkPage() {
+        val page = page ?: return
+        if (state != State.OPEN || bridge.greeted || check != null) return
+        val now = app.book.store.find(page.server.id) ?: return
+        val address = Address(now.origin.scheme, now.origin.host, now.origin.port)
+        check = thread(name = "page-check", isDaemon = true) {
+            val result = try {
+                app.serverCheck().check(address, now.acceptance)
+            } catch (_: InterruptedException) {
+                return@thread
+            }
+            val asked = Thread.currentThread()
+            handler.post { if (check === asked) judge(result) }
+        }
+    }
+
+    private fun judge(result: CheckResult) {
+        val failure = (result as? CheckResult.Failed)?.failure ?: return
+        if (state != State.OPEN || bridge.greeted) return
+        when (failure) {
+            // The page says itself that its connection is lost.
+            Failure.NoAnswer, Failure.NotHttps, Failure.TlsFailed, is Failure.Untrusted -> Unit
+            is Failure.NotReframe, Failure.HostRefused, Failure.ApiVersion, is Failure.Redirect -> fail(failure)
+        }
+    }
+
+    override fun pageFailed(failure: Failure) = fail(failure)
+
+    override fun pageDied() {
+        val now = SystemClock.elapsedRealtime()
+        val again = lastDeath.let { it != null && now - it < DEATH_MILLIS }
+        lastDeath = now
+        closePage()
+        val server = app.book.store.find(serverId) ?: return
+        if (again) {
+            fail(Message(R.string.page_died))
+        } else {
+            state = State.LOADING
+            // Out of sight it can wait: Android took the memory for something else.
+            if (isShown) openPage(server)
+        }
+    }
+
+    override fun pageMoved() {
+        if (state == State.OPEN) page?.path?.let { path = it }
+        updateBack()
+    }
+
+    override fun certificateAccepted() {
+        // An open page asks the user first when it has edits.
+        if (state == State.OPEN) page?.reload() else load()
+    }
+
+    override fun certificateRefused() {
+        // An open page stays: the right certificate can come back, as after a stranger's Wi-Fi.
+        val origin = page?.server?.origin ?: return
+        if (state != State.OPEN) fail(Message(R.string.check_untrusted, listOf(origin.authority)))
+    }
+
+    override fun openOutside(url: String) {
+        if (!mayOpenOutside(url)) return
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            say(R.string.no_app_for_link)
+        }
+    }
+
+    override fun downloadWithoutBridge() = say(R.string.no_download)
+
+    override fun enterLargeView(view: View, left: WebChromeClient.CustomViewCallback) {
+        largeView?.enter(view, left)
+        updateBack()
+    }
+
+    override fun leaveLargeView() {
+        largeView?.remove()
+        updateBack()
+    }
+
+    private fun say(text: Int) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    // The bridge
+
+    override fun message(text: String, reply: (String) -> Unit) = bridge.receive(text, reply)
+
+    override fun newPage() {
+        back.newPage()
+        saving.drop()
+        updateBack()
+    }
+
+    override fun heard() = back.heard()
+
+    override fun switchServer() = startActivity(MainActivity.listIntent(this))
+
+    override fun theme(dark: Boolean) {
+        pageDark = dark
+        showColours()
+    }
+
+    override fun overlay(open: Boolean) {
+        back.overlay(open)
+        updateBack()
+    }
+
+    override fun backDone(handled: Boolean) {
+        back.answered(handled, hasHistory).let(::go)
+    }
+
+    // Back
+
+    private val hasHistory: Boolean get() = page?.view?.canGoBack() == true
+
+    @Deprecated("Android 12 and older")
+    @SuppressLint("GestureBackNavigation")
+    override fun onBackPressed() = pressBack()
+
+    private fun pressBack() {
+        if (largeView?.isOpen == true) {
+            largeView?.leave()
+            updateBack()
+        } else if (state == State.OPEN) {
+            go(back.press(hasHistory))
+        } else {
+            finish()
+        }
+    }
+
+    private fun go(step: BackStep?) {
+        when (step) {
+            BackStep.ASK_PAGE -> {
+                bridge.notify("back")
+                handler.removeCallbacksAndMessages(BACK)
+                handler.postDelayed({ go(back.expired(hasHistory)) }, BACK, ANSWER_MILLIS)
+            }
+            BackStep.HISTORY -> page?.view?.goBack()
+            BackStep.LEAVE -> finish()
+            null -> Unit
+        }
+        updateBack()
+    }
+
+    /**
+     * From Android 13 on, *Back* comes through a callback. It is registered only while *Back* does
+     * something here: without it Android leaves the app, with its own animation.
+     */
+    private fun updateBack() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val wanted = largeView?.isOpen == true || state == State.OPEN && back.isWanted(hasHistory)
+        val current = backCallback
+        if (wanted && current == null) {
+            val callback = OnBackInvokedCallback(::pressBack)
+            backCallback = callback
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        } else if (!wanted && current != null) {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(current)
+            backCallback = null
+        }
+    }
+
+    // Files
+
+    override fun chooseFiles(params: WebChromeClient.FileChooserParams, chosen: ValueCallback<Array<Uri>>) {
+        chosenFiles?.onReceiveValue(null)
+        chosenFiles = chosen
+        if (!startForResult(pickIntent(params), PICK)) {
+            chosenFiles = null
+            chosen.onReceiveValue(null)
+        }
+    }
+
+    private fun startForResult(intent: Intent, request: Int): Boolean =
+        try {
+            startActivityForResult(intent, request)
+            true
+        } catch (_: ActivityNotFoundException) {
+            say(R.string.no_file_app)
+            false
+        }
+
+    @Deprecated("The platform's own way without AndroidX")
+    override fun onActivityResult(request: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(request, result, data)
+        when (request) {
+            PICK -> {
+                chosenFiles?.onReceiveValue(pickedFiles(result, data))
+                chosenFiles = null
+            }
+            SAVE -> saving.chosen(data?.data?.takeIf { result == RESULT_OK }?.let { SavedDocument(app.contentResolver, it) })
+        }
+    }
+
+    // The look
+
+    private fun drawBehindBars() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // Newer versions do this by themselves.
+            @Suppress("DEPRECATION")
+            window.setDecorFitsSystemWindows(false)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+    }
+
+    /** The background behind the page and the icons of the bars: the page's, else the phone's theme. */
+    private fun showColours() {
+        val phoneDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        val dark = if (notice == null) pageDark ?: phoneDark else phoneDark
+        val background = getColor(if (dark) R.color.page_dark else R.color.page_light)
+        frame?.setBackgroundColor(background)
+        page?.view?.setBackgroundColor(background)
+        notice?.setBackgroundColor(background)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bars = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (dark) 0 else bars, bars)
+        } else {
+            @Suppress("DEPRECATION")
+            val bars = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            @Suppress("DEPRECATION")
+            window.decorView.apply {
+                systemUiVisibility = if (dark) systemUiVisibility and bars.inv() else systemUiVisibility or bars
+            }
+        }
+    }
+
+    // A change of the phone's settings or of the window keeps the page, with everything typed in it.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        page?.setFontScale(newConfig.fontScale)
+        // Its texts and colours are those of the time it was made.
+        if (notice != null) showNotice() else showColours()
     }
 
     private fun showOldWebView() {
@@ -118,30 +553,28 @@ class WebActivity : Activity() {
         Toast.makeText(this, R.string.no_store, Toast.LENGTH_LONG).show()
     }
 
-    // The list lies over this screen: the server under it can change or go.
-    override fun onRestart() {
-        super.onRestart()
-        val now = app.book.store.find(server.id)
-        if (now == null) finish() else if (now.origin != server.origin) recreate()
-    }
-
-    override fun onStop() {
-        // A login that only memory holds is lost when the process ends.
-        val view = web
-        if (view != null && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            WebViewCompat.getProfile(view).cookieManager.flush()
-        }
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        certificates?.close()
-        web?.destroy()
-        super.onDestroy()
-    }
-
     companion object {
         private const val EXTRA_SERVER = "server"
+        private const val STATE_SERVER = "server"
+        private const val STATE_PATH = "path"
+        private const val PICK = 1
+        private const val SAVE = 2
+
+        /** From this version on, WebView gives a page the safe areas on every side. */
+        private const val SAFE_AREAS = 144
+
+        private const val WAIT_MILLIS = 1_000L
+        private const val LIMIT_MILLIS = 20_000L
+        private const val HELLO_MILLIS = 1_000L
+        private const val ANSWER_MILLIS = 1_500L
+
+        /** Two deaths of the page within this time are a loop. */
+        private const val DEATH_MILLIS = 60_000L
+
+        // The handler's names for what it has to forget.
+        private val LOAD = Any()
+        private val BACK = Any()
+        private val CHECK = Any()
 
         fun intent(context: Context, id: String): Intent =
             Intent(context, WebActivity::class.java).putExtra(EXTRA_SERVER, id)

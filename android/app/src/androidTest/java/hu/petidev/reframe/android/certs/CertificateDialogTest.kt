@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import hu.petidev.reframe.android.MainActivity
 import hu.petidev.reframe.android.Shown
 import hu.petidev.reframe.android.servers.Origin
+import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -18,7 +19,7 @@ import org.junit.runner.RunWith
 class CertificateDialogTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private lateinit var scenario: ActivityScenario<MainActivity>
-    private val answers = mutableListOf<Boolean>()
+    private val answers = CopyOnWriteArrayList<Boolean>()
 
     @Before
     fun start() {
@@ -31,11 +32,11 @@ class CertificateDialogTest {
         scenario.close()
     }
 
-    private fun ask(certificate: TestCertificate = TestCertificate()): CertificateDialog {
+    private fun ask(certificate: TestCertificate = TestCertificate(), after: Long = 1_000): CertificateDialog {
         var dialog: CertificateDialog? = null
         scenario.onActivity {
             val question = Question(Origin.parse("https://nas")!!, certificate.leaf, null)
-            dialog = CertificateDialog(it, question) { yes -> answers.add(yes) }
+            dialog = CertificateDialog(it, question, after) { yes -> answers.add(yes) }
         }
         Shown.await(Shown.YES)
         return dialog!!
@@ -51,8 +52,17 @@ class CertificateDialogTest {
         assertEquals(emptyList<Boolean>(), answers)
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_TAB)
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_ENTER)
-        Shown.awaitGone(Shown.YES)
-        assertEquals(listOf(false), answers)
+        Shown.await({ "the answers are $answers" }) { if (answers == listOf(false)) true else null }
+    }
+
+    @Test
+    fun aTapThatWasMeantForThePageAcceptsNothing() {
+        ask(after = 6_000)
+        assertEquals(false, Shown.await(Shown.YES).isEnabled)
+        Shown.tap(Shown.YES)
+        assertEquals(emptyList<Boolean>(), answers)
+        Shown.click(Shown.YES)
+        Shown.await({ "the answers are $answers" }) { if (answers == listOf(true)) true else null }
     }
 
     @Test

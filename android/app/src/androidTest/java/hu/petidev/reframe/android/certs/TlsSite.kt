@@ -18,7 +18,13 @@ import kotlin.concurrent.thread
  * [answer] has the body for a path, or null for a 404; `/live` is a WebSocket.
  */
 class TlsSite(@Volatile var certificate: TestCertificate, var answer: (String) -> Reply?) : Closeable {
-    class Reply(val type: String, val body: ByteArray, val status: Int = 200, val location: String? = null)
+    class Reply(
+        val type: String,
+        val body: ByteArray,
+        val status: Int = 200,
+        val location: String? = null,
+        val headers: List<String> = listOf("Cache-Control: no-store"),
+    )
 
     /** The paths of the requests, in order: what arrived inside a TLS connection. */
     val requests = CopyOnWriteArrayList<String>()
@@ -61,12 +67,15 @@ class TlsSite(@Volatile var certificate: TestCertificate, var answer: (String) -
                 val head = generateSequence { readLine(input) }.takeWhile { it.isNotEmpty() }.toList()
                 if (head.isEmpty()) return
                 val path = head.first().split(' ')[1]
+                val length = head.find { it.startsWith("Content-Length:", ignoreCase = true) }?.substringAfter(':')?.trim()?.toInt() ?: 0
+                for (i in 1..length) if (input.read() < 0) return
                 requests.add(path)
                 if (path == "/live") return stayLive(socket, head)
                 val reply = answer(path) ?: Reply("text/plain", "none".toByteArray(), 404)
                 val location = reply.location?.let { "Location: $it\r\n" }.orEmpty()
                 socket.outputStream.write(
-                    ("HTTP/1.1 ${reply.status} Status\r\nContent-Type: ${reply.type}\r\nCache-Control: no-store\r\n" +
+                    ("HTTP/1.1 ${reply.status} Status\r\nContent-Type: ${reply.type}\r\n" +
+                        reply.headers.joinToString("") { "$it\r\n" } +
                         "Access-Control-Allow-Origin: *\r\n$location" +
                         "Content-Length: ${reply.body.size}\r\n\r\n").toByteArray() + reply.body,
                 )

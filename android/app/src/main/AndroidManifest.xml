@@ -28,11 +28,26 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <!-- Every change is handled: a new screen would load the page again. -->
         <activity
             android:name=".web.WebActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|fontScale|fontWeightAdjustment|uiMode|colorMode|locale|layoutDirection|grammaticalGender|assetsPaths|keyboard|keyboardHidden|navigation|touchscreen|mcc|mnc"
             android:exported="false"
+            android:theme="@style/Theme.Reframe.Web"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".NoticesActivity"
+            android:exported="false"
+            android:label="@string/licences" />
+
+        <!-- Each of these would send something to Google: Safe Browsing asks about addresses, and only
+             pages of the user's own server are shown. -->
+        <meta-data
+            android:name="android.webkit.WebView.EnableSafeBrowsing"
+            android:value="false" />
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
     </application>
 
 </manifest>

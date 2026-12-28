@@ -27,6 +27,9 @@ class WebCertificates(
     private val trust = PageTrust(activity.app.book, server, ::ask)
     private var dialog: CertificateDialog? = null
 
+    /** Whether the user is reading a question. */
+    val isAsking: Boolean get() = dialog != null
+
     /** For `WebViewClient.onReceivedSslError`. */
     fun onSslError(handler: SslErrorHandler, error: SslError) {
         if (trust.allows(error.url, error.certificate.x509Certificate)) {

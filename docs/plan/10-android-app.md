@@ -104,21 +104,22 @@ Done when: tests with two self-signed certificates show the question, the silent
 the warning after a change; a certificate that was accepted for one server is refused for another.
 
 ### A-4 The web UI in the app
-- [ ] The WebView fills the window behind the status and navigation bars. Their icons follow the
+- [x] The WebView fills the window behind the status and navigation bars. Their icons follow the
       page's theme.
-- [ ] On Android 10, and with a WebView below 144, the page gets no full safe areas: the app keeps
+- [x] On Android 10, and with a WebView below 144, the page gets no full safe areas: the app keeps
       those sides free. It also makes the page smaller while the keyboard is open, and the field that
       is typed in stays in sight, also in the turned large preview.
-- [ ] The full screen of the large preview, *Back*, the file picker, downloads through the bridge,
+- [x] The full screen of the large preview, *Back*, the file picker, downloads through the bridge,
       and links to other hosts in the browser. The app turns the screen for the large preview: a page
       in a WebView cannot. For *Back* the page says through the bridge when a dialog is open.
-- [ ] Only the saved server's origin loads in the WebView, and only it gets the bridge.
+- [x] Only the saved server's origin loads in the WebView, and only it gets the bridge. A redirect to
+      another one is named and opens nothing ([0157](../decisions/0157-android-page-window.md)).
 - [ ] The release app writes no cookie, push address or key to Android's log, and its page cannot be
       inspected over USB.
-- [ ] A turn of the phone, a split screen and the keyboard lose no edit. When Android has ended the
+- [x] A turn of the phone, a split screen and the keyboard lose no edit. When Android has ended the
       app in the background, it opens the same view again.
-- [ ] When the server cannot be reached, the app shows its own screen with *Try again* and *Switch
-      server*. A WebView below 119 is too old (no profiles) and is named with its version.
+- [x] When the server cannot be reached, the app shows its own screen with *Try again* and
+      *Servers*. A WebView below 119 is too old (no profiles) and is named with its version.
 
 Done when: the demo of [M11](08-roadmap.md#m11--small-screens-0120) works in the app on the real
 phone, and in the emulator with Android 10, the newest Android and a tablet. With a release build, the
