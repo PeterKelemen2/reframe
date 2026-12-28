@@ -453,3 +453,8 @@ can run on the server runs there: the laptop's memory is the bottleneck.
 | 2026-12-28 | **F-26 and Q-12a launched**, A-2 goes on. Q-12a depends on nothing, and `deployment.md` is free |
 | 2026-12-28 | **S-11 merged, tests on the server** (58e2b63d): 2463 passed, 15 skipped (8 need a sidecar, 3 cargo, 2 Windows, 1 `desktop/node_modules`, 1 user namespaces). Two tests of `test_shared_queue_real.py` failed in that run, as on `main` in M12: the container's memory. Alone with one worker all 10 pass. The rest of the core suite has not run yet |
 | 2026-12-28 | **Android builds, unit tests and lint run on the server too** (the owner asked for it): `BUILD SUCCESSFUL` in 2 minutes for 1dcc65ef |
+| 2026-12-28 | **A-2 merged**. All of its Kotlin read. HTTP is tried only when nothing speaks TLS, never because of a certificate, and takes a second tap; no redirect is followed; *Manage servers* in the long press ([0153](decisions/0153-android-server-list.md)). `org.json` is a library of the unit tests only. The release APK (unsigned) has 162 KB |
+| 2026-12-28 | **For A-3**: `ReframeApp.serverCheck()` and `ServerCheck(secure = …)` are the place; `Failure.Untrusted` has no certificate yet; `ServerStore` needs accessors |
+| 2026-12-28 | **For A-4**: `WebActivity` is a stand-in. A change of light and dark or of the font size makes the screen again and loads the page again. An address changed and changed back under the open page: the login is cleared, the page is not loaded again. Links are not limited to the origin |
+| 2026-12-28 | **For A-5**: `Phone.forget` in `ReframeApp.kt` runs before the list changes; a tapped notification uses `ACTION_OPEN` |
+| 2026-12-28 | **A-3 launched**, F-26 and Q-12a go on |
