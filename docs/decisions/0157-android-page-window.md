@@ -1,6 +1,7 @@
 # 0157 — What the app's web screen shows when the page is not Reframe's
 
-- Status: accepted; replaces the last sentence of item 3 of [0155](0155-android-certificate-memory.md)
+- Status: accepted; replaces the last sentence of item 3 of [0155](0155-android-certificate-memory.md) and
+  the last bullet of §7 of [0151](0151-android-prototype.md)
 - Date: 2026-12-28
 - Steps: A-4
 
@@ -41,6 +42,10 @@ certificate. A-4 has a screen for it.
    ([Chromium](https://chromium.googlesource.com/chromium/src/+/HEAD/android_webview/browser/safe_browsing/README.md)).
    Android recommends to keep it on, for apps that open pages of others. This window shows only the server
    that the user named.
+7. ***Back* from the first view puts the app aside**, as the Home button does. The page stays, with its
+   unsaved edits. A browser asks before it closes such a page (`beforeunload`); an app that ends its screen
+   does not. Only a page that does not answer *Back* ends. The price: Android's own animation for leaving
+   needs an app that takes no part in *Back*, so there is none.
 
 ## Consequences
 
@@ -50,4 +55,4 @@ certificate. A-4 has a screen for it.
 
 ## Plan changes
 
-`10-android-app.md` A-4: the redirect, the name of the button.
+`10-android-app.md` A-4: the redirect, the name of the button, *Back* from the first view.

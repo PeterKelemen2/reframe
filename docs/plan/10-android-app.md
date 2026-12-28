@@ -111,7 +111,8 @@ the warning after a change; a certificate that was accepted for one server is re
       is typed in stays in sight, also in the turned large preview.
 - [x] The full screen of the large preview, *Back*, the file picker, downloads through the bridge,
       and links to other hosts in the browser. The app turns the screen for the large preview: a page
-      in a WebView cannot. For *Back* the page says through the bridge when a dialog is open.
+      in a WebView cannot. For *Back* the page says through the bridge when a dialog is open. *Back* from
+      the first view keeps the page, as the Home button does.
 - [x] Only the saved server's origin loads in the WebView, and only it gets the bridge. A redirect to
       another one is named and opens nothing ([0157](../decisions/0157-android-page-window.md)).
 - [ ] The release app writes no cookie, push address or key to Android's log, and its page cannot be

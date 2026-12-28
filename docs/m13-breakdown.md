@@ -475,3 +475,7 @@ can run on the server runs there: the laptop's memory is the bottleneck.
 | 2026-12-28 | **For Q-12b**: the help shows how to read a certificate's fingerprint on the server, with the command of the app's dialog |
 | 2026-12-28 | **A-4 launched**, alone |
 | 2026-12-28 | **The merged A-3**: 71 unit tests, lint, the release build, and 23 instrumented tests with Android 17 and 10 (there 9 skip: WebView 74). Two faults of the lead are caught: an acceptance without its origin (2 unit tests), and WebView's memory not cleared (2 tests with a real WebView) |
+| 2026-12-29 | **A-4 merged**, all of its app code read. From the lead, with tests: *Back* from the first view keeps the page and its edits ([0157](decisions/0157-android-page-window.md)); a save that never began does not delete the file that the user chose to replace; the wide layout and Help keep clear of a tablet's bars. The demo on the real phone is open |
+| 2026-12-29 | **For A-5**, from A-4: `push` joins `FEATURES` and `request` in `web/Bridge.kt`; `notify` needs fields for `open`. `onNewIntent` keeps the page of the same server, so a tapped notification sends `open`. `ManifestTest` allows only INTERNET |
+| 2026-12-29 | **For R1 and R2**: the *Manage servers* shortcut makes Android clear the task, and a page's unsaved edits with it. In landscape on a phone the label "Sources" touches its border |
+| 2026-12-29 | **A-5 launched**, alone |
