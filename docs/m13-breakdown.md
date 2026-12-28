@@ -436,3 +436,6 @@ On the laptop: lint, format and type checks, single test files, builds and Andro
 | 2026-12-25 | **Wave 2 launched**: S-11, A-1 |
 | 2026-12-28 | **Push after 2 days 17 hours without use**: it comes, the first message two minutes late, the next in 2 s. The phone was awake and on USB, so a night asleep off the cable is still open |
 | 2026-12-28 | **The owner**: the test with the phone asleep comes later and does not hold up the release; a delay of two minutes is acceptable |
+| 2026-12-28 | **The owner**: ntfy stays as the way for phones without Google services; no connection of the app's own |
+| 2026-12-28 | **A-1 merged, Partial** until CI has run. The wrapper has Gradle's published checksums; the APKs, 2 unit tests and lint pass on the merged branch; the release APK (unsigned, empty app) has 21 KB. The CI cache list lacked the Gradle files: fixed with a test. A library is added as `CLAUDE.md` says, with an empty Gradle home. For Q-11: the CI job does not build the release APK, so a fault of R8 shows only there |
+| 2026-12-28 | **A-2 launched**, S-11 goes on |
