@@ -21,8 +21,17 @@ def analysis(script):
         # babelfish loads its converters from entry-point strings.
         hiddenimports=collect_submodules("babelfish"),
         # pydantic's hook pulls mypy and hypothesis in through pydantic.mypy and pydantic.v1. The
-        # language libraries are dev dependencies that the language tables were built from.
-        excludes=["mypy", "hypothesis", "langcodes", "language_data", "marisa_trie"],
+        # language libraries are dev dependencies that the language tables were built from. Only a
+        # server for browsers sends push messages, so the module and its library stay out.
+        excludes=[
+            "mypy",
+            "hypothesis",
+            "langcodes",
+            "language_data",
+            "marisa_trie",
+            "cryptography",
+            "reframe_server.webpush",
+        ],
     )
 
 

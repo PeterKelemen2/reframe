@@ -15,6 +15,7 @@ import secrets
 import time
 import unicodedata
 from collections import OrderedDict, deque
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, Literal
 
@@ -334,6 +335,8 @@ class LoginService:
     def __init__(self, path: Path, sessions_file: Path | None = None) -> None:
         self.path = path
         self.sessions = Sessions(sessions_file)
+        self.password_changed: Callable[[], Awaitable[None]] | None = None
+        """Awaited once :meth:`change_password` has saved another password."""
         self._limiter = _Limiter()
         self._lock = asyncio.Lock()
 
@@ -399,6 +402,8 @@ class LoginService:
             self.sessions.end_all()
             token = self.sessions.create(password_id(record)) if new_session else None
         await self.sessions.save("The new login ends at a restart; older ones stay ended.")
+        if self.password_changed is not None:
+            await self.password_changed()
         return token
 
 

@@ -189,6 +189,10 @@ a `\udcXX` escape, which `model_dump_json()` cannot write and `model_validate_js
 | | `GET /api/queue/{id}/log?from=` | Log (incremental, by byte offset: `{text, next, more}`) |
 | | `PUT /api/queue/when-done` | When-done action. A running countdown for another action is cancelled. Sleep and shut down in a container, quit in web mode: `403 queue.when_done_unavailable` ([0103](../decisions/0103-owner-decisions-before-v1.md) item 7) |
 | Power | `GET /api/power` · `POST /api/power/cancel` | The pending when-done countdown (`{pending}`); cancel it (`{cancelled}`). Only the queue starts one |
+| Push (web) | `GET /api/push` | The server's public VAPID key (made at the first call) and the registered phones: `{public_key, devices}`, each `{id, name, created_at, last_result}`. Never an address or a key of a phone. Every push route: `409 push.not_available` in desktop mode, without the cryptography library or when another process owns the queue; `503 auth.no_password` in password mode without a password (S-11) |
+| | `POST /api/push/devices` `{name, endpoint, p256dh, auth, id?}` → 201 | Register a phone. The one with that `id` or `endpoint` gets the new values and keeps its id and date; an unknown `id` makes a new one. `422 push.address_invalid`, `push.host_refused`, `push.keys_invalid`; `409 push.too_many_devices` (50) |
+| | `DELETE /api/push/devices/{id}` | Remove a phone (`204`); an unknown one is `404 push.unknown_device` |
+| | `POST /api/push/devices/{id}/test` | A test message with one try of at most 10 s: the phone with its new `last_result`. When the push service does not know the phone any more, it is removed: `409 push.device_gone` |
 | Settings | `GET/PUT /api/settings` | App settings |
 
 - [ ] Stable `operationId`s (`sources_probe`, `jobs_validate`, …): `<tag>_<handler name>`. The
@@ -463,22 +467,30 @@ none after a changed password.
 
 [Decision 0145](../decisions/0145-android-app.md) items 4 to 6. Milestone M13. Web mode only.
 
-- [ ] The server makes its VAPID key at the first use and keeps it with the registered devices in the
+- [x] The server makes its VAPID key at the first use and keeps it with the registered devices in the
       data folder (mode `0600`).
-- [ ] Routes: the public key and the devices (name, date, last result), register a device, remove
+- [x] Routes: the public key and the devices (name, date, last result), register a device, remove
       one, and send it a test message. A device's address and keys are never in an answer. The routes
       are added to the table in S-2.
-- [ ] Each `notification` event of the core goes to every registered device, encrypted (RFC 8291) and
+- [x] Each `notification` event of the core goes to every registered device, encrypted (RFC 8291) and
       signed (RFC 8292). The setting *Notifications* of the queue turns off both.
-- [ ] A push service that is slow or down never holds up the queue: a timeout, a few tries with
+- [x] A push service that is slow or down never holds up the queue: a timeout, a few tries with
       `Retry-After`, then a log line. A 404 or 410 removes the device. A message that waits longer
       than a day is dropped.
-- [ ] An address must be `https` on a host of the list: `fcm.googleapis.com`, `ntfy.sh`, and those in
+- [x] An address must be `https` on a host of the list: `fcm.googleapis.com`, `ntfy.sh`, and those in
       `REFRAME_PUSH_HOSTS`. An entry there with `http://` allows HTTP, for an ntfy server at home. No
       redirect is followed.
-- [ ] A changed password removes every device. An expired login removes none.
-- [ ] The library for the cryptography is chosen here and recorded, with its size in the Docker image.
-      The desktop sidecar does not get it.
+- [x] A changed password removes every device. An expired login removes none.
+- [x] The library for the cryptography is chosen here and recorded, with its size in the Docker image.
+      The desktop sidecar does not get it ([0152](../decisions/0152-push-messages-and-cryptography.md)).
+
+The file is `<data dir>/push.json`. Only the server that owns the queue uses it. The devices belong to
+one login: the *password id* of S-10, or the hash of the token. It is compared at the start, before each
+message and at each route, so `--set-password` beside a running server stops the messages without a
+restart. A device has a queue of its own (100 messages, a further one drops the oldest). One try takes
+at most 10 s; a network error, 408, 429 and 5xx get up to 4 tries, after the time that the service names
+or 5 s, 30 s and 2 min. The end of the server waits at most 2 s for messages under way. No log line has
+an address or a key.
 
 Done when: tests check the encryption with the example of RFC 8291, send to a local push server, and
 cover a refused host, a redirect, a 410, a 429, a server that does not answer, and a changed password;

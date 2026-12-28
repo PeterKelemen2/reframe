@@ -92,7 +92,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | S-8 FFmpeg builds | Done on Linux | M10. Build list and install-from-file routes, `REFRAME_FFMPEG_BUILD`, start-up warnings. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0094](decisions/0094-docker-image-without-ffmpeg.md) |
 | S-9 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Routes for the installed builds and the releases, install by version and from a file; a web client installs no unknown archive and sets no path. `api_version` is 2. The screen is F-25 |
 | S-10 Logins survive a restart | **Done** on Linux (2026-12-25) | M13, [0145](decisions/0145-android-app.md). Password mode keeps the hashes of its sessions in `<data dir>/sessions.json`, bound to the password |
-| S-11 Push messages | Not started | M13, [0145](decisions/0145-android-app.md) |
+| S-11 Push messages | **Done** on Linux (2026-12-28) | M13, [0145](decisions/0145-android-app.md), [0152](decisions/0152-push-messages-and-cryptography.md). Phones in `<data dir>/push.json`, a message for each notification of the queue, only to the hosts of the list (`REFRAME_PUSH_HOSTS`). Tested against a push server of the tests, not from the server to a real phone |
 
 ### Frontend (`frontend/`, 06-web-app.md Part B)
 

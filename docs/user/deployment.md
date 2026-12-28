@@ -302,6 +302,7 @@ With a token sign-in, change `REFRAME_TOKEN` and start the server again with it.
 | `REFRAME_MEDIA_ROOTS` | The folders that the web app can read | `["/media"]` |
 | `REFRAME_OUTPUT_ROOTS` | The folders that the web app can write to | `["/output"]` |
 | `REFRAME_ALLOWED_HOSTS` | The [host names](#host-names) that the server accepts | Not set |
+| `REFRAME_PUSH_HOSTS` | More [push services](#push-services) for notifications on phones | Not set |
 | `REFRAME_CONFIG_DIR`, `REFRAME_DATA_DIR`, `REFRAME_CACHE_DIR` | Where Reframe keeps its files | `/config`, `/data`, `/data/cache` |
 | `REFRAME_STATIC_DIR` | The folder of the web page | `/opt/reframe/frontend` |
 | `REFRAME_FFMPEG`, `REFRAME_FFPROBE` | Your own FFmpeg | Not set |
@@ -334,6 +335,20 @@ REFRAME_ALLOWED_HOSTS: '["nas.local", "192.168.1.10"]'
 The list replaces the default. The names of the local computer, such as `localhost`, always work. A
 name that is not in the list gets the error "The Host header names a host this server does not
 serve".
+
+## Push services
+
+The server sends notifications to phones only through `https://fcm.googleapis.com` (Google) and
+`https://ntfy.sh`. To use another push service, such as your own ntfy server, add its address:
+
+```yaml
+REFRAME_PUSH_HOSTS: '["https://ntfy.example.com", "http://192.168.1.10:8080"]'
+```
+
+- Write the address without a path, and with the port if it is not the usual one (443, or 80 for
+  `http://`).
+- Without `http://`, the server uses HTTPS and needs a certificate that the server's system trusts.
+- A phone on a service that you take out of the list gets no more notifications.
 
 ## Your own FFmpeg in Docker
 
