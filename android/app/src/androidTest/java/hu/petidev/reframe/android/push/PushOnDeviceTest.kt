@@ -6,17 +6,16 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.google.crypto.tink.apps.fixed_webpush.WebPushHybridEncrypt
 import hu.petidev.reframe.android.MainActivity
 import hu.petidev.reframe.android.Shown
 import hu.petidev.reframe.android.servers.PushAddress
 import hu.petidev.reframe.android.servers.Server
 import hu.petidev.reframe.android.web.WebScreenTest
-import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -87,14 +86,9 @@ class PushOnDeviceTest : WebScreenTest() {
     private fun token(server: Server) = address(server).endpoint.substringAfterLast('/')
 
     private fun sealed(server: Server, title: String, job: String?): ByteArray {
-        val to = address(server)
         val text = JSONObject().put("v", 1).put("title", title).put("message", "Movie.mkv").put("level", "success")
             .put("job_id", job ?: JSONObject.NULL).put("at", System.currentTimeMillis() / 1000)
-        return WebPushHybridEncrypt.Builder()
-            .withAuthSecret(Base64.getUrlDecoder().decode(to.auth))
-            .withRecipientPublicKey(Base64.getUrlDecoder().decode(to.p256dh))
-            .build()
-            .encrypt(text.toString().toByteArray(), null)
+        return seal(address(server), text.toString().toByteArray())
     }
 
     private fun message(server: Server, title: String, job: String? = null) =
@@ -154,7 +148,11 @@ class PushOnDeviceTest : WebScreenTest() {
         assertFalse(ask("pushState").getBoolean("on"))
         val deny = arrayOf("deny", "deny_and_dont_ask_again")
         // Closed without an answer: Android asks again.
-        assertEquals("permission_denied", askAndAnswer { Shown.await("no question") { Shown.find("com.android.permissioncontroller:id/permission_allow_button") }; Shown.back() }.get("error"))
+        val dismissed = askAndAnswer {
+            Shown.await("com.android.permissioncontroller:id/permission_allow_button")
+            Shown.back()
+        }
+        assertEquals("permission_denied", dismissed.get("error"))
         assertEquals("permission_denied", askAndAnswer { press(*deny) }.get("error"))
         assertEquals("permission_blocked", askAndAnswer { press(*deny) }.get("error"))
         assertEquals("permission_blocked", askAndAnswer {}.get("error"))
@@ -249,7 +247,7 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitShown("Real")
         assertEquals(listOf("Real"), titles())
         assertEquals(before, address(server))
-        assertEquals("test", "push.test", android.net.Uri.parse(before.endpoint).host)
+        assertEquals("test", "push.test", Uri.parse(before.endpoint).host)
     }
 
     @Test

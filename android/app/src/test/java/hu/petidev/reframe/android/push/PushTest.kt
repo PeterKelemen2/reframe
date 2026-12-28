@@ -161,9 +161,8 @@ class PushTest {
         assertTrue(isOn())
     }
 
-    private fun sorted(json: JSONObject) = JSONObject.wrap(json.toMap().toSortedMap())!!.let {
-        (it as JSONObject).keySet().sorted().joinToString(",", "{", "}") { name -> "\"$name\":\"${json.get(name)}\"" }
-    }
+    private fun sorted(json: JSONObject) =
+        json.keys().asSequence().sorted().joinToString(",", "{", "}") { name -> "\"$name\":\"${json.get(name)}\"" }
 
     @Test
     fun whatCannotBeTurnedOnSaysWhy() {
