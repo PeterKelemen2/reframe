@@ -121,6 +121,8 @@ class BridgeTest {
         saving.chosen(object : Place {
             override fun open() = written
 
+            override fun isEmpty() = true
+
             override fun remove() = error("removed")
         })
         val file = JSONObject(sent.single()).getInt("file")
