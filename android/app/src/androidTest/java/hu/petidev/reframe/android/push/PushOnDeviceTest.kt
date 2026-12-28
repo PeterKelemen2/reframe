@@ -82,7 +82,7 @@ class PushOnDeviceTest : WebScreenTest() {
     private fun address(server: Server): PushAddress = book.store.push(server.id)!!.address!!
 
     /** The secret that the library and the way share. */
-    private fun token(server: Server) = address(server).endpoint.substringAfter("/up")
+    private fun token(server: Server) = address(server).endpoint.substringAfterLast('/')
 
     private fun sealed(server: Server, title: String, job: String?): ByteArray {
         val text = JSONObject().put("v", 1).put("title", title).put("message", "Movie.mkv").put("level", "success")

@@ -20,6 +20,7 @@ public class OtherApp extends BroadcastReceiver {
     static final String ENDED = "hu.petidev.reframe.android.test.ENDED";
 
     @Override
+    @SuppressWarnings("deprecation")
     public void onReceive(Context context, Intent intent) {
         SharedPreferences saved = context.getSharedPreferences("other", Context.MODE_PRIVATE);
         String token = intent.getStringExtra("token");
@@ -38,7 +39,7 @@ public class OtherApp extends BroadcastReceiver {
                 context.sendBroadcast(new Intent("org.unifiedpush.android.connector.NEW_ENDPOINT")
                     .setPackage("hu.petidev.reframe.android")
                     .putExtra("token", token)
-                    .putExtra("endpoint", "https://ntfy.sh/up" + token));
+                    .putExtra("endpoint", "https://push.test/" + token));
                 break;
             case "org.unifiedpush.android.distributor.UNREGISTER":
                 saved.edit().putString("ended", saved.getString("ended", "") + token + " ").commit();
