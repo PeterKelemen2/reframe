@@ -1,6 +1,6 @@
 # 0151 — What the Android prototype showed
 
-- Status: accepted; push to the phone while it sleeps at night is open
+- Status: accepted; push to the phone while it sleeps at night is tested later and does not hold up the release
 - Date: 2026-12-25
 - Steps: A-0; decides parts of A-1 to A-5, S-11 and F-26
 
@@ -69,7 +69,7 @@ decrypt it, and names a limit of 250 messages a day.
 One message with normal urgency to the open app came only after the emulator's restart, two minutes later. The
 cause is not known; about 25 others took one to three seconds. The first message to the phone after 2 days 17 hours
 also took two minutes, with high urgency and the phone awake. The phone's log has no try to start the app before
-that, so the wait was before the app. The cause is not known either.
+that, so the wait was before the app. The cause is not known either. The owner accepts such a delay.
 
 - The server sends `TTL`, `Urgency: high`, a body of at most 4096 bytes and a signature of 12 hours with
   `https://github.com/PeterKelemen2/reframe` as `sub`. A 410 removes the phone. A phone with ntfy has to be
