@@ -458,3 +458,6 @@ can run on the server runs there: the laptop's memory is the bottleneck.
 | 2026-12-28 | **For A-4**: `WebActivity` is a stand-in. A change of light and dark or of the font size makes the screen again and loads the page again. An address changed and changed back under the open page: the login is cleared, the page is not loaded again. Links are not limited to the origin |
 | 2026-12-28 | **For A-5**: `Phone.forget` in `ReframeApp.kt` runs before the list changes; a tapped notification uses `ACTION_OPEN` |
 | 2026-12-28 | **A-3 launched**, F-26 and Q-12a go on |
+| 2026-12-28 | **Q-12a merged**: nginx 1.30, Traefik 3.8, bare and in Docker, HTTP and HTTPS, each example copied out of the page and tried in Chromium: login, preview, a 42 MB upload, 90 s of live progress, the login limit for each client. The set-up for A-3 and the demo is in `/var/tmp/m13/q12a` (outside the repository). Not tried: a proxy on another computer, IPv6, Firefox |
+| 2026-12-28 | The owner allowed an early version on the phone: A-2's release build with a throwaway key (`/var/tmp/m13/test-key.p12`; the next test versions use it too, so they can update it) |
+| 2026-12-28 | **Q-11 launched** early: it needs only A-1. It may add `assembleRelease` to the Android job of `ci.yml` |
