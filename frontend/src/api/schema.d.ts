@@ -1891,6 +1891,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Info
+         * @description The public key and the registered phones. The first call makes the key.
+         */
+        get: operations["push_info"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register
+         * @description Send the queue's notifications to this phone. The phone with the same ``id`` or
+         *     ``endpoint`` gets the new values.
+         */
+        post: operations["push_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove
+         * @description The phone gets no more messages.
+         */
+        delete: operations["push_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/devices/{device_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test
+         * @description Send a test message with one try of at most 10 seconds. ``last_result`` of the answer says
+         *     what came of it.
+         */
+        post: operations["push_test"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings": {
         parameters: {
             query?: never;
@@ -6418,6 +6500,93 @@ export interface components {
              * @description The request fields that did not validate (``request.invalid``).
              */
             errors?: components["schemas"]["RequestError"][];
+        };
+        /**
+         * PushDevice
+         * @description A phone that gets the notifications of this server.
+         */
+        PushDevice: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             * @description When it was registered first.
+             */
+            created_at: string;
+            /** @description ``null``: nothing was sent since it was registered. */
+            last_result?: components["schemas"]["PushResult"] | null;
+        };
+        /**
+         * PushInfo
+         * @description What a phone needs to register, and the phones that did.
+         */
+        PushInfo: {
+            /**
+             * Public Key
+             * @description The server's VAPID key: the uncompressed point of P-256 as base64url without padding.
+             */
+            public_key: string;
+            /**
+             * Devices
+             * @description In the order of their registration.
+             */
+            devices: components["schemas"]["PushDevice"][];
+        };
+        /**
+         * PushRegistration
+         * @description The push address of a phone and its keys. No answer shows them again.
+         */
+        PushRegistration: {
+            /**
+             * Name
+             * @description Shown in the list of phones; cut after 100 characters.
+             */
+            name: string;
+            /**
+             * Endpoint
+             * @description The URL that the push service gave the phone.
+             */
+            endpoint: string;
+            /**
+             * P256Dh
+             * @description The phone's public key: 65 bytes as base64url.
+             */
+            p256dh: string;
+            /**
+             * Auth
+             * @description The phone's secret: 16 bytes as base64url.
+             */
+            auth: string;
+            /**
+             * Id
+             * @description The phone's id from an earlier registration: it keeps it with the new address. An id that
+             *     the server does not know makes a new phone.
+             */
+            id?: string | null;
+        };
+        /**
+         * PushResult
+         * @description What came of the last message to a phone.
+         */
+        PushResult: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Ok
+             * @description The push service took the message. Whether the phone showed it is not known.
+             */
+            ok: boolean;
+            /**
+             * Problem
+             * @description Why the push service did not take it.
+             */
+            problem?: string | null;
         };
         /**
          * QualityBand
@@ -11846,6 +12015,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PowerCancel"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    push_info: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushInfo"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    push_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushRegistration"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDevice"];
+                };
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    push_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An expected failure */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    push_test: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDevice"];
                 };
             };
             /** @description An expected failure */
