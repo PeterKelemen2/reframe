@@ -407,6 +407,9 @@ The owner may take the PC back at any time; then its tests stop at once. Nothing
     root, builds the last commit there under the lock: APKs, unit tests and lint in 2 minutes. No emulator:
     the container has no `/dev/kvm`. The checksum file of Gradle is still written on the laptop.
 
+11. The frontend's tests are `npx vitest run` with both projects, `unit` and `server` (244 files): the unit
+    tests alone miss what breaks outside a browser.
+
 On the laptop: lint, format and type checks, single test files, the emulator and the builds for it. What
 can run on the server runs there: the laptop's memory is the bottleneck.
 
@@ -463,3 +466,4 @@ can run on the server runs there: the laptop's memory is the bottleneck.
 | 2026-12-28 | **Q-11 launched** early: it needs only A-1. It may add `assembleRelease` to the Android job of `ci.yml` |
 | 2026-12-28 | **F-26 merged**, read in full. On the server: 2914 unit tests, the browser tests in all five projects (763 passed, 41 skipped: screens or touch tests that a project does not have). No deviation from the contract. It has met only the fake bridge |
 | 2026-12-28 | **For A-4**, from F-26: a new `hello` is a new page: no overlay is open, and an open file is dropped. There is no message that ends a file early, so a file that failed or was left is dropped by the app. A chunk has 192,000 bytes. `openExternal` uses `window.open`. `open` takes `/`, `/queue`, `/presets`, `/activity` and `/settings`. **For A-5**: `publicKey` goes back exactly as it came; the page waits 5 s for `pushState`, 5 min for `pushOn`, 10 s for the others; another way while on sends `pushOn` at once |
+| 2026-12-28 | **The merged F-26**: 15 files of the frontend's tests against a real server could not load (`window` outside a browser); the agent had run the unit tests only. Fixed (76228985): all 3023 tests in 244 files pass on the server. Three faults of the lead (a logout that does not forget the phone, a registration after a logout, a failed chunk) are caught. The bridge is in the web bundle only |
