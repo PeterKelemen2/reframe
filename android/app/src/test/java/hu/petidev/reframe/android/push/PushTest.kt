@@ -133,7 +133,10 @@ class PushTest {
     fun theSwitchIsOnOnceTheServerHasTheAddress() {
         val before = state().json!!
         assertFalse(before.getBoolean("on"))
-        assertEquals("""[{"id":"google"},{"id":"$NTFY","name":"ntfy"}]""", before.getJSONArray("ways").toString())
+        val offered = before.getJSONArray("ways")
+        assertEquals("""{"id":"google"}""", sorted(offered.getJSONObject(0)))
+        assertEquals("""{"id":"$NTFY","name":"ntfy"}""", sorted(offered.getJSONObject(1)))
+        assertEquals(2, offered.length())
         for (field in listOf("device", "publicKey", "way", "registration")) assertTrue(field, before.isNull(field))
 
         val asked = turnOn()
