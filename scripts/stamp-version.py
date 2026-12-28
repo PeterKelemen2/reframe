@@ -1,10 +1,10 @@
 """Stamp the core's ``__version__`` into every other version field, or check that they agree.
 
-``reframe.__version__`` (PEP 440) is the one source. The npm packages, the Tauri config and the
-Cargo package take its SemVer spelling (``1.1.0rc1`` → ``1.1.0-rc.1``); ``reframe-server``
-reads the core's file itself. A file is written only when a field in it changes, and each edit
-replaces one value in place, so the rest of the file keeps its bytes. The script uses only the
-standard library, so it runs before ``uv sync``.
+``reframe.__version__`` (PEP 440) is the one source. The npm packages, the Tauri config, the
+Cargo package and the Android app take its SemVer spelling (``1.1.0rc1`` → ``1.1.0-rc.1``);
+``reframe-server`` reads the core's file itself. A file is written only when a field in it
+changes, and each edit replaces one value in place, so the rest of the file keeps its bytes. The
+script uses only the standard library, so it runs before ``uv sync``.
 """
 
 from __future__ import annotations
@@ -146,6 +146,7 @@ FIELDS = (
         'package "reframe-desktop" version',
         _cargo_lock_package("reframe-desktop"),
     ),
+    _field("android/version.toml", "version", _key("version")),
 )
 
 

@@ -7,7 +7,8 @@
 ## Context
 
 A-0 asks how push, certificates, cookies, safe areas, *Back* and files behave before the app is built.
-A small Kotlin app (`android/spike/`, Android views, `minSdk` 29, `targetSdk` 36) opened the real web UI
+A small Kotlin app (`android/spike/`, Android views, `minSdk` 29, `targetSdk` 36; A-1 removed it, commit
+`eec107ae` still has it) opened the real web UI
 of two real servers through TLS proxies with self-signed certificates.
 
 | Device | Android | WebView | Play services |
