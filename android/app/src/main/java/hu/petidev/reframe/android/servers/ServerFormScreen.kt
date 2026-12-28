@@ -13,6 +13,8 @@ import android.widget.TextView
 import hu.petidev.reframe.android.BuildConfig
 import hu.petidev.reframe.android.R
 import hu.petidev.reframe.android.app
+import hu.petidev.reframe.android.certs.Acceptance
+import hu.petidev.reframe.android.certs.CertificateDialog
 import java.io.IOException
 
 /** Adds a server, or changes [editing]. The address is checked before it is saved. */
@@ -33,6 +35,7 @@ class ServerFormScreen(
     private val save: Button = view.findViewById(R.id.save)
 
     private var running: Thread? = null
+    private var dialog: CertificateDialog? = null
 
     /** The HTTP origin that waits for the second *Save*. */
     private var unconfirmed: Origin? = null
@@ -63,10 +66,12 @@ class ServerFormScreen(
         reset()
     }
 
-    /** Ends a running check. */
+    /** Ends a running check and an open question. */
     fun close() {
         running?.interrupt()
         running = null
+        dialog?.close()
+        dialog = null
     }
 
     private fun reset() {
@@ -83,7 +88,7 @@ class ServerFormScreen(
 
     private fun submit() {
         if (running != null) return
-        unconfirmed?.let { return store(it) }
+        unconfirmed?.let { return store(it, null) }
         hideKeyboard()
         follow(beforeCheck(address.text.toString(), editing, book.store.servers()))
     }
@@ -92,8 +97,11 @@ class ServerFormScreen(
         when (step) {
             is SaveStep.Invalid -> show(step.problem.message())
             is SaveStep.Taken -> show(Message(R.string.server_taken, listOf(step.by.name)))
-            is SaveStep.Check -> check(step.address)
-            is SaveStep.Save -> store(step.origin)
+            is SaveStep.Check -> check(step.address, editing?.let { book.store.find(it.id) }?.acceptance)
+            is SaveStep.Ask -> ask(step)
+            is SaveStep.Failed -> show(step.failed.message())
+            is SaveStep.Rename -> rename()
+            is SaveStep.Save -> store(step.origin, step.certificate)
             is SaveStep.Confirm -> {
                 unconfirmed = step.origin
                 unencrypted.text = activity.getString(R.string.unencrypted_found, step.origin.toString())
@@ -103,14 +111,27 @@ class ServerFormScreen(
         }
     }
 
-    private fun check(target: Address) {
+    private fun ask(step: SaveStep.Ask) {
+        // Stays when the user says no.
+        show(step.failed.message())
+        val question = step.question
+        dialog = CertificateDialog(activity, question) { yes ->
+            dialog = null
+            // The check goes on only with this certificate, and without the way to HTTP.
+            val origin = question.origin
+            val target = Address(Scheme.HTTPS, origin.host, origin.port)
+            if (yes) check(target, Acceptance(origin, question.sha256))
+        }
+    }
+
+    private fun check(target: Address, accepted: Acceptance?) {
         error.visibility = View.GONE
         checking.visibility = View.VISIBLE
         save.isEnabled = false
         val check = activity.app.serverCheck()
         val thread = Thread {
             val result = try {
-                check.check(target)
+                check.check(target, accepted)
             } catch (_: InterruptedException) {
                 return@Thread
             }
@@ -120,10 +141,7 @@ class ServerFormScreen(
                 running = null
                 checking.visibility = View.GONE
                 save.isEnabled = true
-                when (result) {
-                    is CheckResult.Failed -> show(result.message())
-                    is CheckResult.Found -> follow(afterCheck(target, result.origin, editing, book.store.servers()))
-                }
+                follow(afterCheck(target, result, editing, book.store.servers()))
             }
         }
         running = thread
@@ -137,15 +155,32 @@ class ServerFormScreen(
         error.post { error.requestRectangleOnScreen(Rect(0, 0, error.width, error.height)) }
     }
 
-    private fun store(origin: Origin) {
-        val title = name.text.toString().trim().ifEmpty { origin.authority }
-        val server = try {
+    private fun title(origin: Origin) = name.text.toString().trim().ifEmpty { origin.authority }
+
+    private fun rename() {
+        val server = editing ?: return
+        val title = title(server.origin)
+        save {
+            book.rename(server.id, title)
+            server.copy(name = title)
+        }
+    }
+
+    private fun store(origin: Origin, certificate: String?) {
+        val title = title(origin)
+        save {
             if (editing == null) {
-                book.add(title, origin)
+                book.add(title, origin, certificate)
             } else {
-                book.edit(editing.id, title, origin)
-                Server(editing.id, title, origin)
+                book.edit(editing.id, title, origin, certificate)
+                Server(editing.id, title, origin, certificate)
             }
+        }
+    }
+
+    private fun save(change: () -> Server) {
+        val server = try {
+            change()
         } catch (_: IOException) {
             return show(Message(R.string.save_failed))
         }

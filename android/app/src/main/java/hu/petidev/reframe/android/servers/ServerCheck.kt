@@ -1,5 +1,9 @@
 package hu.petidev.reframe.android.servers
 
+import hu.petidev.reframe.android.certs.Acceptance
+import hu.petidev.reframe.android.certs.Question
+import hu.petidev.reframe.android.certs.RequestTrust
+import hu.petidev.reframe.android.certs.platformTrust
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -16,6 +20,7 @@ import java.util.concurrent.TimeoutException
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
+import javax.net.ssl.X509ExtendedTrustManager
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -31,7 +36,8 @@ sealed interface Failure {
 
     data object TlsFailed : Failure
 
-    data object Untrusted : Failure
+    /** Only the user can say yes to this certificate. */
+    data class Untrusted(val question: Question) : Failure
 
     /** [status] is -1 when the answer is not HTTP. */
     data class NotReframe(val status: Int) : Failure
@@ -44,7 +50,8 @@ sealed interface Failure {
 }
 
 sealed interface CheckResult {
-    data class Found(val origin: Origin) : CheckResult
+    /** [certificate]: the SHA-256 of the server's certificate when only the user's acceptance allows it. */
+    data class Found(val origin: Origin, val certificate: String? = null) : CheckResult
 
     data class Failed(val origin: Origin, val failure: Failure) : CheckResult
 }
@@ -52,24 +59,22 @@ sealed interface CheckResult {
 /**
  * Asks `GET /api/health` whether an address is a Reframe server. An address without a scheme is
  * tried with HTTPS, then with HTTP when nothing speaks TLS there. A redirect is never followed.
- *
- * [secure] sets up each HTTPS request before it connects: the place for another trust decision.
  */
 class ServerCheck(
     private val limitMillis: Long = 10_000,
-    private val secure: (HttpsURLConnection) -> Unit = {},
+    private val platform: X509ExtendedTrustManager = platformTrust(),
 ) {
     private class Attempt(val result: CheckResult, val tryHttp: Boolean = false)
 
     /** Blocks. Interrupting the thread ends the request and throws [InterruptedException]. */
-    fun check(address: Address): CheckResult {
+    fun check(address: Address, accepted: Acceptance? = null): CheckResult {
         val scheme = address.scheme
-        if (scheme != null) return attempt(address.origin(scheme)).result
-        val first = attempt(address.origin(Scheme.HTTPS))
-        return if (first.tryHttp) attempt(address.origin(Scheme.HTTP)).result else first.result
+        if (scheme != null) return attempt(address.origin(scheme), accepted).result
+        val first = attempt(address.origin(Scheme.HTTPS), accepted)
+        return if (first.tryHttp) attempt(address.origin(Scheme.HTTP), accepted).result else first.result
     }
 
-    private fun attempt(origin: Origin): Attempt {
+    private fun attempt(origin: Origin, accepted: Acceptance?): Attempt {
         val connection = URL("$origin/api/health").openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = false
         connection.useCaches = false
@@ -77,10 +82,11 @@ class ServerCheck(
         connection.readTimeout = limitMillis.toInt()
         connection.setRequestProperty("Accept", "application/json")
         connection.setRequestProperty("Connection", "close")
-        if (connection is HttpsURLConnection) secure(connection)
+        val trust = RequestTrust(origin, accepted, platform)
+        if (connection is HttpsURLConnection) trust.secure(connection)
 
         // The timeouts above are for one read each, and none covers the DNS lookup.
-        val task = FutureTask { ask(origin, connection) }
+        val task = FutureTask { ask(origin, connection, trust) }
         Thread(task, "server-check").apply { isDaemon = true }.start()
         return try {
             task.get(limitMillis, TimeUnit.MILLISECONDS)
@@ -95,17 +101,18 @@ class ServerCheck(
         }
     }
 
-    private fun ask(origin: Origin, connection: HttpURLConnection): Attempt =
+    private fun ask(origin: Origin, connection: HttpURLConnection, trust: RequestTrust): Attempt =
         try {
             val status = connection.responseCode
             if (status < 0) {
                 failed(origin, Failure.NotReframe(status))
             } else {
                 val stream = if (status < 400) connection.inputStream else connection.errorStream
-                Attempt(judge(origin, status, connection.getHeaderField("Location"), stream?.use(::read)))
+                val result = judge(origin, status, connection.getHeaderField("Location"), stream?.use(::read))
+                Attempt(if (result is CheckResult.Found) result.copy(certificate = trust.acceptedSha256) else result)
             }
         } catch (error: IOException) {
-            failureOf(origin, error)
+            trust.question?.let { failed(origin, Failure.Untrusted(it)) } ?: failureOf(origin, error)
         } finally {
             connection.disconnect()
         }
@@ -119,8 +126,9 @@ class ServerCheck(
             it is CertificateException || it is CertPathValidatorException || it is SSLPeerUnverifiedException
         }
         return when {
-            // Never on to HTTP: that would drop the encryption without a word.
-            certificate -> failed(origin, Failure.Untrusted)
+            // A certificate that cannot be read. Never on to HTTP: that would drop the encryption
+            // without a word.
+            certificate -> failed(origin, Failure.TlsFailed)
             error is UnknownHostException -> failed(origin, Failure.NoAnswer)
             error is SSLException && speaksTls(causes) -> failed(origin, Failure.TlsFailed)
             error is SSLException -> failed(origin, Failure.NotHttps, tryHttp = true)

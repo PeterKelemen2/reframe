@@ -1,5 +1,6 @@
 package hu.petidev.reframe.android.servers
 
+import hu.petidev.reframe.android.certs.Acceptance
 import java.io.File
 import java.io.IOException
 import org.json.JSONObject
@@ -28,12 +29,15 @@ class ServerStoreTest {
 
     private fun saved() = JSONObject(file.readText())
 
+    private val one = "1".repeat(64)
+    private val two = "2".repeat(64)
+
     @Test
     fun whatIsSavedComesBackAtTheNextStart() {
         val store = ServerStore(file)
         assertEquals(emptyList<Server>(), store.servers())
-        val first = store.add("NAS", origin("https://nas.example.home"))
-        val second = store.add("PC", origin("http://10.0.0.2:8765"))
+        val first = store.add("NAS", origin("https://nas.example.home"), one)
+        val second = store.add("PC", origin("http://10.0.0.2:8765"), null)
         store.setLast(second.id)
 
         val next = ServerStore(file)
@@ -51,7 +55,7 @@ class ServerStoreTest {
         )
         val store = ServerStore(file)
         assertEquals(listOf("one"), store.servers().map { it.id })
-        store.update("one", "Renamed", origin("http://nas"))
+        store.rename("one", "Renamed")
 
         val json = saved()
         assertEquals("google", json.getString("way"))
@@ -72,7 +76,7 @@ class ServerStoreTest {
             file.writeText(damaged)
             val store = ServerStore(file)
             assertEquals(damaged, emptyList<Server>(), store.servers())
-            store.add("NAS", origin("http://nas"))
+            store.add("NAS", origin("http://nas"), null)
             val kept = folder.root.listFiles()!!.filter { it.name.startsWith("servers.json.damaged-") }
             assertEquals(damaged, listOf(damaged), kept.map { it.readText() })
             assertEquals(1, ServerStore(file).servers().size)
@@ -82,7 +86,7 @@ class ServerStoreTest {
     @Test
     fun aFailedWriteLeavesTheListAsItWas() {
         val store = ServerStore(file)
-        val server = store.add("NAS", origin("http://nas"))
+        val server = store.add("NAS", origin("http://nas"), null)
         val before = file.readText()
         // A folder in the place of the temporary file: the write cannot open it.
         assertTrue(File(file.path + ".tmp").mkdir())
@@ -94,8 +98,8 @@ class ServerStoreTest {
     @Test
     fun aRemovedServerWaitsForTheNextStartToLoseItsData() {
         val store = ServerStore(file)
-        val first = store.add("A", origin("http://a"))
-        val second = store.add("B", origin("http://b"))
+        val first = store.add("A", origin("http://a"), null)
+        val second = store.add("B", origin("http://b"), null)
         store.setLast(first.id)
         store.remove(first.id)
 
@@ -114,11 +118,43 @@ class ServerStoreTest {
                 "certificate": "ab", "push": {"device": "x"}}]}""",
         )
         val store = ServerStore(file)
-        store.update("one", "NAS", origin("https://nas:8443"))
+        store.update("one", "NAS", origin("https://nas"), null)
+        assertTrue(saved().getJSONArray("servers").getJSONObject(0).has("push"))
+        store.update("one", "NAS", origin("https://nas:8443"), null)
         val entry = saved().getJSONArray("servers").getJSONObject(0)
         assertEquals("https://nas:8443", entry.getString("origin"))
         assertFalse(entry.has("certificate"))
         assertFalse(entry.has("push"))
+    }
+
+    @Test
+    fun aCertificateIsReplacedOnlyWhereItWasSeen() {
+        val store = ServerStore(file)
+        val nas = store.add("NAS", origin("https://nas"), one)
+        val pc = store.add("PC", origin("https://pc"), one)
+        assertEquals(Acceptance(nas.origin, one), store.find(nas.id)!!.acceptance)
+
+        // The server moved, its certificate changed meanwhile, or it was removed.
+        assertFalse(store.replaceCertificate(nas.id, origin("https://nas:8443"), one, two))
+        assertFalse(store.replaceCertificate(nas.id, nas.origin, two, two))
+        assertFalse(store.replaceCertificate(nas.id, nas.origin, null, two))
+        assertFalse(store.replaceCertificate("gone", nas.origin, one, two))
+        assertEquals(listOf(one, one), ServerStore(file).servers().map { it.certificate })
+
+        assertTrue(store.replaceCertificate(nas.id, nas.origin, one, two))
+        assertEquals(listOf(two, one), ServerStore(file).servers().map { it.certificate })
+        assertTrue(store.replaceCertificate(pc.id, pc.origin, one, null))
+        assertEquals(listOf(two, null), ServerStore(file).servers().map { it.certificate })
+    }
+
+    @Test
+    fun whatIsNoFingerprintIsNoAcceptedCertificate() {
+        for (value in listOf("\"ab\"", "\"${"A".repeat(64)}\"", "7", "null")) {
+            file.writeText(
+                """{"servers": [{"id": "one", "origin": "https://nas", "certificate": $value}]}""",
+            )
+            assertNull(value, ServerStore(file).find("one")!!.certificate)
+        }
     }
 
     private class FakePhone : Phone {
@@ -141,12 +177,12 @@ class ServerStoreTest {
         val server = book.add("NAS", origin("http://nas:8765"))
         assertEquals(listOf("NAS"), phone.listed)
 
-        book.edit(server.id, "Attic", origin("http://nas:8765"))
+        book.rename(server.id, "Attic")
         assertEquals(listOf("Attic"), phone.listed)
         assertEquals(emptyList<Server>(), phone.forgotten)
 
         // Another port: the cookie would go to it, as cookies know no ports.
-        book.edit(server.id, "Attic", origin("http://nas:9000"))
+        book.edit(server.id, "Attic", origin("http://nas:9000"), null)
         assertEquals(listOf("http://nas:8765"), phone.forgotten.map { it.origin.toString() })
     }
 

@@ -9,4 +9,25 @@
         <item name="android:windowLightStatusBar">@bool/light_screen</item>
         <item name="android:windowLightNavigationBar">@bool/light_screen</item>
     </style>
+
+    <style name="CertificateText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?android:attr/textAppearanceSmall</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="CertificateText.Label">
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <!-- To compare by eye with another screen. -->
+    <style name="CertificateText.Fingerprint">
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:fontFamily">monospace</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:textDirection">ltr</item>
+        <item name="android:textSize">16sp</item>
+    </style>
 </resources>

@@ -15,7 +15,7 @@ fun CheckResult.Failed.message(): Message {
         Failure.NoAnswer -> Message(R.string.check_no_answer, listOf(server))
         Failure.NotHttps -> Message(R.string.check_not_https, listOf(server))
         Failure.TlsFailed -> Message(R.string.check_tls_failed, listOf(server))
-        Failure.Untrusted -> Message(R.string.check_untrusted, listOf(server))
+        is Failure.Untrusted -> Message(R.string.check_untrusted, listOf(server))
         is Failure.NotReframe ->
             if (failure.status < 300) {
                 Message(R.string.check_not_reframe, listOf(server))
