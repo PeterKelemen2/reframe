@@ -76,6 +76,7 @@ class WebPage(private val activity: Activity, val server: Server, private val ev
 
     /** Where a link to a new window goes to say its address. */
     private var newWindow: WebView? = null
+    private var isClosed = false
 
     init {
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
@@ -113,7 +114,10 @@ class WebPage(private val activity: Activity, val server: Server, private val ev
             val text = message.data
             // A frame of the same origin gets the object too.
             if (main && text != null && originOf(from.toString()) == server.origin) {
-                queue.post { events.message(text, reply::postMessage) }
+                queue.post {
+                    // Else a last message of this page would count for the next server.
+                    if (!isClosed) events.message(text, reply::postMessage)
+                }
             }
         }
     }
@@ -147,6 +151,7 @@ class WebPage(private val activity: Activity, val server: Server, private val ev
     fun keepLogin() = WebViewCompat.getProfile(view).cookieManager.flush()
 
     fun close() {
+        isClosed = true
         certificates.close()
         dialogs.close()
         newWindow?.destroy()

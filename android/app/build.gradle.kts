@@ -54,6 +54,11 @@ android {
         }
     }
 
+    // Sources of protobuf and a file for a debugger: nothing reads them in the app.
+    packaging {
+        resources.excludes += listOf("**/*.proto", "DebugProbesKt.bin")
+    }
+
     // The test server of the unit tests and of the instrumented ones.
     sourceSets {
         getByName("test").kotlin.directories.add("src/sharedTest/java")
@@ -78,6 +83,8 @@ androidComponents {
 
 dependencies {
     implementation(libs.androidx.webkit)
+    implementation(libs.unifiedpush.connector)
+    runtimeOnly(libs.unifiedpush.fcm)
     testImplementation(libs.junit)
     testImplementation(libs.json)
     androidTestImplementation(libs.androidx.test.core)

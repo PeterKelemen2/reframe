@@ -39,7 +39,7 @@ class MainActivity : Activity() {
                 else -> book.store.last()
             }
             if (server != null) {
-                open(server)
+                open(server, toQueue = intent.getBooleanExtra(EXTRA_QUEUE, false))
                 return
             }
         }
@@ -80,7 +80,7 @@ class MainActivity : Activity() {
         val screen = ServerListScreen(
             this,
             book.store.servers(),
-            open = ::open,
+            open = { open(it) },
             add = { showForm(null) },
             edit = ::showForm,
             remove = ::remove,
@@ -121,9 +121,9 @@ class MainActivity : Activity() {
      * Opens the server as the only screen: *Back* leaves the app from there. When its page is open
      * under this one, the page is kept as it is.
      */
-    private fun open(server: Server) {
+    private fun open(server: Server, toQueue: Boolean = false) {
         startActivity(
-            WebActivity.intent(this, server.id)
+            WebActivity.intent(this, server.id, toQueue)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         )
         finish()
@@ -150,6 +150,7 @@ class MainActivity : Activity() {
         /** Opens the server named by [EXTRA_SERVER]. */
         const val ACTION_OPEN = "hu.petidev.reframe.android.OPEN"
         const val EXTRA_SERVER = "server"
+        private const val EXTRA_QUEUE = "queue"
         private const val STATE_FORM = "form"
         private const val STATE_EDITING = "editing"
 
@@ -158,5 +159,8 @@ class MainActivity : Activity() {
 
         fun openIntent(context: Context, id: String): Intent =
             Intent(context, MainActivity::class.java).setAction(ACTION_OPEN).putExtra(EXTRA_SERVER, id)
+
+        /** Opens the server at its queue. */
+        fun queueIntent(context: Context, id: String): Intent = openIntent(context, id).putExtra(EXTRA_QUEUE, true)
     }
 }

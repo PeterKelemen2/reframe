@@ -1,10 +1,12 @@
 package hu.petidev.reframe.android.web
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
@@ -28,6 +30,8 @@ import hu.petidev.reframe.android.MainActivity
 import hu.petidev.reframe.android.R
 import hu.petidev.reframe.android.app
 import hu.petidev.reframe.android.keepClearOfBars
+import hu.petidev.reframe.android.push.Notifications
+import hu.petidev.reframe.android.push.PushScreen
 import hu.petidev.reframe.android.servers.Address
 import hu.petidev.reframe.android.servers.CheckResult
 import hu.petidev.reframe.android.servers.Failure
@@ -39,7 +43,7 @@ import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 /** One server's web UI on the whole screen, or why there is none. */
-class WebActivity : Activity(), PageEvents, PageHost {
+class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     private enum class State { LOADING, OPEN, FAILED }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -50,7 +54,7 @@ class WebActivity : Activity(), PageEvents, PageHost {
         main = { handler.post(it) },
         later = { millis, task -> handler.postDelayed(task, millis) },
     )
-    private val bridge = Bridge(this, saving, BuildConfig.VERSION_NAME)
+    private val bridge = Bridge(this, saving, this, BuildConfig.VERSION_NAME)
     private val back = BackState()
 
     private var frame: FrameLayout? = null
@@ -70,16 +74,27 @@ class WebActivity : Activity(), PageEvents, PageHost {
 
     /** The view to open: the one that was open when Android ended the page. */
     private var path = "/"
+
+    /** Where a tapped notification leads. Null once the page was sent there. */
+    private var wanted: String? = null
     private var lastDeath: Long? = null
     private var check: Thread? = null
     private var chosenFiles: ValueCallback<Array<Uri>>? = null
     private var backCallback: OnBackInvokedCallback? = null
+
+    /** Whether this is the screen that the user works in: not so in a split screen beside another app. */
+    private var isOnTop = false
+
+    /** The page asks for the state of its notifications as soon as somebody is signed in. */
+    private var isSignedIn = false
+    private var permissionAnswer: ((String?) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Android starts a screen that it ended with its first intent, not with the last one.
         serverId = savedInstanceState?.getString(STATE_SERVER) ?: intent.getStringExtra(EXTRA_SERVER)
         path = savedInstanceState?.getString(STATE_PATH) ?: "/"
+        if (savedInstanceState == null) wanted = intent.wanted()
         if (app.book.store.find(serverId) == null) {
             startActivity(MainActivity.listIntent(this))
             finish()
@@ -90,6 +105,7 @@ class WebActivity : Activity(), PageEvents, PageHost {
             showOldWebView()
             return
         }
+        app.screens.add(this)
         val frame = FrameLayout(this)
         this.frame = frame
         largeView = LargeView(this, frame)
@@ -101,7 +117,15 @@ class WebActivity : Activity(), PageEvents, PageHost {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         serverId = intent.getStringExtra(EXTRA_SERVER)
+        wanted = intent.wanted()
         follow()
+    }
+
+    private fun Intent.wanted(): String? = if (getBooleanExtra(EXTRA_QUEUE, false)) "/queue" else null
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        isOnTop = isTopResumedActivity
     }
 
     override fun onStart() {
@@ -135,6 +159,7 @@ class WebActivity : Activity(), PageEvents, PageHost {
     }
 
     override fun onDestroy() {
+        app.screens.remove(this)
         closePage()
         work.shutdown()
         handler.removeCallbacksAndMessages(null)
@@ -154,14 +179,18 @@ class WebActivity : Activity(), PageEvents, PageHost {
         } catch (_: IOException) {
             // The next start opens another server: not worth a message.
         }
-        if (frame == null || page?.fits(server) == true) return
+        if (frame == null) return
+        if (page?.fits(server) == true) {
+            goWhereWanted()
+            return
+        }
         val before = opened
         if (before != null && (before.id != server.id || before.origin != server.origin)) {
             path = "/"
             pageDark = null
             lastDeath = null
-        } else if (page == null && state == State.FAILED) {
-            // Its page died twice: only *Try again* opens it.
+        } else if (page == null && state == State.FAILED && wanted == null) {
+            // Its page died twice: only *Try again* or a tapped notification opens it.
             return
         }
         closePage()
@@ -175,7 +204,23 @@ class WebActivity : Activity(), PageEvents, PageHost {
         frame!!.addView(page.view, 0, matchParent())
         showColours()
         page.view.requestFocus()
+        path = wanted ?: path
+        wanted = null
         load()
+    }
+
+    /** The page that is open is told, and not loaded again: it can have edits. */
+    private fun goWhereWanted() {
+        val to = wanted ?: return
+        val page = page ?: return
+        if (state != State.OPEN) {
+            wanted = null
+            path = to
+            if (!page.isAsking) load()
+        } else if (isSignedIn) {
+            wanted = null
+            bridge.notify("open", "path" to to)
+        }
     }
 
     private fun closePage() {
@@ -194,6 +239,7 @@ class WebActivity : Activity(), PageEvents, PageHost {
         handler.removeCallbacksAndMessages(CHECK)
         check?.interrupt()
         check = null
+        page?.let { app.push.closed(it.server.id) }
         bridge.newPage()
         newPage()
     }
@@ -381,6 +427,7 @@ class WebActivity : Activity(), PageEvents, PageHost {
     override fun newPage() {
         back.newPage()
         saving.drop()
+        isSignedIn = false
         updateBack()
     }
 
@@ -400,6 +447,70 @@ class WebActivity : Activity(), PageEvents, PageHost {
 
     override fun backDone(handled: Boolean) {
         back.answered(handled, hasHistory).let(::go)
+    }
+
+    // Notifications
+
+    override fun state(answer: Answer) {
+        val id = page?.server?.id ?: return
+        if (!isSignedIn) {
+            isSignedIn = true
+            app.push.opened(id)
+            goWhereWanted()
+        }
+        app.push.state(id, answer)
+    }
+
+    override fun turnOn(publicKey: Any?, way: Any?, answer: Answer) {
+        val id = page?.server?.id ?: return
+        app.push.turnOn(id, publicKey, way, answer, ::askForNotifications)
+    }
+
+    override fun registered(device: Any?, answer: Answer) {
+        app.push.registered(page?.server?.id ?: return, device, answer)
+    }
+
+    override fun turnOff(answer: Answer) {
+        app.push.turnOff(page?.server?.id ?: return, answer)
+    }
+
+    override fun openSettings(answer: Answer) {
+        try {
+            startActivity(Notifications.settingsIntent(this))
+            answer.ok()
+        } catch (_: ActivityNotFoundException) {
+            answer.failed("failed")
+        }
+    }
+
+    override fun pushChanged(id: String) {
+        if (isSignedIn && page?.server?.id == id) bridge.notify("pushChanged")
+    }
+
+    override fun isShowing(id: String): Boolean =
+        isOnTop && state == State.OPEN && isSignedIn && page?.server?.id == id
+
+    private fun askForNotifications(done: (String?) -> Unit) {
+        if (app.notifications.areOn()) return done(null)
+        // Up to Android 12, and for a single channel, only Android's settings help.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) {
+            return done("permission_blocked")
+        }
+        app.push.noteRefusal(shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
+        permissionAnswer = done
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), PERMISSION)
+    }
+
+    override fun onRequestPermissionsResult(request: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(request, permissions, results)
+        if (request != PERMISSION) return
+        val done = permissionAnswer ?: return
+        permissionAnswer = null
+        if (app.notifications.areOn()) return done(null)
+        val canAsk = shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        done(app.push.noteRefusal(canAsk))
     }
 
     // Back
@@ -556,10 +667,12 @@ class WebActivity : Activity(), PageEvents, PageHost {
 
     companion object {
         private const val EXTRA_SERVER = "server"
+        private const val EXTRA_QUEUE = "queue"
         private const val STATE_SERVER = "server"
         private const val STATE_PATH = "path"
         private const val PICK = 1
         private const val SAVE = 2
+        private const val PERMISSION = 3
 
         /** From this version on, WebView gives a page the safe areas on every side. */
         private const val SAFE_AREAS = 144
@@ -577,7 +690,7 @@ class WebActivity : Activity(), PageEvents, PageHost {
         private val BACK = Any()
         private val CHECK = Any()
 
-        fun intent(context: Context, id: String): Intent =
-            Intent(context, WebActivity::class.java).putExtra(EXTRA_SERVER, id)
+        fun intent(context: Context, id: String, toQueue: Boolean = false): Intent =
+            Intent(context, WebActivity::class.java).putExtra(EXTRA_SERVER, id).putExtra(EXTRA_QUEUE, toQueue)
     }
 }

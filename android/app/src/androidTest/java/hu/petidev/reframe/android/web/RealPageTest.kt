@@ -1,5 +1,6 @@
 package hu.petidev.reframe.android.web
 
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
@@ -7,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import hu.petidev.reframe.android.Shown
+import hu.petidev.reframe.android.push.OtherApp
 import hu.petidev.reframe.android.servers.Origin
 import org.json.JSONArray
 import org.json.JSONObject
@@ -51,7 +53,7 @@ class RealPageTest : WebScreenTest() {
     private fun within(millis: Long, what: String, done: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + millis
         while (!done()) {
-            check(SystemClock.uptimeMillis() < end) { "$what; the page shows: ${run("document.body.innerText")!!.take(600)}" }
+            check(SystemClock.uptimeMillis() < end) { "$what; the page shows: ${run("document.body.innerText")!!.takeLast(600)}" }
             Thread.sleep(100)
         }
     }
@@ -80,7 +82,7 @@ class RealPageTest : WebScreenTest() {
         within(30_000, "no $text in $scope") {
             run(
                 "(() => { for (const e of document.querySelectorAll('[data-press]')) e.removeAttribute('data-press');" +
-                    "const e = [...document.querySelectorAll(${quoted("$scope button, $scope a, $scope [role=menuitem], $scope [role=tab]")})]" +
+                    "const e = [...document.querySelectorAll(${quoted("$scope button, $scope a, $scope [role=menuitem], $scope [role=option], $scope [role=tab]")})]" +
                     ".find((e) => e.textContent.trim() === ${quoted(text)}); e?.setAttribute('data-press', ''); return !!e })()",
             ) == "true"
         }
@@ -174,6 +176,43 @@ class RealPageTest : WebScreenTest() {
         press(".nav-sheet [data-action=logout]")
         awaitShown(".login-screen")
         assertNull(Shown.find(Shown.app("page_message")))
+    }
+
+    /** Through the app of the tests: the server knows its address and sends nothing to it here. */
+    @Test
+    fun turnTheNotificationsOnAndOff() {
+        val way = instrumentation.context.packageName
+        if (Build.VERSION.SDK_INT >= 33) Shown.shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        context.sendBroadcast(OtherApp.toldTo(instrumentation.context, OtherApp.MODE))
+        // Google comes first when the phone has it.
+        view("settings")
+        press("[data-field=phone-way]")
+        press("[role=listbox]", "Test ways")
+        press("[data-field=phone-notifications]")
+        awaitShown("[data-phone]")
+        val server = book.store.servers().single()
+        within(30_000, "the switch is not on") { book.store.push(server.id)?.sent == true }
+        assertEquals(way, book.store.way())
+        assertEquals("true", run("document.querySelector('[data-field=phone-notifications] input').checked"))
+        assertEquals(1, count("[data-phone]"))
+
+        // The page starts again: the switch is still on, for one phone.
+        run("window.isOld = true; location.reload(); 1")
+        awaitRun("1", "window.isOld ? 'old' : document.querySelectorAll('[data-phone]').length")
+        within(30_000, "the switch is off") { run("document.querySelector('[data-field=phone-notifications] input')?.checked") == "true" }
+        assertEquals(1, count("[data-phone]"))
+
+        press("[data-field=phone-notifications]")
+        awaitGone("[data-phone]")
+        within(30_000, "the app still has it") { book.store.push(server.id) == null }
+
+        // Signing out ends it too.
+        press("[data-field=phone-notifications]")
+        awaitShown("[data-phone]")
+        press(".nav-bar [data-action=more]")
+        press(".nav-sheet [data-action=logout]")
+        awaitShown(".login-screen")
+        assertNull(book.store.push(server.id))
     }
 
     /** The demo of the small screens. */

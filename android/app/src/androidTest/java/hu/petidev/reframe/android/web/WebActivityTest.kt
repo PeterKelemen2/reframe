@@ -44,7 +44,6 @@ class WebActivityTest : WebScreenTest() {
     /** Newer versions of Android do not let an app turn it. */
     private val isTablet get() = context.resources.configuration.smallestScreenWidthDp >= 600
 
-    private val certificate = TestCertificate("nas")
     private val monitors = mutableListOf<Instrumentation.ActivityMonitor>()
 
     /** What to undo in the phone's settings. */
@@ -56,26 +55,6 @@ class WebActivityTest : WebScreenTest() {
         monitors.forEach(instrumentation::removeMonitor)
         undo.forEach(Shown::shell)
         files.forEach { context.contentResolver.delete(it, null, null) }
-    }
-
-    private fun html(body: String) = TlsSite.Reply("text/html", "<!doctype html>$VIEWPORT$body".toByteArray())
-
-    private fun bridged(body: String = "") = html("<script>$BRIDGE</script><title>bridged</title>$body")
-
-    /** A server of [pages]; it answers the app's own check as Reframe does. */
-    private fun reframe(vararg pages: Pair<String, TlsSite.Reply>): TlsSite {
-        val all = pages.toMap()
-        return site(certificate) { path ->
-            if (path == "/api/health") TlsSite.Reply("application/json", TestServer.HEALTH.toByteArray()) else all[path]
-        }
-    }
-
-    private fun show(site: TlsSite): Server = save(site, certificate).also(::open)
-
-    /** The answer of the app to a request of the page. */
-    private fun ask(type: String, fields: String = "{}"): JSONObject {
-        run("window.answer = null; ask('$type', $fields).then((a) => { window.answer = a }); 1")
-        return JSONObject(Shown.await("no answer to $type") { run("window.answer")!!.takeIf { it != "null" } })
     }
 
     /** Catches what the app wants to open with [action], and answers [result]. */
@@ -126,7 +105,7 @@ class WebActivityTest : WebScreenTest() {
         show(site)
         awaitTitle("bridged")
         val hello = ask("hello", "{bridge: 1}")
-        assertEquals("""["back","save","servers","theme"]""", hello.getJSONArray("features").toString())
+        assertEquals("""["back","push","save","servers","theme"]""", hello.getJSONArray("features").toString())
         // The frame of the same origin has the object, but nobody listens.
         awaitRun("[\"object\",\"undefined\"]", "[...heard].sort()")
         Thread.sleep(500)
@@ -656,7 +635,7 @@ class WebActivityTest : WebScreenTest() {
         assertEquals("Stay", Shown.await(Shown.NO).text.toString())
         Shown.back()
         Shown.awaitGone(Shown.NO)
-        assertEquals("1", run("window.mark"))
+        awaitRun("1", "window.mark")
         run("setTimeout(() => location.reload()); 1")
         Shown.click(Shown.YES)
         awaitRun("true", "window.mark === undefined && document.title === 'bridged'")
@@ -740,35 +719,6 @@ class WebActivityTest : WebScreenTest() {
     }
 
     private companion object {
-        /** The body begins well below the status bar: a finger there never reaches the page. */
-        const val VIEWPORT = "<meta name=viewport content='width=device-width, initial-scale=1, viewport-fit=cover'>" +
-            "<style>body { margin: 100px 40px }</style>"
-
-        /** The least of a page that knows the bridge. */
-        const val BRIDGE = """
-            window.heard = [];
-            window.notices = [];
-            const waiting = new Map();
-            let last = 0;
-            addEventListener('message', (e) => heard.push(e.data));
-            reframeAndroid.onmessage = (event) => {
-              const message = JSON.parse(event.data);
-              if (message.id !== undefined) return waiting.get(message.id)(message);
-              notices.push(message.type);
-              if (message.type !== 'back') return;
-              const handled = window.sheet === true;
-              window.sheet = false;
-              if (handled) tell('overlay', { open: false });
-              tell('backDone', { handled });
-            };
-            function tell(type, fields) { reframeAndroid.postMessage(JSON.stringify({ type, ...fields })) }
-            function ask(type, fields) {
-              const id = ++last;
-              reframeAndroid.postMessage(JSON.stringify({ id, type, ...fields }));
-              return new Promise((resolve) => waiting.set(id, resolve));
-            }
-            ask('hello', { bridge: 1 });
-        """
         val BRIDGED = "<!doctype html>$VIEWPORT<script>$BRIDGE</script><title>bridged</title>".toByteArray()
     }
 }

@@ -19,7 +19,7 @@ log=$(mktemp)
 subtitle=reframe-$$.srt
 # One processor: the demo pauses a job of a few seconds.
 taskset -c 0 uv run --project "$root" python "$root/scripts/dev-server.py" --port "$port" --auth password --password "$password" \
-    --fixtures multitrack,hdr10-4k ${TOOLS_DIR:+--tools-dir "$TOOLS_DIR"} >"$log" 2>&1 &
+    --fixtures multitrack,hdr10-4k --push-host push.test ${TOOLS_DIR:+--tools-dir "$TOOLS_DIR"} >"$log" 2>&1 &
 server=$!
 stop() {
     kill "$server" 2>/dev/null || true
