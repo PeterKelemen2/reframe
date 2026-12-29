@@ -151,7 +151,7 @@ class Push(private val store: ServerStore, private val ways: Ways, private val p
     fun registered(id: String, device: Any?, answer: Answer) {
         val entry = store.push(id)
         val address = entry?.address
-        if (address == null || device !is String || device.isEmpty()) return answer.failed(FAILED)
+        if (address == null || device !is String || !DEVICE.matches(device)) return answer.failed(FAILED)
         try {
             // The address can have changed while the page was sending the one before.
             store.setPush(id, entry.copy(device = device, sent = given[id] == address))
@@ -292,5 +292,8 @@ class Push(private val store: ServerStore, private val ways: Ways, private val p
 
         /** The library throws at any other key. */
         val KEY = Regex("[A-Za-z0-9_-]{87}=?")
+
+        /** The server's id of a phone. */
+        val DEVICE = Regex("[0-9a-f]{16}")
     }
 }

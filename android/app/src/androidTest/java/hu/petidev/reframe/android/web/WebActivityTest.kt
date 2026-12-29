@@ -160,6 +160,15 @@ class WebActivityTest : WebScreenTest() {
     }
 
     @Test
+    fun aMessageOfThePageCannotEndTheApp() {
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        // The main thread's stack is a large one.
+        run("reframeAndroid.postMessage('{\"id\":1,\"type\":' + '['.repeat(500000)); 1")
+        assertEquals("unknown_type", ask("x").get("error"))
+    }
+
+    @Test
     fun aChangeOfThePhoneOrTheWindowKeepsThePage() {
         show(reframe("/" to bridged("<input id=field>")))
         awaitTitle("bridged")

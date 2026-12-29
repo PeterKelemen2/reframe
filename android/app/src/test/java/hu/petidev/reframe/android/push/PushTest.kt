@@ -113,7 +113,10 @@ class PushTest {
 
     private fun isOn(server: Server = nas) = state(server).json!!.getBoolean("on")
 
-    private fun registered(server: Server = nas, device: Any? = "d-${server.name}") =
+    /** The id that a server gives this phone. */
+    private fun device(server: Server) = if (server.id == nas.id) "0123456789abcdef" else "fedcba9876543210"
+
+    private fun registered(server: Server = nas, device: Any? = device(server)) =
         reply { push.registered(server.id, device, it) }
 
     private fun arrive(server: Server, name: String) = push.onAddress(server.id, address(name), false)
@@ -154,7 +157,7 @@ class PushTest {
         registered()
         val after = state().json!!
         assertTrue(after.getBoolean("on"))
-        assertEquals("d-NAS", after.get("device"))
+        assertEquals(device(nas), after.get("device"))
         assertEquals(key, after.get("publicKey"))
         assertEquals("google", after.get("way"))
         assertTrue(after.isNull("registration"))
@@ -265,7 +268,7 @@ class PushTest {
         assertFalse(isOn(pc))
         arrive(nas, "n1")
         assertEquals("https://push/n1", asked.endpoint)
-        assertEquals("d-NAS", asked.json!!.get("device"))
+        assertEquals(device(nas), asked.json!!.get("device"))
         registered()
         assertEquals(listOf("+ $NTFY ${nas.id} k", "+ $NTFY ${pc.id} k"), ways.taken())
         assertTrue("on its way", isOn(pc))
@@ -291,7 +294,7 @@ class PushTest {
         assertTrue(isOn())
         arrive(nas, "three")
         assertEquals("https://push/three", state().endpoint)
-        assertEquals("d-NAS", state().json!!.get("device"))
+        assertEquals(device(nas), state().json!!.get("device"))
         // An address that does not come: the phone gets nothing, and the switch says so.
         phone.changed.clear()
         phone.pass(60_000)
@@ -312,7 +315,7 @@ class PushTest {
         assertEquals(listOf("- ${nas.id}", "+ google ${nas.id} o"), ways.taken())
         assertFalse(isOn())
         arrive(nas, "two")
-        assertEquals("d-NAS", asked.json!!.get("device"))
+        assertEquals(device(nas), asked.json!!.get("device"))
         assertEquals(otherKey, state().json!!.get("publicKey"))
     }
 
@@ -340,7 +343,7 @@ class PushTest {
         push.onUnregistered(nas.id)
         assertEquals(listOf(nas.id), phone.changed)
         assertFalse(isOn())
-        assertEquals("d-NAS", state().json!!.get("device"))
+        assertEquals(device(nas), state().json!!.get("device"))
 
         on(nas, "two", NTFY)
         ways.there = listOf(Way(Way.GOOGLE, null))
@@ -386,6 +389,14 @@ class PushTest {
         assertFalse(isOn())
         assertTrue(state().json!!.isNull("device"))
         assertEquals("failed", registered().error)
+
+        turnOn()
+        arrive(nas, "two")
+        for (bad in listOf(null, 7, "", "0123456789ABCDEF", "0123456789abcde", "0123456789abcdef0", "0123456789abcdef\n")) {
+            assertEquals("$bad", "failed", registered(device = bad).error)
+        }
+        assertFalse(isOn())
+        push.forget(nas.id)
 
         val asked = turnOn()
         push.forget(nas.id)

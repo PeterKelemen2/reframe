@@ -4,6 +4,7 @@ import hu.petidev.reframe.android.certs.Acceptance
 import hu.petidev.reframe.android.certs.Question
 import hu.petidev.reframe.android.certs.RequestTrust
 import hu.petidev.reframe.android.certs.platformTrust
+import hu.petidev.reframe.android.parseObject
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -21,8 +22,6 @@ import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.X509ExtendedTrustManager
-import org.json.JSONException
-import org.json.JSONObject
 
 const val MIN_API_VERSION = 1L
 
@@ -164,11 +163,7 @@ class ServerCheck(
                 if (target != null && target != origin) Failure.Redirect(target) else Failure.NotReframe(status),
             )
         }
-        val json = try {
-            body?.let(::JSONObject)
-        } catch (_: JSONException) {
-            null
-        }
+        val json = body?.let(::parseObject)
         if (status == 400 && json?.opt("code") == "request.host") return no(Failure.HostRefused)
         if (status != 200 || json?.opt("version") !is String || json.opt("instance") !is String) {
             return no(Failure.NotReframe(status))

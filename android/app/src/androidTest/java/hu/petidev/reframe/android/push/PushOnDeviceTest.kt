@@ -170,7 +170,7 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitRun("\"bridged\"", "document.title")
         ask("pushState")
         assertTrue(ask("pushOn", turnOn).getBoolean("ok"))
-        assertTrue(ask("pushRegistered", "{ device: 'd1' }").getBoolean("ok"))
+        assertTrue(ask("pushRegistered", "{ device: '00000000000000d1' }").getBoolean("ok"))
         return server
     }
 
@@ -260,7 +260,7 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitRun("\"bridged\"", "document.title")
         ask("pushState")
         assertTrue(ask("pushOn", turnOn).getBoolean("ok"))
-        ask("pushRegistered", "{ device: 'd2' }")
+        ask("pushRegistered", "{ device: '00000000000000d2' }")
 
         otherSends(message(first, "Of the first"))
         awaitShown("Of the first")

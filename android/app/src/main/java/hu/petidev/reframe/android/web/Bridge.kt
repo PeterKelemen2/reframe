@@ -1,7 +1,7 @@
 package hu.petidev.reframe.android.web
 
+import hu.petidev.reframe.android.parseObject
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 
 /** The answer to one request of the page: only the first one is sent. */
@@ -67,11 +67,7 @@ class Bridge(
 
     /** [reply] sends to the page that the message came from. */
     fun receive(text: String, reply: (String) -> Unit) {
-        val message = try {
-            JSONObject(text)
-        } catch (_: JSONException) {
-            return
-        }
+        val message = parseObject(text) ?: return
         host.heard()
         val type = message.opt("type") as? String
         when (val id = message.opt("id")) {
