@@ -116,7 +116,7 @@ nothing.
 
 Install a UnifiedPush app such as [ntfy](https://github.com/binwiederhier/ntfy) and open it once,
 then turn the switch on. If the phone has both, **Sent through** chooses between Google and ntfy,
-for every server in the app. If ntfy uses your own ntfy server,
+for every server in the app. If other servers have notifications too, the app asks first. If ntfy uses your own ntfy server,
 [allow it on the server](deployment.md#push-services).
 
 ### Battery settings
