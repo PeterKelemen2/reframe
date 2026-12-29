@@ -22,7 +22,7 @@ pub const LOG_LIMIT: u64 = 1 << 20;
 
 /// The server's `REFRAME_<name>` options that would change how the sidecar runs: a value in the
 /// user's environment must not reach it.
-const SERVER_OPTIONS: [&str; 14] = [
+const SERVER_OPTIONS: [&str; 15] = [
     "ALLOWED_HOSTS",
     "AUTH",
     "CORS_ORIGINS",
@@ -35,6 +35,7 @@ const SERVER_OPTIONS: [&str; 14] = [
     "OWNER_ONLY",
     "PARENT_PID",
     "PORT",
+    "PUSH_HOSTS",
     "STATIC_DIR",
     "TOKEN",
 ];
