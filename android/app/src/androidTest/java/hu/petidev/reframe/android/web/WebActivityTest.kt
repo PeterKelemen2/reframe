@@ -635,7 +635,7 @@ class WebActivityTest : WebScreenTest() {
         assertEquals("Stay", Shown.await(Shown.NO).text.toString())
         Shown.back()
         Shown.awaitGone(Shown.NO)
-        assertEquals("1", run("window.mark"))
+        awaitRun("1", "window.mark")
         run("setTimeout(() => location.reload()); 1")
         Shown.click(Shown.YES)
         awaitRun("true", "window.mark === undefined && document.title === 'bridged'")
