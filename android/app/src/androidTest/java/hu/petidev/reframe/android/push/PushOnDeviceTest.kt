@@ -1,6 +1,5 @@
 package hu.petidev.reframe.android.push
 
-import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Notification
 import android.app.NotificationManager
@@ -134,15 +133,20 @@ class PushOnDeviceTest : WebScreenTest() {
                 AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS,
         )
         try {
-            check(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+            val find = {
+                automation.windows.mapNotNull { it.root }.filter { it.packageName == "com.android.systemui" }
+                    .firstNotNullOfOrNull { withTitle(it, title) }
+            }
+            Shown.await("$title is not among the notifications") {
+                // A list that is still closing does not open again.
+                find() ?: null.also {
+                    Shown.shell("cmd statusbar expand-notifications")
+                    Thread.sleep(500)
+                }
+            }
             // The list moves while it opens.
-            Thread.sleep(1_500)
-            Shown.tap(
-                Shown.await("$title is not among the notifications") {
-                    automation.windows.mapNotNull { it.root }.filter { it.packageName == "com.android.systemui" }
-                        .firstNotNullOfOrNull { withTitle(it, title) }
-                },
-            )
+            Thread.sleep(1_000)
+            Shown.tap(Shown.await("$title is gone") { find() })
         } finally {
             look(before)
         }

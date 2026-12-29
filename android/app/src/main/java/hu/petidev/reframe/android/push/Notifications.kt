@@ -44,10 +44,10 @@ class Notifications(private val context: Context) {
         manager.notify(tag, ID, notification.build())
         // Android puts several together by itself too, but a tap there opens the app anywhere.
         val group = tagOf(server.id, "")
-        val shownName = groups.find { it.tag == group }?.notification?.extras?.getString(Notification.EXTRA_SUB_TEXT)
-        if (groups.none { it.tag == group } || shownName != if (named) server.name else null) {
-            manager.notify(group, ID, builder(server, named).setGroupSummary(true).build())
-        }
+        val summary = builder(server, named).setGroupSummary(true).build()
+        fun nameIn(shown: Notification) = shown.extras.getString(Notification.EXTRA_SUB_TEXT)
+        // Not with each message: Android counts these too.
+        if (groups.none { it.tag == group && nameIn(it.notification) == nameIn(summary) }) manager.notify(group, ID, summary)
     }
 
     private fun builder(server: Server, named: Boolean): Notification.Builder =
