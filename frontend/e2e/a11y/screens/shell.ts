@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { addJobs, openApp, openFile, readQueue } from '../../support/app'
 import { openFirstRun, withBuildMismatch, withoutFfmpeg } from '../../support/ffmpeg'
+import { listPhones } from '../../support/phones'
 import { expect } from '../../support/test'
 import { choosePreset, goTo, openHelp, openSeason, openTab, showTab } from '../steps'
 import type { Screen } from '../types'
@@ -254,6 +255,19 @@ export const screens: Screen[] = [
       await expect(page.locator(`[data-section="${section}"]`)).toBeInViewport()
     },
   })),
+  {
+    // With phones in the list; `settings-queue` has none.
+    id: 'settings-queue-phones',
+    area: 'shell',
+    region: '[data-section="queue"]',
+    async setup(page) {
+      await listPhones(page)
+      await openApp(page)
+      await goTo(page, 'Settings')
+      await page.locator('[data-section-link="queue"]').click()
+      await expect(page.locator('[data-phone]')).toHaveCount(2)
+    },
+  },
   {
     // The report shown to select by hand, as when the browser gives no clipboard.
     id: 'settings-diagnostics-report',
