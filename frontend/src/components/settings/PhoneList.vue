@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { LoaderCircle } from '@lucide/vue'
 import Button from 'primevue/button'
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { focusLost } from '@/components/shell/focus'
+import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { platform } from '@/platform'
 import { useHelpStore } from '@/stores/help'
 import { type PushDevice, usePushStore } from '@/stores/push'
@@ -15,6 +18,8 @@ const help = useHelpStore()
 const toasts = useToastStore()
 const titleId = useId()
 const noteId = useId()
+const title = useTemplateRef<HTMLHeadingElement>('title')
+const items = useTemplateRef<HTMLUListElement>('items')
 
 const devices = computed(() => push.list?.devices ?? [])
 const testing = ref(new Set<string>())
@@ -35,7 +40,19 @@ function lastResult({ last_result: result }: PushDevice): string {
     : t('push.list.failed', { date: when(result.at), problem: result.problem ?? '' })
 }
 
+const indexOf = (id: string): number => devices.value.findIndex((device) => device.id === id)
+
+/** A row that has gone takes the focus with it: the one in its place takes it over. */
+async function refocus(at: number): Promise<void> {
+  await nextTick()
+  if (!focusLost()) return
+  const buttons = items.value?.querySelectorAll<HTMLElement>('[data-action="phone-remove"]') ?? []
+  buttons[Math.min(at, buttons.length - 1)]?.focus()
+  if (focusLost()) title.value?.focus()
+}
+
 async function sendTest(id: string): Promise<void> {
+  const at = indexOf(id)
   testing.value.add(id)
   const failed = await push.sendTest(id)
   testing.value.delete(id)
@@ -47,12 +64,16 @@ async function sendTest(id: string): Promise<void> {
       life: 10_000,
     })
   }
+  // The server drops a phone that the push service no longer knows.
+  if (indexOf(id) < 0) await refocus(at)
 }
 
 async function remove(id: string): Promise<void> {
+  const at = indexOf(id)
   removing.value.add(id)
   await push.remove(id)
   removing.value.delete(id)
+  if (indexOf(id) < 0) await refocus(at)
 }
 
 function lostPhone(): void {
@@ -62,7 +83,9 @@ function lostPhone(): void {
 
 <template>
   <section class="phone-list" :aria-labelledby="titleId" data-field="phones">
-    <h3 :id="titleId" class="phone-list__title">{{ t('push.list.title') }}</h3>
+    <h3 :id="titleId" ref="title" class="phone-list__title" tabindex="-1">
+      {{ t('push.list.title') }}
+    </h3>
     <p v-if="push.listError !== null" class="phone-list__error" role="alert">
       {{ push.listError }}
     </p>
@@ -82,7 +105,7 @@ function lostPhone(): void {
         data-action="lost-phone"
         @click="lostPhone"
       />
-      <ul class="phone-list__items">
+      <ul ref="items" class="phone-list__items">
         <li v-for="device in devices" :key="device.id" class="phone-list__item" data-phone>
           <div class="phone-list__about">
             <strong class="phone-list__name">{{ device.name }}</strong>
@@ -98,26 +121,36 @@ function lostPhone(): void {
             </span>
           </div>
           <div class="phone-list__actions">
-            <Button
+            <FocusSafeButton
               severity="secondary"
               size="small"
               :label="t('push.list.test')"
               :aria-label="t('push.list.testOf', { name: device.name })"
-              :loading="testing.has(device.id)"
+              :disabled="testing.has(device.id)"
+              :aria-busy="testing.has(device.id) || undefined"
               data-action="phone-test"
               @click="sendTest(device.id)"
-            />
-            <Button
+            >
+              <template v-if="testing.has(device.id)" #icon>
+                <LoaderCircle class="phone-list__spin" :size="16" aria-hidden="true" />
+              </template>
+            </FocusSafeButton>
+            <FocusSafeButton
               severity="danger"
               outlined
               size="small"
               :label="t('push.list.remove')"
               :aria-label="t('push.list.removeOf', { name: device.name })"
               :aria-describedby="noteId"
-              :loading="removing.has(device.id)"
+              :disabled="removing.has(device.id)"
+              :aria-busy="removing.has(device.id) || undefined"
               data-action="phone-remove"
               @click="remove(device.id)"
-            />
+            >
+              <template v-if="removing.has(device.id)" #icon>
+                <LoaderCircle class="phone-list__spin" :size="16" aria-hidden="true" />
+              </template>
+            </FocusSafeButton>
           </div>
         </li>
       </ul>
@@ -182,5 +215,15 @@ function lostPhone(): void {
   display: flex;
   flex-wrap: wrap;
   gap: var(--rf-space-2);
+}
+
+.phone-list__spin {
+  animation: phone-list-spin 1s linear infinite;
+}
+
+@keyframes phone-list-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>
