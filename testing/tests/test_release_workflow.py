@@ -937,24 +937,29 @@ def _step_script(name: str) -> str:
 def test_only_the_signing_step_sees_the_android_key_and_no_gradle_runs_there() -> None:
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    # The first job learns only whether each secret is set.
+    # The first job tells the others only whether each secret is set.
     assert re.findall(r"secrets\.(ANDROID_\w+)(.*)", workflow) == [
         ("ANDROID_KEYSTORE", " != '' }}"),
         ("ANDROID_KEYSTORE_PASSWORD", " != '' }}"),
         ("ANDROID_KEYSTORE", " }}"),
         ("ANDROID_KEYSTORE_PASSWORD", " }}"),
     ]
-    build, signing = _job("apk"), _job("apk-sign")
-    assert "secrets." not in build
-    assert "gradlew" not in signing
-    third_party = [match.start() for match in re.finditer(r"uses: (?!actions/)", signing)]
-    assert min(third_party) > signing.index("secrets.ANDROID_KEYSTORE_PASSWORD")
+    with_key = [_job("android-key"), _job("apk-sign")]
+    assert workflow.count("environment: release") == len(with_key)
+    for job in with_key:
+        assert "environment: release" in job
+        assert "secrets.ANDROID_KEYSTORE_PASSWORD" in job
+        # Other code could read the key from the runner's memory, also after the signing.
+        assert re.findall(r"uses: (?!actions/)", job) == []
+        assert "gradlew" not in job
+    assert "uses:" not in with_key[0]
 
 
 def test_the_apk_is_published_and_a_bad_key_stops_the_run_before_any_publication() -> None:
-    assert "needs: [version, apk-sign]" in _job("sources")
+    assert "needs: [version, apk, apk-sign]" in _job("apk-check")
+    assert "needs: [version, apk-check]" in _job("sources")
     release = _job("release")
-    assert "needs: [version, apk-sign, " in release
+    assert "needs: [version, apk-check, " in release
     assert release.count("dist/android/*") == 2  # SHA256SUMS and the release's assets
 
 

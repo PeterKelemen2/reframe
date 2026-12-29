@@ -27,12 +27,29 @@ env:
   UV_FROZEN: "1"
 
 jobs:
+  # The Android key may be a secret of this environment (docs/release.md). To tell whether it is
+  # set, the runner holds its value, so this job runs no action.
+  android-key:
+    name: Is the Android key set?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions: {}
+    outputs:
+      keystore: ${{ steps.set.outputs.keystore }}
+      password: ${{ steps.set.outputs.password }}
+    steps:
+      - id: set
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE != '' }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: printf 'keystore=%s\npassword=%s\n' "$KEYSTORE" "$PASSWORD" >> "$GITHUB_OUTPUT"
+
   version:
     name: Version, secrets and visibility
+    needs: [android-key]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # The Android key may be a secret of this environment (docs/release.md).
-    environment: release
     outputs:
       version: ${{ steps.preflight.outputs.version }}
       latest: ${{ steps.preflight.outputs.latest }}
@@ -51,8 +68,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAURI_SIGNING_PRIVATE_KEY_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           RELEASE_GPG_PRIVATE_KEY_SET: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
-          ANDROID_KEYSTORE_SET: ${{ secrets.ANDROID_KEYSTORE != '' }}
-          ANDROID_KEYSTORE_PASSWORD_SET: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          ANDROID_KEYSTORE_SET: ${{ needs.android-key.outputs.keystore }}
+          ANDROID_KEYSTORE_PASSWORD_SET: ${{ needs.android-key.outputs.password }}
           WINDOWS_CERTIFICATE_SET: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
           WINDOWS_CERTIFICATE_PASSWORD_SET: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
@@ -111,8 +128,8 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
 
-  # Apart from the build, and the only third-party action comes after the signing: no other code
-  # runs beside the key.
+  # Apart from the build and the check, with GitHub's own actions only: code that runs before or
+  # after the signing could read the key from the runner's memory.
   apk-sign:
     name: Android APK (signed)
     needs: [version, apk]
@@ -171,6 +188,45 @@ jobs:
             --v4-signing-enabled false \
             --out "$RUNNER_TEMP/android/Reframe_${VERSION}_android.apk" "$work/aligned.apk"
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/android/Reframe_*_android.apk
+          if-no-files-found: error
+
+  apk-check:
+    name: Android APK (checked)
+    needs: [version, apk, apk-sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BUILD_TOOLS: "36.0.0"
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned
+
+      - name: The unsigned APK is the one that was built
+        env:
+          SHA256: ${{ needs.apk.outputs.sha256 }}
+        run: echo "$SHA256  $RUNNER_TEMP/unsigned/app-release-unsigned.apk" | sha256sum --check --strict
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/android
+
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
@@ -184,16 +240,10 @@ jobs:
           --unsigned "$RUNNER_TEMP/unsigned/app-release-unsigned.apk"
           --version "$VERSION" --build-tools "$ANDROID_HOME/build-tools/$BUILD_TOOLS"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: android-apk
-          path: ${{ runner.temp }}/android/Reframe_*_android.apk
-          if-no-files-found: error
-
   # After the APK: a wrong key stops the run before anything is published.
   sources:
     name: Sources release
-    needs: [version, apk-sign]
+    needs: [version, apk-check]
     runs-on: ubuntu-latest
     timeout-minutes: 300
     permissions:
@@ -597,7 +647,7 @@ jobs:
 
   release:
     name: GitHub release
-    needs: [version, apk-sign, sources, linux, windows, docker-tags]
+    needs: [version, apk-check, sources, linux, windows, docker-tags]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

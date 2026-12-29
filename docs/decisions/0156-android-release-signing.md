@@ -14,12 +14,13 @@ the notices are made. The key cannot be replaced: another one forces every user 
 
 ## Decision
 
-1. **Gradle never sees the key.** One job builds the unsigned release APK with no secret. A second
-   job checks its SHA-256, signs it with `zipalign` and `apksigner` of the pinned build-tools (v2 and
-   v3; v1 is for Android before 7), and then checks it. Its only third-party action runs after the
-   signing.
-2. **The two secrets belong to the environment `release`**, which the signing job and the first job
-   (only whether they are set) declare. With the tag rule `v*`, a workflow on a branch cannot read
+1. **Only GitHub's own actions run in a job with the key.** One job builds the unsigned release APK
+   with no secret. A second one checks its SHA-256 and signs it with `zipalign` and `apksigner` of the
+   pinned build-tools (v2 and v3; v1 is for Android before 7). A third one, without the secrets,
+   checks the result. The order of the steps does not protect a key: the runner's process holds a
+   job's secrets to the job's end, and code of the same job can read them there.
+2. **The two secrets belong to the environment `release`**, which the signing job and a first job
+   declare. The first one runs no action and tells the others only whether they are set. With the tag rule `v*`, a workflow on a branch cannot read
    them. Repository secrets of the same names work too. The older secrets stay repository secrets.
 3. **The certificate's SHA-256 is a line in `docs/release.md`**, beside the public half of the other
    release key, and users check a download against it. A repository variable can be changed without
