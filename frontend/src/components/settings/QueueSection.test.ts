@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
 import Field from '@/components/base/Field.vue'
 import { useQueueStore } from '@/stores/queue'
+import { useSystemStore } from '@/stores/system'
 
+import PhonesSettings from './PhonesSettings.vue'
 import QueueSection from './QueueSection.vue'
 import { comboboxName, mountSettings, refusal, systemInfo } from './testing'
 
@@ -158,4 +160,27 @@ describe('the Queue section', () => {
     await flushPromises()
     expect(wrapper.find('.rf-field__issue').text()).toContain('Not here')
   })
+
+  it.each([
+    ['web', false, true],
+    ['web', true, true],
+    ['desktop', false, false],
+  ] as const)(
+    'asks a %s server (container: %s) for its phones only once it is known to be a web one',
+    async (mode, container, shown) => {
+      const { wrapper, server } = await mountSettings(QueueSection, {
+        setup: () => (useSystemStore().info = null),
+      })
+      mounted.push(wrapper)
+      const asked = () => server.requests.filter((request) => request.path === '/api/push').length
+      await flushPromises()
+      expect(asked()).toBe(0)
+      expect(wrapper.findComponent(PhonesSettings).exists()).toBe(false)
+
+      useSystemStore().info = systemInfo({ mode, container })
+      await flushPromises()
+      expect(wrapper.findComponent(PhonesSettings).exists()).toBe(shown)
+      expect(asked()).toBe(shown ? 1 : 0)
+    },
+  )
 })
