@@ -92,7 +92,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | S-8 FFmpeg builds | Done on Linux | M10. Build list and install-from-file routes, `REFRAME_FFMPEG_BUILD`, start-up warnings. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0094](decisions/0094-docker-image-without-ffmpeg.md) |
 | S-9 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Routes for the installed builds and the releases, install by version and from a file; a web client installs no unknown archive and sets no path. `api_version` is 2. The screen is F-25 |
 | S-10 Logins survive a restart | **Done** on Linux (2026-12-25) | M13, [0145](decisions/0145-android-app.md). Password mode keeps the hashes of its sessions in `<data dir>/sessions.json`, bound to the password |
-| S-11 Push messages | **Done** on Linux (2026-12-28) | M13, [0145](decisions/0145-android-app.md), [0152](decisions/0152-push-messages-and-cryptography.md). Phones in `<data dir>/push.json`, a message for each notification of the queue, only to the hosts of the list (`REFRAME_PUSH_HOSTS`). Tested against a push server of the tests, not from the server to a real phone |
+| S-11 Push messages | **Done** on Linux (2026-12-28) | M13, [0145](decisions/0145-android-app.md), [0152](decisions/0152-push-messages-and-cryptography.md). Phones in `<data dir>/push.json`, a message for each notification of the queue, only to the hosts of the list (`REFRAME_PUSH_HOSTS`). Tested against a push server of the tests. A message that the server's code encrypted and signed came through Google to the owner's phone, and in the emulator the whole way works, also through ntfy |
 
 ### Frontend (`frontend/`, 06-web-app.md Part B)
 
@@ -124,7 +124,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | F-23 Touch | Partial | M11. Touch for crop, split, zoom, range, strip and sliders (tested in Chromium), tooltips open with a tap, 44 px targets. The owner tried it on an Android phone. Missing: an iPhone ([Not verified](#not-verified)). [0143](decisions/0143-m11-small-screens-build.md) |
 | F-24 Help panel | **Done** on Linux (2026-12-22) | M10b. `docs/user/` in the app with search, *Help* and `F1`; a broken page fails the build. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
 | F-25 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The build list in Settings (install, use, remove, from a file), the first-run screen's link to it, the NVIDIA driver hint with the tried builds (not for AV1: none was tried) and the FFmpeg version in the queue's jobs. Items 1, 3, 5 and 6 of the demo run in the end-to-end tests with a local release server; the new screens are in the accessibility gate and hold at 360 px. In the installed app on Windows 10: an install from GitHub, *Use*, and a gyan.dev zip through the file dialog |
-| F-26 The web UI in the Android app | **Done** on Linux (2026-12-28) | M13, [0145](decisions/0145-android-app.md). The page's side of the bridge ([contract](m13-breakdown.md#the-bridge-f-26-a-4-a-5)), the phones in Settings and the downloads through the app. Tested in Chromium at phone size with a fake bridge and a push service of the test; not tried in the app (A-4, A-5) |
+| F-26 The web UI in the Android app | **Done** on Linux (2026-12-28) | M13, [0145](decisions/0145-android-app.md). The page's side of the bridge ([contract](m13-breakdown.md#the-bridge-f-26-a-4-a-5)), the phones in Settings and the downloads through the app. Tested in Chromium at phone size with a fake bridge and a push service of the test; in the app by A-4 and A-5 |
 
 ### Desktop (`desktop/`, 07-desktop-app.md)
 
@@ -205,7 +205,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | Q-8 User docs | Partial | M10b. The pages in `docs/user/` are written and the owner accepted them. Missing: pictures, and trying the desktop app's procedures, Windows, an NVIDIA or AMD card, Docker, the reverse proxy and the systemd unit. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md), [0138](decisions/0138-user-docs-for-readers-who-know-video-basics.md) |
 | Q-9 Hosted docs | **Done** (2026-12-22) | M10b. `website/` and `docs.yml`; `https://reframe.petidev.hu/docs/`. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
 | Q-10 Tests with other FFmpeg builds | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The core tests pass with the newest 7.1, 8.0, 8.1, 9.0 and 9.1 release on Linux; notes on the builds and the tried releases in the help; NVENC tried with 8.1 and 7.1 on driver 580. Missing: the weekly job (`ffmpeg-releases.yml`) has not run on GitHub, and no driver from 470 to 569 was tried on Linux (on Windows: 566.36, through Reframe) |
-| Q-11 The Android release | **Partial** (2026-12-28) | M13. The release workflow builds the APK, signs it outside Gradle, checks it and adds it to the release and `SHA256SUMS`; the APK carries its libraries' notices; `docs/release.md` has the key. The signing steps ran on the laptop with a throwaway key; in the emulator (Android 10 and 17) a higher version installed over the one before and kept its server, and another key was refused. Missing: the owner's key and the certificate's SHA-256 in `docs/release.md`, a run on GitHub, the update on the real phone, and the screen that shows the notices (A-4). [0145](decisions/0145-android-app.md), [0156](decisions/0156-android-release-signing.md) |
+| Q-11 The Android release | **Partial** (2026-12-28) | M13. The release workflow builds the APK, signs it outside Gradle, checks it and adds it to the release and `SHA256SUMS`; the APK carries its libraries' notices; `docs/release.md` has the key. The signing steps ran on the laptop with a throwaway key; in the emulator (Android 10 and 17) a higher version installed over the one before and kept its server, and another key was refused. Missing: the owner's key and the certificate's SHA-256 in `docs/release.md`, a run on GitHub and the update on the real phone. [0145](decisions/0145-android-app.md), [0156](decisions/0156-android-release-signing.md) |
 | Q-12 Docs for the Android app and Traefik | Partial | [deployment.md](user/deployment.md) has nginx and Traefik, bare and in Docker, HTTP and HTTPS; each was run with a self-signed certificate. Open: the Android page and the other pages. M13, [0145](decisions/0145-android-app.md) |
 | Q-13 Tests on ARM | Not started | Before v1.0.0, [0149](decisions/0149-back-the-arm64-claim.md). The `linux/arm64` image is published, but no run on ARM is recorded |
 
@@ -291,6 +291,10 @@ hands its jobs to the server or desktop app that owns the queue, or starts one.
   gyan.dev zip and the installed app on Windows 10 were tried by hand on 2026-12-24.
 - **Tests that skip on Windows**: the `reframe-server` SIGINT subprocess test and the read-only
   config folder test.
+- **The Android app** (A-2 to A-5): the emulator with Android 10 and 17, and a tablet. Not checked: the
+  demo on the real phone, a real tablet, TalkBack, a split screen, WebView 119 to 148. In CI most of
+  the instrumented tests skip on Android 10, whose image has WebView 74; `RealPageTest` runs only by
+  hand.
 - **CI** does not run the libplacebo and GPU tests. The MKVToolNix oracle tests run on Ubuntu only.
 - **GPU encoders**:
   - AMD RX 7600 on Linux: VAAPI and AMF work.

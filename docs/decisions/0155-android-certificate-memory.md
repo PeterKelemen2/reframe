@@ -1,6 +1,6 @@
 # 0155 — The app, not WebView, remembers an accepted certificate
 
-- Status: accepted
+- Status: accepted; the last sentence of item 3 is replaced by [0157](0157-android-page-window.md)
 - Date: 2026-12-28
 - Steps: A-3
 

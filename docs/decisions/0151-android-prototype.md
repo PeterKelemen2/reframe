@@ -1,6 +1,6 @@
 # 0151 — What the Android prototype showed
 
-- Status: accepted; push to the phone while it sleeps at night is tested later and does not hold up the release
+- Status: accepted; push to the phone while it sleeps at night is tested later and does not hold up the release; the last bullet of §7 is replaced by [0157](0157-android-page-window.md)
 - Date: 2026-12-25
 - Steps: A-0; decides parts of A-1 to A-5, S-11 and F-26
 
