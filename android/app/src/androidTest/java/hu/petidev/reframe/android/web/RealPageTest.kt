@@ -197,8 +197,8 @@ class RealPageTest : WebScreenTest() {
         assertEquals(1, count("[data-phone]"))
 
         // The page starts again: the switch is still on, for one phone.
-        run("location.reload(); 1")
-        awaitShown("[data-phone]")
+        run("window.isOld = true; location.reload(); 1")
+        awaitRun("1", "window.isOld ? 'old' : document.querySelectorAll('[data-phone]').length")
         within(30_000, "the switch is off") { run("document.querySelector('[data-field=phone-notifications] input')?.checked") == "true" }
         assertEquals(1, count("[data-phone]"))
 
