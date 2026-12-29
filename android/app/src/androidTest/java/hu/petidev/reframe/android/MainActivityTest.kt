@@ -1,6 +1,7 @@
 package hu.petidev.reframe.android
 
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.TextView
 import androidx.lifecycle.Lifecycle
@@ -16,6 +17,7 @@ import hu.petidev.reframe.android.servers.TestServer
 import hu.petidev.reframe.android.servers.TestServer.Companion.answering
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -98,6 +100,32 @@ class MainActivityTest {
         var result: Result<T>? = null
         InstrumentationRegistry.getInstrumentation().runOnMainSync { result = runCatching(block) }
         return result!!.getOrThrow()
+    }
+
+    @Test
+    fun theKeyboardLeadsFromTheAddressToTheNameAndThenSaves() {
+        ActivityScenario.launch<MainActivity>(list()).use { scenario ->
+            scenario.onActivity { activity ->
+                // The keyboard's own button for the field.
+                fun EditText.press(): Int {
+                    val info = EditorInfo()
+                    val connection = onCreateInputConnection(info)!!
+                    val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
+                    connection.performEditorAction(action)
+                    return action
+                }
+                val address = activity.findViewById<EditText>(R.id.address)
+                val name = activity.findViewById<EditText>(R.id.name)
+                val error = activity.findViewById<View>(R.id.error)
+                address.requestFocus()
+                assertEquals(EditorInfo.IME_ACTION_NEXT, address.press())
+                assertTrue("the name has no focus", name.isFocused)
+                assertEquals("saved too early", View.GONE, error.visibility)
+                assertEquals(EditorInfo.IME_ACTION_DONE, name.press())
+                // There is no address yet.
+                assertEquals(View.VISIBLE, error.visibility)
+            }
+        }
     }
 
     private fun shows(certificate: TestCertificate) {

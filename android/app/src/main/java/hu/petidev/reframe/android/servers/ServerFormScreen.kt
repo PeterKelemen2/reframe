@@ -56,7 +56,7 @@ class ServerFormScreen(
 
             override fun afterTextChanged(text: Editable) = reset()
         })
-        address.setOnEditorActionListener { _, action, _ ->
+        name.setOnEditorActionListener { _, action, _ ->
             (action == EditorInfo.IME_ACTION_DONE).also { if (it) submit() }
         }
         save.setOnClickListener { submit() }

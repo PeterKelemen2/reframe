@@ -28,7 +28,7 @@
             android:id="@+id/address"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:imeOptions="actionDone|flagNoExtractUi"
+            android:imeOptions="actionNext|flagNoExtractUi"
             android:importantForAutofill="no"
             android:inputType="textUri|textNoSuggestions"
             android:minHeight="48dp" />
@@ -59,7 +59,7 @@
             android:id="@+id/name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:imeOptions="actionNext|flagNoExtractUi"
+            android:imeOptions="actionDone|flagNoExtractUi"
             android:importantForAutofill="no"
             android:inputType="textCapWords"
             android:maxLength="60"
