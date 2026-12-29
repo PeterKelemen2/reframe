@@ -46,6 +46,11 @@ certificate. A-4 has a screen for it.
    unsaved edits. A browser asks before it closes such a page (`beforeunload`); an app that ends its screen
    does not. Only a page that does not answer *Back* ends. The price: Android's own animation for leaving
    needs an app that takes no part in *Back*, so there is none.
+8. **A page that is not in front opens nothing**: no list of servers, no settings, no *Save* screen, no file
+   picker, no link and no question. It goes on out of sight, and Android lets an app that was just left start
+   screens for some seconds.
+9. **Every address but the server's own is foreign**, also one that the app cannot read, such as one with a user
+   name. WebView does not ask about a form that is sent with POST, so the app looks again when the page starts.
 
 ## Consequences
 

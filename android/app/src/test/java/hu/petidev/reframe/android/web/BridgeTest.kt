@@ -9,6 +9,7 @@ import org.junit.Test
 
 class BridgeTest {
     private val seen = mutableListOf<String>()
+    private var inFront = true
     private val host = object : PageHost {
         override fun newPage() {
             seen.add("newPage")
@@ -16,8 +17,9 @@ class BridgeTest {
 
         override fun heard() = Unit
 
-        override fun switchServer() {
+        override fun switchServer(): Boolean {
             seen.add("switchServer")
+            return inFront
         }
 
         override fun theme(dark: Boolean) {
@@ -116,6 +118,8 @@ class BridgeTest {
         assertEquals(emptyList<String>(), sent)
         assertTrue(answer("""{"id":2,"type":"switchServer"}""").getBoolean("ok"))
         assertEquals("switchServer", seen.last())
+        inFront = false
+        assertEquals("failed", answer("""{"id":3,"type":"switchServer"}""").get("error"))
     }
 
     @Test

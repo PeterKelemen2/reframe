@@ -1,7 +1,7 @@
 package hu.petidev.reframe.android.web
 
+import hu.petidev.reframe.android.parseObject
 import org.json.JSONArray
-import org.json.JSONException
 import org.json.JSONObject
 
 /** The answer to one request of the page: only the first one is sent. */
@@ -30,7 +30,8 @@ interface PageHost {
     /** Any message came: the page is alive. */
     fun heard()
 
-    fun switchServer()
+    /** False when the list was not shown. */
+    fun switchServer(): Boolean
 
     fun theme(dark: Boolean)
 
@@ -67,11 +68,7 @@ class Bridge(
 
     /** [reply] sends to the page that the message came from. */
     fun receive(text: String, reply: (String) -> Unit) {
-        val message = try {
-            JSONObject(text)
-        } catch (_: JSONException) {
-            return
-        }
+        val message = parseObject(text) ?: return
         host.heard()
         val type = message.opt("type") as? String
         when (val id = message.opt("id")) {
@@ -114,10 +111,7 @@ class Bridge(
                     "features" to JSONArray(FEATURES),
                 )
             }
-            "switchServer" -> {
-                host.switchServer()
-                answer.ok()
-            }
+            "switchServer" -> if (host.switchServer()) answer.ok() else answer.failed("failed")
             "saveStart" -> saving.start(message.opt("name"), message.opt("mime"), message.opt("size"), answer)
             "saveChunk" -> saving.chunk(message.opt("file"), message.opt("data"), answer)
             "saveEnd" -> saving.end(message.opt("file"), answer)

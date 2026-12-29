@@ -133,7 +133,7 @@ Needs S-11 and F-26.
 
 - [x] The app registers with Google Play services, or with the UnifiedPush app that the user has
       chosen, and gives the page the address and keys. A new address is registered again. Another
-      UnifiedPush app changes the address of every server.
+      UnifiedPush app changes the address of every server, so the app asks first when others have one.
 - [x] A message that cannot be decrypted is dropped.
 - [x] Android's permission for notifications is asked when the user turns the switch on, not at the
       start.

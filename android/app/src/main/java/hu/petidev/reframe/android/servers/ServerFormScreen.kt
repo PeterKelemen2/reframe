@@ -45,7 +45,8 @@ class ServerFormScreen(
         view.findViewById<TextView>(R.id.version).text =
             activity.getString(R.string.version, BuildConfig.VERSION_NAME)
         if (editing != null) {
-            name.setText(editing.name)
+            // Without a name of the user's, the server is called by its address, also by the next one.
+            if (editing.name != editing.origin.authority) name.setText(editing.name)
             address.setText(editing.origin.toString())
         }
         address.addTextChangedListener(object : TextWatcher {
@@ -55,7 +56,7 @@ class ServerFormScreen(
 
             override fun afterTextChanged(text: Editable) = reset()
         })
-        address.setOnEditorActionListener { _, action, _ ->
+        name.setOnEditorActionListener { _, action, _ ->
             (action == EditorInfo.IME_ACTION_DONE).also { if (it) submit() }
         }
         save.setOnClickListener { submit() }

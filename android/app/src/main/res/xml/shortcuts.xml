@@ -6,7 +6,7 @@
         android:shortcutShortLabel="@string/manage_servers">
         <intent
             android:action="hu.petidev.reframe.android.LIST"
-            android:targetClass="hu.petidev.reframe.android.MainActivity"
+            android:targetClass="hu.petidev.reframe.android.ManageActivity"
             android:targetPackage="hu.petidev.reframe.android" />
     </shortcut>
 </shortcuts>

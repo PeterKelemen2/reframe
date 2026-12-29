@@ -73,19 +73,34 @@ class Push(private val store: ServerStore, private val ways: Ways, private val p
         )
     }
 
-    /** [ask] asks the user for Android's permission and gives null, or the error for the page. */
-    fun turnOn(id: String, publicKey: Any?, way: Any?, answer: Answer, ask: ((String?) -> Unit) -> Unit) {
+    /**
+     * [confirm] asks the user whether every server may change to a way: a page can leave its own warning
+     * out. [ask] asks for Android's permission. Both give null, or the error for the page.
+     */
+    fun turnOn(
+        id: String,
+        publicKey: Any?,
+        way: Any?,
+        answer: Answer,
+        confirm: (Way, (String?) -> Unit) -> Unit,
+        ask: ((String?) -> Unit) -> Unit,
+    ) {
         if (asked != null) return answer.failed("busy")
         if (publicKey !is String || !KEY.matches(publicKey) || way !is String) return answer.failed(FAILED)
-        if (!ways.all().has(way)) return answer.failed("no_service")
+        val chosen = ways.all().find { it.id == way } ?: return answer.failed("no_service")
         val mine = Asked(id, publicKey, way, answer)
         asked = mine
-        ask { error ->
-            if (asked === mine) {
-                if (error == null) register(mine) else end(mine, error)
-            }
+        fun after(error: String?, next: () -> Unit) {
+            if (asked !== mine) return
+            if (error == null) next() else end(mine, error)
         }
+        fun permit() = ask { after(it) { register(mine) } }
+        if (movesOthers(id, way)) confirm(chosen) { after(it, ::permit) } else permit()
     }
+
+    /** Whether another server loses its address when [id] changes to [way]. */
+    private fun movesOthers(id: String, way: String): Boolean =
+        store.way() != way && store.servers().any { it.id != id && store.push(it.id) != null }
 
     /**
      * The error for the page while Android shows no notifications of the app. [wasRefused] is Android's
@@ -151,7 +166,7 @@ class Push(private val store: ServerStore, private val ways: Ways, private val p
     fun registered(id: String, device: Any?, answer: Answer) {
         val entry = store.push(id)
         val address = entry?.address
-        if (address == null || device !is String || device.isEmpty()) return answer.failed(FAILED)
+        if (address == null || device !is String || !DEVICE.matches(device)) return answer.failed(FAILED)
         try {
             // The address can have changed while the page was sending the one before.
             store.setPush(id, entry.copy(device = device, sent = given[id] == address))
@@ -292,5 +307,8 @@ class Push(private val store: ServerStore, private val ways: Ways, private val p
 
         /** The library throws at any other key. */
         val KEY = Regex("[A-Za-z0-9_-]{87}=?")
+
+        /** The server's id of a phone. */
+        val DEVICE = Regex("[0-9a-f]{16}")
     }
 }

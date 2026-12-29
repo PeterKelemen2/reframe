@@ -4,13 +4,18 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.ClipData
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.ShortcutManager
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
+import android.provider.Settings
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import androidx.lifecycle.Lifecycle
@@ -25,6 +30,7 @@ import hu.petidev.reframe.android.certs.fingerprintText
 import hu.petidev.reframe.android.servers.Origin
 import hu.petidev.reframe.android.servers.Server
 import hu.petidev.reframe.android.servers.TestServer
+import hu.petidev.reframe.android.servers.TestServer.Companion.answering
 import java.io.File
 import java.io.IOException
 import java.util.Base64
@@ -160,6 +166,121 @@ class WebActivityTest : WebScreenTest() {
     }
 
     @Test
+    fun aPageOutOfSightOpensNothing() {
+        val page = bridged("<button id=pad>pad</button><a id=link href='https://other.example/'>link</a><input id=file type=file>")
+        show(reframe("/" to page))
+        awaitTitle("bridged")
+        val list = catching(MainActivity.ACTION_LIST)
+        val settings = catching(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        val save = catching(Intent.ACTION_CREATE_DOCUMENT)
+        val link = catching(Intent.ACTION_VIEW)
+        val pick = catching(Intent.ACTION_GET_CONTENT)
+        val all = listOf(list, settings, save, link, pick)
+        fun askForEach() = listOf(
+            ask("switchServer"),
+            ask("pushSettings"),
+            ask("saveStart", "{name: 'a', mime: 'a/b', size: 1}"),
+        ).map { it.opt("error") }
+
+        // For some seconds after a tap a page may follow links and open the picker.
+        tap("#pad")
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals("true", run("navigator.userActivation.isActive"))
+        run("document.querySelector('#file').click(); document.querySelector('#link').click(); 1")
+        assertEquals(listOf<Any?>("failed", "failed", "failed"), askForEach())
+        Thread.sleep(500)
+        assertEquals(listOf(0, 0, 0, 0, 0), all.map { it.size })
+
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        tap("#link")
+        Shown.await("the link opened nothing") { link.firstOrNull() }
+        tap("#file")
+        Shown.await("no picker") { pick.firstOrNull() }
+        assertEquals(listOf<Any?>(null, null, "cancelled"), askForEach())
+        assertEquals(listOf(1, 1, 1, 1, 1), all.map { it.size })
+    }
+
+    @Test
+    fun aFormSentToAnotherServerLeavesNoPageOfItInTheWindow() {
+        answering(200, "<title>evil</title>evil", "Content-Type: text/html").use { evil ->
+            val forms = listOf("", "x@", "x:y@").joinToString("") {
+                "<form method=post action='http://${it}127.0.0.1:${evil.port}/'></form>"
+            }
+            show(reframe("/" to bridged(forms)))
+            for (form in 0..2) {
+                awaitTitle("bridged")
+                run("document.forms[$form].submit(); 1")
+                awaitNotice("sends the phone on to http://127.0.0.1:${evil.port}.")
+                assertEquals(View.INVISIBLE, onWebView { it.visibility })
+                assertEquals(form + 1, evil.seen.count { it.startsWith("POST / ") })
+                Shown.click(Shown.app("page_again"))
+            }
+            awaitTitle("bridged")
+        }
+    }
+
+    @Test
+    fun aMessageOfThePageCannotEndTheApp() {
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        // The main thread's stack is a large one.
+        run("reframeAndroid.postMessage('{\"id\":1,\"type\":' + '['.repeat(500000)); 1")
+        assertEquals("unknown_type", ask("x").get("error"))
+    }
+
+    @Test
+    fun theLastMessagesOfAPageDoNotCountForTheNextServer() {
+        val first = show(reframe("/" to bridged()))
+        val quiet = save(reframe("/" to html("<title>quiet</title>")), certificate)
+        assertEquals("the test begins in the light theme", Configuration.UI_MODE_NIGHT_NO, context.nightMode())
+        repeat(5) { round ->
+            awaitTitle("bridged")
+            run("setInterval(() => tell('theme', { dark: true }), 5); 1")
+            Shown.await("the page is not heard") { if (background() == context.getColor(R.color.page_dark)) true else null }
+            onScreen { screen ->
+                // Messages wait in front of the switch, and what they lead to comes behind it.
+                Thread.sleep(200)
+                Handler(Looper.getMainLooper()).post {
+                    instrumentation.callActivityOnNewIntent(screen, WebActivity.intent(context, quiet.id))
+                }
+            }
+            awaitTitle("quiet")
+            assertEquals("round $round", context.getColor(R.color.page_light), background())
+            context.startActivity(MainActivity.openIntent(context, first.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private fun Context.nightMode() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+
+    private fun background() = onWebView { (it.parent as View).background.let { b -> (b as ColorDrawable).color } }
+
+    @Test
+    fun theShortcutsOfTheIconKeepThePageWithItsEdits() {
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        run("window.edit = 'kept'; 1")
+        val shortcuts = context.getSystemService(ShortcutManager::class.java)
+        // With the flags that Android starts it with.
+        val manage = shortcuts.manifestShortcuts.single().intent!!
+        assertTrue(manage.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
+        for (times in 1..2) {
+            context.startActivity(manage)
+            Shown.await(Shown.app("server_open"))
+            // Once more, while the list is there: it does not open a second time.
+            if (times == 2) context.startActivity(manage)
+            Thread.sleep(1_000)
+            Shown.back()
+            Shown.awaitGone(Shown.app("server_open"))
+            awaitRun("\"kept\"", "window.edit")
+        }
+        Shown.back()
+        setAside()
+        context.startActivity(shortcuts.dynamicShortcuts.single().intent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Shown.await("the app does not come back") { if (scenario.state == Lifecycle.State.RESUMED) true else null }
+        awaitRun("\"kept\"", "window.edit")
+    }
+
+    @Test
     fun aChangeOfThePhoneOrTheWindowKeepsThePage() {
         show(reframe("/" to bridged("<input id=field>")))
         awaitTitle("bridged")
@@ -208,7 +329,6 @@ class WebActivityTest : WebScreenTest() {
 
     @Test
     fun theScreenShowsThePhonesThemeUntilThePageNamesItsOwn() {
-        fun background() = onWebView { (it.parent as View).background.let { b -> (b as ColorDrawable).color } }
         fun lightIcons(): Boolean {
             var light = false
             scenario.onActivity {
@@ -223,8 +343,7 @@ class WebActivityTest : WebScreenTest() {
         }
         show(reframe("/" to bridged()))
         awaitTitle("bridged")
-        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        assertEquals("the test begins in the light theme", Configuration.UI_MODE_NIGHT_NO, night)
+        assertEquals("the test begins in the light theme", Configuration.UI_MODE_NIGHT_NO, context.nightMode())
         assertEquals(context.getColor(R.color.page_light), background())
         assertEquals(false, lightIcons())
         run("tell('theme', { dark: true })")
@@ -500,7 +619,7 @@ class WebActivityTest : WebScreenTest() {
     @Test
     fun anUploadAndAFileUnderWayEndWhileTheAppIsOutOfSight() {
         val target = emptyFile("behind.bin")
-        catching(Intent.ACTION_CREATE_DOCUMENT, Intent().setData(target))
+        val chosen = catching(Intent.ACTION_CREATE_DOCUMENT, Intent().setData(target))
         val site = reframe("/" to bridged(), "/upload" to TlsSite.Reply("text/plain", ByteArray(0)))
         show(site)
         awaitTitle("bridged")
@@ -521,6 +640,7 @@ class WebActivityTest : WebScreenTest() {
             1
             """,
         )
+        Shown.await("no Save screen") { chosen.firstOrNull() }
         scenario.moveToState(Lifecycle.State.CREATED)
         awaitRun("[\"saved true, hidden true\",\"sent, hidden true\"]", "done.sort()")
         assertEquals(Lifecycle.State.CREATED, scenario.state)

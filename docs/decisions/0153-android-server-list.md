@@ -25,6 +25,10 @@ saved servers: with one such server, another could not be added, and no server c
 4. **The long press has one more entry, *Manage servers***, which opens the list. It is a manifest
    shortcut, so it is there with any server and stays first. The menu holds at most 4 entries in most
    launchers, so it shows the first 3 or fewer servers.
+5. **The shortcut starts a screen without a look, in a task of its own, which opens the list.** Android starts a
+   manifest shortcut with `FLAG_ACTIVITY_CLEAR_TASK`, which no attribute changes. Started directly, the list
+   ended the open page and its unsaved edits. The shortcuts of the servers are made by the app and do not have
+   that flag.
 
 ## Consequences
 

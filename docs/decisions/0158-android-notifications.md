@@ -45,29 +45,35 @@ So "closed" and "refused twice" look alike, but only the second had a refusal be
 6. **The app keeps whether the question was refused** (`"refused": true` in `servers.json`) until notifications
    are allowed. Only with it does the page say that Android's settings are the only way.
 
+7. **Another way needs the user's yes in a dialog of the app** when another server has notifications. The
+   change ends their addresses, and the warning of the page is no protection: it comes from a server. The dialog
+   comes before Android's question and before anything is changed. *No* and *Back* answer `cancelled`. After
+   that, the page gets no other dialog until it is touched, or for 30 s.
+8. **The device id is taken only as the server makes it**: 16 hex digits.
+
 **What is shown**
 
-7. **One notification for each job.** A later message about the same job replaces the one before, and so does
+9. **One notification for each job.** A later message about the same job replaces the one before, and so does
    the next "Queue finished". The app keeps the newest 10. Android 10 drops each new one of an app that has 25,
    shown or waiting, and the last one says that the queue is finished: 20 messages at once lost it.
    Those of a server are one group, and a tap on it opens that server's queue. Without a group of the app's own,
    Android makes one; a tap on that opened the last server at any view and removed all messages (Android 17).
    A group that has lost its last message to make room is removed by the app. Android 17 does it by itself,
    Android 10 left it as an empty notification.
-8. **Nothing is shown while the user works in that server's page**: its screen is the top one, the page is
-   loaded, and it has asked for the state of the notifications, which it does once somebody is signed in. In all
-   other cases the phone shows the message: in the background, with another server or the list in front, at the
-   login page, and in a split screen while the user works in the other half. The page's own message lasts only
-   seconds there, and twice is better than never.
-9. **A test is always shown.** The page hears nothing of it.
-10. **`v` above 1 is dropped.**
-11. **A tap goes through the first screen of the app** (`MainActivity`), as the long press on the icon does. An
+10. **Nothing is shown while the user works in that server's page**: its screen is the top one, the page is
+    loaded, and it has asked for the state of the notifications, which it does once somebody is signed in. In all
+    other cases the phone shows the message: in the background, with another server or the list in front, at the
+    login page, and in a split screen while the user works in the other half. The page's own message lasts only
+    seconds there, and twice is better than never.
+11. **A test is always shown.** The page hears nothing of it.
+12. **`v` above 1 is dropped.**
+13. **A tap goes through the first screen of the app** (`MainActivity`), as the long press on the icon does. An
     open page gets `open` and keeps its edits.
-12. **The phone is named as in its settings** (*Device name*): the model is often only a code.
+14. **The phone is named as in its settings** (*Device name*): the model is often only a code.
 
 **The library in the app**
 
-13. Its permission `WAKE_LOCK` stays: the receiver takes a wake lock for each message and fails without it. Its
+15. Its permission `WAKE_LOCK` stays: the receiver takes a wake lock for each message and fails without it. Its
     service for UnifiedPush apps (`RAISE_TO_FOREGROUND`) stays, because the specification
     [asks for it](https://unifiedpush.org/developers/spec/android/); it gives no data. Its screen to choose a
     UnifiedPush app is removed.
@@ -81,4 +87,4 @@ So "closed" and "refused twice" look alike, but only the second had a refusal be
 
 ## Plan changes
 
-`10-android-app.md` A-5: the boxes.
+`10-android-app.md` A-5: the boxes, and the app's own question about another way.

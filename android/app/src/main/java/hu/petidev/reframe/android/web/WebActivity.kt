@@ -32,6 +32,8 @@ import hu.petidev.reframe.android.app
 import hu.petidev.reframe.android.keepClearOfBars
 import hu.petidev.reframe.android.push.Notifications
 import hu.petidev.reframe.android.push.PushScreen
+import hu.petidev.reframe.android.push.Way as PushWay
+import hu.petidev.reframe.android.push.WayDialog
 import hu.petidev.reframe.android.servers.Address
 import hu.petidev.reframe.android.servers.CheckResult
 import hu.petidev.reframe.android.servers.Failure
@@ -85,9 +87,16 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     /** Whether this is the screen that the user works in: not so in a split screen beside another app. */
     private var isOnTop = false
 
+    /** Whether nothing lies over the page. A page goes on out of sight, and must not open anything there. */
+    private var isInFront = false
+
     /** The page asks for the state of its notifications as soon as somebody is signed in. */
     private var isSignedIn = false
     private var permissionAnswer: ((String?) -> Unit)? = null
+    private var wayDialog: WayDialog? = null
+
+    /** When the user last said no to [wayDialog]. Null once the page was touched after it. */
+    private var wayRefusal: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -139,7 +148,18 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     // back this screen was only paused, never stopped.
     override fun onResume() {
         super.onResume()
+        isInFront = true
         follow()
+    }
+
+    override fun onPause() {
+        isInFront = false
+        super.onPause()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        wayRefusal = null
     }
 
     override fun onStop() {
@@ -240,6 +260,8 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         check?.interrupt()
         check = null
         page?.let { app.push.closed(it.server.id) }
+        wayDialog?.close()
+        wayDialog = null
         bridge.newPage()
         newPage()
     }
@@ -395,7 +417,7 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     }
 
     override fun openOutside(url: String) {
-        if (!mayOpenOutside(url)) return
+        if (!isInFront || !mayOpenOutside(url)) return
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             .addCategory(Intent.CATEGORY_BROWSABLE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -433,7 +455,11 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
 
     override fun heard() = back.heard()
 
-    override fun switchServer() = startActivity(MainActivity.listIntent(this))
+    override fun switchServer(): Boolean {
+        if (!isInFront) return false
+        startActivity(MainActivity.listIntent(this))
+        return true
+    }
 
     override fun theme(dark: Boolean) {
         pageDark = dark
@@ -463,7 +489,7 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
 
     override fun turnOn(publicKey: Any?, way: Any?, answer: Answer) {
         val id = page?.server?.id ?: return
-        app.push.turnOn(id, publicKey, way, answer, ::askForNotifications)
+        app.push.turnOn(id, publicKey, way, answer, ::askForWay, ::askForNotifications)
     }
 
     override fun registered(device: Any?, answer: Answer) {
@@ -475,6 +501,7 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     }
 
     override fun openSettings(answer: Answer) {
+        if (!isInFront) return answer.failed("failed")
         try {
             startActivity(Notifications.settingsIntent(this))
             answer.ok()
@@ -490,8 +517,23 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     override fun isShowing(id: String): Boolean =
         isOnTop && state == State.OPEN && isSignedIn && page?.server?.id == id
 
+    private fun askForWay(way: PushWay, done: (String?) -> Unit) {
+        if (!isInFront) return done("failed")
+        // The page can turn off what it asked for while the question about it is still open.
+        if (wayDialog != null) return done("busy")
+        // Else a page that asks again and again could hold the user.
+        val since = wayRefusal?.let { SystemClock.elapsedRealtime() - it }
+        if (since != null && since < REFUSAL_MILLIS) return done("cancelled")
+        wayDialog = WayDialog(this, way) { yes ->
+            wayDialog = null
+            wayRefusal = if (yes) null else SystemClock.elapsedRealtime()
+            done(if (yes) null else "cancelled")
+        }
+    }
+
     private fun askForNotifications(done: (String?) -> Unit) {
         if (app.notifications.areOn()) return done(null)
+        if (!isInFront) return done("failed")
         // Up to Android 12, and for a single channel, only Android's settings help.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -576,14 +618,16 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         }
     }
 
-    private fun startForResult(intent: Intent, request: Int): Boolean =
-        try {
+    private fun startForResult(intent: Intent, request: Int): Boolean {
+        if (!isInFront) return false
+        return try {
             startActivityForResult(intent, request)
             true
         } catch (_: ActivityNotFoundException) {
             say(R.string.no_file_app)
             false
         }
+    }
 
     @Deprecated("The platform's own way without AndroidX")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
@@ -681,6 +725,9 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         private const val LIMIT_MILLIS = 20_000L
         private const val HELLO_MILLIS = 1_000L
         private const val ANSWER_MILLIS = 1_500L
+
+        /** A screen reader's click is no touch, so a no does not count for ever. */
+        private const val REFUSAL_MILLIS = 30_000L
 
         /** Two deaths of the page within this time are a loop. */
         private const val DEATH_MILLIS = 60_000L

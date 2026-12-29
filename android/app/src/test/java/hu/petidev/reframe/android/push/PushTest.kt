@@ -106,14 +106,18 @@ class PushTest {
 
     private fun reply(ask: (Answer) -> Unit) = Reply().also { ask(it.answer) }
 
+    /** The user says yes to another way, and [error] is the answer to Android's question. */
     private fun turnOn(server: Server = nas, way: Any? = Way.GOOGLE, publicKey: Any? = key, error: String? = null) =
-        reply { push.turnOn(server.id, publicKey, way, it) { done -> done(error) } }
+        reply { push.turnOn(server.id, publicKey, way, it, { _, done -> done(null) }) { done -> done(error) } }
 
     private fun state(server: Server = nas): Reply = reply { push.state(server.id, it) }
 
     private fun isOn(server: Server = nas) = state(server).json!!.getBoolean("on")
 
-    private fun registered(server: Server = nas, device: Any? = "d-${server.name}") =
+    /** The id that a server gives this phone. */
+    private fun device(server: Server) = if (server.id == nas.id) "0123456789abcdef" else "fedcba9876543210"
+
+    private fun registered(server: Server = nas, device: Any? = device(server)) =
         reply { push.registered(server.id, device, it) }
 
     private fun arrive(server: Server, name: String) = push.onAddress(server.id, address(name), false)
@@ -154,7 +158,7 @@ class PushTest {
         registered()
         val after = state().json!!
         assertTrue(after.getBoolean("on"))
-        assertEquals("d-NAS", after.get("device"))
+        assertEquals(device(nas), after.get("device"))
         assertEquals(key, after.get("publicKey"))
         assertEquals("google", after.get("way"))
         assertTrue(after.isNull("registration"))
@@ -265,7 +269,7 @@ class PushTest {
         assertFalse(isOn(pc))
         arrive(nas, "n1")
         assertEquals("https://push/n1", asked.endpoint)
-        assertEquals("d-NAS", asked.json!!.get("device"))
+        assertEquals(device(nas), asked.json!!.get("device"))
         registered()
         assertEquals(listOf("+ $NTFY ${nas.id} k", "+ $NTFY ${pc.id} k"), ways.taken())
         assertTrue("on its way", isOn(pc))
@@ -280,6 +284,71 @@ class PushTest {
     }
 
     @Test
+    fun anotherWayForTheOtherServersNeedsTheUsersYesBeforeAnythingElse() {
+        on(nas, "one")
+        on(pc, "two")
+        val before = file.readText()
+        val asked = mutableListOf<String>()
+        var confirmed: ((String?) -> Unit)? = null
+        var permitted: ((String?) -> Unit)? = null
+        fun change() = reply {
+            push.turnOn(
+                pc.id, key, NTFY, it,
+                { way, done ->
+                    asked.add("way ${way.name}")
+                    confirmed = done
+                },
+            ) { done ->
+                asked.add("permission")
+                permitted = done
+            }
+        }
+
+        val refused = change()
+        assertEquals(listOf("way ntfy"), asked)
+        assertEquals("busy", turnOn().error)
+        assertNull(refused.json)
+        confirmed!!("cancelled")
+        assertEquals("cancelled", refused.error)
+
+        // The page goes away under the question: a late yes counts for nothing.
+        val left = change()
+        push.closed(pc.id)
+        confirmed!!(null)
+        assertNull(left.json)
+        assertEquals(listOf("way ntfy", "way ntfy"), asked)
+        assertEquals(emptyList<String>(), ways.asked)
+        assertEquals(before, file.readText())
+        assertTrue(isOn(nas) && isOn(pc))
+
+        asked.clear()
+        val changed = change()
+        confirmed!!(null)
+        assertEquals(listOf("way ntfy", "permission"), asked)
+        assertEquals("google", store.way())
+        permitted!!(null)
+        arrive(pc, "n2")
+        assertEquals("https://push/n2", changed.endpoint)
+        assertEquals(NTFY, store.way())
+    }
+
+    @Test
+    fun nobodyIsAskedAboutAWayThatChangesNoOtherServer() {
+        fun change(server: Server, way: String) = reply {
+            push.turnOn(server.id, key, way, it, { _, _ -> error("asked") }) { done -> done(null) }
+        }
+        change(nas, Way.GOOGLE)
+        arrive(nas, "one")
+        registered(nas)
+        change(nas, NTFY)
+        arrive(nas, "two")
+        registered(nas)
+        change(pc, NTFY)
+        arrive(pc, "three")
+        assertTrue(isOn(nas))
+    }
+
+    @Test
     fun aWayThatDoesNotAnswerBringsBackTheOneBefore() {
         on(nas, "one")
         on(pc, "two")
@@ -291,7 +360,7 @@ class PushTest {
         assertTrue(isOn())
         arrive(nas, "three")
         assertEquals("https://push/three", state().endpoint)
-        assertEquals("d-NAS", state().json!!.get("device"))
+        assertEquals(device(nas), state().json!!.get("device"))
         // An address that does not come: the phone gets nothing, and the switch says so.
         phone.changed.clear()
         phone.pass(60_000)
@@ -312,7 +381,7 @@ class PushTest {
         assertEquals(listOf("- ${nas.id}", "+ google ${nas.id} o"), ways.taken())
         assertFalse(isOn())
         arrive(nas, "two")
-        assertEquals("d-NAS", asked.json!!.get("device"))
+        assertEquals(device(nas), asked.json!!.get("device"))
         assertEquals(otherKey, state().json!!.get("publicKey"))
     }
 
@@ -340,7 +409,7 @@ class PushTest {
         push.onUnregistered(nas.id)
         assertEquals(listOf(nas.id), phone.changed)
         assertFalse(isOn())
-        assertEquals("d-NAS", state().json!!.get("device"))
+        assertEquals(device(nas), state().json!!.get("device"))
 
         on(nas, "two", NTFY)
         ways.there = listOf(Way(Way.GOOGLE, null))
@@ -387,6 +456,14 @@ class PushTest {
         assertTrue(state().json!!.isNull("device"))
         assertEquals("failed", registered().error)
 
+        turnOn()
+        arrive(nas, "two")
+        for (bad in listOf(null, 7, "", "0123456789ABCDEF", "0123456789abcde", "0123456789abcdef0", "0123456789abcdef\n")) {
+            assertEquals("$bad", "failed", registered(device = bad).error)
+        }
+        assertFalse(isOn())
+        push.forget(nas.id)
+
         val asked = turnOn()
         push.forget(nas.id)
         assertEquals("failed", asked.error)
@@ -400,7 +477,7 @@ class PushTest {
     @Test
     fun aQuestionWhosePageIsGoneRegistersNothing() {
         var done: ((String?) -> Unit)? = null
-        val asked = reply { push.turnOn(nas.id, key, Way.GOOGLE, it) { answer -> done = answer } }
+        val asked = reply { push.turnOn(nas.id, key, Way.GOOGLE, it, { _, _ -> error("asked") }) { answer -> done = answer } }
         push.closed(pc.id)
         assertEquals("busy", turnOn(pc).error)
         push.closed(nas.id)

@@ -6,6 +6,7 @@ import android.net.http.SslCertificate
 import android.view.View
 import android.widget.TextView
 import hu.petidev.reframe.android.R
+import hu.petidev.reframe.android.holdYes
 import java.text.DateFormat
 import java.util.Date
 
@@ -55,10 +56,7 @@ class CertificateDialog(
             .create()
         dialog.setCanceledOnTouchOutside(true)
         dialog.show()
-        // It can come up over a page, under a finger that is about to tap there.
-        val accept = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        accept.isEnabled = false
-        accept.postDelayed({ accept.isEnabled = true }, acceptAfterMillis)
+        dialog.holdYes(acceptAfterMillis)
     }
 
     /** Takes the question back, without an answer. */

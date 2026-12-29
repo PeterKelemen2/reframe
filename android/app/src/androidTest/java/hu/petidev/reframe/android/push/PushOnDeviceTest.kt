@@ -10,12 +10,15 @@ import android.content.Intent
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import hu.petidev.reframe.android.MainActivity
 import hu.petidev.reframe.android.Shown
 import hu.petidev.reframe.android.servers.PushAddress
+import hu.petidev.reframe.android.servers.PushEntry
 import hu.petidev.reframe.android.servers.Server
 import hu.petidev.reframe.android.web.WebScreenTest
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -170,7 +173,7 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitRun("\"bridged\"", "document.title")
         ask("pushState")
         assertTrue(ask("pushOn", turnOn).getBoolean("ok"))
-        assertTrue(ask("pushRegistered", "{ device: 'd1' }").getBoolean("ok"))
+        assertTrue(ask("pushRegistered", "{ device: '00000000000000d1' }").getBoolean("ok"))
         return server
     }
 
@@ -196,6 +199,9 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitRun("\"bridged\"", "document.title")
         assertFalse(ask("pushState").getBoolean("on"))
         val deny = arrayOf("deny", "deny_and_dont_ask_again")
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals("failed", ask("pushOn", turnOn).get("error"))
+        scenario.moveToState(Lifecycle.State.RESUMED)
         // Closed without an answer: Android asks again.
         val dismissed = askAndAnswer {
             Shown.await("com.android.permissioncontroller:id/permission_allow_button")
@@ -260,7 +266,7 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitRun("\"bridged\"", "document.title")
         ask("pushState")
         assertTrue(ask("pushOn", turnOn).getBoolean("ok"))
-        ask("pushRegistered", "{ device: 'd2' }")
+        ask("pushRegistered", "{ device: '00000000000000d2' }")
 
         otherSends(message(first, "Of the first"))
         awaitShown("Of the first")
@@ -317,6 +323,85 @@ class PushOnDeviceTest : WebScreenTest() {
         Shown.await("the way is not told") { if (tellOther(OtherApp.ENDED)!!.isNotEmpty()) true else null }
         assertFalse(ask("pushState").getBoolean("on"))
         assertTrue(ask("pushOff").getBoolean("ok"))
+    }
+
+    @Test
+    fun anotherWayForEveryServerIsForTheUserToSay() {
+        allow()
+        val server = save(reframe(), certificate)
+        val entry = PushEntry("0123456789abcdef", "B" + "k".repeat(86), true, PushAddress("https://push.test/a", "p", "a"))
+        onMain {
+            book.store.setWay("before")
+            book.store.setPush(server.id, entry)
+        }
+        show(reframe())
+        awaitRun("\"bridged\"", "document.title")
+        fun unchanged() {
+            Shown.awaitGone(Shown.YES)
+            assertEquals("before", book.store.way())
+            assertEquals(entry, book.store.push(server.id))
+        }
+        fun change() = run("window.answer = null; ask('pushOn', $turnOn).then((a) => { window.answer = a.error ?? 'on' }); 1")
+
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals("failed", ask("pushOn", turnOn).get("error"))
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        unchanged()
+
+        change()
+        Shown.await(Shown.YES)
+        assertEquals("Send all notifications through Test ways?", Shown.await("android:id/alertTitle").text.toString())
+        assertEquals("busy", ask("pushOn", turnOn).get("error"))
+        // A page that takes it back and asks again gets no second question.
+        assertTrue(ask("pushOff").getBoolean("ok"))
+        assertEquals("busy", ask("pushOn", turnOn).get("error"))
+        Shown.tapOutside(Shown.YES)
+        Shown.await(Shown.YES)
+        Shown.back()
+        unchanged()
+
+        tap("body")
+        change()
+        Shown.await(Shown.YES)
+        Shown.back()
+        awaitRun("\"cancelled\"", "window.answer")
+        unchanged()
+        // Not again by itself.
+        assertEquals("cancelled", ask("pushOn", turnOn).get("error"))
+        unchanged()
+
+        tap("body")
+        change()
+        Shown.click(Shown.NO)
+        awaitRun("\"cancelled\"", "window.answer")
+        unchanged()
+
+        tap("body")
+        change()
+        Shown.await(Shown.YES)
+        run("location.replace('/queue'); 1")
+        unchanged()
+        awaitRun("\"/queue bridged\"", "location.pathname + ' ' + document.title")
+
+        change()
+        Shown.click(Shown.YES)
+        awaitRun("\"on\"", "window.answer")
+        assertEquals(other, book.store.way())
+        assertTrue(book.store.push(server.id)?.address != entry.address)
+    }
+
+    @Test
+    fun aTapThatWasMeantForThePageChangesNoWay() {
+        val answers = CopyOnWriteArrayList<Boolean>()
+        show(reframe())
+        awaitRun("\"bridged\"", "document.title")
+        onScreen { WayDialog(it, Way("google", null), 6_000) { yes -> answers.add(yes) } }
+        assertFalse(Shown.await(Shown.YES).isEnabled)
+        Shown.tap(Shown.YES)
+        Thread.sleep(500)
+        assertEquals(emptyList<Boolean>(), answers)
+        Shown.click(Shown.YES)
+        Shown.await({ "the answers are $answers" }) { if (answers == listOf(true)) true else null }
     }
 
     /** As after a night without a network. */

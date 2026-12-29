@@ -1,6 +1,7 @@
 package hu.petidev.reframe.android
 
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.TextView
 import androidx.lifecycle.Lifecycle
@@ -11,8 +12,12 @@ import androidx.test.platform.app.InstrumentationRegistry
 import hu.petidev.reframe.android.certs.TestCertificate
 import hu.petidev.reframe.android.certs.TlsSite
 import hu.petidev.reframe.android.certs.fingerprintText
+import hu.petidev.reframe.android.servers.Origin
+import hu.petidev.reframe.android.servers.TestServer
+import hu.petidev.reframe.android.servers.TestServer.Companion.answering
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -55,6 +60,70 @@ class MainActivityTest {
                 assertEquals(View.GONE, warning.visibility)
                 address.setText("http://192.168.1.10")
                 assertEquals(View.VISIBLE, warning.visibility)
+            }
+        }
+    }
+
+    /** Opens the form for the only server, from its menu in the list. */
+    private fun edit() {
+        Shown.click(Shown.app("server_more"))
+        val row = Shown.await("no menu") { Shown.withText("Edit") }
+        Shown.tap(row)
+        Shown.await(Shown.app("address"))
+    }
+
+    @Test
+    fun aServerWithoutANameIsCalledByItsNewAddress() {
+        answering(200, TestServer.HEALTH).use { site ->
+            val server = onMain { app.book.add("192.168.1.10:8765", Origin.parse("http://192.168.1.10:8765")!!) }
+            ActivityScenario.launch<MainActivity>(list()).use { scenario ->
+                edit()
+                scenario.onActivity {
+                    assertEquals("", it.findViewById<EditText>(R.id.name).text.toString())
+                    it.findViewById<EditText>(R.id.address).setText("http://127.0.0.1:${site.port}")
+                }
+                Shown.click(Shown.app("save"))
+                val saved = Shown.await("the address was not saved") {
+                    app.book.store.find(server.id)?.takeIf { it.origin.port == site.port }
+                }
+                assertEquals("127.0.0.1:${site.port}", saved.name)
+
+                onMain { app.book.rename(server.id, "NAS") }
+                scenario.recreate()
+                edit()
+                scenario.onActivity { assertEquals("NAS", it.findViewById<EditText>(R.id.name).text.toString()) }
+            }
+        }
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        var result: Result<T>? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { result = runCatching(block) }
+        return result!!.getOrThrow()
+    }
+
+    @Test
+    fun theKeyboardLeadsFromTheAddressToTheNameAndThenSaves() {
+        ActivityScenario.launch<MainActivity>(list()).use { scenario ->
+            scenario.onActivity { activity ->
+                // The keyboard's own button for the field.
+                fun EditText.press(): Int {
+                    val info = EditorInfo()
+                    val connection = onCreateInputConnection(info)!!
+                    val action = info.imeOptions and EditorInfo.IME_MASK_ACTION
+                    connection.performEditorAction(action)
+                    return action
+                }
+                val address = activity.findViewById<EditText>(R.id.address)
+                val name = activity.findViewById<EditText>(R.id.name)
+                val error = activity.findViewById<View>(R.id.error)
+                address.requestFocus()
+                assertEquals(EditorInfo.IME_ACTION_NEXT, address.press())
+                assertTrue("the name has no focus", name.isFocused)
+                assertEquals("saved too early", View.GONE, error.visibility)
+                assertEquals(EditorInfo.IME_ACTION_DONE, name.press())
+                // There is no address yet.
+                assertEquals(View.VISIBLE, error.visibility)
             }
         }
     }

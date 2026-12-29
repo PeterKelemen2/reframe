@@ -174,8 +174,9 @@ class WebPage(private val activity: Activity, val server: Server, private val ev
         }
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-            // A form that is sent elsewhere is not asked about above.
-            if (originOf(url).let { it != null && it != server.origin }) {
+            // A form that is sent elsewhere is not asked about above. An address with a user name has no
+            // origin here.
+            if (url != "about:blank" && originOf(url) != server.origin) {
                 view.stopLoading()
                 events.pageFailed(redirectTo(url))
                 return
@@ -210,7 +211,7 @@ class WebPage(private val activity: Activity, val server: Server, private val ev
     }
 
     private fun redirectTo(url: String): Failure =
-        originOf(url)?.let(Failure::Redirect) ?: Failure.NotReframe(200)
+        originOf(url.replace(USER, "//"))?.let(Failure::Redirect) ?: Failure.NotReframe(200)
 
     private fun failureOf(code: Int): Failure =
         when (code) {
@@ -277,5 +278,10 @@ class WebPage(private val activity: Activity, val server: Server, private val ev
 
         override fun onJsBeforeUnload(view: WebView, url: String?, message: String?, result: JsResult): Boolean =
             dialogs.leave(result)
+    }
+
+    private companion object {
+        /** The user name and password in an address. */
+        val USER = Regex("//[^/?#]*@")
     }
 }
