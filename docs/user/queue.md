@@ -286,6 +286,9 @@ paused job, Reframe asks **Quit Reframe?**
 All Reframe programs that use the same data folder share one queue and its **Parallel jobs** limit,
 including the desktop app and the [command line](command-line.md).
 
+Do not run two web servers with a password on one data folder: a sign-out on one of them can be undone
+when the other one restarts.
+
 The desktop app can show **The queue of this window is not saved and not shared.** This happens when
 another Reframe, for example a different version or a web server, holds the shared queue and the app
 cannot use it. Jobs that you add in this window are lost when you quit. Close or update the other

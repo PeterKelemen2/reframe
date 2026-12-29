@@ -414,7 +414,7 @@ def release_notes(
         "### Android app",
         "",
         f"`{apk}` is the app for Android {ANDROID_MIN_VERSION} or newer. It is not from Google"
-        " Play: Android asks before it installs it.",
+        " Play. How to install it: https://reframe.petidev.hu/docs/android/",
         "",
         "### Checksums",
         "",
