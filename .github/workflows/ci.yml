@@ -166,10 +166,12 @@ jobs:
 
       # -n logical: a worker per vCPU, not per physical core (-n auto gives 2 on the 4-vCPU
       # runners); most tests wait on FFmpeg and other child processes.
+      # --snapshot-warn-unused: the end of a part can lie inside a snapshot file, whose other
+      # snapshots then count as unused.
       - name: Tests
         run: >-
           uv run pytest -m "${{ matrix.tests }}" -n logical
-          ${{ matrix.group && format('--splits {0} --group {1}', matrix.splits, matrix.group) || '' }}
+          ${{ matrix.group && format('--splits {0} --group {1} --snapshot-warn-unused', matrix.splits, matrix.group) || '' }}
 
   frontend:
     needs: tested
