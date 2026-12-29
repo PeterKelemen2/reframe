@@ -1023,7 +1023,8 @@ async def test_an_answer_that_takes_too_long_ends_the_try(
     assert result["problem"] == f"{service.url} gave no answer within 0.2 seconds."
     notify(push_api)
     await sent(push_api)
-    assert len(service.requests) == 1 + 4
+    # Not the requests: on a busy computer a try can end before the server has read one.
+    assert waits == [5, 30, 120]
 
 
 @pytest.mark.parametrize(("script", "ok"), [(endless_header, False), (endless_body, True)])
