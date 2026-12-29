@@ -160,6 +160,28 @@ test('the header is slim, and no part is wider than the screen', async ({ page }
   await fits('preview')
 })
 
+test("a part's name stands clear of its button's edges on a phone on its side", async ({
+  page,
+}) => {
+  // In the header's one row, the switch is only as wide as its names.
+  await page.setViewportSize({ width: 894, height: 392 })
+  const room = () =>
+    page.locator('.workspace-parts .p-togglebutton-content').evaluateAll((contents) =>
+      contents.map((content) => {
+        // This file is type-checked without the DOM library.
+        interface Box {
+          getBoundingClientRect(): { left: number; right: number }
+          querySelector(selector: string): Box
+        }
+        const outer = (content as unknown as Box).getBoundingClientRect()
+        const label = (content as unknown as Box).querySelector('.p-togglebutton-label')
+        const inner = label.getBoundingClientRect()
+        return Math.min(inner.left - outer.left, outer.right - inner.right)
+      }),
+    )
+  await expect.poll(async () => Math.min(...(await room()))).toBeGreaterThanOrEqual(3.5)
+})
+
 test('an edit and the open tab stay, and so does text that is half typed', async ({ page }) => {
   await openFile(page, 'multitrack.mkv')
   await showTab(page, 'Tags')
