@@ -321,6 +321,11 @@ def probe_calls(fake: ft.FakeTools) -> int:
     return len([c for c in fake.calls("ffprobe") if "-show_streams" in c])
 
 
+def ffprobe_pids(fake: ft.FakeTools, before: set[int]) -> list[int]:
+    """Not ffmpeg's: Reframe asks it for its encoders in the background, whatever a probe does."""
+    return [i.pid for i in fake.invocations() if i.tool == "ffprobe" and i.pid not in before]
+
+
 async def test_a_cancelled_probe_many_kills_every_ffprobe(fake: ft.FakeTools, env: Path) -> None:
     files = touch(env / "season", *(f"E{i}.mkv" for i in range(8)))
     fake.set_scenario(ft.Scenario([probe_rule(ft.hang())]))
@@ -330,7 +335,8 @@ async def test_a_cancelled_probe_many_kills_every_ffprobe(fake: ft.FakeTools, en
         before = set(fake.pids())
         task = asyncio.create_task(app.sources.probe_many(files, cancel=token))
         await wait_until(lambda: probe_calls(fake) >= 4)
-        pids = [p for p in fake.pids() if p not in before]
+        pids = ffprobe_pids(fake, before)
+        assert len(pids) == 4
         assert probe_calls(fake) == 4  # the limit: the rest wait
         token.cancel()
         results = await task
@@ -351,7 +357,8 @@ async def test_cancelling_the_probe_many_task_reaps_every_ffprobe(
         before = set(fake.pids())
         task = asyncio.create_task(app.sources.probe_many(files))
         await wait_until(lambda: probe_calls(fake) >= 4)
-        pids = [p for p in fake.pids() if p not in before]
+        pids = ffprobe_pids(fake, before)
+        assert len(pids) == 4
         task.cancel()
         await asyncio.wait({task})
         assert alive(pids) == []
