@@ -2,6 +2,7 @@
 # Usage: emulator-test.sh API, such as 29 or 37.2: the SDK has system-images;android-API;google_apis;x86_64
 # Boots a new headless emulator, starts the debug APK and runs the instrumented tests. Build first:
 # ./gradlew assembleDebug assembleDebugAndroidTest
+# The page of a real server in the app: app/src/androidTest/real-page-test.sh, which CI does not run.
 # Every adb command names the emulator: a phone on USB is never touched.
 set -euo pipefail
 
@@ -92,6 +93,9 @@ on_top " $app/.MainActivity" && on_emulator shell pidof "$app" >/dev/null || {
 
 on_emulator install -r "$apks/androidTest/debug/app-debug-androidTest.apk"
 # am exits with 0 also when a test fails.
-result=$(timeout 1200 "$adb" -s "$serial" shell am instrument -w "$app.test/androidx.test.runner.AndroidJUnitRunner")
+result=$(timeout 1200 "$adb" -s "$serial" shell am instrument -r -w "$app.test/androidx.test.runner.AndroidJUnitRunner")
 echo "$result"
+# "OK (61 tests)" counts the skipped ones: with the WebView of the Android 10 image, most of them.
+skipped=$(awk '/STATUS: test=/ { sub(/.*test=/, ""); test = $0 } /STATUS_CODE: -[34]/ { print "  " test }' <<<"$result")
+[ -z "$skipped" ] || printf 'Skipped: %s\n%s\n' "$(wc -l <<<"$skipped")" "$skipped"
 grep -q '^OK (' <<<"$result"

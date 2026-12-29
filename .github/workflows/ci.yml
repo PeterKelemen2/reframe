@@ -553,9 +553,9 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      # The path filter above is the whole workflow's: in a pull request that leaves android/
-      # alone, this job does nothing. A push to main and a manual run always do it all.
-      - name: Does the pull request touch android/?
+      # The path filter above is the whole workflow's: in a pull request that changes nothing
+      # the APK is built from, this job does nothing. A push to main and a manual run always do it all.
+      - name: Does the pull request touch the app?
         id: app
         env:
           GH_TOKEN: ${{ github.token }}
@@ -565,7 +565,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
             files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PULL/files" \
               --jq '.[] | .filename, .previous_filename // empty')
-            grep -q '^android/' <<<"$files" || changed=false
+            grep -qE '^(android/|scripts/third-party-notices\.py$|\.github/workflows/ci\.yml$)' <<<"$files" ||
+              changed=false
           fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
