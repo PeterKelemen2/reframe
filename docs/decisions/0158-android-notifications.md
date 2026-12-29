@@ -48,10 +48,12 @@ So "closed" and "refused twice" look alike, but only the second had a refusal be
 **What is shown**
 
 7. **One notification for each job.** A later message about the same job replaces the one before, and so does
-   the next "Queue finished". The app keeps the newest 20: Android drops each new one of an app that shows 50,
-   and the last one says that the queue is finished.
+   the next "Queue finished". The app keeps the newest 10. Android 10 drops each new one of an app that has 25,
+   shown or waiting, and the last one says that the queue is finished: 20 messages at once lost it.
    Those of a server are one group, and a tap on it opens that server's queue. Without a group of the app's own,
    Android makes one; a tap on that opened the last server at any view and removed all messages (Android 17).
+   A group that has lost its last message to make room is removed by the app. Android 17 does it by itself,
+   Android 10 left it as an empty notification.
 8. **Nothing is shown while the user works in that server's page**: its screen is the top one, the page is
    loaded, and it has asked for the state of the notifications, which it does once somebody is signed in. In all
    other cases the phone shows the message: in the background, with another server or the list in front, at the

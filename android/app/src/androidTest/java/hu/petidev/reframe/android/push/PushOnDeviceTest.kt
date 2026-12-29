@@ -148,6 +148,15 @@ class PushOnDeviceTest : WebScreenTest() {
         }
     }
 
+    /** Puts the list of servers over the page. */
+    private fun coverPage() {
+        context.startActivity(MainActivity.listIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Shown.await("the page stays in front") {
+            val ids = book.store.servers().map { it.id }
+            if (onMain { context.screens.none { ids.any(it::isShowing) } }) true else null
+        }
+    }
+
     private fun reframe() = reframe("/" to bridged(), "/queue" to bridged())
 
     /** An open page whose server sends messages through the other app. */
@@ -207,8 +216,7 @@ class PushOnDeviceTest : WebScreenTest() {
         assertEquals(emptyList<String>(), titles())
 
         val second = save(reframe(), certificate)
-        context.startActivity(MainActivity.listIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        Shown.await(Shown.app("server_open"))
+        coverPage()
         otherSends(message(server, "Job done", "j1"))
         otherSends(message(server, "Job failed", "j2"))
         otherSends(message(server, "Queue finished"))
@@ -227,8 +235,7 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitRun("[\"open/queue\"]", "notices")
         assertEquals("\"kept\"", run("window.mark"))
         awaitNone()
-        context.startActivity(MainActivity.listIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        Shown.await(Shown.app("server_open"))
+        coverPage()
         otherSends(message(server, "Alone"))
         awaitShown("Alone")
         tapNotification("Alone")
@@ -251,8 +258,7 @@ class PushOnDeviceTest : WebScreenTest() {
 
         otherSends(message(first, "Of the first"))
         awaitShown("Of the first")
-        context.startActivity(MainActivity.listIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        Shown.await(Shown.app("server_open"))
+        coverPage()
         otherSends(message(second, "Of the second"))
         awaitShown("Of the second")
         tapNotification("Of the first")
@@ -269,8 +275,7 @@ class PushOnDeviceTest : WebScreenTest() {
     @Test
     fun theWayAloneCanSendAndOnlyWhatIsEncrypted() {
         val server = showWithPush()
-        context.startActivity(MainActivity.listIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        Shown.await(Shown.app("server_open"))
+        coverPage()
         val forged = """{"v":1,"title":"Forged","message":"","job_id":null}""".toByteArray()
         val good = sealed(server, "Without a token", null)
         otherSends(toLibrary("MESSAGE", token(server)).putExtra("bytesMessage", forged))
@@ -308,8 +313,9 @@ class PushOnDeviceTest : WebScreenTest() {
         assertTrue(ask("pushOff").getBoolean("ok"))
     }
 
+    /** As after a night without a network. */
     @Test
-    fun theLastMessageOfAServerThatMakesRoomTakesItsGroupWithIt() {
+    fun ofManyMessagesAtOnceTheNewestStayAndNoGroupIsLeftEmpty() {
         allow()
         val quiet = save(reframe(), certificate)
         val busy = save(reframe(), certificate)
@@ -317,11 +323,12 @@ class PushOnDeviceTest : WebScreenTest() {
             onMain { context.notifications.show(server, PushMessage(title, "Movie.mkv", title, null), true) }
         tell(quiet, "Old")
         awaitShown("Old")
-        for (number in 1..Notifications.MOST) tell(busy, "Job $number")
-        awaitShown("Job ${Notifications.MOST}")
+        for (number in 1..60) tell(busy, "Job $number")
+        tell(busy, "Queue finished")
+        awaitShown("Queue finished")
         Shown.await({ "still there: ${manager.activeNotifications.map { it.tag }}" }) {
             if (manager.activeNotifications.none { it.tag?.startsWith(quiet.id) == true }) true else null
         }
-        assertEquals(Notifications.MOST, shown().size)
+        assertTrue("${titles()}", titles().containsAll((60 downTo 57).map { "Job $it" }))
     }
 }

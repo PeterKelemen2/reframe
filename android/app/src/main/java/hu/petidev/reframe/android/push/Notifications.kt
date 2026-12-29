@@ -26,10 +26,13 @@ class Notifications(private val context: Context) {
         val name = context.getString(R.string.channel_jobs)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT))
         val tag = tagOf(server.id, message.subject)
-        val shown = manager.activeNotifications
-            .filter { it.tag != null && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
-            .map { it.tag to it.postTime }
-        surplus(shown, tag).forEach { manager.cancel(it, ID) }
+        val (groups, messages) = manager.activeNotifications.filter { it.tag != null }
+            .partition { it.notification.flags and Notification.FLAG_GROUP_SUMMARY != 0 }
+        val surplus = surplus(messages.map { it.tag to it.postTime }, tag)
+        surplus.forEach { manager.cancel(it, ID) }
+        // Android 10 leaves a group that has lost its last message, as an empty notification.
+        val left = messages.map { it.tag } - surplus.toSet() + tag
+        groups.filter { group -> left.none { it.startsWith(group.tag) } }.forEach { manager.cancel(it.tag, ID) }
         val notification = builder(server, named)
             .setContentTitle(message.title)
             .setShowWhen(true)
@@ -40,7 +43,11 @@ class Notifications(private val context: Context) {
         message.at?.let { notification.setWhen(it * 1000) }
         manager.notify(tag, ID, notification.build())
         // Android puts several together by itself too, but a tap there opens the app anywhere.
-        manager.notify(tagOf(server.id, ""), ID, builder(server, named).setGroupSummary(true).build())
+        val group = tagOf(server.id, "")
+        val shownName = groups.find { it.tag == group }?.notification?.extras?.getString(Notification.EXTRA_SUB_TEXT)
+        if (groups.none { it.tag == group } || shownName != if (named) server.name else null) {
+            manager.notify(group, ID, builder(server, named).setGroupSummary(true).build())
+        }
     }
 
     private fun builder(server: Server, named: Boolean): Notification.Builder =
@@ -74,8 +81,11 @@ class Notifications(private val context: Context) {
         private const val CHANNEL = "jobs"
         private const val ID = 1
 
-        /** Android drops each further one of an app that shows 50, and the last tells that the queue is done. */
-        const val MOST = 20
+        /**
+         * Android 10 drops each further one of an app at 25, the groups and those that it has not shown yet
+         * among them. The last one says that the queue is finished.
+         */
+        const val MOST = 10
 
         /** With an empty [subject]: of the whole group of the server. */
         fun tagOf(serverId: String, subject: String) = "$serverId/$subject"
