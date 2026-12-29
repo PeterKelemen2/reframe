@@ -98,7 +98,7 @@ next open it.
 | If the switch says | Do this |
 |---|---|
 | **Android blocks Reframe's notifications.** | Click **Open Android's settings**, allow them, then turn the switch on. |
-| The app, such as ntfy, **did not answer.** | Open that app, then turn the switch on again. |
+| The app, such as ntfy, **did not answer.** | Open that app, then turn the switch on again. If the switch is still on, choose the app again in **Sent through**. |
 | **This phone has no way to get notifications** | Install a UnifiedPush app such as ntfy. |
 | A push service **is not a push service that this server may use.** | [Add it on the server](deployment.md#push-services). |
 

@@ -11,6 +11,7 @@
     "permission_blocked": "Android blocks Reframe's notifications. Allow them in Android's settings, then turn the switch on.",
     "no_service": "This phone has no way to get notifications: it has neither Google Play services nor a UnifiedPush app such as ntfy.",
     "no_answer": "{way} did not answer. Open it, then turn the switch on again.",
+    "no_answer_on": "{way} did not answer. Open it, then choose it again.",
     "failed": "The phone could not be registered. Try again.",
     "busy": "The app is still registering the phone. Try again in a moment.",
     "silent": "The app does not answer."

@@ -1,5 +1,6 @@
 import type { VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import Select from 'primevue/select'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { configureClient } from '@/api/client'
@@ -166,5 +167,16 @@ describe('the phones in Settings', () => {
     wrapper = await show()
     expect(wrapper.find('[data-field="phone-way"]').text()).toContain('ntfy')
     expect(wrapper.text()).toContain('One way for every server in the app')
+  })
+
+  it('says to choose a way again when it did not answer and the one before stays', async () => {
+    inApp({ on: true, device: PHONE.id, publicKey: 'key', ways: WAYS, way: 'google' })
+    native.on('pushOn', () => ({ ok: false, error: 'no_answer' }))
+    const wrapper = await show()
+    wrapper.findComponent(Select).vm.$emit('update:modelValue', 'io.heckel.ntfy')
+    await settle()
+    expect(status(wrapper)).toBe('ntfy did not answer. Open it, then choose it again.')
+    expect(toggle(wrapper).element.checked).toBe(true)
+    expect(wrapper.find('[data-field="phone-way"]').text()).toContain('Google')
   })
 })

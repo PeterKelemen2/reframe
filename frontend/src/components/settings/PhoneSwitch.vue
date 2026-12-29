@@ -41,7 +41,9 @@ const problem = computed(() => {
   if (push.working === 'on') return null
   if (found === null) return noService.value ? t('push.problem.no_service') : null
   if (found.kind === 'refused') return found.detail ?? ''
-  return t(`push.problem.${found.kind}`, { way: wayName(found.way ?? way.value ?? '') })
+  // Another way that failed leaves the switch on, through the one before.
+  const kind = found.kind === 'no_answer' && on.value ? 'no_answer_on' : found.kind
+  return t(`push.problem.${kind}`, { way: wayName(found.way ?? way.value ?? '') })
 })
 const status = computed(() => {
   if (push.working === 'on') return t('push.waiting')
