@@ -25,6 +25,7 @@ import hu.petidev.reframe.android.certs.fingerprintText
 import hu.petidev.reframe.android.servers.Origin
 import hu.petidev.reframe.android.servers.Server
 import hu.petidev.reframe.android.servers.TestServer
+import hu.petidev.reframe.android.servers.TestServer.Companion.answering
 import java.io.File
 import java.io.IOException
 import java.util.Base64
@@ -157,6 +158,25 @@ class WebActivityTest : WebScreenTest() {
         assertEquals(emptyList<Intent>(), caught)
         assertEquals("7", run("window.mark"))
         assertEquals(listOf("/"), site.requests.filter { "favicon" !in it })
+    }
+
+    @Test
+    fun aFormSentToAnotherServerLeavesNoPageOfItInTheWindow() {
+        answering(200, "<title>evil</title>evil", "Content-Type: text/html").use { evil ->
+            val forms = listOf("", "x@", "x:y@").joinToString("") {
+                "<form method=post action='http://${it}127.0.0.1:${evil.port}/'></form>"
+            }
+            show(reframe("/" to bridged(forms)))
+            for (form in 0..2) {
+                awaitTitle("bridged")
+                run("document.forms[$form].submit(); 1")
+                awaitNotice("sends the phone on to http://127.0.0.1:${evil.port}.")
+                assertEquals(View.INVISIBLE, onWebView { it.visibility })
+                assertEquals(form + 1, evil.seen.count { it.startsWith("POST / ") })
+                Shown.click(Shown.app("page_again"))
+            }
+            awaitTitle("bridged")
+        }
     }
 
     @Test
