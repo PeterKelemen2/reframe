@@ -231,6 +231,8 @@ class RealPageTest : WebScreenTest() {
         awaitShown(card)
         press(card, "Start")
         awaitShown("$card[data-state=running]")
+        // The first figures push the buttons down.
+        awaitShown("$card [data-field=fps]")
         press(card, "Pause")
         awaitShown("$card[data-state=paused]")
         noSidewaysScroll("the queue")
