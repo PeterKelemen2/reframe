@@ -721,7 +721,7 @@ async def test_other_auth_modes_leave_the_sessions_file_alone(
         (b"", "not valid JSON"),
         (b"\xff\xfe\x00", "not valid JSON"),
         (b"[]", "not a JSON object"),
-        (b"[" * 100_000, "nested"),
+        (b"[" * 1_000_000, "nested"),
         (b'{"schema_version": 1, "sessions": [' + b"9" * 5000 + b"]}", "too long"),
         ({"schema_version": 2}, "a newer version"),
         ({"schema_version": True}, "damaged"),
