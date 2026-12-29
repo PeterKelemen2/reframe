@@ -307,4 +307,21 @@ class PushOnDeviceTest : WebScreenTest() {
         assertFalse(ask("pushState").getBoolean("on"))
         assertTrue(ask("pushOff").getBoolean("ok"))
     }
+
+    @Test
+    fun theLastMessageOfAServerThatMakesRoomTakesItsGroupWithIt() {
+        allow()
+        val quiet = save(reframe(), certificate)
+        val busy = save(reframe(), certificate)
+        fun tell(server: Server, title: String) =
+            onMain { context.notifications.show(server, PushMessage(title, "Movie.mkv", title, null), true) }
+        tell(quiet, "Old")
+        awaitShown("Old")
+        for (number in 1..Notifications.MOST) tell(busy, "Job $number")
+        awaitShown("Job ${Notifications.MOST}")
+        Shown.await({ "still there: ${manager.activeNotifications.map { it.tag }}" }) {
+            if (manager.activeNotifications.none { it.tag?.startsWith(quiet.id) == true }) true else null
+        }
+        assertEquals(Notifications.MOST, shown().size)
+    }
 }
