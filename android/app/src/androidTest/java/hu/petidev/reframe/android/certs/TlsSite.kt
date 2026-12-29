@@ -1,5 +1,6 @@
 package hu.petidev.reframe.android.certs
 
+import hu.petidev.reframe.android.servers.end
 import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
@@ -108,7 +109,7 @@ class TlsSite(@Volatile var certificate: TestCertificate, var answer: (String) -
 
     /** As a restart of the server does. */
     fun dropConnections() {
-        open.forEach(Socket::close)
+        open.forEach(Socket::end)
         open.clear()
     }
 
