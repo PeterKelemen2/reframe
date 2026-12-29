@@ -17,7 +17,7 @@ left before v1.0.0 is M13 and the rest of the release checklist.
 | M10b Help and docs | Partial: released, but some procedures in the pages are not tried (Q-8) |
 | M11 Small screens (0.12.0) | Done on Linux, released. Not tried on an iPhone (F-23) |
 | M12 FFmpeg builds (0.13.0) | Done, released. Open: Q-10 (a Linux driver from 470 to 569, the first weekly job on GitHub) |
-| M13 Android app (0.14.0) | Partial, on its own branch. The work is stopped: [what is left](m13-breakdown.md#where-the-work-stopped-2026-12-29) |
+| M13 Android app (0.14.0) | Partial, on its own branch ([m13-breakdown.md](m13-breakdown.md)) |
 
 ## Steps
 
