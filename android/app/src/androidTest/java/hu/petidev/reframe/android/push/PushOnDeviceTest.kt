@@ -87,14 +87,14 @@ class PushOnDeviceTest : WebScreenTest() {
     /** The secret that the library and the way share. */
     private fun token(server: Server) = address(server).endpoint.substringAfterLast('/')
 
-    private fun sealed(server: Server, title: String, job: String?): ByteArray {
-        val text = JSONObject().put("v", 1).put("title", title).put("message", "Movie.mkv").put("level", "success")
+    private fun sealed(server: Server, title: String, job: String?, text: String = "Movie.mkv"): ByteArray {
+        val message = JSONObject().put("v", 1).put("title", title).put("message", text).put("level", "info")
             .put("job_id", job ?: JSONObject.NULL).put("at", System.currentTimeMillis() / 1000)
-        return seal(address(server), text.toString().toByteArray())
+        return seal(address(server), message.toString().toByteArray())
     }
 
-    private fun message(server: Server, title: String, job: String? = null) =
-        toLibrary("MESSAGE", token(server)).putExtra("bytesMessage", sealed(server, title, job))
+    private fun message(server: Server, title: String, job: String? = null, text: String = "Movie.mkv") =
+        toLibrary("MESSAGE", token(server)).putExtra("bytesMessage", sealed(server, title, job, text))
 
     private fun shown(): List<StatusBarNotification> =
         manager.activeNotifications.filter { it.tag != null && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
@@ -214,10 +214,12 @@ class PushOnDeviceTest : WebScreenTest() {
     fun messagesOfTheWayAreShownAndATapOpensTheQueueInTheOpenPage() {
         val server = showWithPush()
         run("window.mark = 'kept'; 1")
-        // The page in front shows them itself.
+        // The page in front shows them itself, but it hears nothing of a test.
         otherSends(message(server, "Seen in the page"))
-        Thread.sleep(1_500)
-        assertEquals(emptyList<String>(), titles())
+        otherSends(message(server, "Test", text = ""))
+        awaitShown("Test")
+        assertEquals(listOf("Test"), titles())
+        manager.cancelAll()
 
         val second = save(reframe(), certificate)
         coverPage()
