@@ -12,7 +12,7 @@ export type PushDevice = Schemas['PushDevice']
 
 export interface PhoneProblem {
   /** `silent`: the app did not answer. `refused`: the server's answer, in `detail`. */
-  kind: PushError | 'silent' | 'refused'
+  kind: Exclude<PushError, 'cancelled'> | 'silent' | 'refused'
   detail?: string
   /** The way that was tried. */
   way?: string
@@ -182,7 +182,7 @@ export const usePushStore = defineStore('push', () => {
         return
       }
       if (!result.ok) {
-        problem.value = { kind: result.error, way }
+        if (result.error !== 'cancelled') problem.value = { kind: result.error, way }
       } else {
         try {
           await send(result.registration, result.device, started)

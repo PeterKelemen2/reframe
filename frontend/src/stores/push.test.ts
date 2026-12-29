@@ -211,6 +211,15 @@ describe('turning on', () => {
     expect(server.count(REGISTER)).toBe(0)
   })
 
+  it('says nothing when the user has just said no in the app', async () => {
+    const push = await setup()
+    native.on('pushOn', () => ({ ok: false, error: 'cancelled' }))
+    await push.turnOn('io.heckel.ntfy')
+    expect(push.problem).toBeNull()
+    expect(push.working).toBeNull()
+    expect(server.count(REGISTER)).toBe(0)
+  })
+
   it.each([
     ['refuses', () => problem(409, 'push.too_many_devices', 'Too many phones', '50')],
     ['is not reached', () => Promise.reject(new TypeError('offline'))],

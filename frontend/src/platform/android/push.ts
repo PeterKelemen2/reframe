@@ -21,6 +21,7 @@ const ERRORS: readonly string[] = [
   'no_answer',
   'failed',
   'busy',
+  'cancelled',
 ] satisfies PushError[]
 
 function textOrNull(value: unknown): string | null {

@@ -90,6 +90,8 @@ export type PushError =
   | 'no_answer'
   | 'failed'
   | 'busy'
+  /** The user said no to another way for every server. */
+  | 'cancelled'
 
 export type PushTurnedOn =
   | { ok: true; registration: PushRegistration; device: string | null }
