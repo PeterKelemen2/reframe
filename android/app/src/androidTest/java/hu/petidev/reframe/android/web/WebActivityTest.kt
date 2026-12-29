@@ -11,6 +11,7 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.provider.Settings
 import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import androidx.lifecycle.Lifecycle
@@ -158,6 +159,41 @@ class WebActivityTest : WebScreenTest() {
         assertEquals(emptyList<Intent>(), caught)
         assertEquals("7", run("window.mark"))
         assertEquals(listOf("/"), site.requests.filter { "favicon" !in it })
+    }
+
+    @Test
+    fun aPageOutOfSightOpensNothing() {
+        val page = bridged("<button id=pad>pad</button><a id=link href='https://other.example/'>link</a><input id=file type=file>")
+        show(reframe("/" to page))
+        awaitTitle("bridged")
+        val list = catching(MainActivity.ACTION_LIST)
+        val settings = catching(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        val save = catching(Intent.ACTION_CREATE_DOCUMENT)
+        val link = catching(Intent.ACTION_VIEW)
+        val pick = catching(Intent.ACTION_GET_CONTENT)
+        val all = listOf(list, settings, save, link, pick)
+        fun askForEach() = listOf(
+            ask("switchServer"),
+            ask("pushSettings"),
+            ask("saveStart", "{name: 'a', mime: 'a/b', size: 1}"),
+        ).map { it.opt("error") }
+
+        // For some seconds after a tap a page may follow links and open the picker.
+        tap("#pad")
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals("true", run("navigator.userActivation.isActive"))
+        run("document.querySelector('#file').click(); document.querySelector('#link').click(); 1")
+        assertEquals(listOf<Any?>("failed", "failed", "failed"), askForEach())
+        Thread.sleep(500)
+        assertEquals(listOf(0, 0, 0, 0, 0), all.map { it.size })
+
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        tap("#link")
+        Shown.await("the link opened nothing") { link.firstOrNull() }
+        tap("#file")
+        Shown.await("no picker") { pick.firstOrNull() }
+        assertEquals(listOf<Any?>(null, null, "cancelled"), askForEach())
+        assertEquals(listOf(1, 1, 1, 1, 1), all.map { it.size })
     }
 
     @Test
@@ -529,7 +565,7 @@ class WebActivityTest : WebScreenTest() {
     @Test
     fun anUploadAndAFileUnderWayEndWhileTheAppIsOutOfSight() {
         val target = emptyFile("behind.bin")
-        catching(Intent.ACTION_CREATE_DOCUMENT, Intent().setData(target))
+        val chosen = catching(Intent.ACTION_CREATE_DOCUMENT, Intent().setData(target))
         val site = reframe("/" to bridged(), "/upload" to TlsSite.Reply("text/plain", ByteArray(0)))
         show(site)
         awaitTitle("bridged")
@@ -550,6 +586,7 @@ class WebActivityTest : WebScreenTest() {
             1
             """,
         )
+        Shown.await("no Save screen") { chosen.firstOrNull() }
         scenario.moveToState(Lifecycle.State.CREATED)
         awaitRun("[\"saved true, hidden true\",\"sent, hidden true\"]", "done.sort()")
         assertEquals(Lifecycle.State.CREATED, scenario.state)

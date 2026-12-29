@@ -85,6 +85,9 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     /** Whether this is the screen that the user works in: not so in a split screen beside another app. */
     private var isOnTop = false
 
+    /** Whether nothing lies over the page. A page goes on out of sight, and must not open anything there. */
+    private var isInFront = false
+
     /** The page asks for the state of its notifications as soon as somebody is signed in. */
     private var isSignedIn = false
     private var permissionAnswer: ((String?) -> Unit)? = null
@@ -139,7 +142,13 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     // back this screen was only paused, never stopped.
     override fun onResume() {
         super.onResume()
+        isInFront = true
         follow()
+    }
+
+    override fun onPause() {
+        isInFront = false
+        super.onPause()
     }
 
     override fun onStop() {
@@ -395,7 +404,7 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     }
 
     override fun openOutside(url: String) {
-        if (!mayOpenOutside(url)) return
+        if (!isInFront || !mayOpenOutside(url)) return
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             .addCategory(Intent.CATEGORY_BROWSABLE)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -433,7 +442,11 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
 
     override fun heard() = back.heard()
 
-    override fun switchServer() = startActivity(MainActivity.listIntent(this))
+    override fun switchServer(): Boolean {
+        if (!isInFront) return false
+        startActivity(MainActivity.listIntent(this))
+        return true
+    }
 
     override fun theme(dark: Boolean) {
         pageDark = dark
@@ -475,6 +488,7 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     }
 
     override fun openSettings(answer: Answer) {
+        if (!isInFront) return answer.failed("failed")
         try {
             startActivity(Notifications.settingsIntent(this))
             answer.ok()
@@ -492,6 +506,7 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
 
     private fun askForNotifications(done: (String?) -> Unit) {
         if (app.notifications.areOn()) return done(null)
+        if (!isInFront) return done("failed")
         // Up to Android 12, and for a single channel, only Android's settings help.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -576,14 +591,16 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         }
     }
 
-    private fun startForResult(intent: Intent, request: Int): Boolean =
-        try {
+    private fun startForResult(intent: Intent, request: Int): Boolean {
+        if (!isInFront) return false
+        return try {
             startActivityForResult(intent, request)
             true
         } catch (_: ActivityNotFoundException) {
             say(R.string.no_file_app)
             false
         }
+    }
 
     @Deprecated("The platform's own way without AndroidX")
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {

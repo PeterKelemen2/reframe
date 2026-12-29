@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import android.service.notification.StatusBarNotification
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import hu.petidev.reframe.android.MainActivity
 import hu.petidev.reframe.android.Shown
@@ -196,6 +197,9 @@ class PushOnDeviceTest : WebScreenTest() {
         awaitRun("\"bridged\"", "document.title")
         assertFalse(ask("pushState").getBoolean("on"))
         val deny = arrayOf("deny", "deny_and_dont_ask_again")
+        scenario.moveToState(Lifecycle.State.CREATED)
+        assertEquals("failed", ask("pushOn", turnOn).get("error"))
+        scenario.moveToState(Lifecycle.State.RESUMED)
         // Closed without an answer: Android asks again.
         val dismissed = askAndAnswer {
             Shown.await("com.android.permissioncontroller:id/permission_allow_button")

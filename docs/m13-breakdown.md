@@ -290,6 +290,8 @@ again). A page of the same origin only gets paths from a fixed list in the app: 
 - **Log out**: *Off* first, then `POST /api/auth/logout`. An ended login (401) turns nothing off.
 - **Another way** is one for the whole app: it changes the address of every server. The app marks each one, and
   each server gets its new address when its page is opened next. The page says so before the change.
+- **A page that is not in front** opens nothing: `switchServer`, `pushSettings`, `saveStart`, and a `pushOn`
+  that has to ask something, answer `failed`.
 
 The fake bridge of F-26 (`frontend/e2e/support/`) and the real one of A-4 and A-5 follow this section. A change
 goes through the lead.

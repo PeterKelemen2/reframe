@@ -30,7 +30,8 @@ interface PageHost {
     /** Any message came: the page is alive. */
     fun heard()
 
-    fun switchServer()
+    /** False when the list was not shown. */
+    fun switchServer(): Boolean
 
     fun theme(dark: Boolean)
 
@@ -110,10 +111,7 @@ class Bridge(
                     "features" to JSONArray(FEATURES),
                 )
             }
-            "switchServer" -> {
-                host.switchServer()
-                answer.ok()
-            }
+            "switchServer" -> if (host.switchServer()) answer.ok() else answer.failed("failed")
             "saveStart" -> saving.start(message.opt("name"), message.opt("mime"), message.opt("size"), answer)
             "saveChunk" -> saving.chunk(message.opt("file"), message.opt("data"), answer)
             "saveEnd" -> saving.end(message.opt("file"), answer)
