@@ -15,6 +15,7 @@ without an encode](remux-and-edit.md)).
 | encode a season with the same settings | [Encode a season](batch.md) |
 | get FFmpeg, the program that Reframe needs | [Getting FFmpeg](ffmpeg.md) |
 | run Reframe on a home server or a NAS | [Run the web app on a server](deployment.md) |
+| use my server from an Android phone | [Android app](android.md) |
 | find out why something does not work | [Troubleshooting](troubleshooting.md) |
 | know what Reframe cannot do | [Known limits](known-limits.md) |
 
@@ -26,6 +27,7 @@ Both look the same and do the same work.
 - The web app runs on a server, for example a NAS, and you use it in a browser. It opens the
   server's files, not those of the computer you sit at. The encodes run on the server, so you can
   close the browser.
+- The [Android app](android.md) shows the web app of your server.
 
 ## The parts of the window
 

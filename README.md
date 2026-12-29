@@ -7,7 +7,8 @@ like in MKVToolNix, full track information before you choose, and a crop preview
 check.
 
 Reframe runs as a desktop app on Linux and Windows, or as a web server on a home server or a
-NAS, in Docker or without it. All three use the same core and the same queue.
+NAS, in Docker or without it. All three use the same core and the same queue. An Android app shows
+the web app of your server.
 
 Version 0.13.0. Linux is the primary platform. Windows is tested, but less.
 
@@ -51,7 +52,7 @@ The user docs are at [reframe.petidev.hu/docs](https://reframe.petidev.hu/docs/)
 - Start: [what Reframe does](docs/user/index.md), [quick start](docs/user/quick-start.md),
   [getting FFmpeg](docs/user/ffmpeg.md), [open files and folders](docs/user/sources.md),
   [presets](docs/user/presets.md), [encode a season](docs/user/batch.md),
-  [queue](docs/user/queue.md)
+  [queue](docs/user/queue.md), [Android app](docs/user/android.md)
 - The settings of a job: [output file and name](docs/user/output-and-naming.md),
   [crop, size and filters](docs/user/picture.md), [preview](docs/user/preview.md),
   [video](docs/user/video.md), [audio and subtitles](docs/user/audio-and-subtitles.md),
@@ -83,6 +84,13 @@ The Windows installers are not code-signed, so Windows SmartScreen warns before 
 start. On Windows, the app that `x64-setup.exe` installed offers new releases itself; for the
 other packages, download the new release. Each release has a
 `SHA256SUMS` file with a GPG signature (`SHA256SUMS.asc`).
+
+### Android app
+
+`Reframe_<version>_android.apk` on the
+[latest release](https://github.com/PeterKelemen2/reframe/releases/latest), from 0.14.0, for Android
+10 or newer. It connects to your Reframe server. See [Android app](docs/user/android.md) to install
+it.
 
 ### Docker
 
