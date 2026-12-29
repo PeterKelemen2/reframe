@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-25. Milestones M0 to M9, M11 and M12 are built, and merged into `main`. v0.13.0
+Last updated: 2026-12-29. Milestones M0 to M9, M11 and M12 are built, and merged into `main`. v0.13.0
 is tagged and released. M10 and M10b are started and not finished.
 M13 is started on its own branch.
 v1.0.0 waits for both ([08](plan/08-roadmap.md#release-checklist)).
@@ -38,7 +38,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | M10b Help and docs | Started | [0134](decisions/0134-help-in-the-app-and-hosted-docs.md). F-24, D-11 and Q-9 are done. Q-8 is partial |
 | M11 Small screens (0.12.0) | **Done on Linux** but for an iPhone (F-23) | Merged 2026-12-23 after the owner's test on an Android phone. [m11-breakdown.md](m11-breakdown.md), [0132](decisions/0132-small-screens-in-m11.md), [0142](decisions/0142-phone-layout-choices.md), [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
 | M12 FFmpeg builds (0.13.0) | **Done** but for Q-10 (partial) | Merged and released 2026-12-25 after the owner's test. [0150](decisions/0150-owner-changes-after-trying-m12.md), [0139](decisions/0139-choose-any-ffmpeg-build.md), [0146](decisions/0146-desktop-identifier.md): C-22 to C-25, S-9, F-25, Q-10, D-12. v1.0.0 waits for it |
-| M13 Android app (0.14.0) | Started | [m13-breakdown.md](m13-breakdown.md). S-10, S-11, F-26 and A-1 to A-3 are done, A-0, Q-11 and Q-12 partial. [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
+| M13 Android app (0.14.0) | Started | [m13-breakdown.md](m13-breakdown.md). S-10, S-11, F-26 and A-1 to A-3 are done, A-0, A-4, A-5, Q-11 and Q-12 partial. Work is stopped since 2026-12-29. [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
 
 ## Steps
 
@@ -152,8 +152,8 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | A-1 Project scaffold | **Done** (2026-12-28) | M13. The CI job builds the APKs, runs the unit tests and Android's lint, and starts the app in the emulator with Android 10 and 17: [passed](https://github.com/PeterKelemen2/reframe/actions/runs/52294993492) in a manual run. Its check whether a pull request touches `android/` has run only against a fake `gh`. [0145](decisions/0145-android-app.md) |
 | A-2 Server list | **Done** (2026-12-28) | M13. Unit tests, lint and the instrumented tests in the emulator with Android 10 and 17; tried by hand in both against `dev-server.py`. A removed server's push registration waits for A-5, which has the one place for it. Not checked: a real phone, CI, a backup or transfer on a device. [0145](decisions/0145-android-app.md), [0153](decisions/0153-android-server-list.md) |
 | A-3 Certificates | **Done** (2026-12-28) | M13. Unit tests, lint and the instrumented tests: in the emulator with Android 17 a real WebView (page, images, `fetch`, frames, `wss://`) against TLS servers in the test, with Android 10 and 17 the app's own requests. Tried by hand with Android 17 against a real server behind nginx, also with a CA that the user installed. Not checked: a real phone, CI, WebView 119 to 148. [0145](decisions/0145-android-app.md), [0155](decisions/0155-android-certificate-memory.md) |
-| A-4 The web UI in the app | **Partial** (2026-12-28) | M13. Built. Unit tests, lint and the instrumented tests in the emulator with Android 17 (WebView 149) and 10 (WebView 162), also `RealPageTest`: this branch's page from a real server, run by `real-page-test.sh` and not by CI. In a tablet (Android 17) the instrumented tests and the demo by hand. A release build's log of a login has no password and no cookie. Missing: the demo and the check of `chrome://inspect` on the real phone. Open in the page: in the wide layout the navigation and the bar at the bottom do not keep the safe areas free. Not checked: CI, WebView 119 to 148. [0145](decisions/0145-android-app.md), [0157](decisions/0157-android-page-window.md) |
-| A-5 Notifications | Not started | M13, [0145](decisions/0145-android-app.md) |
+| A-4 The web UI in the app | **Partial** (2026-12-28) | M13. Built. Unit tests, lint and the instrumented tests in the emulator with Android 17 (WebView 149) and 10 (WebView 162), also `RealPageTest`: this branch's page from a real server, run by `real-page-test.sh` and not by CI. In a tablet (Android 17) the instrumented tests and the demo by hand. A release build's log of a login has no password and no cookie. Missing: the demo and the check of `chrome://inspect` on the real phone. Not checked: CI, WebView 119 to 148, the page in WebKit after the last change of the layout. [0145](decisions/0145-android-app.md), [0157](decisions/0157-android-page-window.md) |
+| A-5 Notifications | **Partial** (2026-12-29) | M13, [0145](decisions/0145-android-app.md). Written on a branch of its own, not reviewed and not merged. What passed and what is left: [m13-breakdown.md](m13-breakdown.md#where-the-work-stopped-2026-12-29) |
 
 ### Quality and release (09-quality-and-release.md)
 

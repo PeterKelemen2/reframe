@@ -432,6 +432,40 @@ can run on the server runs there: the laptop's memory is the bottleneck.
   `git stash`: worktrees share it.
 - Report: what was checked and how, what was not checked, and problems found outside the task.
 
+## Where the work stopped (2026-12-29)
+
+The owner stopped all agents. No agent, emulator, test server or test container of this milestone runs.
+Remove this section when the work goes on.
+
+**A-5 is written, not finished, not reviewed and not merged.** It is on the branch
+`worktree-agent-aaef4253f237323c5` (last commit 553a98cc), started from c095a6d9; it merges without a
+conflict. Its record is 0158, and it has ticked the plan's boxes already: check each one before the merge.
+
+| A-5 | State |
+|---|---|
+| Code, 21 new unit tests for push, 5 new tests on the device | Written |
+| Unit tests, lint | Passed on 2026-12-29 at 00:31, before the last changes. The next run was cut off |
+| Tests on Android 17 | The 5 for push passed. In the whole suite 1 of 59 failed, `aFileOfThePageIsSavedWhereTheUserWants`: a wrong line in the test, which 7343d64c removes. That commit is not in A-5's branch |
+| By hand on Android 17, with a real server | Google and ntfy, a job done and failed, a tap, the app's process gone, a restart of the device, two servers, off, sign-out and a new password |
+| `RealPageTest.turnTheNotificationsOnAndOff` | **Failed**: no phone in the list. 553a98cc has a fix that has not run |
+
+Left for A-5:
+
+1. Merge `m13-android-app` into its branch, then unit tests, lint and the release build.
+2. All tests on the device with Android 17 and with 10 (newer WebView), and `real-page-test.sh` on both.
+   Nothing of A-5 has run on Android 10.
+3. Remove a server whose notifications are on: the phone must get no more messages of it.
+4. The log of a release build during a registration: no cookie, push address or key.
+5. Break the code once for each new test.
+6. Its row in `docs/status.md`. The help pages are Q-12b's.
+7. The lead reads the diff, then merges. The real phone stays open.
+
+Left for the lead on A-4: the browser tests in `webkit` and `phone-webkit`, the test of the large view alone on a
+new device, and the fault "an empty file is kept". The last two gave no result: the lead's script was wrong
+(corrected since).
+
+Then waves 7 and 8, the final checks, the second push (ask the owner) and the owner's phone.
+
 ## Progress
 
 | Date | What |
@@ -479,3 +513,5 @@ can run on the server runs there: the laptop's memory is the bottleneck.
 | 2026-12-29 | **For A-5**, from A-4: `push` joins `FEATURES` and `request` in `web/Bridge.kt`; `notify` needs fields for `open`. `onNewIntent` keeps the page of the same server, so a tapped notification sends `open`. `ManifestTest` allows only INTERNET |
 | 2026-12-29 | **For R1 and R2**: the *Manage servers* shortcut makes Android clear the task, and a page's unsaved edits with it. In landscape on a phone the label "Sources" touches its border |
 | 2026-12-29 | **A-5 launched**, alone |
+| 2026-12-29 | **The merged A-4** (7343d64c): 109 unit tests, lint and the release build; all 54 instrumented tests with Android 17 and with 10 (WebView 162), those that need a server skip; the Python suite (9292 passed, 36 skipped, and the 10 of `test_shared_queue_real.py` alone); 3023 frontend tests; the browser tests in `chromium`, `firefox` and `phone`. Two faults of the lead (*Back* ends the page, a save that never began always deletes the file) are caught. `webkit` was cut off |
+| 2026-12-29 | **The owner stopped all agents.** A-5 is unfinished on its own branch: see "Where the work stopped" |
