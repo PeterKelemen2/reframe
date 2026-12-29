@@ -4,12 +4,15 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.ClipData
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
@@ -225,6 +228,32 @@ class WebActivityTest : WebScreenTest() {
     }
 
     @Test
+    fun theLastMessagesOfAPageDoNotCountForTheNextServer() {
+        val first = show(reframe("/" to bridged()))
+        val quiet = save(reframe("/" to html("<title>quiet</title>")), certificate)
+        assertEquals("the test begins in the light theme", Configuration.UI_MODE_NIGHT_NO, context.nightMode())
+        repeat(5) { round ->
+            awaitTitle("bridged")
+            run("setInterval(() => tell('theme', { dark: true }), 5); 1")
+            Shown.await("the page is not heard") { if (background() == context.getColor(R.color.page_dark)) true else null }
+            onScreen { screen ->
+                // Messages wait in front of the switch, and what they lead to comes behind it.
+                Thread.sleep(200)
+                Handler(Looper.getMainLooper()).post {
+                    instrumentation.callActivityOnNewIntent(screen, WebActivity.intent(context, quiet.id))
+                }
+            }
+            awaitTitle("quiet")
+            assertEquals("round $round", context.getColor(R.color.page_light), background())
+            context.startActivity(MainActivity.openIntent(context, first.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    private fun Context.nightMode() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+
+    private fun background() = onWebView { (it.parent as View).background.let { b -> (b as ColorDrawable).color } }
+
+    @Test
     fun aChangeOfThePhoneOrTheWindowKeepsThePage() {
         show(reframe("/" to bridged("<input id=field>")))
         awaitTitle("bridged")
@@ -273,7 +302,6 @@ class WebActivityTest : WebScreenTest() {
 
     @Test
     fun theScreenShowsThePhonesThemeUntilThePageNamesItsOwn() {
-        fun background() = onWebView { (it.parent as View).background.let { b -> (b as ColorDrawable).color } }
         fun lightIcons(): Boolean {
             var light = false
             scenario.onActivity {
@@ -288,8 +316,7 @@ class WebActivityTest : WebScreenTest() {
         }
         show(reframe("/" to bridged()))
         awaitTitle("bridged")
-        val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        assertEquals("the test begins in the light theme", Configuration.UI_MODE_NIGHT_NO, night)
+        assertEquals("the test begins in the light theme", Configuration.UI_MODE_NIGHT_NO, context.nightMode())
         assertEquals(context.getColor(R.color.page_light), background())
         assertEquals(false, lightIcons())
         run("tell('theme', { dark: true })")
