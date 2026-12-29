@@ -60,6 +60,15 @@ async function queueOfThree(page: Page): Promise<void> {
   )
 }
 
+/** The settings, once the phones are listed: the answer can be a line longer than "Loading", and
+ * the browser then moves the scroll position to keep the section in place. */
+async function openSettings(page: Page): Promise<void> {
+  await openApp(page)
+  await goTo(page, 'Settings')
+  await expect(page.locator('[data-field="phones"]')).toBeVisible()
+  await expect(page.locator('[data-field="phones"] [role="status"]')).toHaveCount(0)
+}
+
 export const screens: Screen[] = [
   {
     id: 'workspace-empty',
@@ -249,8 +258,7 @@ export const screens: Screen[] = [
     area: 'shell',
     region: `[data-section="${section}"]`,
     async setup(page) {
-      await openApp(page)
-      await goTo(page, 'Settings')
+      await openSettings(page)
       await page.locator(`[data-section-link="${section}"]`).click()
       await expect(page.locator(`[data-section="${section}"]`)).toBeInViewport()
     },
@@ -274,8 +282,7 @@ export const screens: Screen[] = [
     area: 'shell',
     region: '[data-section="diagnostics"]',
     async setup(page) {
-      await openApp(page)
-      await goTo(page, 'Settings')
+      await openSettings(page)
       await page.locator('[data-section-link="diagnostics"]').click()
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
