@@ -1,6 +1,7 @@
 package hu.petidev.reframe.android.push;
 
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -11,13 +12,20 @@ import android.content.SharedPreferences;
  */
 public class OtherApp extends BroadcastReceiver {
     /** Answers no registration while the extra `silent` is true. */
-    static final String MODE = "hu.petidev.reframe.android.test.MODE";
+    public static final String MODE = "hu.petidev.reframe.android.test.MODE";
 
     /** Sends the broadcast in the extra `intent`. */
     static final String SEND = "hu.petidev.reframe.android.test.SEND";
 
     /** Gives the tokens that were unregistered. */
     static final String ENDED = "hu.petidev.reframe.android.test.ENDED";
+
+    /** Something to tell it, from the app's process. Android sends nothing else to an app that was never started. */
+    public static Intent toldTo(Context context, String action) {
+        return new Intent(action)
+            .setComponent(new ComponentName(context.getPackageName(), OtherApp.class.getName()))
+            .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES | Intent.FLAG_RECEIVER_FOREGROUND);
+    }
 
     @Override
     @SuppressWarnings("deprecation")

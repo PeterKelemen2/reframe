@@ -131,15 +131,16 @@ emulator's debuggable Android always lists it). The Android 10 image needs a new
 ### A-5 Notifications
 Needs S-11 and F-26.
 
-- [ ] The app registers with Google Play services, or with the UnifiedPush app that the user has
+- [x] The app registers with Google Play services, or with the UnifiedPush app that the user has
       chosen, and gives the page the address and keys. A new address is registered again. Another
       UnifiedPush app changes the address of every server.
-- [ ] A message that cannot be decrypted is dropped.
-- [ ] Android's permission for notifications is asked when the user turns the switch on, not at the
+- [x] A message that cannot be decrypted is dropped.
+- [x] Android's permission for notifications is asked when the user turns the switch on, not at the
       start.
-- [ ] A message shows the server's name when there is more than one. A tap opens that server's queue.
-- [ ] No system notification while the app shows that server: the page has its own message.
-- [ ] Without Google services and without a UnifiedPush app, the switch says what is missing. A
+- [x] A message shows the server's name when there is more than one. A tap opens that server's queue.
+- [x] No system notification while the app shows that server: the page has its own message. A test is shown
+      all the same: the page does not hear of it ([0158](../decisions/0158-android-notifications.md)).
+- [x] Without Google services and without a UnifiedPush app, the switch says what is missing. A
       UnifiedPush app that does not answer (some phones do not start it when it is closed) gets a text of
       its own.
 

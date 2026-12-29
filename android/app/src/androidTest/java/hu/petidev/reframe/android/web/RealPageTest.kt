@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import hu.petidev.reframe.android.Shown
+import hu.petidev.reframe.android.push.OtherApp
 import hu.petidev.reframe.android.servers.Origin
 import org.json.JSONArray
 import org.json.JSONObject
@@ -52,7 +53,7 @@ class RealPageTest : WebScreenTest() {
     private fun within(millis: Long, what: String, done: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + millis
         while (!done()) {
-            check(SystemClock.uptimeMillis() < end) { "$what; the page shows: ${run("document.body.innerText")!!.take(600)}" }
+            check(SystemClock.uptimeMillis() < end) { "$what; the page shows: ${run("document.body.innerText")!!.takeLast(600)}" }
             Thread.sleep(100)
         }
     }
@@ -182,6 +183,7 @@ class RealPageTest : WebScreenTest() {
     fun turnTheNotificationsOnAndOff() {
         val way = instrumentation.context.packageName
         if (Build.VERSION.SDK_INT >= 33) Shown.shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        context.sendBroadcast(OtherApp.toldTo(instrumentation.context, OtherApp.MODE))
         // Google comes first when the phone has it.
         view("settings")
         press("[data-field=phone-way]")

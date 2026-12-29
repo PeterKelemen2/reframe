@@ -60,12 +60,11 @@ class PushOnDeviceTest : WebScreenTest() {
         if (Build.VERSION.SDK_INT >= 33) Shown.shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
     }
 
-    /** What the other app answers. It gets the broadcast also when it was never started. */
+    /** What the other app answers. */
     private fun tellOther(action: String, extras: Intent.() -> Unit = {}): String? {
         val done = CountDownLatch(1)
         var data: String? = null
-        val intent = Intent(action).setComponent(ComponentName(other, OtherApp::class.java.name))
-            .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES or Intent.FLAG_RECEIVER_FOREGROUND).apply(extras)
+        val intent = OtherApp.toldTo(instrumentation.context, action).apply(extras)
         val answer = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 data = resultData
