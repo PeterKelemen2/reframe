@@ -2008,6 +2008,14 @@ allowed"), and so does SQLite for a text value; `model_dump(mode="json")` keeps 
 `json.dumps(…, ensure_ascii=True)` writes `\udcff`, which `json.loads` restores. FFmpeg gets
 the original bytes through `subprocess` (`os.fsencode`).
 
+**A killed FFmpeg on a busy Windows PC.** Windows 10 22H2, 4 cores, the pinned default build, an
+x265 encode, 2026-12-29. With 8 or 24 busy processes beside it, 24 of its 28 threads ended within
+1 s of `TerminateProcess`. The other 4 stayed until about 4 to 5 s after it, and the process with
+them. Before the kill exactly 4 threads had the priority `THREAD_PRIORITY_BELOW_NORMAL` (x265's
+workers), and Windows gives such a thread no time while normal ones want every core. With
+`HIGH_PRIORITY_CLASS` set just before the kill, the process was gone after 0.5 to 0.7 s. Without
+the load it ends in under 0.1 s either way. `tests/tools/test_runner.py` checks the order with mocks.
+
 **psutil on Windows: an exited process can still count as running.** psutil 7.2.2
 (`psutil/arch/windows/proc_utils.c`, `psutil_check_phandle`) opens the process and reads its exit
 code. A process whose code is not `STILL_ACTIVE` still counts as running while its PID is in

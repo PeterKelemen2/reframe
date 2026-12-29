@@ -642,6 +642,39 @@ def test_kill_process_tree_on_a_dead_pid_is_harmless() -> None:
     assert kill_process_tree(proc.pid) == []
 
 
+@pytest.mark.parametrize("refused", [False, True])
+def test_on_windows_a_process_gets_a_high_priority_before_the_kill(
+    monkeypatch: pytest.MonkeyPatch, refused: bool
+) -> None:
+    """Windows branch (mocked). A process whose priority cannot be changed is still killed."""
+    calls: list[tuple[int, str]] = []
+
+    class Proc:
+        def __init__(self, pid: int) -> None:
+            self.pid = pid
+
+        def suspend(self) -> None:
+            pass
+
+        def children(self, *, recursive: bool) -> list[Proc]:
+            return [Proc(11)] if self.pid == 10 else []
+
+        def nice(self, value: int) -> None:
+            assert value == 0x80
+            calls.append((self.pid, "high"))
+            if refused:
+                raise psutil.AccessDenied(self.pid)
+
+        def kill(self) -> None:
+            calls.append((self.pid, "kill"))
+
+    monkeypatch.setattr(psutil, "Process", Proc)
+    monkeypatch.setattr(psutil, "HIGH_PRIORITY_CLASS", 0x80, raising=False)
+    monkeypatch.setattr(runner_mod, "sys", types.SimpleNamespace(platform="win32"))
+    kill_process_tree(10)
+    assert calls == [(11, "high"), (11, "kill"), (10, "high"), (10, "kill")]
+
+
 def test_kill_process_tree_kills_children_first(tmp_path: Path) -> None:
     tools = ft.make_fake_tools(
         tmp_path / "fake", ft.Scenario([ft.Rule(actions=[ft.spawn_grandchild(), ft.hang()])])
