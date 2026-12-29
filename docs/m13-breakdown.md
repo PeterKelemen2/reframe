@@ -340,6 +340,42 @@ goes through the lead.
 - **Cleartext** is allowed for every host, because the user names it, and CAs of the user count
   (`network_security_config`). A saved `https` server is never opened with `http`.
 
+## Going on with M13, also on another computer
+
+State on 2026-12-29: all code is merged into `m13-android-app` and CI is green. Not merged into `main`.
+What is left:
+
+1. **The app on the real phone** (A-4), with a signed release build and a server with a password:
+   - HTTP, and HTTPS with a self-signed certificate behind a proxy of
+     [deployment.md](user/deployment.md): the fingerprint is the server's, *Accept*, sign in, close and
+     open the app; *Switch server*.
+   - The M11 demo; the large preview and *Back*; the *Save* screen; sending a file; a link to another site.
+   - Turning the phone, a split screen and dark mode keep an edit; a dark start; Wi-Fi off, then on with
+     *Try again*.
+   - `chrome://inspect` on a computer does not list the page. The app's own log of a login has no
+     password and no `reframe_session`.
+2. **The notifications on the real phone** (A-5):
+   - The switch and *Allow*; *Send a test*. With the app swiped away, "Job done", "Job failed" and
+     "Queue finished" come once each, and a tap opens the queue. With the app open, only the page's
+     message comes.
+   - ntfy as the way, with Xiaomi's *Autostart*; a second server; each way to stop them: the switch,
+     *Sign out*, another password, *Remove*. The log has no push address or key.
+   - A night with the phone asleep: later, it does not hold up the release (the owner).
+3. **An update on the phone** keeps the servers: a newer APK with the same key over an older one.
+4. Then the rows A-4, A-5 and M13 of [status.md](status.md), and [progress.md](progress.md).
+5. **The owner**: the signing key ([release.md](release.md)), the owner's own test, the merge, the
+   release, and the help page tried by a person who has not seen the app.
+
+Only on the laptop, and not needed to go on:
+- The throwaway key (`/var/tmp/m13/test-key.p12` and `.pass`) and the APK signed with it. The phone has
+  an older test version with this key. With another key, Android refuses the update: copy the key over
+  a private way, never into the repository, or the owner removes the test version first, which also
+  removes its servers.
+- The Android tools. Elsewhere: a JDK 21 and an SDK with the packages of the next section, with
+  `ANDROID_HOME` set, then `./gradlew assembleDebug assembleDebugAndroidTest` and `emulator-test.sh`
+  in `android/`.
+- The scripts and proxies of the demo. The proxies are the examples of deployment.md.
+
 ## Android tools on the laptop
 
 - `. ~/Android/env.sh` sets `JAVA_HOME` (Temurin 21), `ANDROID_HOME`, `ANDROID_USER_HOME`,
