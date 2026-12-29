@@ -87,7 +87,7 @@ browser. See [Queue](queue.md#when-the-queue-is-done).
 
 ### Notifications on phones
 
-**Notifications on this phone**, only in the Android app, sends the server's messages to the phone,
+**Notifications on this phone**, only in the [Android app](android.md#notifications), sends the server's messages to the phone,
 also while the app is closed: a finished or failed job (with **Notifications** on) and
 "Queue finished" (with **When done** on **Notify**).
 

@@ -21,6 +21,17 @@ scaling, hide the preview to get more room for the editor.
 
 The web app also works on a phone. It was tried on Android, but not on an iPhone.
 
+## Android app
+
+- The [app](android.md) needs Android 10 and Android System WebView 119 or newer, and a Reframe
+  server. There is no app for iPhones or Android TV.
+- It is not on Google Play or F-Droid, and does not [update itself](android.md#update). Google
+  [restricts such apps from 2027](android.md#from-2027-unverified-developers).
+- It shows only the server's own address. A proxy with a login page on another host, or one that
+  asks for a user name and password itself, does not work.
+- [Notifications](android.md#notifications) need Google services or a UnifiedPush app. A server that
+  reaches the internet only through a proxy sends none. The phone keeps the newest 10.
+
 ## Files and sources
 
 - Reframe cannot open DVD or Blu-ray discs, ISO images or disc folders with a choice of title, and
