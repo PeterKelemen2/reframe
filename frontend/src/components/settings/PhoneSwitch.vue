@@ -29,6 +29,8 @@ const disabled = computed(
   () =>
     push.working !== null || push.leaving || push.phone === null || (!on.value && noService.value),
 )
+/** A disabled switch drops the focus to the page: a focused one only ignores the click. */
+const focused = ref(false)
 
 function wayName(id: string): string {
   return id === 'google' ? t('push.google') : (ways.value.find((w) => w.id === id)?.name ?? id)
@@ -62,6 +64,7 @@ async function toggle(value: boolean): Promise<void> {
   shown.value = value
   await nextTick()
   shown.value = on.value
+  if (disabled.value) return
   if (!value) await push.turnOff()
   else if (way.value !== null) await push.turnOn(way.value)
 }
@@ -86,8 +89,11 @@ function openSettings(): void {
         <ToggleSwitch
           :input-id="id"
           :model-value="shown"
-          :disabled="disabled"
+          :disabled="disabled && !focused"
+          :pt="{ input: { 'aria-disabled': disabled || undefined } }"
           data-field="phone-notifications"
+          @focus="focused = true"
+          @blur="focused = false"
           @update:model-value="toggle"
         />
       </template>
@@ -134,6 +140,16 @@ function openSettings(): void {
 .phone-switch {
   display: grid;
   gap: var(--rf-space-3);
+}
+
+/* Not PrimeVue's `p-disabled`, which also takes the focus ring away. */
+.phone-switch :deep(.p-toggleswitch:has([aria-disabled='true']) .p-toggleswitch-slider) {
+  background: var(--p-toggleswitch-disabled-background);
+  cursor: default;
+}
+
+.phone-switch :deep(.p-toggleswitch:has([aria-disabled='true']) .p-toggleswitch-handle) {
+  background: var(--p-toggleswitch-handle-disabled-background);
 }
 
 .phone-switch__status,

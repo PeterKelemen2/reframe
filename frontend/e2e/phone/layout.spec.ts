@@ -280,6 +280,54 @@ test('the texts name the scope by what the banner shows', async ({ page }) => {
   await expect(tooltip).not.toContainText('Apply edits to')
 })
 
+/** The names of the parts' switch and the header's controls that reach past their box. */
+function cutInHeader(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    // This file is type-checked without the DOM library.
+    interface Box {
+      tagName: string
+      textContent: string
+      clientWidth: number
+      closest(selector: string): Box | null
+      getBoundingClientRect(): { left: number; right: number; width: number }
+    }
+    const doc = Reflect.get(globalThis, 'document') as {
+      documentElement: Box
+      querySelectorAll(selector: string): Iterable<Box>
+    }
+    const found: string[] = []
+    for (const label of doc.querySelectorAll('.workspace-parts .p-togglebutton-label')) {
+      const button = label.closest('.p-togglebutton')!.getBoundingClientRect()
+      const box = label.getBoundingClientRect()
+      if (box.left < button.left - 0.5 || box.right > button.right + 0.5) {
+        found.push(`${label.textContent} is wider than its button`)
+      }
+    }
+    for (const control of doc.querySelectorAll('.workspace__header button')) {
+      const box = control.getBoundingClientRect()
+      if (box.width > 0 && (box.left < 0 || box.right > doc.documentElement.clientWidth + 0.5)) {
+        found.push(`${control.tagName} ${control.textContent} leaves the screen`)
+      }
+    }
+    return found
+  })
+}
+
+test('the header cuts no part’s name with twice the browser font', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', BROWSER_FONT)
+  await openTab(page, 'multitrack.mkv', 'Summary')
+  await browserFont(page, 32)
+  for (const size of [SMALL, PORTRAIT, { width: 894, height: 392 }]) {
+    // oxlint-disable eslint/no-await-in-loop -- one size after the other
+    await page.setViewportSize(size)
+    await expect.poll(() => cutInHeader(page), { message: `${size.width} px` }).toEqual([])
+    // oxlint-enable eslint/no-await-in-loop
+  }
+})
+
 test('When done fits a phone with a large browser font', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', BROWSER_FONT)
   await browserFont(page, 20)

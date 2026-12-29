@@ -263,6 +263,80 @@ test('the switch says what the server does, also after a load', async ({ page, r
   expect(app.violations).toEqual([])
 })
 
+test('the keyboard keeps its place in the switch and in the list', async ({ page, request }) => {
+  const app = await fakeApp(page)
+  await page.goto(reframe.url)
+  await signIn(page)
+  await openQueueSettings(page)
+  const toggle = phoneSwitch(page)
+
+  await test.step('Space on the switch, on and off', async () => {
+    await expect(toggle).toBeEnabled()
+    await toggle.focus()
+    for (const on of [true, false, true]) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one press after the other
+      await page.keyboard.press('Space')
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one press after the other
+      await expect(toggle).toBeChecked({ checked: on })
+      // Enabled again: the work is over.
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one press after the other
+      await expect(toggle).toBeEnabled()
+      // oxlint-disable-next-line eslint/no-await-in-loop -- one press after the other
+      await expect(toggle).toBeFocused()
+    }
+  })
+
+  await test.step('the list of ways', async () => {
+    const way = page.getByRole('combobox', { name: 'Sent through' })
+    await way.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect.poll(() => app.of('pushOn').at(-1)?.way).toBe('io.heckel.ntfy')
+    await expect.poll(() => app.of('pushRegistered').length).toBe(3)
+    await expect(way).toBeEnabled()
+    await expect(way).toBeFocused()
+  })
+
+  // A second phone, so that there is a next one.
+  const info = await request.get(`${reframe.url}/api/push`, { headers: auth() })
+  const { public_key: key } = (await info.json()) as { public_key: string }
+  const registered = await request.post(`${reframe.url}/api/push/devices`, {
+    headers: auth(),
+    data: {
+      name: 'Other phone',
+      endpoint: `${push.url}/send/other`,
+      p256dh: key,
+      auth: 'AAAAAAAAAAAAAAAAAAAAAA',
+    },
+  })
+  expect(registered.status()).toBe(201)
+  await page.reload()
+  await openQueueSettings(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+
+  await test.step('Send a test', async () => {
+    const send = button('Send a test to Other phone')
+    await send.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-phone]').nth(1)).toContainText('Last message sent')
+    await expect(send).toBeEnabled()
+    await expect(send).toBeFocused()
+  })
+
+  await test.step('Remove, to the next phone and then to the heading', async () => {
+    await button('Remove Redmi 12').focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-phone]')).toHaveCount(1)
+    await expect(button('Remove Other phone')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-phone]')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Phones that get notifications' })).toBeFocused()
+  })
+
+  expect(app.violations).toEqual([])
+})
+
 test('the field stays in sight above the keyboard in the large preview', async ({ page }) => {
   const app = await fakeApp(page)
   // The test's browser cannot resize a window that is in full screen.

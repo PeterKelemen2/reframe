@@ -180,3 +180,106 @@ describe('the phones in Settings', () => {
     expect(wrapper.find('[data-field="phone-way"]').text()).toContain('Google')
   })
 })
+
+const ALL = [
+  PHONE,
+  { ...PHONE, id: 'bbbbbbbbbbbbbbb0', name: 'Pixel' },
+  { ...PHONE, id: 'bbbbbbbbbbbbbbb1', name: 'Tablet' },
+]
+
+const button = (wrapper: VueWrapper, action: string, name: string) =>
+  wrapper
+    .findAll<HTMLButtonElement>(`[data-action="${action}"]`)
+    .find((found) => found.attributes('aria-label')!.includes(name))!.element
+const focused = () => document.activeElement?.getAttribute('aria-label')
+
+async function press(element: HTMLElement): Promise<void> {
+  element.focus()
+  element.click()
+  await settle()
+}
+
+describe('the keyboard focus among the phones', () => {
+  beforeEach(() => {
+    server.on('GET /api/push', { public_key: 'key', devices: ALL })
+    for (const { id } of ALL) {
+      server.on(`DELETE /api/push/devices/${id}`, () => new Response(null, { status: 204 }))
+    }
+  })
+
+  it.each([
+    ['phone-test', `POST /api/push/devices/${PHONE.id}/test`],
+    ['phone-remove', `DELETE /api/push/devices/${PHONE.id}`],
+  ])('stays on %s while it works, which takes no second click', async (action, route) => {
+    server.on(route, () => new Promise<Response>(() => {}))
+    const wrapper = await show()
+    const pressed = button(wrapper, action, PHONE.name)
+    await press(pressed)
+    expect(pressed.disabled).toBe(false)
+    expect(pressed.getAttribute('aria-disabled')).toBe('true')
+    expect(pressed.getAttribute('aria-busy')).toBe('true')
+    await press(pressed)
+    expect(server.requests.filter((r) => `${r.method} ${r.path}` === route)).toHaveLength(1)
+    pressed.blur()
+    await settle()
+    expect(pressed.disabled).toBe(true)
+  })
+
+  it.each([
+    ['the next one', 'Redmi 12', 'Remove Pixel'],
+    ['the one before, after the last', 'Tablet', 'Remove Pixel'],
+  ])('goes from a removed phone to %s', async (_where, removed, expected) => {
+    const wrapper = await show()
+    await press(button(wrapper, 'phone-remove', removed))
+    expect(wrapper.findAll('[data-phone]')).toHaveLength(2)
+    expect(focused()).toBe(expected)
+  })
+
+  it("goes to the list's heading after the only phone", async () => {
+    server.on('GET /api/push', { public_key: 'key', devices: [PHONE] })
+    const wrapper = await show()
+    await press(button(wrapper, 'phone-remove', PHONE.name))
+    expect(wrapper.find('[data-phone]').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.find('h3').element)
+  })
+
+  it('moves on when a test finds the phone gone', async () => {
+    server.on(`POST /api/push/devices/${PHONE.id}/test`, () =>
+      problem(410, 'push.device_gone', 'Gone'),
+    )
+    const wrapper = await show()
+    await press(button(wrapper, 'phone-test', PHONE.name))
+    expect(focused()).toBe('Remove Pixel')
+  })
+
+  it('leaves the focus that went elsewhere in the meantime', async () => {
+    let answer: ((response: Response) => void) | undefined
+    server.on(
+      `DELETE /api/push/devices/${PHONE.id}`,
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    )
+    const wrapper = await show()
+    await press(button(wrapper, 'phone-remove', PHONE.name))
+    button(wrapper, 'phone-test', 'Tablet').focus()
+    answer!(new Response(null, { status: 204 }))
+    await settle()
+    expect(focused()).toBe('Send a test to Tablet')
+  })
+
+  it('stays on the switch while the phone is registered, which takes no second click', async () => {
+    inApp()
+    const wrapper = await show()
+    const input = toggle(wrapper).element
+    await press(input)
+    expect(status(wrapper)).toContain('Waiting for the phone.')
+    expect(input.disabled).toBe(false)
+    expect(input.getAttribute('aria-disabled')).toBe('true')
+    await press(input)
+    expect(input.checked).toBe(false)
+    expect(native.of('pushOn')).toHaveLength(1)
+    expect(native.of('pushOff')).toHaveLength(0)
+    input.blur()
+    await settle()
+    expect(input.disabled).toBe(true)
+  })
+})

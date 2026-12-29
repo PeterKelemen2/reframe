@@ -27,6 +27,8 @@ const sleepInhibit = useSetting<boolean>('/queue/sleep_inhibit')
 const notifications = useSetting<boolean>('/queue/notifications')
 
 const host = computed(() => whenDoneHost(system.info))
+// The desktop app's server refuses the phones' routes; before it answers, this may be that one.
+const phones = computed(() => system.info !== null && host.value !== 'desktop')
 
 const whenDoneOptions = computed(() =>
   whenDoneChoices(host.value, queue.whenDone).map((choice) => ({
@@ -143,7 +145,7 @@ function saveParallel(value: number | null): void {
           />
         </template>
       </Field>
-      <PhonesSettings />
+      <PhonesSettings v-if="phones" />
     </div>
   </Section>
 </template>

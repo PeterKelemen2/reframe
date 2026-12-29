@@ -65,20 +65,25 @@ function show(part: WorkspacePart): void {
 
 <style scoped>
 .workspace-parts :deep(.p-selectbutton) {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  /* With large text the names take a second row: none is cut. */
+  flex-wrap: wrap;
   /* Until a file is open two of three are disabled: the tray stays whole under them. */
   --p-togglebutton-disabled-background: var(--p-togglebutton-background);
   --p-togglebutton-disabled-border-color: var(--p-togglebutton-border-color);
 }
 
 .workspace-parts :deep(.p-togglebutton) {
+  flex: 1 1 0;
+  min-width: max-content;
   min-height: max(2.25rem, var(--rf-touch-target));
   font-size: var(--rf-font-size-sm);
 }
 
 .workspace-parts :deep(.p-togglebutton-content) {
-  padding-inline: 0;
+  /* The shortest name still gives a button as wide as a finger. */
+  min-width: 2.5rem;
+  padding-inline: var(--rf-space-1);
 }
 
 .workspace-parts :deep(.p-togglebutton:disabled .p-togglebutton-label) {

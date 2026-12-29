@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test'
 
 import { openApp, openFile } from '../../support/app'
+import { FakeApp } from '../../support/bridge'
 import { showPart } from '../../support/phone'
+import { LISTED, listPhones, PUBLIC_KEY } from '../../support/phones'
 import { showStates } from '../../support/queueStates'
 import { expect } from '../../support/test'
-import { openSeason, openTab } from '../steps'
+import { goTo, openSeason, openTab } from '../steps'
 import type { Screen } from '../types'
 
 // What only the phone layout has. Help over the whole screen is the `help` and `help-search`
@@ -40,6 +42,29 @@ export const screens: Screen[] = [
       await openTab(page, 'multitrack.mkv', 'Filters')
       await page.locator('[data-filter="denoise"] [data-action="filter-help"]').tap()
       await expect(page.locator('.filter-help-panel [data-help="denoise"]')).toBeVisible()
+    },
+  },
+  {
+    // In the Android app, with the notifications on: the switch, the way and this phone.
+    id: 'settings-queue-app',
+    area: 'shell',
+    layout: 'phone',
+    region: '[data-section="queue"]',
+    async setup(page) {
+      await listPhones(page)
+      // Nothing is registered, so no push service is asked.
+      const app = new FakeApp(page, { pushService: 'http://127.0.0.1:9' })
+      app.on = true
+      app.device = LISTED[0]!.id
+      app.publicKey = PUBLIC_KEY
+      app.way = 'google'
+      await app.install()
+      await openApp(page)
+      await goTo(page, 'Settings')
+      await page.locator('[data-section-link="queue"]').tap()
+      await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toBeChecked()
+      await expect(page.locator('[data-field="phone-way"]')).toBeVisible()
+      await expect(page.locator('[data-phone]')).toHaveCount(2)
     },
   },
   {
