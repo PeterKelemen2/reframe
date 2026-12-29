@@ -1923,7 +1923,7 @@ export interface paths {
         /**
          * Register
          * @description Send the queue's notifications to this phone. The phone with the same ``id`` or
-         *     ``endpoint`` gets the new values.
+         *     ``endpoint`` gets the new values. A login made with an earlier password is refused.
          */
         post: operations["push_register"];
         delete?: never;

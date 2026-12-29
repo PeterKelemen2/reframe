@@ -11,6 +11,7 @@ from reframe.models.base import ReframeModel
 from reframe_server.api import api_router
 from reframe_server.errors import ProblemError
 from reframe_server.push import PushDevice, PushService
+from reframe_server.security import session_password
 
 router = api_router("push")
 
@@ -58,10 +59,12 @@ async def info(push: PushDep) -> PushInfo:
 
 
 @router.post("/push/devices", status_code=201)
-async def register(body: PushRegistration, push: PushDep) -> PushDevice:
+async def register(body: PushRegistration, push: PushDep, request: Request) -> PushDevice:
     """Send the queue's notifications to this phone. The phone with the same ``id`` or
-    ``endpoint`` gets the new values."""
-    return await push.register(body.name, body.endpoint, body.p256dh, body.auth, body.id)
+    ``endpoint`` gets the new values. A login made with an earlier password is refused."""
+    return await push.register(
+        body.name, body.endpoint, body.p256dh, body.auth, body.id, session_password(request)
+    )
 
 
 @router.delete("/push/devices/{device_id}", status_code=204)

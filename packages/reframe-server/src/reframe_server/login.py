@@ -275,6 +275,11 @@ class Sessions:
         session = self._entries.get(self._key(token))
         return session is not None and session.ends_at > _wall_clock()
 
+    def password(self, token: str | None) -> str | None:
+        """The password id that the session ``token`` was made with; ``None``: no such session."""
+        session = self._entries.get(self._key(token)) if token else None
+        return None if session is None else session.password
+
     def end(self, token: str | None) -> bool:
         """``True`` when there was such a session."""
         if not token:

@@ -300,6 +300,17 @@ def authenticated(conn: HTTPConnection) -> bool:
     return _credentials(conn) == "ok"
 
 
+def session_password(conn: HTTPConnection) -> str | None:
+    """The id of the password whose session let ``conn`` in; ``None`` when no session did."""
+    config: ServerConfig = conn.app.state.config
+    token = _bearer(conn)
+    if config.auth_mode != "password" or (
+        token is not None and _same_secret(token, config.secret_token)
+    ):
+        return None
+    return login.get_login(conn).sessions.password(conn.cookies.get(SESSION_COOKIE))
+
+
 def _unauthorized(result: str) -> ProblemError:
     if result == "missing":
         return ProblemError(401, "auth.required", "Credentials are required", headers=_CHALLENGE)

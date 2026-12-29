@@ -273,11 +273,24 @@ class PushService:
         return self._key.public, [device.public() for device in self._devices.values()]
 
     async def register(
-        self, name: str, endpoint: str, p256dh: str, auth: str, device_id: str | None
+        self,
+        name: str,
+        endpoint: str,
+        p256dh: str,
+        auth: str,
+        device_id: str | None,
+        password: str | None = None,
     ) -> PushDevice:
         """Add a phone, or give the one with ``device_id`` or the same address the new values.
-        Raises a 409, 422 or 503 :class:`ProblemError`."""
+        ``password``: the id of the password that the caller's session was made with. Raises a
+        401, 409, 422 or 503 :class:`ProblemError`."""
         await self._check_usable()
+        # ``--set-password`` ends the sessions of a running server only at its restart, and a
+        # phone that registers until then would get the messages after it too.
+        if password is not None and password != self._login:
+            raise ProblemError(
+                401, "auth.invalid", "The password has changed", "Sign in with the new password."
+            )
         from reframe_server import webpush
 
         origin = url_origin(endpoint) if len(endpoint) <= MAX_ADDRESS else None

@@ -609,6 +609,31 @@ async def test_set_password_beside_a_running_server_stops_the_messages(
         assert len(await devices(api)) == 1
 
 
+async def test_a_login_with_the_old_password_registers_no_phone(
+    make_api: ApiFactory, service: PushServer, phone: Phone, push_file: Path, auth_file: Path
+) -> None:
+    async with make_api(auth="password", push_hosts=[service.url]) as api:
+        lost = api.anonymous
+
+        async def sign_in(password: str) -> int:
+            response = await lost.post("/api/auth/login", json={"password": password})
+            return response.status_code
+
+        async def turn_on() -> tuple[int, str | None]:
+            response = await lost.post("/api/push/devices", json=phone.registration)
+            return response.status_code, response.json().get("code")
+
+        assert await sign_in(PASSWORD) == 200
+        assert await turn_on() == (201, None)
+        # As --set-password does beside a running server, whose sessions go on.
+        assert login.save_password(auth_file, NEW_PASSWORD) is None
+        assert (await lost.get("/api/push")).json()["devices"] == []
+        assert await turn_on() == (401, "auth.invalid")
+        assert saved(push_file)["devices"] == []
+        assert await sign_in(NEW_PASSWORD) == 200
+        assert await turn_on() == (201, None)
+
+
 async def test_a_route_after_set_password_no_longer_lists_the_phones(
     make_api: ApiFactory, service: PushServer, phone: Phone, auth_file: Path
 ) -> None:

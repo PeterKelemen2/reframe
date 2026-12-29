@@ -187,6 +187,7 @@ No answer, error, log line or event has an endpoint, `p256dh`, `auth` or the pri
 | `push.too_many_devices` | 409 | 50 are registered |
 | `push.unknown_device` | 404 | |
 | `push.device_gone` | 409 | the test got a 404 or 410; the device is removed |
+| `auth.invalid` | 401 | a registration by a login of an earlier password: `--set-password` ends the logins of a running server only at its restart |
 
 **`REFRAME_PUSH_HOSTS`** (`ServerConfig.push_hosts`, a JSON list as the other lists): `host`, `host:port`,
 `https://host[:port]` or `http://host[:port]`, added to `https://fcm.googleapis.com` and `https://ntfy.sh`.
