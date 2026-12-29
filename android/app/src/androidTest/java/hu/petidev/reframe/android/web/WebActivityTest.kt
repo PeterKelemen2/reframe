@@ -7,6 +7,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.ShortcutManager
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -252,6 +253,32 @@ class WebActivityTest : WebScreenTest() {
     private fun Context.nightMode() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
     private fun background() = onWebView { (it.parent as View).background.let { b -> (b as ColorDrawable).color } }
+
+    @Test
+    fun theShortcutsOfTheIconKeepThePageWithItsEdits() {
+        show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        run("window.edit = 'kept'; 1")
+        val shortcuts = context.getSystemService(ShortcutManager::class.java)
+        // With the flags that Android starts it with.
+        val manage = shortcuts.manifestShortcuts.single().intent!!
+        assertTrue(manage.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
+        for (times in 1..2) {
+            context.startActivity(manage)
+            Shown.await(Shown.app("server_open"))
+            // Once more, while the list is there: it does not open a second time.
+            if (times == 2) context.startActivity(manage)
+            Thread.sleep(1_000)
+            Shown.back()
+            Shown.awaitGone(Shown.app("server_open"))
+            awaitRun("\"kept\"", "window.edit")
+        }
+        Shown.back()
+        setAside()
+        context.startActivity(shortcuts.dynamicShortcuts.single().intent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Shown.await("the app does not come back") { if (scenario.state == Lifecycle.State.RESUMED) true else null }
+        awaitRun("\"kept\"", "window.edit")
+    }
 
     @Test
     fun aChangeOfThePhoneOrTheWindowKeepsThePage() {
