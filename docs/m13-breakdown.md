@@ -276,7 +276,7 @@ again). A page of the same origin only gets paths from a fixed list in the app: 
 | Request | Answer |
 |---------|--------|
 | `pushState` | `{"on": bool, "device": "<id>" or null, "publicKey": "…" or null, "way": "google" or null, "ways": [{"id": "google"}, {"id": "io.heckel.ntfy", "name": "ntfy"}], "registration": {…} or null}`. `ways` is empty: neither Google Play services nor a UnifiedPush app. `registration` is there only when the address changed and the server does not have it yet |
-| `pushOn {"publicKey", "way"}` | asks Android's permission, registers, then `{"registration": {"name": "Redmi 12", "endpoint", "p256dh", "auth"}, "device": "<id>" or null}`. Errors: `permission_denied` (can ask again), `permission_blocked` (only Android's settings help), `no_service`, `no_answer` (a UnifiedPush app that says nothing for 15 s: open it and try again), `failed` (try again; also after 60 s), `busy` |
+| `pushOn {"publicKey", "way"}` | asks Android's permission, registers, then `{"registration": {"name": "Redmi 12", "endpoint", "p256dh", "auth"}, "device": "<id>" or null}`. Errors: `permission_denied` (can ask again), `permission_blocked` (only Android's settings help), `no_service`, `no_answer` (a UnifiedPush app that says nothing for 15 s: open it and try again), `failed` (try again; also after 60 s), `busy`, `cancelled` (the user said no to the app's own question about another way) |
 | `pushRegistered {"device": "<id>"}` | the server has it: the switch is on from now on |
 | `pushOff` | the app unregisters and forgets the device; `ok` also when it was off |
 | `pushSettings` | opens Android's notification settings of the app |
@@ -289,7 +289,8 @@ again). A page of the same origin only gets paths from a fixed list in the app: 
   Settings, changed password): `pushOff`. So the switch always says what the server does.
 - **Log out**: *Off* first, then `POST /api/auth/logout`. An ended login (401) turns nothing off.
 - **Another way** is one for the whole app: it changes the address of every server. The app marks each one, and
-  each server gets its new address when its page is opened next. The page says so before the change.
+  each server gets its new address when its page is opened next. The page says so before the change. When
+  another server has notifications, the app asks the user itself, because a page can leave its warning out.
 - **A page that is not in front** opens nothing: `switchServer`, `pushSettings`, `saveStart`, and a `pushOn`
   that has to ask something, answer `failed`.
 

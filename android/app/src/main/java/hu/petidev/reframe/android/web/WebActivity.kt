@@ -32,6 +32,8 @@ import hu.petidev.reframe.android.app
 import hu.petidev.reframe.android.keepClearOfBars
 import hu.petidev.reframe.android.push.Notifications
 import hu.petidev.reframe.android.push.PushScreen
+import hu.petidev.reframe.android.push.Way as PushWay
+import hu.petidev.reframe.android.push.WayDialog
 import hu.petidev.reframe.android.servers.Address
 import hu.petidev.reframe.android.servers.CheckResult
 import hu.petidev.reframe.android.servers.Failure
@@ -91,6 +93,10 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     /** The page asks for the state of its notifications as soon as somebody is signed in. */
     private var isSignedIn = false
     private var permissionAnswer: ((String?) -> Unit)? = null
+    private var wayDialog: WayDialog? = null
+
+    /** When the user last said no to [wayDialog]. Null once the page was touched after it. */
+    private var wayRefusal: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -149,6 +155,11 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     override fun onPause() {
         isInFront = false
         super.onPause()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        wayRefusal = null
     }
 
     override fun onStop() {
@@ -249,6 +260,8 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         check?.interrupt()
         check = null
         page?.let { app.push.closed(it.server.id) }
+        wayDialog?.close()
+        wayDialog = null
         bridge.newPage()
         newPage()
     }
@@ -476,7 +489,7 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
 
     override fun turnOn(publicKey: Any?, way: Any?, answer: Answer) {
         val id = page?.server?.id ?: return
-        app.push.turnOn(id, publicKey, way, answer, ::askForNotifications)
+        app.push.turnOn(id, publicKey, way, answer, ::askForWay, ::askForNotifications)
     }
 
     override fun registered(device: Any?, answer: Answer) {
@@ -503,6 +516,20 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
 
     override fun isShowing(id: String): Boolean =
         isOnTop && state == State.OPEN && isSignedIn && page?.server?.id == id
+
+    private fun askForWay(way: PushWay, done: (String?) -> Unit) {
+        if (!isInFront) return done("failed")
+        // The page can turn off what it asked for while the question about it is still open.
+        if (wayDialog != null) return done("busy")
+        // Else a page that asks again and again could hold the user.
+        val since = wayRefusal?.let { SystemClock.elapsedRealtime() - it }
+        if (since != null && since < REFUSAL_MILLIS) return done("cancelled")
+        wayDialog = WayDialog(this, way) { yes ->
+            wayDialog = null
+            wayRefusal = if (yes) null else SystemClock.elapsedRealtime()
+            done(if (yes) null else "cancelled")
+        }
+    }
 
     private fun askForNotifications(done: (String?) -> Unit) {
         if (app.notifications.areOn()) return done(null)
@@ -698,6 +725,9 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         private const val LIMIT_MILLIS = 20_000L
         private const val HELLO_MILLIS = 1_000L
         private const val ANSWER_MILLIS = 1_500L
+
+        /** A screen reader's click is no touch, so a no does not count for ever. */
+        private const val REFUSAL_MILLIS = 30_000L
 
         /** Two deaths of the page within this time are a loop. */
         private const val DEATH_MILLIS = 60_000L

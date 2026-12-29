@@ -75,6 +75,11 @@
     <string name="no_download">The app cannot save this file. Open the server in a browser to download it. Files of Reframe 0.14.0 or newer on the server can be saved in the app.</string>
     <string name="channel_jobs">Jobs and queue</string>
 
+    <string name="way_title">Send all notifications through %1$s?</string>
+    <string name="way_message">This changes every server in the app. The others get the new address of this phone when you next open them, and send nothing until then.</string>
+    <string name="way_change">Change</string>
+    <string name="way_google" translatable="false">Google</string>
+
     <string name="licences">Open-source licences</string>
 
     <string name="webview_title">Android System WebView is too old</string>

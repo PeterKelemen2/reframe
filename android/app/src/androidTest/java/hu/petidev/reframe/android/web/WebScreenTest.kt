@@ -66,7 +66,7 @@ abstract class WebScreenTest {
      * `ActivityScenario.onActivity` waits until the main thread rests, and it never does while the page
      * moves something.
      */
-    private fun <T : Any> onScreen(block: (WebActivity) -> T): T = Shown.await("the app's screen is gone") {
+    protected fun <T : Any> onScreen(block: (WebActivity) -> T): T = Shown.await("the app's screen is gone") {
         onMain {
             val screens = ActivityLifecycleMonitorRegistry.getInstance()
             listOf(Stage.RESUMED, Stage.PAUSED, Stage.STOPPED)
