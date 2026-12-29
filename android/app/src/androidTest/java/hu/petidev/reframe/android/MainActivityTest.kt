@@ -11,6 +11,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import hu.petidev.reframe.android.certs.TestCertificate
 import hu.petidev.reframe.android.certs.TlsSite
 import hu.petidev.reframe.android.certs.fingerprintText
+import hu.petidev.reframe.android.servers.Origin
+import hu.petidev.reframe.android.servers.TestServer
+import hu.petidev.reframe.android.servers.TestServer.Companion.answering
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -57,6 +60,44 @@ class MainActivityTest {
                 assertEquals(View.VISIBLE, warning.visibility)
             }
         }
+    }
+
+    /** Opens the form for the only server, from its menu in the list. */
+    private fun edit() {
+        Shown.click(Shown.app("server_more"))
+        val row = Shown.await("no menu") { Shown.withText("Edit") }
+        Shown.tap(row)
+        Shown.await(Shown.app("address"))
+    }
+
+    @Test
+    fun aServerWithoutANameIsCalledByItsNewAddress() {
+        answering(200, TestServer.HEALTH).use { site ->
+            val server = onMain { app.book.add("192.168.1.10:8765", Origin.parse("http://192.168.1.10:8765")!!) }
+            ActivityScenario.launch<MainActivity>(list()).use { scenario ->
+                edit()
+                scenario.onActivity {
+                    assertEquals("", it.findViewById<EditText>(R.id.name).text.toString())
+                    it.findViewById<EditText>(R.id.address).setText("http://127.0.0.1:${site.port}")
+                }
+                Shown.click(Shown.app("save"))
+                val saved = Shown.await("the address was not saved") {
+                    app.book.store.find(server.id)?.takeIf { it.origin.port == site.port }
+                }
+                assertEquals("127.0.0.1:${site.port}", saved.name)
+
+                onMain { app.book.rename(server.id, "NAS") }
+                scenario.recreate()
+                edit()
+                scenario.onActivity { assertEquals("NAS", it.findViewById<EditText>(R.id.name).text.toString()) }
+            }
+        }
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        var result: Result<T>? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { result = runCatching(block) }
+        return result!!.getOrThrow()
     }
 
     private fun shows(certificate: TestCertificate) {

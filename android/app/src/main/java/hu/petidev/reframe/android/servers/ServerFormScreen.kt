@@ -45,7 +45,8 @@ class ServerFormScreen(
         view.findViewById<TextView>(R.id.version).text =
             activity.getString(R.string.version, BuildConfig.VERSION_NAME)
         if (editing != null) {
-            name.setText(editing.name)
+            // Without a name of the user's, the server is called by its address, also by the next one.
+            if (editing.name != editing.origin.authority) name.setText(editing.name)
             address.setText(editing.origin.toString())
         }
         address.addTextChangedListener(object : TextWatcher {
