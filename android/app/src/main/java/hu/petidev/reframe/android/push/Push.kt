@@ -87,7 +87,26 @@ class Push(private val store: ServerStore, private val ways: Ways, private val p
         }
     }
 
+    /**
+     * The error for the page while Android shows no notifications of the app. [wasRefused] is Android's
+     * `shouldShowRequestPermissionRationale`: true after a refusal, but false both when Android asks no
+     * more and when nobody has answered yet. A refusal comes before the first of the two, so it is kept.
+     */
+    fun noteRefusal(wasRefused: Boolean): String {
+        if (wasRefused) saveRefused(true)
+        return if (!wasRefused && store.refused()) "permission_blocked" else "permission_denied"
+    }
+
+    private fun saveRefused(refused: Boolean) {
+        try {
+            store.setRefused(refused)
+        } catch (_: IOException) {
+            // The page then offers the question once more.
+        }
+    }
+
     private fun register(mine: Asked) {
+        saveRefused(false)
         val entry = store.push(mine.id)
         try {
             if (store.way() != mine.way) {

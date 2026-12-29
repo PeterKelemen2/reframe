@@ -1,6 +1,8 @@
 package hu.petidev.reframe.android.push
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -49,7 +51,10 @@ class PushOnDeviceTest : WebScreenTest() {
     }
 
     @After
-    fun clear() = manager.cancelAll()
+    fun clear() {
+        manager.cancelAll()
+        Shown.shell("cmd statusbar collapse")
+    }
 
     private fun allow() {
         if (Build.VERSION.SDK_INT >= 33) Shown.shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
@@ -93,7 +98,8 @@ class PushOnDeviceTest : WebScreenTest() {
     private fun message(server: Server, title: String, job: String? = null) =
         toLibrary("MESSAGE", token(server)).putExtra("bytesMessage", sealed(server, title, job))
 
-    private fun shown(): List<StatusBarNotification> = manager.activeNotifications.filter { it.tag != null }
+    private fun shown(): List<StatusBarNotification> =
+        manager.activeNotifications.filter { it.tag != null && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
 
     private fun titles() = shown().map { it.notification.extras.getString("android.title") }
 
@@ -101,14 +107,46 @@ class PushOnDeviceTest : WebScreenTest() {
         shown().find { it.notification.extras.getString("android.title") == title }
     }
 
+    /** The group of a server goes with its last message. */
+    private fun awaitNone() {
+        Shown.await({ "still there: ${manager.activeNotifications.map { it.tag }}" }) {
+            if (manager.activeNotifications.none { it.tag != null }) true else null
+        }
+    }
+
+    /** Android's own search by text does not find them. */
+    private fun withTitle(node: AccessibilityNodeInfo, title: String): AccessibilityNodeInfo? =
+        if (node.isVisibleToUser && node.text?.startsWith(title) == true) {
+            node
+        } else {
+            (0 until node.childCount).firstNotNullOfOrNull { at -> node.getChild(at)?.let { withTitle(it, title) } }
+        }
+
     /** A finger on a notification. */
     private fun tapNotification(title: String) {
-        check(instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
-        val place = Shown.await("$title is not among the notifications") { Shown.withText(title) }
-        // The list moves while it opens.
-        Thread.sleep(1_000)
-        place.refresh()
-        Shown.tap(place)
+        val automation = instrumentation.uiAutomation
+        val before = automation.serviceInfo.flags
+        fun look(with: Int) {
+            automation.serviceInfo = automation.serviceInfo.apply { flags = with }
+        }
+        // Not in the window in front in every version of Android, and not meant for a screen reader.
+        look(
+            before or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
+                AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS,
+        )
+        try {
+            check(automation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS))
+            // The list moves while it opens.
+            Thread.sleep(1_500)
+            Shown.tap(
+                Shown.await("$title is not among the notifications") {
+                    automation.windows.mapNotNull { it.root }.filter { it.packageName == "com.android.systemui" }
+                        .firstNotNullOfOrNull { withTitle(it, title) }
+                },
+            )
+        } finally {
+            look(before)
+        }
     }
 
     private fun reframe() = reframe("/" to bridged(), "/queue" to bridged())
@@ -185,10 +223,18 @@ class PushOnDeviceTest : WebScreenTest() {
         assertEquals(null, awaitShown("Job done again").notification.extras.getString("android.subText"))
         assertEquals(setOf("Job done", "Job done again", "Queue finished"), titles().toSet())
 
+        // Together they are one, which leads to the same place.
         tapNotification("Job done")
         awaitRun("[\"open/queue\"]", "notices")
         assertEquals("\"kept\"", run("window.mark"))
-        Shown.await({ "a tapped one stays: ${titles()}" }) { if ("Job done" !in titles()) true else null }
+        awaitNone()
+        context.startActivity(MainActivity.listIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Shown.await(Shown.app("server_open"))
+        otherSends(message(server, "Alone"))
+        awaitShown("Alone")
+        tapNotification("Alone")
+        awaitRun("2", "notices.length")
+        awaitNone()
     }
 
     @Test
@@ -217,7 +263,7 @@ class PushOnDeviceTest : WebScreenTest() {
         // What is left of a removed server goes with it, at its way too.
         val token = token(second)
         onMain { book.remove(second.id) }
-        Shown.await({ "still there: ${titles()}" }) { if (titles().isEmpty()) true else null }
+        awaitNone()
         Shown.await("the way does not know it") { if (token in tellOther(OtherApp.ENDED)!!) true else null }
     }
 

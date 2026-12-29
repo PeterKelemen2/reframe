@@ -26,22 +26,31 @@ class Notifications(private val context: Context) {
         val name = context.getString(R.string.channel_jobs)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT))
         val tag = tagOf(server.id, message.subject)
-        val shown = manager.activeNotifications.mapNotNull { active -> active.tag?.let { it to active.postTime } }
-        surplus(shown.filter { PREFIX in it.first }, tag).forEach { manager.cancel(it, ID) }
-        val notification = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_notification)
+        val shown = manager.activeNotifications
+            .filter { it.tag != null && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+            .map { it.tag to it.postTime }
+        surplus(shown, tag).forEach { manager.cancel(it, ID) }
+        val notification = builder(server, named)
             .setContentTitle(message.title)
-            .setContentIntent(open(server))
-            .setAutoCancel(true)
             .setShowWhen(true)
         if (message.text.isNotEmpty()) {
             notification.setContentText(message.text)
             notification.style = Notification.BigTextStyle().bigText(message.text)
         }
-        if (named) notification.setSubText(server.name)
         message.at?.let { notification.setWhen(it * 1000) }
         manager.notify(tag, ID, notification.build())
+        // Android puts several together by itself too, but a tap there opens the app anywhere.
+        manager.notify(tagOf(server.id, ""), ID, builder(server, named).setGroupSummary(true).build())
     }
+
+    private fun builder(server: Server, named: Boolean): Notification.Builder =
+        Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentIntent(open(server))
+            .setAutoCancel(true)
+            .setGroup(server.id)
+            .setGroupAlertBehavior(Notification.GROUP_ALERT_CHILDREN)
+            .setSubText(if (named) server.name else null)
 
     /** A tap on one of a removed server would open nothing. */
     fun removeAll(serverId: String) {
@@ -64,12 +73,12 @@ class Notifications(private val context: Context) {
     companion object {
         private const val CHANNEL = "jobs"
         private const val ID = 1
-        private const val PREFIX = "server/"
 
         /** Android drops each further one of an app that shows 50, and the last tells that the queue is done. */
         const val MOST = 20
 
-        fun tagOf(serverId: String, subject: String) = "$PREFIX$serverId/$subject"
+        /** With an empty [subject]: of the whole group of the server. */
+        fun tagOf(serverId: String, subject: String) = "$serverId/$subject"
 
         /** The oldest of [shown] (tag and time) that go before [tag] is shown. */
         fun surplus(shown: List<Pair<String, Long>>, tag: String): List<String> {

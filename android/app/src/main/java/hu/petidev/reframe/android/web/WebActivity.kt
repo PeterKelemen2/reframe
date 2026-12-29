@@ -490,17 +490,15 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
     override fun isShowing(id: String): Boolean =
         isOnTop && state == State.OPEN && isSignedIn && page?.server?.id == id
 
-    private var t0 = 0L
-    private var r0 = false
     private fun askForNotifications(done: (String?) -> Unit) {
         if (app.notifications.areOn()) return done(null)
+        // Up to Android 12, and for a single channel, only Android's settings help.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         ) {
             return done("permission_blocked")
         }
-        t0 = SystemClock.elapsedRealtime()
-        r0 = shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        app.push.noteRefusal(shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
         permissionAnswer = done
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), PERMISSION)
     }
@@ -510,9 +508,9 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         if (request != PERMISSION) return
         val done = permissionAnswer ?: return
         permissionAnswer = null
-        val r1 = shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
-        android.util.Log.i("A5TRY", "r0 $r0 r1 $r1 on ${app.notifications.areOn()} results ${results.toList()} ms ${SystemClock.elapsedRealtime() - t0} top $isOnTop")
-        done(if (app.notifications.areOn()) null else "permission_denied")
+        if (app.notifications.areOn()) return done(null)
+        val canAsk = shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+        done(app.push.noteRefusal(canAsk))
     }
 
     // Back

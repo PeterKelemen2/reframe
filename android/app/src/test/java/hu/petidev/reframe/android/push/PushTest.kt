@@ -189,6 +189,22 @@ class PushTest {
     }
 
     @Test
+    fun blockedIsToldFromClosedWithoutAnAnswer() {
+        assertEquals("closed", "permission_denied", push.noteRefusal(false))
+        assertEquals("refused once", "permission_denied", push.noteRefusal(true))
+        push = Push(ServerStore(file), ways, phone)
+        assertEquals("refused twice", "permission_blocked", push.noteRefusal(false))
+        // Turned on in the settings, and off again there: Android asks once more.
+        store = ServerStore(file)
+        push = Push(store, ways, phone)
+        turnOn()
+        assertFalse(store.refused())
+        assertEquals("permission_denied", push.noteRefusal(false))
+        assertEquals("permission_denied", push.noteRefusal(true))
+        assertEquals("permission_blocked", push.noteRefusal(false))
+    }
+
+    @Test
     fun anAppThatSaysNothingIsNamedAfter15SecondsAndGoogleFailsAfter60() {
         val app = turnOn(way = NTFY)
         phone.pass(14_999)

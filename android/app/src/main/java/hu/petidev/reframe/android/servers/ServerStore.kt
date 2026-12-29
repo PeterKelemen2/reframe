@@ -132,6 +132,15 @@ class ServerStore(private val file: File) {
         }
     }
 
+    /** Whether the user has refused Android's question for notifications since they were last allowed. */
+    @Synchronized
+    fun refused(): Boolean = root.opt("refused") == true
+
+    @Synchronized
+    fun setRefused(refused: Boolean) {
+        if (refused() != refused) change { it.put("refused", if (refused) true else null) }
+    }
+
     @Synchronized
     fun push(id: String): PushEntry? {
         val push = entry(root, id)?.optJSONObject("push") ?: return null
