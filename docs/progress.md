@@ -54,7 +54,7 @@ below are from the repository and GitHub. Some are ahead of the roadmap's boxes.
 ## What is next
 
 1. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: the Android app. Release 0.14.0.
-   Next: the last three fixes on GitHub, and the owner's phone.
+   CI is green on GitHub (2026-12-29). Next: the owner's phone.
 2. **The rest of the release checklist**: close the partial items, then release v1.0.0 and check
    the updater.
 
