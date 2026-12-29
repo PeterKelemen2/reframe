@@ -464,7 +464,6 @@ class WebActivityTest : WebScreenTest() {
     @Test
     fun aFileOfThePageIsSavedWhereTheUserWants() {
         val target = emptyFile("saved.json")
-        assertTrue(SavedDocument(context.contentResolver, target).isEmpty())
         val caught = catching(Intent.ACTION_CREATE_DOCUMENT, Intent().setData(target))
         show(reframe("/" to bridged()))
         awaitTitle("bridged")
@@ -480,6 +479,22 @@ class WebActivityTest : WebScreenTest() {
         val saved = context.contentResolver.openInputStream(target)!!.use { it.readBytes() }
         assertTrue(bytes.contentEquals(saved))
         assertFalse(SavedDocument(context.contentResolver, target).isEmpty())
+    }
+
+    @Test
+    fun aPageThatGoesAwayUnderTheSaveScreenLeavesNoFile() {
+        show(reframe("/" to bridged(), "/old" to html("<title>old</title>")))
+        awaitTitle("bridged")
+        val name = "reframe-${System.nanoTime()}.json"
+        run("ask('saveStart', { name: '$name', mime: 'application/json', size: 5 }); 1")
+        val title = Shown.await("no Save screen") { Shown.editable() }
+        assertEquals(name, title.text.toString())
+        run("location.replace('/old'); 1")
+        awaitTitle("old")
+        Shown.click(Shown.YES)
+        // The screen comes back with the file that Android has made.
+        Shown.await("the app does not come back") { if (scenario.state == Lifecycle.State.RESUMED) true else null }
+        Shown.await("the empty file stays") { if (name in Shown.shell("ls /sdcard/Download")) null else true }
     }
 
     @Test

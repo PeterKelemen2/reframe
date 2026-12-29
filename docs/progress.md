@@ -1,7 +1,7 @@
 # Progress summary
 
 "Where are we" and "what is next" on one page. Details are in [status.md](status.md) and
-[plan/08-roadmap.md](plan/08-roadmap.md). Snapshot: 2026-12-25.
+[plan/08-roadmap.md](plan/08-roadmap.md). Snapshot: 2026-12-29.
 
 ## Where we are
 
@@ -17,19 +17,19 @@ left before v1.0.0 is M13 and the rest of the release checklist.
 | M10b Help and docs | Partial: released, but some procedures in the pages are not tried (Q-8) |
 | M11 Small screens (0.12.0) | Done on Linux, released. Not tried on an iPhone (F-23) |
 | M12 FFmpeg builds (0.13.0) | Done, released. Open: Q-10 (a Linux driver from 470 to 569, the first weekly job on GitHub) |
-| M13 Android app (0.14.0) | Not started |
+| M13 Android app (0.14.0) | Partial, on its own branch ([m13-breakdown.md](m13-breakdown.md)) |
 
 ## Steps
 
 | Area | Done | Partial | Not started |
 |---|---|---|---|
 | Core `C` | 26 | — | — |
-| Server `S` | 10 | — | 2 (S-10, S-11) |
-| Frontend `F` | 25 | 1 (F-23) | 1 (F-26) |
+| Server `S` | 12 | — | — |
+| Frontend `F` | 26 | 1 (F-23) | — |
 | Desktop `D` | 12 | 1 (D-8) | — |
-| Android `A` | — | — | 6 (A-0 to A-5) |
-| Quality `Q` | 42 | 3 (Q-3, Q-8, Q-10) | 4 (Q-2.4, Q-11, Q-12, Q-13) |
-| **All 133 steps** | **115** | **5** | **13** |
+| Android `A` | 3 | 3 (A-0, A-4, A-5) | — |
+| Quality `Q` | 42 | 5 (Q-3, Q-8, Q-10, Q-11, Q-12) | 2 (Q-2.4, Q-13) |
+| **All 133 steps** | **121** | **10** | **2** |
 
 ## Release checklist for v1.0.0
 
@@ -53,8 +53,8 @@ below are from the repository and GitHub. Some are ahead of the roadmap's boxes.
 
 ## What is next
 
-1. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: the Android app. Release 0.14.0. Its
-   prototype A-0 can start at any time.
+1. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: the Android app. Release 0.14.0.
+   Next: finish and merge A-5, then the help pages and the two reviews.
 2. **The rest of the release checklist**: close the partial items, then release v1.0.0 and check
    the updater.
 
