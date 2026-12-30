@@ -174,6 +174,8 @@ export const screens: Screen[] = [
   },
   {
     id: 'matrix',
+    // Firefox's hint about the virtual scroller, which moves its rows as it scrolls.
+    console: /scroll-linked positioning effect/,
     area: 'tracks',
     region: '.matrix-dialog',
     async setup(page) {

@@ -47,5 +47,12 @@ workers on the laptop:
   suite replaces those.
 - The Android app's own screens, and what only the desktop shell shows, have no picture.
 
+## Found while building it
+- 13 of 264 pictures differed between two runs because the page was still loading. The suite waits until no
+  request and no task of the server is under way.
+- Playwright's threshold of 0.2 called a button that turned from navy to blue nearly the same. With 0.05 it is
+  a change, and the edges of the table above still pass.
+- Firefox writes a hint of its own to the console on the group's table. `Screen.console` names it.
+
 ## Plan changes
 `09-quality-and-release.md` (Q-14, the table of Q-2), `08-roadmap.md` (M13).

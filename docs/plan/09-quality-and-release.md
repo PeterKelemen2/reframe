@@ -503,7 +503,7 @@ no longer in the catalogue. A failed screen keeps its earlier picture in `before
 
 ### Part 1: the pictures
 
-- [ ] **Projects**, each with its own server, as in `playwright.config.ts`:
+- [x] **Projects**, each with its own server, as in `playwright.config.ts`:
 
   | Project | Window | Screens |
   |---|---|---|
@@ -514,13 +514,14 @@ no longer in the catalogue. A failed screen keeps its earlier picture in `before
   | `sandbox` | 1280×800 and 412×839 | the sandbox |
 
   `workers: 3` and one worker for each project: more browsers take more memory than a laptop with 12 GB has.
-  `retries: 0`, no trace, headless. The density comes from the server's settings, not from an attribute set on the page:
-  the queue's table and the phone layout read it in code, and the settings win over the browser's storage.
-- [ ] **A `Shot`** is a `Screen` of the gate plus `group` (the page's navigation), `frame`, `small` (also in
+  `retries: 0`, no trace, headless. The density comes from the server's settings, not from an attribute set
+  on the page: the queue's table and the phone layout read it in code, and the settings win over the
+  browser's storage.
+- [x] **A `Shot`** is a `Screen` of the gate plus `group` (the page's navigation), `frame`, `small` (also in
       `tablet` and `compact`) and `skip` with a reason. `catalogue.ts` makes them from the gate's lists and
       `LOOK`, a table by screen ID. An ID in `LOOK` that no screen has fails `checks.spec.ts`. A new screen of
       the gate needs no entry.
-- [ ] **What a picture shows** (`frame`):
+- [x] **What a picture shows** (`frame`):
 
   | Frame | For | How |
   |---|---|---|
@@ -534,13 +535,14 @@ no longer in the catalogue. A failed screen keeps its earlier picture in `before
   limit and counts no more. With the most pixels instead, the box of the FFmpeg command, which never gets
   higher than 119 px, made the Video tab twice as long as its content. The limit is 14,000 px (the
   components on a phone need over 10,000); a picture that reaches it is marked `cut`.
-- [ ] **Steady pictures.** Two runs must give the same bytes, but for single pixels:
+- [x] **Steady pictures.** Two runs must give the same bytes, but for single pixels:
   - Before the first `goto`: `preparePage`, the console listeners, `page.clock.setFixedTime` with
     2026-12-21T18:30:00Z (timers go on, so the app works), locale `en-GB`, time zone `Europe/Budapest`,
     reduced motion.
   - The servers get `--home /tmp/reframe-screens-<project>`: the pages show these paths. The folder must be
     empty at the start. One left over from a killed run is removed by the script, which holds
     `flock /tmp/reframe-screens.lock`, so no other run can own it.
+  - What depends on the screens before it is made up: the size of the preview cache.
   - The server's clock is the real one. The answers with a time of it (`/api/system/encoders`,
     `/api/system/tools/releases`) go through `page.route`, which sets the times to a fixed one. Do the same
     for any other server time that a picture shows; do not hide it behind a mask.
@@ -557,67 +559,62 @@ no longer in the catalogue. A failed screen keeps its earlier picture in `before
   - Take the picture again until two in a row are the same, at most five times, 150 ms apart. Never the same:
     the screen fails with "does not hold still". Options: `animations: 'disabled'`, `caret: 'hide'`,
     `scale: 'css'`.
-- [ ] **Dark** comes from `page.emulateMedia` in the same page, as in the gate, so a screen is opened once.
-- [ ] **A screen fails**, and the others go on, when its setup fails, when the page has a console error, a
+- [x] **Dark** comes from `page.emulateMedia` in the same page, as in the gate, so a screen is opened once.
+- [x] **A screen fails**, and the others go on, when its setup fails, when the page has a console error, a
       warning or an uncaught exception, or when it scrolls sideways (`sidewaysFindings`). A screen that shows a
       refused request names the browser's message for it in `Screen.console`, which the gate reads too.
-- [ ] **No screen starts a job that writes a file**: the output would be there for every later screen ("already
+- [x] **No screen starts a job that writes a file**: the output would be there for every later screen ("already
       exists"), and a screen taken alone would look different.
 
 ### Part 2: the comparison
 
-- [ ] The test writes `now/`, then reads the file of the same name in `before/`:
+- [x] The test writes `now/`, then reads the file of the same name in `before/`:
 
   | Case | Status | Fails |
   |---|---|---|
   | No file | `new` | no |
   | The same bytes | `same` | no |
-  | Other bytes, and `toMatchSnapshot` with threshold 0.2 and `maxDiffPixels: 0` passes | `slight` | no |
+  | Other bytes, and `toMatchSnapshot` with threshold 0.05 passes | `slight` | no |
   | It does not pass, also because of another size | `changed` | yes |
 
-  `slight` is there because the threshold also lets a small change of a colour pass. The page and the summary
-  list these. Use `expect.soft`, so that a changed light picture does not hide the dark one, and
-  `snapshotPathTemplate` for `before/`. Look for the file first: `toMatchSnapshot` fails without one.
+  With Playwright's own threshold of 0.2 a navy button that turned blue was only `slight`. With 0.05 it is
+  `changed`, and the edges that differed between two runs of the same code still pass. `slight` is there
+  because a very small change of a colour passes too. The page and the summary list these. Use
+  `expect.soft`, so that a changed light picture does not hide the dark one, and `snapshotPathTemplate` for
+  `before/`. Look for the file first: `toMatchSnapshot` fails without one.
   `updateSnapshots: 'none'`, so Playwright never writes into `before/`.
-- [ ] Pictures of another browser (`browser` in the record) are never compared: the run ends with 2 before it
+- [x] Pictures of another browser (`browser` in the record) are never compared: the run ends with 2 before it
       starts a server and says which browser took them.
-- [ ] `--keep` copies `now/` to `before/`, removes files that no record has (without IDs), and sets the records to `same`.
-      It leaves out failed screens and names them, and ends with 1 then.
-- [ ] **The container**: image `mcr.microsoft.com/playwright:v<version>-noble`, the version read from
-      `frontend/package.json` as `scripts/remote-tests.sh` does. This worked:
-
-  ```sh
-  docker run -d --rm --init --ipc=host --network host --user pwuser IMAGE \
-    npx -y playwright@VERSION run-server --port PORT --host 127.0.0.1
-  PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:PORT/ npx playwright test -c playwright.screens.config.ts
-  ```
-
-  `npx` downloads the package at each start. Try the one in `frontend/node_modules`, mounted read-only,
-  first. The script waits for the port, not for a time, and stops the container by its ID at every end, also
-  after Ctrl+C. The version of the browser is part of the record, so an update of Playwright asks for new
-  pictures.
-- [ ] Ports from `REFRAME_SCREENS_PORT` (default 8790): one for each project, then Vite's, then the
+- [x] `--keep` copies `now/` to `before/`, removes files that no record has (without IDs), and sets the
+      records to `same`. It leaves out failed screens and names them, and ends with 1 then.
+- [x] **The container**: image `mcr.microsoft.com/playwright:v<version>-noble`, the version read from
+      `frontend/package.json` as `scripts/remote-tests.sh` does. It runs `playwright run-server` from
+      `frontend/node_modules`, mounted read-only, so that nothing is downloaded, and the tests outside it
+      connect with `PW_TEST_CONNECT_WS_ENDPOINT`. The script waits for the port, not for a time, and stops
+      the container at every end, also after Ctrl+C. The image is part of the record, so an update of
+      Playwright asks for new pictures.
+- [x] Ports from `REFRAME_SCREENS_PORT` (default 8790): one for each project, then Vite's, then the
       browser's. They do not meet those of `npm run e2e` (8750 on).
 
 ### Part 3: the page
 
-- [ ] One `index.html` with its own style and script and no network access. It opens from the disk
+- [x] One `index.html` with its own style and script and no network access. It opens from the disk
       (`file://`) and finds the pictures by relative paths.
-- [ ] On the left the groups and screens, with a mark for changed, slight, new and failed ones. On the right
+- [x] On the left the groups and screens, with a mark for changed, slight, new and failed ones. On the right
       the chosen screen or group, light and dark side by side, under the size's name.
-- [ ] Filters: a text, the size, the theme, and "Only what changed", which is on when something changed. The
+- [x] Filters: a text, the size, the theme, and "Only what changed", which is on when something changed. The
       choice is in the address (`#…`), so a link leads to the same view.
-- [ ] A changed picture has *Before*, *Now*, *Difference* and a slider over before and now. A click shows any
+- [x] A changed picture has *Before*, *Now*, *Difference* and a slider over before and now. A click shows any
       picture in full size; the arrow keys go on to the next one, Escape closes it.
-- [ ] A picture of a whole page is shown cut at the height of a window until it is clicked, else one
+- [x] A picture of a whole page is shown cut at the height of a window until it is clicked, else one
       phone page of 9,800 px fills the screen. Pictures load when they come into view.
-- [ ] The head has the commit, "with uncommitted changes" when that is so, the time, the browser and the
+- [x] The head has the commit, "with uncommitted changes" when that is so, the time, the browser and the
       counts. A failed screen shows its error in place of the picture. A `cut` one says so.
-- [ ] Every text from the outside (IDs, errors) is escaped.
+- [x] Every text from the outside (IDs, errors) is escaped.
 
 ### Part 4: more to see
 
-- [ ] **Screens that replace a poor one.** The gate's `queue` has three messages over it and `job-log` is
+- [x] **Screens that replace a poor one.** The gate's `queue` has three messages over it and `job-log` is
       empty. Both get `skip` in `LOOK`, and `more.ts` has:
 
   | ID | Shows | How |
@@ -625,7 +622,7 @@ no longer in the catalogue. A failed screen keeps its earlier picture in `before
   | `queue-states` | a running, waiting, failed and done job, on a desktop | `showStates`, as `queue-cards` on a phone |
   | `job-log-lines` | a log of about 40 lines | `showStates` and an answer for `/api/queue/{id}/log` |
 
-- [ ] **States without a screen**, also in `more.ts`:
+- [x] **States without a screen**, also in `more.ts`:
 
   | ID | Shows |
   |---|---|
@@ -636,26 +633,28 @@ no longer in the catalogue. A failed screen keeps its earlier picture in `before
   | `video-unavailable` | the encoder's banner with its fixes |
   | `filters-hdr` | an HDR10 source's colours |
   | `chapters-group` | the chapter names of a group |
+  | `source-tracks`, `matrix-track`, `matrix-name` | the source's tracks with one unfolded; the popovers of the group's table |
+  | `video-advanced-custom`, `video-advanced-hdr` | two categories of the advanced options |
+  | `defaults-rule`, `defaults-shown` | the rarer fields of a codec rule; the defaults of a built-in preset |
+  | `preset-changes`, `naming-mistake` | what differs from the preset; a template with an unknown variable |
   | `boot` | the wait for the server |
 
   Answers that are made up have the types of `src/api/types`, so a change of the API breaks the type check
   and not only the picture.
-- [ ] **Every component is on a picture once.** Go through `src/components/**` and `src/views/` and note where
+- [x] **Every component is on a picture once.** Go through `src/components/**` and `src/views/` and note where
       each one shows. What is missing gets a screen, or a line under "Not on a picture" in
       `frontend/e2e/screens/README.md`. This is one pass by hand, not a test.
-- [ ] **The sandbox**: every base component in both schemes on one page. The production build leaves it out,
+- [x] **The sandbox**: every base component in both schemes on one page. The production build leaves it out,
       so its project starts Vite's dev server (`REFRAME_DEV_BACKEND`, `REFRAME_DEV_PORT`) with its own
       reframe-server. Four pictures: comfortable and compact at both widths. The density switch there saves to
-      the server's settings, which is why it needs its own server. If Vite reloads the page after it has
-      bundled a dependency, open the page once before the test.
-- [ ] **The FFmpeg builds**: the gate's `builds` screens have their own servers with random homes
-      (`support/builds.ts`) and were not measured. They get fixed folders and are only in
-      `desktop`: two browsers would share the servers.
-- [ ] `small` is set for about 15 screens: the tabs, the queue, the presets, Settings, one dialog, the matrix.
+      the server's settings, which is why it needs its own server.
+- [x] **The FFmpeg builds**: the gate's `builds` screens have servers of their own (`support/builds.ts`), here
+      in fixed folders. They are only in `desktop`: two browsers would share the servers.
+- [x] `small` is set for about 15 screens: the tabs, the queue, the presets, Settings, one dialog, the matrix.
 
 ### Part 5: the gate in CI
 
-- [ ] `gate.spec.ts` fails on a console error, a warning or an uncaught exception of a screen, in `chromium`
+- [x] `gate.spec.ts` fails on a console error, a warning or an uncaught exception of a screen, in `chromium`
       and `phone`. Firefox and WebKit write other messages: run them once, and add them if they are clean or
       need at most a short list of expected messages, each with its reason. CI gets no new job.
 
@@ -663,15 +662,15 @@ no longer in the catalogue. A failed screen keeps its earlier picture in `before
 
 In `checks.spec.ts`, against small pages from `page.setContent` and records made in the test:
 
-- [ ] `whole`: a page with two panels, one of them with its own limit, ends at the height the other needs.
-- [ ] A page that never holds still, one that scrolls sideways and one that writes a console error each fail
+- [x] `whole`: a page with two panels, one of them with its own limit, ends at the height the other needs.
+- [x] A page that never holds still, one that scrolls sideways and one that writes a console error each fail
       with their own message.
-- [ ] The statuses, with a picture changed by one row, one changed by 3 of 255 in a colour, and one of
+- [x] The statuses, with a picture changed by one row, one changed by 3 of 255 in a colour, and one of
       another size.
-- [ ] A run keeps the records of the screens it did not take, and removes those of a deleted screen.
-- [ ] `--keep` leaves out a failed screen.
-- [ ] The page: a changed, a new and a failed record are found with the filter, and a `<` in an error is text.
-- [ ] IDs are unique, and each ID in `LOOK` exists.
+- [x] A run keeps the records of the screens it did not take, and removes those of a deleted screen.
+- [x] `--keep` leaves out a failed screen.
+- [x] The page: a changed, a new and a failed record are found with the filter, and a `<` in an error is text.
+- [x] IDs are unique, and each ID in `LOOK` exists.
 
 ### What can go wrong
 
@@ -684,9 +683,9 @@ In `checks.spec.ts`, against small pages from `page.setContent` and records made
 
 ### Docs
 
-- [ ] `frontend/e2e/screens/README.md`: the normal use, how to add a screen, what is not on a picture. One
+- [x] `frontend/e2e/screens/README.md`: the normal use, how to add a screen, what is not on a picture. One
       page.
-- [ ] `CLAUDE.md`: the commands, and the rule: who changes how the UI looks takes the pictures before and
+- [x] `CLAUDE.md`: the commands, and the rule: who changes how the UI looks takes the pictures before and
       after, and looks at each changed one. A row in `scripts/README.md`. No page of `docs/user/` changes.
 
 Done when: a full run photographs every screen of the catalogue in both themes in at most 8 minutes on the

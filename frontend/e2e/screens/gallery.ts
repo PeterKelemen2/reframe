@@ -69,6 +69,8 @@ export default class Gallery implements Reporter {
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
+    // Ctrl+C: nothing is known about this screen.
+    if (result.status === 'interrupted') return
     this.done += 1
     const project = test.parent.project()?.name as Project
     const group = test.annotations.find((note) => note.type === 'group')?.description ?? ''
@@ -86,11 +88,9 @@ export default class Gallery implements Reporter {
       .map((attachment) => JSON.parse(String(attachment.body)) as Taken)
     // A changed picture is a failed assertion too, and no failure of the screen.
     const failures = result.errors.filter((error) => !error.message?.includes('toMatchSnapshot'))
-    if (failures.length > 0 || result.status === 'timedOut' || result.status === 'interrupted') {
+    if (failures.length > 0 || result.status === 'timedOut') {
       const error = failures.length > 0 ? failures.map(firstLines).join('\n') : result.status
-      if (result.status !== 'interrupted') {
-        process.stdout.write(`FAILED ${project} ${test.title}\n${error}\n`)
-      }
+      process.stdout.write(`FAILED ${project} ${test.title}\n${error}\n`)
       const shot = SHOTS.find(({ id }) => id === test.title)
       for (const theme of shot?.themes ?? THEMES) {
         const picture = taken.find((one) => one.theme === theme)

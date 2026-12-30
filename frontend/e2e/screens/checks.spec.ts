@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -55,8 +54,8 @@ function record(id: string, change: Partial<PictureRecord> = {}): PictureRecord 
 
 /** A folder with these records and a picture for each. */
 function folderOf(records: PictureRecord[], beforeBrowser: string | null = null): string {
-  const folder = mkdtempSync(join(tmpdir(), 'reframe-screens-test-'))
-  mkdirSync(join(folder, 'now'))
+  const folder = test.info().outputPath('screens')
+  mkdirSync(join(folder, 'now'), { recursive: true })
   for (const one of records) writeFileSync(picturePath(folder, 'now', one), `picture ${one.id}`)
   writeState(folder, { version: 1, beforeBrowser, records })
   return folder
