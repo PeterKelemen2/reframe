@@ -320,12 +320,12 @@ independent of them. **v1.0.0 waits for M12.**
 
 ## M13 — Android app (0.14.0)
 
-| Steps | `A-0` (the prototype), `S-10` (logins survive a restart), `S-11` (push messages), `A-1` (scaffold), `A-2` (server list), `A-3` (certificates), `A-4` (the web UI in the app), `F-26` (the web UI's part), `A-5` (notifications), `Q-11` (the release), `Q-12` (docs) |
+| Steps | `A-0` (the prototype), `S-10` (logins survive a restart), `S-11` (push messages), `A-1` (scaffold), `A-2` (server list), `A-3` (certificates), `A-4` (the web UI in the app), `F-26` (the web UI's part), `A-5` (notifications), `Q-11` (the release), `Q-12` (docs), `Q-14` (screenshots of every screen) |
 |-------|---|
 
 An Android app that shows the web UI of a server on the whole screen and gets a message when a job is
 finished ([decision 0145](../decisions/0145-android-app.md), [10](10-android-app.md)). The APK is on the
-GitHub release only.
+GitHub release only. Q-14 is a tool for the work on the UI; the app does not need it.
 
 A-0 can be done at any time, also during M12, and decides how push works. The rest starts after M12,
 in the order of the table. **v1.0.0 waits for M13.**

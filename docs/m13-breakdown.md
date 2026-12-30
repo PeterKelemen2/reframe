@@ -1,4 +1,4 @@
-# M13 task breakdown: the Android app (A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12)
+# M13 task breakdown: the Android app (A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12, Q-14)
 
 Working notes of the lead for the branch `m13-android-app` (from `main` 51f4c87f). The spec is
 [10-android-app.md](plan/10-android-app.md), [06-web-app.md](plan/06-web-app.md) §S-10, §S-11 and §F-26,
@@ -36,6 +36,7 @@ At most three agents at once, each in its own worktree.
 | 7 | R1 review: app, bridge, certificates, push, sessions, signing, login | opus, xhigh | A-5 |
 | 7 | R2 review: web UI, docs, CI, each "Done when" | opus, high | A-5 |
 | 8 | Fixes | sonnet, medium (texts, layout) or high (logic); opus, high (security, concurrency, design) | 7 |
+| 9 | Q-14 screenshots of every screen, asked for by the owner on 2026-12-30 | opus, high | 8 |
 
 **The gate**: wave 2 starts when a decision record answers push, certificates (page, images and
 `wss://`), cookies of two ports, safe areas, *Back*, files and APK size, each with what was run and
@@ -87,6 +88,8 @@ does.
 **Q-12**: a login, a preview and the live progress work through both proxies with the examples as
 they are written, and a person who has not seen the app installs it with the page.
 
+**Q-14**: its last paragraph in [09](plan/09-quality-and-release.md#q-14-screenshots-of-every-screen).
+
 ## Who owns which files
 
 A test file belongs to the owner of the code it tests. Anything else goes to the lead in the report.
@@ -106,6 +109,7 @@ Server paths are relative to `packages/reframe-server/src/reframe_server/`.
 | Q-11 | `.github/workflows/release.yml`, `scripts/{release-workflow,release-notes,third-party-notices}.py`, `docs/release.md`, the signing and notices part of `android/app/build.gradle.kts` | `android/app/src/**` |
 | A-5 | `android/app/src/**`: push, notifications | `packages/**` |
 | Q-12b | `docs/user/**` but `deployment.md`'s proxy part, `README.md`, `website/**` if the page list needs it | code |
+| Q-14 | `scripts/screenshots.sh`, `scripts/README.md`, `frontend/playwright.screens.config.ts`, `frontend/e2e/**`, `frontend/tsconfig.{node,e2e-page}.json`, `frontend/.gitignore`, the commands and the rule in `CLAUDE.md` | `frontend/src/**` (a fault that a picture shows goes into the report), `.github/**`, `android/**`, `packages/**` |
 
 **One owner at a time**
 
@@ -376,6 +380,24 @@ Only on the laptop, and not needed to go on:
   in `android/`.
 - The scripts and proxies of the demo. The proxies are the examples of deployment.md.
 
+### Q-14, for its agent
+
+The spec is [09 §Q-14](plan/09-quality-and-release.md#q-14-screenshots-of-every-screen), the reasons and
+measurements are in [0160](decisions/0160-screenshots-of-every-screen.md). Read first:
+`frontend/e2e/a11y/{types,gate,steps}.ts`, `a11y/gate.spec.ts`, `a11y/screens/`, `phone/widths.spec.ts`,
+`support/{servers,test,queueStates,builds}.ts` and `playwright.config.ts`.
+
+One agent, one commit for each part, in this order, because each can be checked without the next:
+
+1. Part 1 for `desktop` and `phone`, with the script and its container. Two full runs, compared byte by byte:
+   go on only when each difference has a reason.
+2. Part 2, and the tests of the statuses.
+3. Part 3. The owner looks at the page here, before more screens come.
+4. Part 4, then Part 5, then the docs.
+
+While working, use `-g` and `--projects`; a full run only at the end of a part. A run holds the laptop's
+heavy lock. A picture shows only test files, never a file of the owner.
+
 ## Android tools on the laptop
 
 - `. ~/Android/env.sh` sets `JAVA_HOME` (Temurin 21), `ANDROID_HOME`, `ANDROID_USER_HOME`,
@@ -541,3 +563,4 @@ can run on the server runs there: the laptop's memory is the bottleneck.
 | 2026-12-29 | **Fourth push of the branch** (790f3f87), allowed by the owner. 23 of 24 jobs passed. The Windows job that failed showed a real fault, older than M13: on a busy Windows PC a killed x265 encode stayed for about 4 to 5 s, so a cancelled job ended late and the desktop app's server missed its limit of 5 s. Measured on a real Windows 10 PC: the stop failed in 10 of 10 tries under load, and in none of 7 with the fix (90025f14; `testdata/README.md`, "A killed FFmpeg on a busy Windows PC"). The tests of the tools and the queue pass there. One start of the whole test beside 8 busy processes failed after 135 s; the cause was not recorded, probably a time limit of the test's own start. The fix passed on GitHub in the fifth run |
 | 2026-12-29 | **Fifth push of the branch** (fd9f52b4). The owner allowed the pushes until CI is green. 23 of 24 jobs passed, Windows too. The Android job failed: the tests' own TLS server closed a TLS socket from another thread at the end of its handshake, which crashes the process on Android 10. The app does not do that in a way that can end it: its request runs in a task that keeps the error. Provoked in the emulator with the old test server; 3000 tries passed with the new one, where only the thread of a connection closes it. After that all instrumented tests passed with Android 10 and 17 |
 | 2026-12-29 | **CI is green** (cb726950, [run](https://github.com/PeterKelemen2/reframe/actions/runs/52615727700)): all 24 jobs passed on Ubuntu, Windows and Android. Open before the merge: the demo and the notifications on the real phone, and the owner's own test |
+| 2026-12-30 | **Q-14 planned** (screenshots of every screen), asked for by the owner. No code yet |

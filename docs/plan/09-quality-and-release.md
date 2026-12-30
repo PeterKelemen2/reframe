@@ -41,6 +41,7 @@
 | API | httpx AsyncClient + WebSocket test client | every route, auth, path jail, event coalescing | `S-1`–`S-3` |
 | Frontend units | Vitest + Vue Test Utils | stores, `Field`, `CropMagnifier` maths, `LanguagePicker` search | `F-*` |
 | End-to-end | Playwright (Chromium + WebKit; from M11 also at phone size) | the 4 flows in `F-17`, each added in the milestone of its screens (M4, M6, M7, M8); the phone layout and touch | `F-17`, `F-21`–`F-23` |
+| Screenshots | Playwright, Chromium in its container; on a developer's computer, not in CI | every screen in both themes, compared with earlier pictures | `Q-14` |
 | Desktop smoke | tauri-driver | start, open, encode, quit with no orphan processes | `D-9` |
 | GPU | manual / self-hosted runner, `needs_gpu` marker | NVENC, QSV, VAAPI detection and short encodes | `C-4` |
 
@@ -416,6 +417,285 @@ leaves the list there, and an encoder that does not work is a known limit.
 Done when: the image check passes in the VM with 4 KB and 16 KB pages, the suite and the weekly job have
 passed once on GitHub's ARM runner, a release was tagged only after the check of its ARM image, and each
 row of the table above names its run in `docs/status.md`.
+
+## Q-14 Screenshots of every screen
+
+One command photographs every screen of the web UI, compares the pictures with earlier ones and makes a
+page to look through ([decision 0160](../decisions/0160-screenshots-of-every-screen.md), which has the
+measurements this section relies on). M13. It is for the owner, who wants to see the app without clicking
+through it, and for an agent that changes the look and has to check what else moved.
+
+**Not in this step**: pictures in git, a picture job in CI, Firefox and WebKit, the Android app's own
+screens, parts that need the desktop shell (the quit question, the menu entry, the detached preview),
+pictures for the help.
+
+### The command
+
+`scripts/screenshots.sh`, from any folder:
+
+| Call | What it does |
+|---|---|
+| `scripts/screenshots.sh` | Takes every picture, compares each with its earlier one, writes the page |
+| `scripts/screenshots.sh -- -g "queue"` | The same for some screens; what follows `--` goes to `playwright test` |
+| `scripts/screenshots.sh --projects desktop,phone` | Only these sizes; the others start no server |
+| `scripts/screenshots.sh --keep [ID…]` | Takes nothing: the last pictures, or those of the named screens, become the ones to compare with |
+| `scripts/screenshots.sh --host-browser` | Without Docker, with the Chromium of `npx playwright install` |
+
+Exit code 0: nothing changed (new pictures are no change). 1: a picture changed or a screen failed. 2:
+wrong use, or something is missing (Docker, `node_modules`, the test media), with the command that helps.
+
+The normal use: take and `--keep` before the change, change, take again, look at what differs. The end of a
+run prints the counts, the path of the page and up to 40 changed pictures with the paths of now and diff, so
+that an agent can open them. Nothing opens a window by itself.
+
+### Files
+
+| File | Content |
+|---|---|
+| `scripts/screenshots.sh` | The lock, the container, Playwright, `--keep` |
+| `frontend/playwright.screens.config.ts` | The projects, servers and folders of this suite |
+| `frontend/e2e/screens/screens.shots.ts` | One test for each screen: open, settle, both themes |
+| `frontend/e2e/screens/sandbox.shots.ts` | The component sandbox |
+| `frontend/e2e/screens/catalogue.ts` | The gate's screens, what changes for their pictures (`LOOK`), and `more.ts` |
+| `frontend/e2e/screens/more.ts` | Screens that only have a picture |
+| `frontend/e2e/screens/capture.ts` | Everything between "the screen is open" and "the picture is on the disk" |
+| `frontend/e2e/screens/page/panels.ts` | What runs in the browser: find, measure and scroll the panels |
+| `frontend/e2e/screens/gallery.ts` | A Playwright reporter: the records, the page, the summary |
+| `frontend/e2e/screens/galleryPage.ts` | A pure function from the records to the page's HTML |
+| `frontend/e2e/screens/checks.spec.ts` | The tests of this suite. They run in the normal `npm run e2e`, in Chromium |
+| `frontend/e2e/support/console.ts` | Collects console errors, for this suite and the gate |
+
+Changed: `frontend/e2e/support/servers.ts` (options for home, settings and fixtures; the normal suite's
+commands stay as they are), `frontend/e2e/a11y/gate.spec.ts`, `frontend/tsconfig.node.json`,
+`frontend/tsconfig.e2e-page.json`, `frontend/.gitignore`, `scripts/README.md`, `CLAUDE.md`.
+
+- The tests are named `*.shots.ts`: `specFiles` gives every `*.spec.ts` under `e2e/` to the normal suite.
+- The end-to-end files are type-checked without the DOM library. Code for the browser goes into `page/`,
+  which `tsconfig.e2e-page.json` checks, as `e2e/a11y/page/` does.
+
+The results are in `frontend/e2e/.screens/`, ignored by git:
+
+```
+before/<project>-<theme>-<id>.png   the pictures to compare with; only --keep writes here
+now/…                               the last pictures
+diff/…                              only for changed ones
+state.json                          one record for each picture
+index.html                          the page
+```
+
+```ts
+interface Record {
+  id: string; group: string; project: Project; theme: 'light' | 'dark'
+  status: 'same' | 'slight' | 'changed' | 'new' | 'failed'
+  width: number; height: number
+  /** The window reached its limit, so the picture does not show everything. */
+  cut: boolean
+  /** Of a failed screen: the first line of its error. */
+  error?: string
+  takenAt: string; commit: string; dirty: boolean
+  /** The container's image, or `host` with the browser's version. */
+  browser: string
+}
+```
+
+A run of some screens replaces only their records and pictures. A run of all screens also removes those of
+a screen that is no longer in the catalogue. A failed screen keeps its earlier picture in `before/`.
+
+### Part 1: the pictures
+
+- [ ] **Projects**, each with its own server, as in `playwright.config.ts`:
+
+  | Project | Window | Screens |
+  |---|---|---|
+  | `desktop` | 1280×800, Desktop Chrome | all but the phone's own |
+  | `phone` | Pixel 7 (412×839, touch) | all |
+  | `tablet` | 820×1180, touch | the screens marked for it, about 15 |
+  | `compact` | as `desktop`, its server's settings with `appearance.density: "compact"` | the same mark |
+  | `sandbox` | 1280×800 and 412×839 | the sandbox |
+
+  `workers: 2` and one worker for each project: two browsers at once are enough for a laptop. `retries: 0`,
+  no trace, headless. The density comes from the server's settings, not from an attribute set on the page:
+  the queue's table and the phone layout read it in code, and the settings win over the browser's storage.
+- [ ] **A `Shot`** is a `Screen` of the gate plus `group` (the page's navigation), `frame`, `small` (also in
+      `tablet` and `compact`) and `skip` with a reason. `catalogue.ts` makes them from the gate's lists and
+      `LOOK`, a table by screen ID. An ID in `LOOK` that no screen has fails `checks.spec.ts`. A new screen of
+      the gate needs no entry.
+- [ ] **What a picture shows** (`frame`):
+
+  | Frame | For | How |
+  |---|---|---|
+  | `window` | a screen with a dialog, menu, drawer or question over the page | the window as it is. A resize closes menus |
+  | `whole` | pages and tabs; the default without a `region` | the window grows until nothing is cut |
+  | `region` | the `settings-*` sections | in the grown window, only the element of `region`. Else 14 pictures show the same page |
+
+  `whole` in `page/panels.ts`: find the visible elements that scroll up and down (`auto` or `scroll`, more
+  than 4 px hidden, higher than 40 px), make the window higher by the most that one hides, wait for two
+  frames, and measure again, at most four times. A panel that did not get higher has its own limit: leave it
+  out from then on. Without this rule the Video tab got 3361 px high instead of about 1700, because the box
+  of the FFmpeg command never grows. The limit is 10,000 px (Settings on a phone needs about 9,800); a
+  picture that reaches it is marked `cut`. A page that scrolls as a document, as the sandbox does, uses
+  Playwright's `fullPage`.
+- [ ] **Steady pictures.** Two runs must give the same bytes, but for single pixels:
+  - Before the first `goto`: `preparePage`, the console listeners, `page.clock.setFixedTime` with
+    2026-12-21T18:30:00Z (timers go on, so the app works), locale `en-GB`, time zone `Europe/Budapest`,
+    reduced motion.
+  - The servers get `--home /tmp/reframe-screens-<project>`: the pages show these paths. The folder must be
+    empty at the start. One left over from a killed run is removed by the script, which holds
+    `flock /tmp/reframe-screens.lock`, so no other run can own it.
+  - The server's clock is the real one. `GET /api/system/encoders` goes through `page.route`, which sets every
+    `checked_at` in the answer to a fixed time. Do the same for any other server time that a picture shows; do
+    not hide it behind a mask.
+  - After `setup`: no element with `-enter-active` or `-leave-active`; `document.fonts.ready`; every image
+    decoded; the pointer at 0,0, except where the screen needs it (`toast`: a hovered message stays).
+  - Scroll positions are set, not left as the setup had them: each panel to its top, or to the element that
+    `LOOK` names. `queue-guard` and `video-advanced` were 8 or 9 px off without it. Scrolling can close a
+    menu that hangs on a button, so count the overlays before and after, as `phone/widths.spec.ts` does, and
+    call the screen's `reopen`, or leave the panel alone.
+  - Take the picture again until two in a row are the same, at most five times, 150 ms apart. Never the same:
+    the screen fails with "does not hold still". Options: `animations: 'disabled'`, `caret: 'hide'`,
+    `scale: 'css'`.
+- [ ] **Dark** comes from `page.emulateMedia` in the same page, as in the gate, so a screen is opened once.
+- [ ] **A screen fails**, and the others go on, when its setup fails, when the page has a console error, a
+      warning or an uncaught exception, or when it scrolls sideways (`sidewaysFindings`).
+
+### Part 2: the comparison
+
+- [ ] The test writes `now/`, then reads the file of the same name in `before/`:
+
+  | Case | Status | Fails |
+  |---|---|---|
+  | No file | `new` | no |
+  | The same bytes | `same` | no |
+  | Other bytes, and `toMatchSnapshot` with threshold 0.2 and `maxDiffPixels: 0` passes | `slight` | no |
+  | It does not pass, also because of another size | `changed` | yes |
+
+  `slight` is there because the threshold also lets a small change of a colour pass. The page and the summary
+  list these. Use `expect.soft`, so that a changed light picture does not hide the dark one, and
+  `snapshotPathTemplate` for `before/`. Look for the file first: `toMatchSnapshot` fails without one.
+  `updateSnapshots: 'none'`, so Playwright never writes into `before/`.
+- [ ] Pictures of another browser (`browser` in the record) are never compared: the run ends with 2 before it
+      starts a server and says which browser took them.
+- [ ] `--keep` copies `now/` to `before/`, removes files that no record has (without IDs), and sets the records to `same`.
+      It leaves out failed screens and names them, and ends with 1 then.
+- [ ] **The container**: image `mcr.microsoft.com/playwright:v<version>-noble`, the version read from
+      `frontend/package.json` as `scripts/remote-tests.sh` does. This worked:
+
+  ```sh
+  docker run -d --rm --init --ipc=host --network host --user pwuser IMAGE \
+    npx -y playwright@VERSION run-server --port PORT --host 127.0.0.1
+  PW_TEST_CONNECT_WS_ENDPOINT=ws://127.0.0.1:PORT/ npx playwright test -c playwright.screens.config.ts
+  ```
+
+  `npx` downloads the package at each start. Try the one in `frontend/node_modules`, mounted read-only,
+  first. The script waits for the port, not for a time, and stops the container by its ID at every end, also
+  after Ctrl+C. The version of the browser is part of the record, so an update of Playwright asks for new
+  pictures.
+- [ ] Ports from `REFRAME_SCREENS_PORT` (default 8790): one for each project, then Vite's, then the
+      browser's. They do not meet those of `npm run e2e` (8750 on).
+
+### Part 3: the page
+
+- [ ] One `index.html` with its own style and script and no network access. It opens from the disk
+      (`file://`) and finds the pictures by relative paths.
+- [ ] On the left the groups and screens, with a mark for changed, slight, new and failed ones. On the right
+      the chosen screen or group, light and dark side by side, under the size's name.
+- [ ] Filters: a text, the size, the theme, and "Only what changed", which is on when something changed. The
+      choice is in the address (`#…`), so a link leads to the same view.
+- [ ] A changed picture has *Before*, *Now*, *Difference* and a slider over before and now. A click shows any
+      picture in full size; the arrow keys go on to the next one, Escape closes it.
+- [ ] A picture of a whole page is shown cut at the height of a window until it is clicked, else one
+      phone page of 9,800 px fills the screen. Pictures load when they come into view.
+- [ ] The head has the commit, "with uncommitted changes" when that is so, the time, the browser and the
+      counts. A failed screen shows its error in place of the picture. A `cut` one says so.
+- [ ] Every text from the outside (IDs, errors) is escaped.
+
+### Part 4: more to see
+
+- [ ] **Screens that replace a poor one.** The gate's `queue` has three messages over it and `job-log` is
+      empty. Both get `skip` in `LOOK`, and `more.ts` has:
+
+  | ID | Shows | How |
+  |---|---|---|
+  | `queue-states` | a running, waiting, failed and done job, on a desktop | `showStates`, as `queue-cards` on a phone |
+  | `job-log-lines` | a log of about 40 lines | `showStates` and an answer for `/api/queue/{id}/log` |
+
+- [ ] **States without a screen today.** Check each one in the app first; the list is from the code:
+
+  | ID | Component | How |
+  |---|---|---|
+  | `queue-empty` | the queue without a job | open it |
+  | `queue-cancel-question` | `QueueConfirm` on a desktop | as `job-cancel-question` |
+  | `appearance-popover` | `ThemeSwitch` | the rail's *Appearance* |
+  | `preset-import`, `scope-change`, `crop-check` | the three dialogs | the steps of `phone/dialogs.spec.ts`, moved to a shared helper |
+  | `external-subtitle` | `ExternalSubtitleFields` | `text-subs.en.srt` |
+  | `video-unavailable` | `EncoderBanner` with its fixes | `choosePreset` as in `status-error`, then *Video* |
+  | `video-hdr` | the HDR lines of the Video tab | the fixture `hdr10.mkv` |
+  | `chapters-group` | `GroupChapterNames` | `openSeason`, then *Chapters* |
+  | `clip-compare` | `ClipCompare` after a clip was encoded | as `preview-clip` |
+  | `open-error` | a file that cannot be read | an answer for the probe |
+  | `boot`, `backend-error`, `reconnect`, `private-queue`, `power-banner` | the shell's own states | held or changed answers; the event WebSocket through `page.routeWebSocket` |
+
+  One that cannot be reached with a fixture or a changed answer stays out, with the reason in the report.
+  Answers have the types of `src/api/types`, so a change of the API breaks the type check and not only the
+  picture.
+- [ ] **Every component is on a picture once.** Go through `src/components/**` and `src/views/` and note where
+      each one shows. What is missing gets a screen, or a line under "Not on a picture" in
+      `frontend/e2e/screens/README.md`. This is one pass by hand, not a test.
+- [ ] **The sandbox**: every base component in both schemes on one page. The production build leaves it out,
+      so its project starts Vite's dev server (`REFRAME_DEV_BACKEND`, `REFRAME_DEV_PORT`) with its own
+      reframe-server. Four pictures: comfortable and compact at both widths. The density switch there saves to
+      the server's settings, which is why it needs its own server. If Vite reloads the page after it has
+      bundled a dependency, open the page once before the test.
+- [ ] **The FFmpeg builds**: the gate's `builds` screens have their own servers with random homes
+      (`support/builds.ts`) and were not measured. Give them a fixed home and add them to `desktop`. If two
+      runs still differ, they stay out, with the reason in `LOOK`.
+- [ ] `small` is set for about 15 screens: the tabs, the queue, the presets, Settings, one dialog, the matrix.
+
+### Part 5: the gate in CI
+
+- [ ] `gate.spec.ts` fails on a console error, a warning or an uncaught exception of a screen, in `chromium`
+      and `phone`. Firefox and WebKit write other messages: run them once, and add them if they are clean or
+      need at most a short list of expected messages, each with its reason. CI gets no new job.
+
+### The tests of the suite
+
+In `checks.spec.ts`, against small pages from `page.setContent` and records made in the test:
+
+- [ ] `whole`: a page with two panels, one of them with its own limit, ends at the height the other needs.
+- [ ] A page that never holds still, one that scrolls sideways and one that writes a console error each fail
+      with their own message.
+- [ ] The five statuses, with a picture changed by one row, one changed by 3 of 255 in a colour, and one of
+      another size.
+- [ ] A run of some screens keeps the other records; a run of all removes those of a deleted screen.
+- [ ] `--keep` leaves out a failed screen.
+- [ ] The page: a changed, a new and a failed record are found with the filter, and a `<` in an error is text.
+- [ ] IDs are unique, and each ID in `LOOK` exists.
+
+### What can go wrong
+
+| Trap | What to do |
+|---|---|
+| A screen changes with the order of the tests, because the server remembers something (a folder, a setting) | Compare `-g` of one screen with the same screen in a full run. A test that changes a setting puts it back |
+| `now/` and `before/` from different code by mistake: `dist` is old | The first server's command builds, in each run. Do not add a way to skip it |
+| Only a full run finds that a screen is gone | Said in the README of the suite |
+| Too little memory: six browsers at 4.5 GB ended with "Target crashed" | Two workers. On the laptop under `flock /tmp/reframe-local.lock` |
+| A page that shows the number of processors or a version of the computer | No matter: the pictures are compared on one computer |
+
+### Docs
+
+- [ ] `frontend/e2e/screens/README.md`: the normal use, how to add a screen, what is not on a picture. One
+      page.
+- [ ] `CLAUDE.md`: the commands, and the rule: who changes how the UI looks takes the pictures before and
+      after, and looks at each changed one. A row in `scripts/README.md`. No page of `docs/user/` changes.
+
+Done when: a full run photographs every screen of the catalogue in both themes in at most 8 minutes on the
+laptop; a second one, started on another day, gives `same` or `slight` for every picture, and so does each of
+five screens taken alone; a changed colour of the main button and 2 px more padding of a card show up as
+changed on the right screens and on no other; `--keep` and a new run end with 0; a stopped run (Ctrl+C) leaves
+no container, server or home; the page was opened from the disk in Chromium and Firefox, with the filters,
+the slider and the keys tried; the gate fails when a screen writes a console error, shown once on purpose;
+the normal end-to-end suite has the same tests as before plus `checks.spec.ts`; the owner has looked through
+the page.
 
 ## Licensing
 

@@ -28,8 +28,8 @@ left before v1.0.0 is M13 and the rest of the release checklist.
 | Frontend `F` | 26 | 1 (F-23) | — |
 | Desktop `D` | 12 | 1 (D-8) | — |
 | Android `A` | 3 | 3 (A-0, A-4, A-5) | — |
-| Quality `Q` | 42 | 5 (Q-3, Q-8, Q-10, Q-11, Q-12) | 2 (Q-2.4, Q-13) |
-| **All 133 steps** | **121** | **10** | **2** |
+| Quality `Q` | 42 | 5 (Q-3, Q-8, Q-10, Q-11, Q-12) | 3 (Q-2.4, Q-13, Q-14) |
+| **All 134 steps** | **121** | **10** | **3** |
 
 ## Release checklist for v1.0.0
 
