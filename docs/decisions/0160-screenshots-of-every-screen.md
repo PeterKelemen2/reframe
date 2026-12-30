@@ -52,6 +52,8 @@ workers on the laptop:
   request and no task of the server is under way.
 - Playwright's threshold of 0.2 called a button that turned from navy to blue nearly the same. With 0.05 it is
   a change, and the edges of the table above still pass.
+- A tapped button stayed drawn as hovered behind the dialog it opened, in some runs. The pointer is moved until
+  nothing is hovered.
 - Firefox writes a hint of its own to the console on the group's table. `Screen.console` names it.
 
 ## Plan changes

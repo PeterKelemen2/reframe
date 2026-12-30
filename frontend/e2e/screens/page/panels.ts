@@ -50,6 +50,10 @@ export function installPanels(): void {
       const sizes = [...document.querySelectorAll('body *')].map((element) => element.scrollHeight)
       return sizes.join(' ')
     },
+    hovered() {
+      const last = [...document.querySelectorAll(':hover')].at(-1)
+      return last !== undefined && !last.contains(document.elementFromPoint(0, 0))
+    },
     scroll(target) {
       for (const panel of panels(document)) if (panel.scrollTop !== 0) panel.scrollTop = 0
       if (window.scrollY !== 0) window.scrollTo(0, 0)

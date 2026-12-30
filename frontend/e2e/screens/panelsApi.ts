@@ -9,6 +9,8 @@ export interface PanelsApi {
   hidden(scope: string | null): number
   /** The heights on the page as one text, to see if anything moves. */
   layout(): string
+  /** Whether an element is drawn as hovered though the pointer, in the top left corner, is not on it. */
+  hovered(): boolean
   /** Every panel to its top; then `target` to the top of its panel. */
   scroll(target: string | null): void
   /** When the fonts and pictures are loaded, no transition runs and two frames are painted. */

@@ -162,9 +162,19 @@ async function useTheme(page: Page, theme: Theme): Promise<void> {
   await (theme === 'dark' ? html : html.not).toHaveClass(dark)
 }
 
+/** Off everything. A tap's own hover can come late, after a first move of the pointer. */
+async function leavePointer(page: Page): Promise<void> {
+  for (let round = 0; round < 20; round += 1) {
+    await page.mouse.move(1, 1)
+    await page.mouse.move(0, 0)
+    await panels(page, 'settled')
+    if (!(await panels(page, 'hovered'))) return
+  }
+}
+
 /** Brings the open screen to the state of its picture; whether the picture will be cut. */
 export async function arrange(page: Page, shot: Shot): Promise<boolean> {
-  if (shot.pointer !== 'keep') await page.mouse.move(0, 0)
+  if (shot.pointer !== 'keep') await leavePointer(page)
   if (!shot.busy) await quiet(page)
   await panels(page, 'settled')
   const overlays = page.locator(`${MENUS}, ${DIALOGS}`)
@@ -182,6 +192,7 @@ export async function arrange(page: Page, shot: Shot): Promise<boolean> {
     await shot.reopen?.(page)
     await panels(page, 'settled')
   }
+  if (shot.pointer !== 'keep') await leavePointer(page)
   await expect(overlays, 'the menu or dialog closed when its page was scrolled').toHaveCount(open)
   return cut
 }
