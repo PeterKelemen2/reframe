@@ -29,6 +29,7 @@ takes it away when the page has time, and the page is then drawing what the tap 
    the page would stay behind when the view changes. A link over two lines has no box for it: its
    background is animated instead.
 4. **A finger that scrolls takes the tint back** from where it is, which is hardly visible.
+5. **Where the user wants less motion** the tint does not fade: it is there while the finger is.
 
 ## Consequences
 - After a longer press the fade starts when the page has time, as before: it cannot be planned.

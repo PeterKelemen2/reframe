@@ -344,6 +344,7 @@ const tint = (target: Locator) => target.locator(':scope > .rf-press')
 test('a pressed control has a tint of its own, and the browser flashes nothing', async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await openApp(page)
   await openFile(page, 'multitrack.mkv')
   await showPart(page, 'sources')

@@ -27,6 +27,7 @@ afterEach(() => {
   document.body.replaceChildren()
   Reflect.deleteProperty(Element.prototype, 'animate')
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 function send(type: string, target: EventTarget, init: PointerEventInit = {}): void {
@@ -106,4 +107,14 @@ it('takes the tint back when the finger scrolls the page', () => {
   expect(animation.reverse).toHaveBeenCalledOnce()
   vi.advanceTimersByTime(1000)
   expect(animation.pause).not.toHaveBeenCalled()
+})
+
+it('is there while the finger is, without an animation, where motion is reduced', () => {
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
+  const button = show('<button data-target></button>')
+  send('pointerdown', button)
+  expect(tinted()).toBe(button)
+  expect(Element.prototype.animate).not.toHaveBeenCalled()
+  send('pointerup', button)
+  expect(tinted()).toBeNull()
 })
