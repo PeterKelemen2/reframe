@@ -2,6 +2,18 @@ import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory
 
 import WorkspaceView from '@/views/WorkspaceView.vue'
 
+const VIEWS = {
+  queue: () => import('@/views/QueueView.vue'),
+  presets: () => import('@/views/PresetsView.vue'),
+  activity: () => import('@/views/ActivityView.vue'),
+  settings: () => import('@/views/SettingsView.vue'),
+}
+
+/** Fetches the code of every view. A view whose code does not come is fetched when it opens. */
+export async function loadViews(): Promise<void> {
+  await Promise.allSettled(Object.values(VIEWS).map((load) => load()))
+}
+
 /** The component sandbox of the design system; the production build leaves it out. */
 const devRoutes: RouteRecordRaw[] = import.meta.env.DEV
   ? [{ path: '/sandbox', name: 'sandbox', component: () => import('@/views/SandboxView.vue') }]
@@ -25,10 +37,10 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     history,
     routes: [
       { path: '/', name: 'workspace', component: WorkspaceView },
-      { path: '/queue', name: 'queue', component: () => import('@/views/QueueView.vue') },
-      { path: '/presets', name: 'presets', component: () => import('@/views/PresetsView.vue') },
-      { path: '/activity', name: 'activity', component: () => import('@/views/ActivityView.vue') },
-      { path: '/settings', name: 'settings', component: () => import('@/views/SettingsView.vue') },
+      { path: '/queue', name: 'queue', component: VIEWS.queue },
+      { path: '/presets', name: 'presets', component: VIEWS.presets },
+      { path: '/activity', name: 'activity', component: VIEWS.activity },
+      { path: '/settings', name: 'settings', component: VIEWS.settings },
       ...desktopRoutes(),
       ...devRoutes,
       { path: '/:pathMatch(.*)*', redirect: '/' },

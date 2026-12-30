@@ -25,6 +25,7 @@ import { focusLost } from '@/components/shell/focus'
 import { fileName } from '@/components/shell/format'
 import { useKeptScroll } from '@/components/shell/keptScroll'
 import { createTypeahead } from '@/components/shell/typeahead'
+import { useInView } from '@/composables/useInView'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useQueueGroup } from '@/composables/useQueueGroup'
 import { platform } from '@/platform'
@@ -624,9 +625,12 @@ function reprobe(entry: SourceEntry): Promise<void> {
   return quietly(() => sources.open([entry.path], { select: false }))
 }
 
+const inView = useInView()
 let stopDrops: (() => void) | null = null
 onMounted(() => {
-  stopDrops = platform.onFilesDropped((paths) => void quietly(() => sources.open(paths)))
+  stopDrops = platform.onFilesDropped((paths) => {
+    if (inView.value) void quietly(() => sources.open(paths))
+  })
 })
 onBeforeUnmount(() => stopDrops?.())
 </script>

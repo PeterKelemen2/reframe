@@ -58,6 +58,8 @@ async function mountView(query = '') {
     setup: () => (useSystemStore().definitions = sampleDefinitions()),
   })
   mounted.push(result.wrapper)
+  // The details come after the tree.
+  await vi.waitUntil(() => details() !== undefined, { timeout: 10_000 })
   await flushPromises()
   return result
 }

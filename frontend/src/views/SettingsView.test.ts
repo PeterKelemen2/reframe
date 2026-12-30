@@ -43,6 +43,8 @@ async function mountView(options: { readOnly?: boolean; path?: string } = {}) {
     () =>
       count('.settings-view__loading') > 0 ||
       count('[data-section]') === count('[data-section-link]'),
+    // On a busy computer the first of them takes more than the second that is the default.
+    { timeout: 10_000 },
   )
   await flushPromises()
   return result

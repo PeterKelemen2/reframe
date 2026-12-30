@@ -12,6 +12,7 @@ import FrameViewer from '@/components/media/FrameViewer.vue'
 import { TURNED } from '@/components/media/turned'
 import ProgrammeStrip from '@/components/strip/ProgrammeStrip.vue'
 import { useLandscape } from '@/composables/useLandscape'
+import { useInView } from '@/composables/useInView'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { platform } from '@/platform'
 import { useEditorStore } from '@/stores/editor'
@@ -100,6 +101,7 @@ const shown = computed(() => (phone.value ? ui.part === 'preview' : !collapsed.v
  * on its way, until what the frame is made of changes: a hidden preview renders nothing new.
  */
 const live = ref(shown.value)
+const inView = useInView()
 watch([shown, phone], ([now, isPhone], [, wasPhone]) => {
   if (now) live.value = true
   else if (!isPhone && !wasPhone) live.value = false
@@ -119,7 +121,7 @@ watch(
 
 // While detached, the preview window asks for the output frames; the large preview does too.
 watch(
-  () => (live.value && !detached.value) || enlarged.value,
+  () => inView.value && ((live.value && !detached.value) || enlarged.value),
   (open) => {
     preview.panelOpen = open
   },

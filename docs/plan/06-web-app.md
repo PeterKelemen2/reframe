@@ -896,6 +896,9 @@ above with no sideways scroll (Playwright), and the F-16 gate passes on the card
 - [x] In the phone layout, *Help* covers the whole screen, the navigation bar too, also when the
       phone is on its side. An X in the top right corner closes it and stays in sight while a page
       scrolls.
+- [x] Workspace, Queue and Presets stay mounted under another view and come back as they were left;
+      the code of the other views is fetched soon after the start
+      ([decision 0162](../decisions/0162-views-that-stay.md)).
 - [x] A compact workspace header: the file, the preset and the editor tabs leave most of the
       height to the open tab. The status bar keeps the issues and *Add to queue*.
 - [x] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
