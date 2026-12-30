@@ -193,7 +193,7 @@ class RealPageTest : WebScreenTest() {
         val server = book.store.servers().single()
         within(30_000, "the switch is not on") { book.store.push(server.id)?.sent == true }
         assertEquals(way, book.store.way())
-        assertEquals("true", run("document.querySelector('[data-field=phone-notifications] input').checked"))
+        within(30_000, "the switch is not on in the page") { run("document.querySelector('[data-field=phone-notifications] input')?.checked") == "true" }
         assertEquals(1, count("[data-phone]"))
 
         // The page starts again: the switch is still on, for one phone.
