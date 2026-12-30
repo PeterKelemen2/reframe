@@ -142,6 +142,14 @@ class WebPage(private val activity: Activity, val server: Server, private val ev
         view.reload()
     }
 
+    val hasRefused: Boolean get() = certificates.hasRefused
+
+    /** Asks about the certificate that the server has at this moment. The page stays as it is. */
+    fun checkCertificate() {
+        certificates.forgetRefusals()
+        view.evaluateJavascript("fetch('/api/health', { cache: 'no-store' }).catch(() => {}); 1", null)
+    }
+
     /** What WebView only looks at when it is made. */
     fun setFontScale(scale: Float) {
         view.settings.textZoom = (scale * 100).roundToInt()

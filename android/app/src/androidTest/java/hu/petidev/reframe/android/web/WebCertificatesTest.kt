@@ -1,6 +1,8 @@
 package hu.petidev.reframe.android.web
 
+import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import hu.petidev.reframe.android.MainActivity
 import hu.petidev.reframe.android.Shown
 import hu.petidev.reframe.android.certs.TestCertificate
 import hu.petidev.reframe.android.certs.TlsSite
@@ -133,6 +135,61 @@ class WebCertificatesTest : WebScreenTest() {
 
         site.certificate = first
         assertEquals(all("ok"), tries(site.origin))
+    }
+
+    private fun chooseInTheList() {
+        context.startActivity(MainActivity.listIntent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Shown.click(Shown.app("server_open"))
+        Shown.awaitGone(Shown.app("server_open"))
+    }
+
+    @Test
+    fun aServerThatIsChosenAgainAsksAgainAboutARefusedCertificate() {
+        val site = site(first)
+        val server = save(site, first)
+        open(server)
+        awaitPage()
+        run("window.mark = 1")
+        site.certificate = second
+        site.dropConnections()
+        assertEquals(all("refused"), tries(site.origin))
+        assertQuestion(second, before = first)
+        Shown.click(Shown.NO)
+        Shown.awaitGone(Shown.YES)
+
+        // The right one is back: there is nothing to ask.
+        site.certificate = first
+        chooseInTheList()
+        noQuestion()
+        assertEquals("1", run("window.mark"))
+
+        site.certificate = second
+        site.dropConnections()
+        assertEquals(all("refused"), tries(site.origin))
+        assertQuestion(second, before = first)
+        Shown.click(Shown.NO)
+        Shown.awaitGone(Shown.YES)
+        val before = site.requests.size
+        chooseInTheList()
+        assertQuestion(second, before = first)
+        assertEquals(before, site.requests.size)
+        Shown.click(Shown.YES)
+        awaitRun("true", "window.mark === undefined && document.title === 'page of /'")
+        assertEquals(second.sha256, stored(server))
+    }
+
+    @Test
+    fun aServerWithoutAPageThatIsChosenAgainAsksAgain() {
+        val site = site(first)
+        open(save(site, null))
+        assertQuestion(first, before = null)
+        Shown.click(Shown.NO)
+        assertRefused()
+        chooseInTheList()
+        assertQuestion(first, before = null)
+        assertEquals(emptyList<String>(), site.requests)
+        Shown.click(Shown.YES)
+        awaitPage()
     }
 
     @Test

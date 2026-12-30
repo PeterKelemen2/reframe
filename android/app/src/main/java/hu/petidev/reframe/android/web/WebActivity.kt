@@ -128,6 +128,14 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         serverId = intent.getStringExtra(EXTRA_SERVER)
         wanted = intent.wanted()
         follow()
+        askAgain()
+    }
+
+    /** The user opened the server again after a no to its certificate. */
+    private fun askAgain() {
+        val page = page ?: return
+        if (!page.hasRefused || page.isAsking) return
+        if (state == State.OPEN) page.checkCertificate() else load()
     }
 
     private fun Intent.wanted(): String? = if (getBooleanExtra(EXTRA_QUEUE, false)) "/queue" else null

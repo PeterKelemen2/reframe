@@ -67,7 +67,8 @@ phone. For another one, such as a self-signed one, the app asks **Is this your s
 
 The app then accepts only this certificate for this server. **Warning: new certificate** means that
 the server shows another one. Accept it only if you or the server's administrator changed it, and
-the fingerprint matches: else another computer may be answering, and would get your password.
+the fingerprint matches: else another computer may be answering, and would get your password. After
+**Refuse**, the server can't be used. To be asked again, open it from **Switch server**.
 
 ## Use the app
 

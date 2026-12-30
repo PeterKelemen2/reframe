@@ -65,6 +65,8 @@ class PageTrust(
         return yes
     }
 
+    val hasRefused: Boolean get() = refused.isNotEmpty()
+
     /** Asks again about refused certificates: the user wants another try. */
     fun forgetRefusals() = refused.clear()
 

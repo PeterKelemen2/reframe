@@ -52,7 +52,9 @@ class WebCertificates(
         }
     }
 
-    /** Before the app loads a page: a certificate that was refused is asked about again. */
+    val hasRefused: Boolean get() = trust.hasRefused
+
+    /** Before the app tries again: a certificate that was refused is asked about again. */
     fun forgetRefusals() = trust.forgetRefusals()
 
     /** Before the screen ends. WebView can still report an error after that. */

@@ -34,6 +34,9 @@ does not report a trusted certificate.
 3. **A no counts for the screen.** An open page tries its live connection again and again; the app does not
    ask about the same certificate each time. The page stays open: after a stranger's Wi-Fi, the right
    certificate comes back. Without a page, the app goes to the list of servers.
+   Changed on 2026-12-30, after the owner's test: the no lasts until the user opens the server again, from
+   the list, a shortcut or a notification. The page then makes one request, so the question is about the
+   certificate that the server has at that moment, and the page stays as it is until a yes.
 4. **Trusted again**: a page of the server is shown, and WebView has not reported its certificate since the
    app's process began. Then the accepted one is dropped. The form does the same when it checks the address.
 
