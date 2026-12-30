@@ -123,7 +123,7 @@ Android installs an update only when the same key signed it. There is one key, f
 The SHA-256 of its certificate (public). The workflow refuses an APK signed with another one:
 
 ```text
-Android signing certificate, SHA-256: not set
+Android signing certificate, SHA-256: 96771885e241cce9f250d467d16d509c675e1cb5831a23a6bf0a5f42c0d466b6
 ```
 
 Make it once, on your own computer, with the JDK's `keytool`:
