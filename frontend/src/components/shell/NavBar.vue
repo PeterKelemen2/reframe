@@ -291,6 +291,8 @@ onBeforeUnmount(() => {
   height: auto;
   max-height: calc(100dvh - var(--rf-safe-top) - 1rem);
   padding-inline: var(--rf-safe-left) var(--rf-safe-right);
+  /* PrimeVue sets the top's width only: the others would have the browser's 3 px. */
+  border-width: 1px 1px 0;
   border-start-start-radius: var(--rf-radius-lg);
   border-start-end-radius: var(--rf-radius-lg);
 }

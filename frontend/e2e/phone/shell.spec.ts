@@ -10,6 +10,7 @@ test('every view opens from the bar at the bottom', async ({ page }) => {
 
   await bar.getByRole('button', { name: 'More' }).tap()
   await expect(page.locator('.nav-sheet')).toBeVisible()
+  await expect(page.locator('.nav-sheet')).toHaveCSS('border-width', '1px 1px 0px')
   await expectNoSidewaysScroll(page, 'the More sheet')
   await page.locator('.nav-sheet').getByRole('button', { name: 'Close' }).tap()
   await expect(page.locator('.nav-sheet')).toHaveCount(0)
