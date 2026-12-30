@@ -6,6 +6,56 @@ commits ([docs/release.md](docs/release.md)).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-31
+
+An Android app for your Reframe server, with a notification when a job is done.
+
+### Added
+
+- **Android app** for phones and tablets with Android 10 or newer: `Reframe_0.14.0_android.apk`.
+  It shows the web app of your server on the whole screen. It is not on Google Play, encodes nothing on
+  the phone and can't connect to the desktop app. [How to install and use it](https://reframe.petidev.hu/docs/android).
+  - It keeps a list of servers. *Switch server* and a long press on the app's icon change between them.
+  - For a certificate that the phone does not trust, such as a self-signed one, it shows the fingerprint
+    and asks once. It warns if the certificate changes later.
+  - Downloads open Android's Save screen, and *Back* closes the topmost dialog.
+- **Notifications on phones**, also while the app is closed, when a job is done or has failed and when
+  the queue is finished. They are encrypted, and go through Google or, without Google services, through
+  an app such as ntfy. The server needs access to the internet, or to your ntfy server:
+  `REFRAME_PUSH_HOSTS` allows your own.
+- *Settings → Notifications* lists the phones that get them, sends a test and removes a phone.
+- The user docs have tested set-ups for nginx and Traefik, with and without Docker.
+
+### Changed
+
+- **A restart of the server no longer signs you out.** To sign out every browser and phone, set a new
+  password and restart the server.
+- The setting for messages about finished and failed jobs moved from *Settings → Queue* to *Settings →
+  Notifications* and is called *Job notifications*.
+- *Workspace*, *Queue* and *Presets* open faster when you come back to them, and keep their scroll
+  position.
+- Corners are larger, and in browsers that can draw them, smooth like those of iOS.
+- On a phone, the queue's header and job cards take less room, and a tapped control lights up at once.
+
+### Fixed
+
+- On a busy Windows PC, a cancelled job could take seconds to end.
+- In a season, an open *Check group* list moved to the corner of the window when the results changed.
+- On a phone, the buttons of a message share one row.
+
+### Known issues
+
+- Not tested: notifications to a phone that slept for a whole night. Through ntfy they were tested only
+  in the Android emulator.
+- NVENC with a driver from 470 to 569 was tried on Windows (566.36), but not on Linux.
+- NVENC AV1 has had little testing.
+- The phone layout was tried on Android, but not on an iPhone.
+- The *Compatibility* build (FFmpeg 8.1, for NVIDIA drivers 570 to 609) has two problems that the
+  recommended build does not have. A retry usually works for both:
+  - On Windows, an encode with Detelecine sometimes fails with "ffmpeg crashed".
+  - Encoding a part of a file with several audio tracks can stall now and then. Reframe stops such
+    a job after 10 minutes.
+
 ## [0.13.0] - 2026-12-25
 
 Choose any FFmpeg build from a list, and change a job that is already in the queue.

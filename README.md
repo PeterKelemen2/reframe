@@ -10,7 +10,7 @@ Reframe runs as a desktop app on Linux and Windows, or as a web server on a home
 NAS, in Docker or without it. All three use the same core and the same queue. An Android app shows
 the web app of your server.
 
-Version 0.13.0. Linux is the primary platform. Windows is tested, but less.
+Version 0.14.0. Linux is the primary platform. Windows is tested, but less.
 
 <p align="center">
   <img src="assets/ui_screenshot.png"
