@@ -55,6 +55,8 @@ pub fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
         .build()?;
     #[cfg(windows)]
     fit_into_work_area(&window)?;
+    #[cfg(target_os = "linux")]
+    crate::webkit_features::draw_smooth_corners(&window)?;
     window.show()
 }
 
@@ -151,6 +153,8 @@ pub async fn open_preview_window(app: AppHandle, source_id: String) -> Result<()
         .visible(false)
         .build()
         .map_err(|error| error.to_string())?;
+    #[cfg(target_os = "linux")]
+    crate::webkit_features::draw_smooth_corners(&window).map_err(|error| error.to_string())?;
     window.show().map_err(|error| error.to_string())
 }
 
