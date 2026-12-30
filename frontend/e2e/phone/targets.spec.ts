@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import {
   addJobs,
@@ -15,6 +15,7 @@ import { openFirstRun, withoutFfmpeg } from '../support/ffmpeg'
 import { showPart } from '../support/phone'
 import { checkTargets as check } from '../support/targets'
 import { expect, test } from '../support/test'
+import { middle } from '../support/touch'
 import { choosePreset, goTo, openAdvanced, openSeason, openTab, showTab } from '../a11y/steps'
 
 // A phone, and a tablet on its side: touch with the desktop's layout.
@@ -338,4 +339,42 @@ test('the screens before the app take a finger', async ({ page }) => {
   await page.goto('about:blank')
   await openFirstRun(page)
   await checkBoth(page, 'the first run')
+})
+
+test('a pressed control has a tint of its own, and the browser flashes nothing', async ({
+  page,
+}) => {
+  await openApp(page)
+  await openFile(page, 'multitrack.mkv')
+  await showPart(page, 'sources')
+  const row = page.locator('.sources-panel__source')
+  const menu = row.locator('[data-action="source-menu"]')
+  const add = page.locator('.status-bar__add')
+  await expect(add).toBeEnabled()
+  await expect(menu).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)')
+  const tint = /inset/
+  // A simulated finger never makes a control `:active`; a held mouse button does.
+  const press = async (target: Locator) => {
+    await page.mouse.move(...(await middle(target)))
+    await page.mouse.down()
+  }
+  const leave = async () => {
+    await page.mouse.move(0, 0)
+    await page.mouse.up()
+  }
+
+  await press(add)
+  await expect(add).toHaveCSS('box-shadow', tint)
+  await leave()
+  await expect(add).not.toHaveCSS('box-shadow', tint)
+
+  await press(row.locator('.source-item__title').first())
+  await expect(row).toHaveCSS('box-shadow', tint)
+  await leave()
+
+  // Only the button in the row.
+  await press(menu)
+  await expect(menu).toHaveCSS('box-shadow', tint)
+  await expect(row).not.toHaveCSS('box-shadow', tint)
+  await leave()
 })

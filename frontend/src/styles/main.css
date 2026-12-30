@@ -202,6 +202,62 @@ details[open] > summary::before {
   }
 }
 
+/*
+ * A tap. Phone browsers flash a square over what was tapped: instead, the control takes a tint of
+ * its own ink, in its own shape, that fades when the finger leaves. A shadow, because it lies
+ * over the background and under the text. A row stays plain while a button in it is pressed.
+ */
+@media (pointer: coarse) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    --rf-press: color-mix(in srgb, currentcolor 14%, transparent);
+  }
+
+  :where(
+    button,
+    a[href],
+    summary,
+    .p-select,
+    .p-multiselect,
+    .p-datatable-sortable-column,
+    [role='treeitem'],
+    [role='option'],
+    [role^='menuitem'],
+    .p-checkbox-box,
+    .p-radiobutton-box,
+    .p-toggleswitch-slider
+  ) {
+    transition: box-shadow 0.25s ease-out;
+  }
+
+  :is(
+      button,
+      a[href],
+      summary,
+      .p-select,
+      .p-multiselect,
+      .p-datatable-sortable-column,
+      [role='treeitem'],
+      [role='option'],
+      [role^='menuitem']
+    ):active:not(
+      :disabled,
+      [aria-disabled='true'],
+      .p-disabled,
+      :has(:is(button, a[href], input, .p-select):active)
+    ),
+  :is(.p-checkbox, .p-radiobutton, .p-toggleswitch):active:not(.p-disabled)
+    > :is(.p-checkbox-box, .p-radiobutton-box, .p-toggleswitch-slider) {
+    box-shadow: inset 0 0 0 100vmax var(--rf-press);
+    transition-duration: 0s;
+  }
+
+  /* A link in a text has no box: the tint gets round corners. */
+  :where(a[href]) {
+    border-radius: var(--rf-radius-sm);
+  }
+}
+
 /* The option or menu item under the keyboard or the pointer: its tint alone is 1.1:1 on the list. */
 .p-select-option.p-focus,
 .p-listbox-option.p-focus {
