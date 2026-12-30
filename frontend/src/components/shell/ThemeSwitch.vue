@@ -55,7 +55,7 @@ function shown(): void {
   align-self: stretch;
   gap: 0.2rem;
   padding: 0.5625rem 0 0.4375rem;
-  border-radius: var(--rf-radius-lg);
+  border-radius: var(--rf-radius-md);
   color: var(--rf-color-text-muted);
   font-size: var(--rf-font-size-xs);
   line-height: var(--rf-line-height-tight);

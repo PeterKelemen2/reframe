@@ -164,10 +164,10 @@ export const ReframePreset = definePreset(Aura, {
     borderRadius: {
       none: '0',
       xs: corner(3),
-      sm: corner(6),
-      md: corner(10),
-      lg: corner(14),
-      xl: corner(18),
+      sm: corner(5),
+      md: corner(8),
+      lg: corner(11),
+      xl: corner(14),
     },
   },
   semantic: {

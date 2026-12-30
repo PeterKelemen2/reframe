@@ -19,8 +19,10 @@ on 2026-12-30:
 | WebKitGTK 2.52.6 (Ubuntu 24.04, so the AppImage's) | off. With the feature it is accepted, and drawn round |
 
 ## Decision
-1. **The radii are 6, 10, 14 and 18 px** (`sm`, `md`, `lg`, `xl`), set in PrimeVue's primitives, so
-   its components and ours change together.
+1. **The radii are 5, 8, 11 and 14 px** (`sm`, `md`, `lg`, `xl`), set in PrimeVue's primitives, so
+   its components and ours change together. The first try, 6, 10, 14 and 18 px, looked too round in
+   the denser desktop layout. An item of the desktop's rail has `md`: `lg` is for cards, and on a box
+   of 68 px it made a blob.
 2. **Where `corner-shape` is supported, every box has `superellipse(1.7)` and its radius times
    1.53.** iOS starts its curve at 1.528665 times the radius. A circle's curve passes 0.414 r from
    the corner; with a radius of 1.53 r the superellipse passes at the same distance with an exponent

@@ -103,10 +103,10 @@ typography:
     lineHeight: 1
 rounded:
   mark: "1px"
-  sm: "4px"
-  md: "6px"
-  lg: "8px"
-  tray: "10px"
+  sm: "5px"
+  md: "8px"
+  lg: "11px"
+  tray: "12px"
   pill: "999px"
 spacing:
   space-1: "0.25rem"
@@ -163,7 +163,7 @@ components:
   nav-item-active:
     backgroundColor: "{colors.selection-tint}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.md}"
     typography: "{typography.label}"
   input:
     backgroundColor: "{colors.paper}"
@@ -326,7 +326,7 @@ The system is flat. Depth comes from tone and hairlines: ground, then panel, the
 
 ## Shapes
 
-Gently rounded, never soft. Cards, the nav rail's items and the queue table use 8px; fields, buttons, issue rows and segment groups 6px; role badges, track rows, lanes and the playhead flag 4px. A segment group's tray is 10px, concentric with its checked option (6px plus the 4px option padding). Language marks and lane bars are near-square (1px). Pills (999px) are kept for settings echoes (the Summary's "Interlace detection: Default" chips) and variable chips. Dots are round: the frame dots, the override marker on a field.
+Gently rounded, never soft. Dialogs use 14px; cards and the queue table 11px; the nav rail's items, fields, buttons, issue rows and segment groups 8px; role badges, track rows, lanes and the playhead flag 5px. A segment group's tray is 12px, concentric with its checked option (8px plus the 4px option padding). Where the browser can draw it, a corner is smooth as in iOS (decision 0159). Language marks and lane bars are near-square (1px). Pills (999px) are kept for settings echoes (the Summary's "Interlace detection: Default" chips) and variable chips. Dots are round: the frame dots, the override marker on a field.
 
 The recurring silhouette is the **language mark**: a 4px by 16px upright bar in the language colour before the language name, the same shape as a lane seen end-on.
 
@@ -334,7 +334,7 @@ The recurring silhouette is the **language mark**: a 4px by 16px upright bar in 
 
 ### Buttons
 Flat and quiet; the primary action is rare and obvious.
-- **Shape:** gently rounded (6px).
+- **Shape:** gently rounded (8px).
 - **Primary:** `ink` fill with white text in light; `paper-light` fill with `booth` text in dark. The status bar's "Add 12 episodes to queue" is the canonical one.
 - **Hover / Focus:** hover deepens the fill (`ink-hover`; white in dark), press goes one step further. Focus is a 2px solid ring in the primary colour, with no glow.
 - **Outlined (ink):** transparent with a 1px primary border and primary text. The leading action of a region that is not the screen's primary: Check group, Check crop, Edit selected, the fix for washed-out colour or an unavailable encoder. An issue row's fix buttons stay secondary.
@@ -350,29 +350,29 @@ The band over the editor while a group is edited, in the focused selection tint 
 
 ### Chips and badges
 - **Language chip:** the 4×16px language mark, a space-2 gap, then the language's English name in body small; the tag and native name in the tooltip. Undetermined: muted italic. Never a coloured pill.
-- **Role badge** (Main, Commentary, SDH, Forced, Signs): 0.75rem medium text in a 1px hairline box, 4px radius, 1.25rem tall. Ink text when a disposition flag sets the role, muted when a title does, dashed border for a guess.
+- **Role badge** (Main, Commentary, SDH, Forced, Signs): 0.75rem medium text in a 1px hairline box, 5px radius, 1.25rem tall. Ink text when a disposition flag sets the role, muted when a title does, dashed border for a guess.
 - **Settings echo chip:** a hairline pill, body small, 1.75rem line; muted when the setting is off.
 
 ### Cards / Containers
-- **Corner Style:** 8px.
+- **Corner Style:** 11px.
 - **Background:** `paper` in light, `blue-black-panel` in dark, on the ground.
 - **Shadow Strategy:** none (see the Hairline Rule).
 - **Border:** 1px `hairline` / `blue-black-hairline`.
 - **Internal Padding:** 0.75rem top, 1rem sides and bottom; header and body 0.75rem apart. The heading is the Heading role; a tab's lead card uses the Title role.
 
 ### Track rows and lists
-The Summary's Tracks card is the receipt of what will be written. One subgrid for every group (index, language, codec, value, roles) so the columns line up from Video to Subtitles, with a group label over each group and a hairline between rows. A whole row is the button: 2rem high, 4px radius, hover `panel-hover`, focus a 2px inset primary ring. A row with an error or warning takes a 9% tint of the status colour across the full row and the status icon; no side stripe. Values are plain text (mono where measured); none is underlined. A track's name is on its own line under what is written, muted, on every row that has one, so rows keep one shape.
+The Summary's Tracks card is the receipt of what will be written. One subgrid for every group (index, language, codec, value, roles) so the columns line up from Video to Subtitles, with a group label over each group and a hairline between rows. A whole row is the button: 2rem high, 5px radius, hover `panel-hover`, focus a 2px inset primary ring. A row with an error or warning takes a 9% tint of the status colour across the full row and the status icon; no side stripe. Values are plain text (mono where measured); none is underlined. A track's name is on its own line under what is written, muted, on every row that has one, so rows keep one shape.
 
 Source rows are episode-first: the episode code (E01) in a 2.25rem mono column, muted, then the title. The open source is the whole row tinted with the selection tint, its code in ink and its name at 500. The nav rail marks the open view the same way: the whole item in the selection tint, ink text.
 
 ### Inputs / Fields
-- **Style:** panel fill, 1px `field-stroke` border (3:1 against the field), 6px radius, 0.5rem by 0.75rem padding. Placeholder and icons in `field-stroke`.
+- **Style:** panel fill, 1px `field-stroke` border (3:1 against the field), 8px radius, 0.5rem by 0.75rem padding. Placeholder and icons in `field-stroke`.
 - **Focus:** a 2px solid primary ring at -1px offset, no shadow (Aura's colour-only focus was 1.3:1).
 - **Error / Warning:** a status icon before the label, and the control's border in the status stroke colour; a segment group gets a 1px outline round the whole group. Issues list under the control in body small, in the status text colour.
 - **Override marker:** an 8px primary-coloured dot in the label row when a field differs from its preset.
 
 ### Issues
-An issue is a row with a 1px status-stroke border, 6px radius, the status tint behind it and a 16px status icon; the message in ink, then "Show" (a link to the field) and fix buttons (small, secondary, outlined). Most severe first. Notes use the neutral ink tone.
+An issue is a row with a 1px status-stroke border, 8px radius, the status tint behind it and a 16px status icon; the message in ink, then "Show" (a link to the field) and fix buttons (small, secondary, outlined). Most severe first. Notes use the neutral ink tone.
 
 ### Navigation
 - **Nav rail:** 5rem wide on the panel colour, a hairline on its right. Items stack a 24px line icon over a 0.75rem label, 8px radius; muted at rest, hover `panel-hover` with ink text, the open view in the selection tint with ink text at 500. Appearance, at the foot, is labelled the same way.
@@ -388,7 +388,7 @@ The rythmo band of the job, under the preview frame (docked at the top of the ed
 - **Chapters:** 1.125rem blocks in `panel-hover`, separated by 2px of the strip's ground, numbered in mono micro when wider than 18px; outside the range at 45% opacity.
 - **Frames:** the preview's one frame picker. One 24px hit target per sampled frame, drawn as a 5px muted dot; the current frame is a 10px ink dot with a 2px ring of the ground. Where the ruler is too narrow for a target per frame, every few frames have a dot (no two targets overlap) and the current frame always has one. Click or Arrow Left/Right, Home, End moves the preview (the keys step through every frame); the group is one Tab stop and each dot is named "Frame 4 of 10 at 0:01.4". There is no thumbnail row.
 - **Lanes:** one per output track (audio, a hairline, then subtitles), each a 24px-minimum full-width button with its mono micro label (`A1 ja`, then the first role other than main in muted: `S2 en SDH`, `S3 en forced`, `A3 en comm.`) and a 10px bar in its language colour across the encoded range (6px when there are more than eight lanes; then the lanes scroll). Docked, the lanes keep the 24px target with a 6px bar, and at most four are in sight before they scroll. In the large preview and the preview window the lanes are marks, not buttons. Commentary at 45%; a burned-in subtitle is a 2px outline only; a subtitle with forced events only is a dashed bar. In a group, a third column says in ochre mono which other files lack the track (`not in E09`, `not in 3 files`); a strip under 26rem shows the short mark (`−E09`, `−3`) and the legend explains it. Hover tints the row; click, or Arrow Up/Down, Home, End then Enter, reveals the track's editor. The lane of the last revealed track keeps the selection tint and `aria-current` while its tab is open. Docked, the lanes scroll to the open tab's tracks. Each group of buttons is one Tab stop.
-- **Playhead:** a 2px ink line at the current frame and, on the ruler, its time in mono micro on an ink flag with ground-coloured text, 4px radius, pinned inside the ends. A tick label that the flag would cover, or come within 4px of, is hidden while the playhead is there.
+- **Playhead:** a 2px ink line at the current frame and, on the ruler, its time in mono micro on an ink flag with ground-coloured text, 5px radius, pinned inside the ends. A tick label that the flag would cover, or come within 4px of, is hidden while the playhead is there.
 - **Legend:** a language chip per language in lane order at 0.75rem, then muted keys ("pale = commentary", "outline = burned in", "dashed = forced events only", and in a narrow strip the gap mark, "−E09 = not in E09").
 - **Text alternative:** a screen-reader list of the programme and every lane (language, format, span) is always present.
 
