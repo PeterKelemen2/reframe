@@ -911,7 +911,9 @@ that the F-16 gate knows; at 320 px (WCAG 1.4.10) no page scrolls sideways.
 - [x] Nothing needs a hover: what only a tooltip says today can also be reached by touch. Except the
       tooltips of the queue's *Start all* and *Stop*: the run state stands above the buttons, and
       Help explains both.
-- [x] A pressed control has a tint of its own instead of the browser's flash.
+- [x] A pressed control has a tint of its own instead of the browser's flash. It fades in at the touch
+      and out on time, also while the page draws what the tap opened
+      ([decision 0161](../decisions/0161-a-tint-that-does-not-wait.md)).
 - [x] The crop handles, the range and the before/after split work with a finger, and a drag on
       them does not scroll the page.
 - [x] Focusing a field does not zoom the page (iOS Safari).

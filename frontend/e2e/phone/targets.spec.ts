@@ -15,7 +15,7 @@ import { openFirstRun, withoutFfmpeg } from '../support/ffmpeg'
 import { showPart } from '../support/phone'
 import { checkTargets as check } from '../support/targets'
 import { expect, test } from '../support/test'
-import { middle } from '../support/touch'
+import { Fingers, middle } from '../support/touch'
 import { choosePreset, goTo, openAdvanced, openSeason, openTab, showTab } from '../a11y/steps'
 
 // A phone, and a tablet on its side: touch with the desktop's layout.
@@ -339,6 +339,8 @@ test('the screens before the app take a finger', async ({ page }) => {
   await checkBoth(page, 'the first run')
 })
 
+const tint = (target: Locator) => target.locator(':scope > .rf-press')
+
 test('a pressed control has a tint of its own, and the browser flashes nothing', async ({
   page,
 }) => {
@@ -350,29 +352,27 @@ test('a pressed control has a tint of its own, and the browser flashes nothing',
   const add = page.locator('.status-bar__add')
   await expect(add).toBeEnabled()
   await expect(menu).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)')
-  const tint = /inset/
-  // A simulated finger never makes a control `:active`; a held mouse button does.
-  const press = async (target: Locator) => {
-    await page.mouse.move(...(await middle(target)))
-    await page.mouse.down()
-  }
-  const leave = async () => {
-    await page.mouse.move(0, 0)
-    await page.mouse.up()
-  }
+  const fingers = await Fingers.on(page)
 
-  await press(add)
-  await expect(add).toHaveCSS('box-shadow', tint)
-  await leave()
-  await expect(add).not.toHaveCSS('box-shadow', tint)
+  // Held, the tint waits at its full strength; let go, it fades and leaves nothing behind.
+  await fingers.press(await middle(add))
+  await expect(tint(add)).toHaveCSS('opacity', '1')
+  await page.waitForTimeout(600)
+  await expect(tint(add)).toHaveCSS('opacity', '1')
+  // Off the button, so that nothing is added.
+  await fingers.cancel()
+  await expect(page.locator('.rf-press, [data-pressed]')).toHaveCount(0)
 
-  await press(row.locator('.source-item__title').first())
-  await expect(row).toHaveCSS('box-shadow', tint)
-  await leave()
+  await fingers.press(await middle(row.locator('.source-item__title').first()))
+  await expect(tint(row)).toHaveCount(1)
+  await fingers.lift()
+  await expect(tint(row)).toHaveCount(0)
 
   // Only the button in the row.
-  await press(menu)
-  await expect(menu).toHaveCSS('box-shadow', tint)
-  await expect(row).not.toHaveCSS('box-shadow', tint)
-  await leave()
+  await showPart(page, 'sources')
+  await fingers.press(await middle(menu))
+  await expect(tint(menu)).toHaveCount(1)
+  await expect(tint(row)).toHaveCount(0)
+  await fingers.lift()
+  await expect(page.locator('.rf-press')).toHaveCount(0)
 })
