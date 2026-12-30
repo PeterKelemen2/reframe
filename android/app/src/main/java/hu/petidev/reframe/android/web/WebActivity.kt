@@ -191,7 +191,8 @@ class WebActivity : Activity(), PageEvents, PageHost, PagePush, PushScreen {
         if (isFinishing) return
         val server = app.book.store.find(serverId)
         if (server == null) {
-            finish()
+            // onStart comes before onNewIntent, which can name another server than the removed one.
+            if (isInFront) finish()
             return
         }
         try {

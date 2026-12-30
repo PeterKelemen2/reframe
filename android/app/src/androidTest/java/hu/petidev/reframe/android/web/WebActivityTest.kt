@@ -20,6 +20,8 @@ import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import hu.petidev.reframe.android.MainActivity
 import hu.petidev.reframe.android.R
 import hu.petidev.reframe.android.Shown
@@ -822,6 +824,26 @@ class WebActivityTest : WebScreenTest() {
         awaitTitle("two")
         assertEquals(other.id, book.store.last()!!.id)
         assertEquals(false, canGoBack())
+    }
+
+    @Test
+    fun anotherServerOpensAfterTheOneOfThePageWasRemoved() {
+        val removed = show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        val other = save(reframe("/" to html("<title>two</title>")), certificate)
+        assertTrue(ask("switchServer").getBoolean("ok"))
+        // The first row is the server of the page.
+        Shown.click(Shown.app("server_more"))
+        Shown.tap(Shown.await("no menu") { Shown.withText("Remove") })
+        Shown.click(Shown.YES)
+        Shown.await("the server was not removed") { if (book.store.find(removed.id) == null) true else null }
+        // Only a screen that was stopped starts again before it hears of the other server.
+        Shown.await("the page's screen was not stopped") {
+            onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.STOPPED).firstOrNull { it is WebActivity } }
+        }
+        Shown.click(Shown.app("server_open"))
+        awaitTitle("two")
+        assertEquals(other.id, book.store.last()!!.id)
     }
 
     @Test
