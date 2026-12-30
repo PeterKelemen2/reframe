@@ -434,7 +434,7 @@ const summary = computed(() => {
         </form>
 
         <Message v-if="problem" severity="error" class="file-browser__problem" data-state="problem">
-          <strong class="file-browser__problem-title">{{ problem.title }}</strong>
+          <span class="file-browser__problem-title">{{ problem.title }}</span>
           <span v-if="problem.detail" class="file-browser__problem-detail">{{
             problem.detail
           }}</span>
@@ -730,6 +730,7 @@ const summary = computed(() => {
 .file-browser__problem-title,
 .file-browser__problem-detail {
   display: block;
+  font-weight: var(--rf-font-weight-normal);
 }
 
 .file-browser__name {
