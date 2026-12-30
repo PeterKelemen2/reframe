@@ -550,9 +550,9 @@ no longer in the catalogue. A failed screen keeps its earlier picture in `before
     times in a row, 100 ms apart. Without it 13 of 264 pictures differed between two runs: the crop detection,
     the frames of a clip and the FFmpeg command came at another moment.
   - After `setup`: no element with `-enter-active` or `-leave-active` (but PrimeVue leaves the
-    first one on the mask of an open dialog); `document.fonts.ready`; every image
-    decoded; the pointer in the corner (moved until
-    nothing is hovered: a tap's own hover can come late), except where the screen needs it (`toast`: a hovered message stays).
+    first one on the mask of an open dialog); `document.fonts.ready`; every image decoded; the pointer in the
+    corner, except where the screen needs it (`toast`: a hovered message stays). It is moved until nothing is
+    hovered, because a tap's own hover can come late.
   - Scroll positions are set, not left as the setup had them: each panel to its top, or to the element that
     `LOOK` names. `queue-guard` and `video-advanced` were 8 or 9 px off without it. Scrolling can close a
     menu that hangs on a button, so count the overlays before and after, as `phone/widths.spec.ts` does, and

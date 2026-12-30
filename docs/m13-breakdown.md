@@ -565,3 +565,4 @@ can run on the server runs there: the laptop's memory is the bottleneck.
 | 2026-12-29 | **CI is green** (cb726950, [run](https://github.com/PeterKelemen2/reframe/actions/runs/52615727700)): all 24 jobs passed on Ubuntu, Windows and Android. Open before the merge: the demo and the notifications on the real phone, and the owner's own test |
 | 2026-12-30 | **Q-14 planned** (screenshots of every screen), asked for by the owner. No code yet |
 | 2026-12-30 | **Q-14 built** by the lead. Found on the way: PrimeVue leaves its "enter" class on the mask of an open dialog; Playwright's own threshold misses a navy button that turns blue; 13 of 264 pictures were taken while the page still loaded. Open: a run on another day, the owner's look |
+| 2026-12-30 | Seen by Q-14, a fault of the app: in *Check group* a popover can open in the window's corner when the table is drawn anew between the click and the popover. Not fixed yet |
