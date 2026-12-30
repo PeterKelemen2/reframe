@@ -431,9 +431,30 @@ function closePanel(): void {
   focusKey(anchorKey)
 }
 
+function buttonOf(key: string | null): HTMLElement | null {
+  if (key === null) return null
+  return root.value?.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`) ?? null
+}
+
 function focusKey(key: string | null): void {
-  if (key === null) return
-  root.value?.querySelector<HTMLElement>(`[data-focus-key="${CSS.escape(key)}"]`)?.focus()
+  buttonOf(key)?.focus()
+}
+
+/** Gives the open popover its button in the new rows: next to one that is gone, it would jump. */
+function keepAnchor(): void {
+  if (!popoverOpen.value) return
+  const button = buttonOf(anchorKey)
+  if (button === null) {
+    popover.value?.hide()
+    return
+  }
+  popover.value?.show({ currentTarget: button } as unknown as Event, button)
+  popover.value?.alignOverlay()
+}
+
+function onShow(): void {
+  popoverOpen.value = true
+  keepAnchor()
 }
 
 // The DataTable renders its cells anew for every resolution, and the focused button goes with
@@ -445,6 +466,7 @@ function onFocusin(event: FocusEvent): void {
 watch(
   allRows,
   () => {
+    keepAnchor()
     if (document.activeElement === document.body) focusKey(focusedKey)
   },
   { flush: 'post' },
@@ -688,7 +710,7 @@ onMounted(async () => {
       ref="popover"
       class="matrix-popover rf-sheet-top"
       :pt="{ root: { 'aria-labelledby': titleId } }"
-      @show="popoverOpen = true"
+      @show="onShow"
       @hide="popoverOpen = false"
     >
       <template v-if="panel !== null && panelRow?.entry !== undefined">

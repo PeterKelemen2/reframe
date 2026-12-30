@@ -29,7 +29,7 @@ async function openScreen(page: Page, id: string): Promise<void> {
 /** A popover of the group's table, opened by the first `button` in it. */
 async function openInMatrix(page: Page, button: string, shown: string): Promise<void> {
   await openScreen(page, 'matrix')
-  // A late answer draws the cells anew, and a popover whose cell is gone lies in the corner.
+  // A late answer would draw the cells anew under the popover.
   await quiet(page)
   await press(page, page.locator(`.matrix-dialog ${button}`).first())
   await expect(page.locator(`.matrix-popover ${shown}`)).toBeVisible()

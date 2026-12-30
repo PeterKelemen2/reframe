@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { editSeason } from './a11y/steps'
 import {
   CROP_DETECTION,
   changeSettings,
@@ -8,6 +9,7 @@ import {
   openNaming,
   readQueue,
   readSettings,
+  waitForStore,
 } from './support/app'
 import { expect, test } from './support/test'
 
@@ -311,4 +313,41 @@ test('a season with the preset as it is: the matrix and the queue name what diff
   await expect(page.locator('.status-bar__add')).toBeFocused()
   const queued = (await readQueue(request)).jobs.filter((job) => !known.has(job.id))
   expect(queued).toHaveLength(12)
+})
+
+test('a popover of the matrix stays at its button when an answer draws the rows anew', async ({
+  page,
+}) => {
+  await editSeason(page)
+  await page.locator('.group-banner [data-action="check-group"]').click()
+  const matrix = page.locator('.matrix-dialog')
+  const row = matrix.locator('tbody tr').filter({ hasText: 'E03' })
+  const edit = row.locator('[data-role="edit-name"]')
+  await waitForStore(page, 'editor', 'resolving', false)
+  await edit.click()
+  const popover = page.locator('.matrix-popover')
+  const season = popover.locator('[data-field="season"]')
+  await expect(season).toBeVisible()
+
+  const old = await edit.elementHandle()
+  await season.fill('one')
+  await season.press('Enter')
+  // The message makes the popover taller, and it finds its place again.
+  await expect(popover.locator('.name-fields__issue')).toBeVisible()
+  expect(await old?.evaluate((button) => button.isConnected)).toBe(false)
+  const gap = async () => {
+    const [button, box] = [await edit.boundingBox(), await popover.boundingBox()]
+    if (button === null || box === null) return null
+    const across = Math.max(box.x - (button.x + button.width), button.x - (box.x + box.width))
+    const along = Math.max(box.y - (button.y + button.height), button.y - (box.y + box.height))
+    return Math.max(across, along)
+  }
+  // The popover moves as the next frame is drawn, which `poll` would not wait for.
+  await page.evaluate(
+    'new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))',
+  )
+  expect(await gap()).toBeLessThan(20)
+  await page.keyboard.press('Escape')
+  await expect(popover).toHaveCount(0)
+  await expect(edit).toBeFocused()
 })
