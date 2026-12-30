@@ -16,6 +16,12 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["vite.config.ts", "plugins/**/*.ts", "playwright.config.ts", "playwright.screens.config.ts", "e2e/**/*.ts"],
+  "include": [
+    "vite.config.ts",
+    "plugins/**/*.ts",
+    "playwright.config.ts",
+    "playwright.screens.config.ts",
+    "e2e/**/*.ts"
+  ],
   "exclude": ["e2e/a11y/page/**", "e2e/screens/page/**"]
 }
