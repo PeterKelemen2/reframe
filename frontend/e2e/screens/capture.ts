@@ -108,7 +108,7 @@ async function serverTasks(page: Page): Promise<string[]> {
 }
 
 /** Waits until no request and no task of the server is under way and the page keeps its layout. */
-async function quiet(page: Page): Promise<void> {
+export async function quiet(page: Page): Promise<void> {
   const pending = requests.get(page)!
   const end = Date.now() + QUIET_LIMIT
   let last = ''

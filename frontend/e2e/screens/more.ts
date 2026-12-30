@@ -8,6 +8,7 @@ import { choosePreset, goTo, openAdvanced, openSeason, openTab, showTab } from '
 import type { Schemas } from '../../src/api/types'
 import { screens as tracksScreens } from '../a11y/screens/tracks'
 import type { Screen } from '../a11y/types'
+import { quiet } from './capture'
 import type { Look } from './catalogue'
 
 // States that the accessibility gate does not open. `region` is not used by a walk here.
@@ -28,6 +29,8 @@ async function openScreen(page: Page, id: string): Promise<void> {
 /** A popover of the group's table, opened by the first `button` in it. */
 async function openInMatrix(page: Page, button: string, shown: string): Promise<void> {
   await openScreen(page, 'matrix')
+  // A late answer draws the cells anew, and a popover whose cell is gone lies in the corner.
+  await quiet(page)
   await press(page, page.locator(`.matrix-dialog ${button}`).first())
   await expect(page.locator(`.matrix-popover ${shown}`)).toBeVisible()
 }
