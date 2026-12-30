@@ -53,3 +53,13 @@ Two runs must give the same picture. What the app loads is waited for. A time th
 replaced in `capture.ts`, and a screen that starts a job would change the screens after it.
 
 ## Not on a picture
+
+| Component | Why |
+|---|---|
+| `BackendErrorScreen`, `ReconnectOverlay`, `PrivateQueueBanner`, `QuitDialog`, `MenuEntryOffer`, `MenuEntrySection`, `DesktopSection`, `PreviewWindowView` | Only the desktop shell shows them |
+| `ToolTaskProgress`, and `ScanControl` while it runs | A download or a scan under way does not hold still |
+| `DownloadOffline` | Needs a release server that is gone |
+| `CropLoupe` | Follows the pointer over a frame |
+| `JobFfmpeg` | The made-up jobs of `queue-states` have not run with an FFmpeg |
+| A clip that plays in `PreviewClip` | Playwright's Chromium has no H.265: `preview-clip` shows the frames beside each other |
+| `RowIssues`, `NamingIssues`, `IssueLines` | Lists of messages like the ones on `components-…` |

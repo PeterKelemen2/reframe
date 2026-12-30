@@ -41,7 +41,7 @@ export default defineConfig({
   forbidOnly: true,
   retries: 0,
   timeout: 120_000,
-  expect: { timeout: 20_000, toMatchSnapshot: { threshold: 0.2, maxDiffPixels: 0 } },
+  expect: { timeout: 20_000 },
   reporter: [['./e2e/screens/gallery.ts']],
   use: { headless: true, locale: 'en-GB', timezoneId: 'Europe/Budapest', trace: 'off' },
   webServer: [

@@ -1,11 +1,12 @@
 import type { Locator, Page } from '@playwright/test'
 
-import { openApp } from '../support/app'
+import { expand, openApp, openNaming } from '../support/app'
 import { isPhone } from '../support/phone'
 import { showStates } from '../support/queueStates'
 import { expect } from '../support/test'
-import { choosePreset, goTo, openSeason, openTab, showTab } from '../a11y/steps'
+import { choosePreset, goTo, openAdvanced, openSeason, openTab, showTab } from '../a11y/steps'
 import type { Schemas } from '../../src/api/types'
+import { screens as tracksScreens } from '../a11y/screens/tracks'
 import type { Screen } from '../a11y/types'
 import type { Look } from './catalogue'
 
@@ -15,6 +16,26 @@ const UNAVAILABLE_PRESET = 'h265-nvenc-1080p'
 
 async function press(page: Page, target: Locator): Promise<void> {
   await ((await isPhone(page)) ? target.tap() : target.click())
+}
+
+/** Opens a screen of the gate, to go on from there. */
+async function openScreen(page: Page, id: string): Promise<void> {
+  const screen = tracksScreens.find((one) => one.id === id)
+  if (screen === undefined) throw new Error(`The gate has no screen ${id}`)
+  await screen.setup(page)
+}
+
+/** A popover of the group's table, opened by the first `button` in it. */
+async function openInMatrix(page: Page, button: string, shown: string): Promise<void> {
+  await openScreen(page, 'matrix')
+  await press(page, page.locator(`.matrix-dialog ${button}`).first())
+  await expect(page.locator(`.matrix-popover ${shown}`)).toBeVisible()
+}
+
+async function openCategory(page: Page, file: string, name: string | RegExp): Promise<void> {
+  await openTab(page, file, 'Video')
+  await openAdvanced(page)
+  await press(page, page.locator('.advanced-options__category').filter({ hasText: name }))
 }
 
 /** The log of an x265 encode, as long as a window or two. */
@@ -178,6 +199,82 @@ export const more: (Screen & Look)[] = [
     async setup(page) {
       await openSeason(page)
       await showTab(page, 'Chapters')
+    },
+  },
+  {
+    id: 'source-tracks',
+    area: 'tracks',
+    async setup(page) {
+      await openTab(page, 'multitrack.mkv', 'Audio')
+      await expand(page.getByRole('button', { name: /^Source tracks/ }))
+      await expand(page.locator('.track-table [aria-expanded]').first())
+    },
+  },
+  {
+    id: 'preset-changes',
+    area: 'shell',
+    async setup(page) {
+      await openTab(page, 'multitrack.mkv', 'Video')
+      await press(page, page.getByRole('switch', { name: 'Fast decode' }))
+      await press(page, page.locator('.preset-picker__modified'))
+      await expect(page.locator('.preset-changes__item').first()).toBeVisible()
+    },
+  },
+  {
+    id: 'matrix-track',
+    area: 'tracks',
+    setup: (page) => openInMatrix(page, '.matrix__cell', '.candidate-picker__option >> nth=0'),
+  },
+  {
+    id: 'matrix-name',
+    area: 'tracks',
+    setup: (page) => openInMatrix(page, '.matrix__edit', '.name-fields'),
+  },
+  {
+    id: 'video-advanced-custom',
+    area: 'picture',
+    setup: (page) => openCategory(page, 'multitrack.mkv', 'Custom parameters'),
+  },
+  {
+    id: 'video-advanced-hdr',
+    area: 'picture',
+    async setup(page) {
+      await openCategory(page, 'hdr10.mkv', 'HDR / colour')
+      await expect(page.locator('.copy-hdr-metadata')).toBeVisible()
+    },
+  },
+  {
+    // The rarer fields of a codec rule.
+    id: 'defaults-rule',
+    area: 'tracks',
+    scroll: '.rule-extras',
+    async setup(page) {
+      await openScreen(page, 'defaults')
+      await press(page, page.locator('.defaults-dialog [data-action="expand"]').first())
+      await expect(page.locator('.rule-extras').first()).toBeVisible()
+    },
+  },
+  {
+    // The defaults of a built-in preset, which only shows them.
+    id: 'defaults-shown',
+    area: 'tracks',
+    async setup(page) {
+      await openApp(page)
+      await goTo(page, 'Presets')
+      await press(page, page.getByRole('button', { name: 'Subtitle defaults…' }))
+      await expect(page.locator('.defaults-dialog .shown-value').first()).toBeVisible()
+    },
+  },
+  {
+    // A variable that does not exist, with its fixes.
+    id: 'naming-mistake',
+    area: 'tracks',
+    async setup(page) {
+      await openTab(page, 'multitrack.mkv', 'Summary')
+      const output = page.locator('[data-card="output"]')
+      await openNaming(output)
+      await output.locator('.naming-template input').first().fill('{main_titel}')
+      await expect(output.locator('.naming-fixes')).toBeVisible()
     },
   },
   {

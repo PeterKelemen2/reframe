@@ -26,6 +26,12 @@ const ROUNDS = 12
 /** Crop detection and a clip's frames take seconds on a busy computer. */
 const QUIET_LIMIT = 60_000
 
+/**
+ * How much a pixel may differ, 0 to 1. Playwright's 0.2 lets a navy button turn blue; edges that are
+ * drawn differently pass with this one too.
+ */
+const THRESHOLD = 0.05
+
 const requests = new WeakMap<Page, Set<Request>>()
 
 /** Over the page, and closed by a resize or by scrolling what is below. */
@@ -78,6 +84,12 @@ export async function prepareShot(page: Page): Promise<readonly string[]> {
     const response = await route.fetch()
     await route.fulfill({ response, json: atFixedTime(await response.json()) })
   })
+  // How much is in it depends on the screens before.
+  await page.route('**/api/preview/cache', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { size: 1_258_291 } })
+      : route.continue(),
+  )
   const pending = new Set<Request>()
   requests.set(page, pending)
   page.on('request', (request) => {
@@ -187,7 +199,7 @@ export function compareWithBefore(
   if (!existsSync(before)) return 'new'
   if (picture.equals(readFileSync(before))) return 'same'
   const known = info.errors.length
-  expect.soft(picture).toMatchSnapshot(pictureName(record))
+  expect.soft(picture).toMatchSnapshot(pictureName(record), { threshold: THRESHOLD })
   if (info.errors.length === known) return 'slight'
   const made = info.attachments.findLast((attachment) => attachment.name.endsWith('-diff.png'))
   if (made?.path !== undefined) {
