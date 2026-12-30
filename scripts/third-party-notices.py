@@ -1,4 +1,6 @@
-"""Write THIRD_PARTY_NOTICES for a desktop package or the Docker image: the licences of the
+"""Write THIRD_PARTY_NOTICES for a desktop package, the Docker image or the Android app.
+
+For the desktop packages and the image: the licences of the
 Python packages that the frozen sidecar (or the image) ships, of the frontend's production
 packages and of the desktop app's Rust crates, of the data in Reframe's language tables, the
 libraries that the tools layout builds (libva on Linux) with their licences and source links,
@@ -17,6 +19,10 @@ notices read the Ubuntu packages' ``/usr/share/doc/*/copyright``, so they run in
 The Windows installers and the Docker image bundle nothing from the sources release, so their
 notices take no ``--sources-*`` options. For the image the interpreter must be the one the image
 installs (``uv run --python``).
+
+For the Android app, Gradle runs ``--platform android --libraries FILE`` with the libraries of the
+variant's runtime classpath, and the file goes into the APK. That path uses the standard library
+only, of the Python that the build machine has.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ import argparse
 import dataclasses
 import fnmatch
 import importlib.metadata
+import io
 import json
 import os
 import platform as host_platform
@@ -36,10 +43,12 @@ import tempfile
 import textwrap
 import tomllib
 import urllib.parse
+import xml.etree.ElementTree as ElementTree
+import zipfile
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 TAURI_DIR = REPO_ROOT / "desktop" / "src-tauri"
@@ -85,6 +94,64 @@ ACCEPTED_RUST_LICENSES = (
     "Zlib",
 )
 _LICENSE_FILE_RE = re.compile(r"^(licen[cs]e|copying|notice)", re.IGNORECASE)
+
+ANDROID = "android"
+ANDROID_VERSION = REPO_ROOT / "android" / "version.toml"
+ANDROID_FONT_LICENCE = (
+    REPO_ROOT / "android" / "app" / "src" / "main" / "licences" / "red-hat-text.txt"
+)
+APACHE = "Apache-2.0"
+_APACHE_END = "END OF TERMS AND CONDITIONS"
+# The licences a library may have, by the name or the URL in its POM. Each is one that GPL-3.0
+# software may include; another one fails the build until someone has read it.
+_MAVEN_LICENCES = {
+    APACHE: (
+        {
+            "apache-2.0",
+            "apache 2.0",
+            "apache license 2.0",
+            "apache license, version 2.0",
+            "the apache license, version 2.0",
+            "the apache software license, version 2.0",
+        },
+        "apache.org/licenses/license-2.0",
+    ),
+    "BSD-3-Clause": (
+        {"bsd-3-clause", "3-clause bsd license", "new bsd license"},
+        "opensource.org/licenses/bsd-3-clause",
+    ),
+    "MIT": ({"mit", "mit license", "the mit license"}, "opensource.org/licenses/mit"),
+}
+_BSD_3_CLAUSE = """\
+Copyright {holder}
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of Google Inc. nor the names of its contributors may be used
+  to endorse or promote products derived from this software without specific
+  prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE."""
+# Licences with a copyright line, for libraries whose artifacts carry no licence file.
+_LIBRARY_TEXTS = (("com.google.protobuf:*", _BSD_3_CLAUSE.format(holder="2008 Google Inc.")),)
 _RULE = "=" * 78
 _LINE = "-" * 78
 
@@ -102,6 +169,16 @@ class Entry:
     license: str
     url: str = ""
     text: str = ""
+
+
+# The compiler is not on the classpath, but it writes code of its own into the APK.
+_R8 = Entry(
+    name="R8 and D8 (the compiler of the Android build)",
+    version="",
+    license="BSD-3-Clause",
+    url="https://r8.googlesource.com/r8",
+    text=_BSD_3_CLAUSE.format(holder="(c) 2016, the R8 project authors."),
+)
 
 
 def _run(argv: Sequence[str], *, cwd: Path | None = None) -> str:
@@ -721,6 +798,169 @@ def static_entries(manifests: Path, platform: str) -> list[Entry]:
     return entries
 
 
+@dataclass(frozen=True)
+class Library:
+    """One library of an Android variant, as Gradle resolved it."""
+
+    group: str
+    name: str
+    version: str
+    files: Sequence[Path]
+    #: Its POM, then each parent's.
+    poms: Sequence[Path]
+
+
+def read_libraries(path: Path) -> list[Library]:
+    """The libraries of a ``--libraries`` file.
+
+    :raises NoticesError: the file is not one, or it names no library.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        libraries = [
+            Library(
+                group=str(item["group"]),
+                name=str(item["name"]),
+                version=str(item["version"]),
+                files=[Path(file) for file in item["files"]],
+                poms=[Path(file) for file in item["poms"]],
+            )
+            for item in data
+        ]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise NoticesError(f"{path}: not a list of libraries ({e})") from e
+    if not libraries:
+        raise NoticesError(f"{path} lists no library: the app has at least AndroidX")
+    return libraries
+
+
+def _pom_licences(poms: Sequence[Path]) -> tuple[list[tuple[str, str]], str]:
+    """The ``(name, url)`` of each licence of the first POM in ``poms`` that declares one, as
+    Maven inherits them, and the project's URL."""
+    url = ""
+    for pom in poms:
+        try:
+            root = ElementTree.parse(pom).getroot()
+        except (OSError, ElementTree.ParseError) as e:
+            raise NoticesError(f"cannot read the POM {pom}: {e}") from e
+        url = url or (root.findtext("{*}url") or "").strip()
+        licences = [
+            (
+                (licence.findtext("{*}name") or "").strip(),
+                (licence.findtext("{*}url") or "").strip(),
+            )
+            for licence in root.findall("{*}licenses/{*}license")
+        ]
+        if licences:
+            return licences, url
+    return [], url
+
+
+def _spdx_of(name: str, url: str) -> str | None:
+    for spdx, (names, address) in _MAVEN_LICENCES.items():
+        if " ".join(name.lower().split()) in names or (not name and address in url.lower()):
+            return spdx
+    return None
+
+
+def _archive_texts(file: str | IO[bytes], prefix: str = "") -> list[tuple[str, str]]:
+    """``(path, text)`` of each licence or notice file of a jar or AAR, and of the jars in it."""
+    found: list[tuple[str, str]] = []
+    with zipfile.ZipFile(file) as archive:
+        for path in sorted(archive.namelist()):
+            name = path.rpartition("/")[2]
+            if path.endswith(".jar"):
+                with archive.open(path) as inner:
+                    found += _archive_texts(io.BytesIO(inner.read()), f"{prefix}{path}!/")
+            elif _LICENSE_FILE_RE.match(name) and not name.endswith(".class"):
+                text = archive.read(path).decode("utf-8", errors="replace").strip()
+                if text:
+                    found.append((prefix + path, text))
+    return found
+
+
+def _apache_licence(text: str) -> str | None:
+    """The Apache License 2.0 itself, when ``text`` begins with it."""
+    begins = text.startswith("Apache License") and "Version 2.0, January 2004" in text[:200]
+    end = text.find(_APACHE_END)
+    return text[: end + len(_APACHE_END)] if begins and end >= 0 else None
+
+
+def _is_only_apache(text: str) -> bool:
+    """Whether ``text`` says nothing but the licence, with or without its unfilled appendix."""
+    licence = _apache_licence(text)
+    if licence is None:
+        return False
+    rest = text[len(licence) :].strip()
+    return not rest or (rest.startswith("APPENDIX:") and "[name of copyright owner]" in rest)
+
+
+def android_sections(libraries: Sequence[Library]) -> list[tuple[str, list[Entry]]]:
+    """One entry per library with its licence and notice files; the text of the Apache License,
+    which the libraries ship themselves, is printed once at the end.
+
+    :raises NoticesError: a library has no known licence, or one has no text to print.
+    """
+    entries, problems = [], []
+    apache_text = ""
+    apache_used = False
+    for library in sorted(libraries, key=lambda lib: (lib.group, lib.name, lib.version)):
+        coordinates = f"{library.group}:{library.name}"
+        what = f"{coordinates} {library.version}"
+        licences, url = _pom_licences(library.poms)
+        known = [_spdx_of(name, address) for name, address in licences]
+        if not licences or None in known:
+            said = ", ".join(name or address for name, address in licences) or "none"
+            problems.append(f"{what}: no known licence (its POM says: {said})")
+            continue
+        try:
+            files = [found for file in library.files for found in _archive_texts(str(file))]
+        except (OSError, zipfile.BadZipFile) as e:
+            raise NoticesError(f"{what}: cannot read its artifact: {e}") from e
+        parts = []
+        for path, text in files:
+            apache_text = apache_text or _apache_licence(text) or ""
+            if not _is_only_apache(text):
+                parts.append(f"{path}:\n\n{text}")
+        has_licence_file = any(
+            not path.rpartition("/")[2].lower().startswith("notice") for path, _ in files
+        )
+        for spdx in known:
+            if spdx == APACHE:
+                apache_used = True
+                parts.append("The Apache License 2.0 is printed at the end of this file.")
+            elif not has_licence_file:
+                texts = [t for p, t in _LIBRARY_TEXTS if fnmatch.fnmatchcase(coordinates, p)]
+                if not texts:
+                    problems.append(f"{what}: {spdx}, but no licence text with its copyright line")
+                parts += texts[:1]
+        entries.append(
+            Entry(
+                name=coordinates,
+                version=library.version,
+                license=" and ".join(str(spdx) for spdx in known),
+                url=url,
+                text="\n\n".join(parts),
+            )
+        )
+    if apache_used and not apache_text:
+        problems.append("no library carries the text of the Apache License 2.0")
+    if problems:
+        raise NoticesError("\n  ".join(["the Android app's libraries:", *problems]))
+    font = Entry(
+        name="Red Hat Text (the font)",
+        version="1.030",
+        license="OFL-1.1",
+        url="https://github.com/RedHatOfficial/RedHatFont",
+        text=ANDROID_FONT_LICENCE.read_text(encoding="utf-8"),
+    )
+    sections = [("Android libraries", [*entries, _R8]), ("Fonts", [font])]
+    if apache_used:
+        licence = Entry(name="Apache License", version="2.0", license=APACHE, text=apache_text)
+        sections.append(("Licence texts", [licence]))
+    return sections
+
+
 def render(
     sections: Sequence[tuple[str, Sequence[Entry]]],
     *,
@@ -787,7 +1027,7 @@ def docker_sections(platform: str) -> list[tuple[str, list[Entry]]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
     parser.add_argument(
-        "--platform", required=True, choices=sorted([*RUST_TARGETS, *DOCKER_PLATFORMS])
+        "--platform", required=True, choices=sorted([*RUST_TARGETS, *DOCKER_PLATFORMS, ANDROID])
     )
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument(
@@ -798,14 +1038,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sources-manifest", type=Path, help="that release's manifest.json")
     parser.add_argument("--sources-texts", type=Path, help=f"that release's {TEXTS}")
     parser.add_argument("--doc-root", type=Path, default=DOC_ROOT, help=argparse.SUPPRESS)
+    parser.add_argument("--libraries", type=Path, help="the Android variant's libraries (Gradle)")
     args = parser.parse_args(argv)
+    if (args.platform == ANDROID) != (args.libraries is not None):
+        parser.error("--libraries goes with --platform android")
     given = [args.sources_url, args.sources_sums, args.sources_manifest, args.sources_texts]
     if None in given and any(value is not None for value in given):
         parser.error(
             "--sources-url, --sources-sums, --sources-manifest and --sources-texts go together"
         )
-    # The packages carry the desktop app's version, not the core's.
-    config = json.loads((TAURI_DIR / "tauri.conf.json").read_text(encoding="utf-8"))
+    # The packages carry their app's version, not the core's.
+    if args.platform == ANDROID:
+        version = tomllib.loads(ANDROID_VERSION.read_text(encoding="utf-8"))["version"]
+    else:
+        config = json.loads((TAURI_DIR / "tauri.conf.json").read_text(encoding="utf-8"))
+        version = config["version"]
 
     try:
         preface = []
@@ -823,7 +1070,9 @@ def main(argv: list[str] | None = None) -> int:
                     source_text_entries(manifest, texts, args.platform, args.doc_root),
                 )
             )
-        if args.platform in DOCKER_PLATFORMS:
+        if args.platform == ANDROID:
+            sections = android_sections(read_libraries(args.libraries))
+        elif args.platform in DOCKER_PLATFORMS:
             preface.append(
                 "The Debian packages installed in the image are listed, with their source\n"
                 "packages, versions and source links, in a file next to this one. Their\n"
@@ -836,7 +1085,7 @@ def main(argv: list[str] | None = None) -> int:
     except NoticesError as e:
         sys.stderr.write(f"third-party-notices: {e}\n")
         return 1
-    text = render(sections, version=config["version"], platform=args.platform, preface=preface)
+    text = render(sections, version=version, platform=args.platform, preface=preface)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     partial = args.out.with_name(args.out.name + ".part")
     partial.write_text(text, encoding="utf-8")

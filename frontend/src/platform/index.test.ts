@@ -25,6 +25,52 @@ describe('platform selector', () => {
     const platform = await loadPlatform()
     expect(platform.kind).toBe('desktop')
     expect(platform.desktop).not.toBeNull()
+    expect(platform.app).toBeNull()
+  })
+})
+
+function installBridge() {
+  const native = { postMessage: vi.fn<(text: string) => void>(), onmessage: null }
+  Object.assign(window, { reframeAndroid: native })
+  return native
+}
+
+describe('the page in the Android app', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'reframeAndroid')
+  })
+
+  it('asks the app what it offers as it starts, and is as a browser without one', async () => {
+    expect((await loadPlatform()).app).toBeNull()
+    const native = installBridge()
+    const platform = await loadPlatform()
+    expect(platform.app).not.toBeNull()
+    expect(native.postMessage.mock.calls.map(([text]) => JSON.parse(text))).toEqual([
+      { id: 1, type: 'hello', bridge: 1 },
+    ])
+  })
+
+  it('sends no system notification of its own', async () => {
+    const shown = vi.fn<() => void>()
+    vi.stubGlobal(
+      'Notification',
+      class {
+        static permission = 'granted'
+        constructor() {
+          shown()
+        }
+        addEventListener(): void {}
+      },
+    )
+    await (await loadPlatform()).notify('Job done', 'a.mkv')
+    expect(shown).toHaveBeenCalledOnce()
+    installBridge()
+    await (await loadPlatform()).notify('Job done', 'a.mkv')
+    expect(shown).toHaveBeenCalledOnce()
   })
 })
 

@@ -25,6 +25,7 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { vTooltip } from '@/components/base/tooltip'
 import ApplyToGroupDialog from '@/components/batch/ApplyToGroupDialog.vue'
+import { useInView } from '@/composables/useInView'
 import { type ChangesQuestion, useQueueActions } from '@/composables/useQueueActions'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
 import { useEditorStore } from '@/stores/editor'
@@ -255,11 +256,23 @@ const identity = computed(() => {
   return jobIdentity(identityParts(draft?.naming?.fields, path, job.output?.container))
 })
 
+const barHeight = ref(0)
 useResizeObserver(root, ([entry]) => {
-  const height = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect.height ?? 0
-  document.documentElement.style.setProperty(STATUS_BAR_HEIGHT, `${Math.ceil(height)}px`)
+  barHeight.value = entry?.borderBoxSize?.[0]?.blockSize ?? entry?.contentRect.height ?? 0
 })
-onBeforeUnmount(() => document.documentElement.style.removeProperty(STATUS_BAR_HEIGHT))
+const inView = useInView()
+function forgetHeight(): void {
+  document.documentElement.style.removeProperty(STATUS_BAR_HEIGHT)
+}
+watch(
+  () => (inView.value ? Math.ceil(barHeight.value) : 0),
+  (height) => {
+    if (height === 0) forgetHeight()
+    else document.documentElement.style.setProperty(STATUS_BAR_HEIGHT, `${height}px`)
+  },
+  { flush: 'sync' },
+)
+onBeforeUnmount(forgetHeight)
 
 const queueSummary = computed(() => {
   const { running, paused, waiting } = queue.counts

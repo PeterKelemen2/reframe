@@ -1,5 +1,6 @@
-# The release of a v* tag: the sources release that the Linux packages name, the Linux packages,
-# the Windows installers, the Docker image (amd64, arm64), latest.json and the GitHub release.
+# The release of a v* tag: the Android APK, the sources release that the Linux packages name, the
+# Linux packages, the Windows installers, the Docker image (amd64, arm64), latest.json and the
+# GitHub release.
 # No package contains FFmpeg: the app downloads it.
 # The procedure and the secrets: docs/release.md.
 name: Release
@@ -26,8 +27,27 @@ env:
   UV_FROZEN: "1"
 
 jobs:
+  # The Android key may be a secret of this environment (docs/release.md). To tell whether it is
+  # set, the runner holds its value, so this job runs no action.
+  android-key:
+    name: Is the Android key set?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions: {}
+    outputs:
+      keystore: ${{ steps.set.outputs.keystore }}
+      password: ${{ steps.set.outputs.password }}
+    steps:
+      - id: set
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE != '' }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+        run: printf 'keystore=%s\npassword=%s\n' "$KEYSTORE" "$PASSWORD" >> "$GITHUB_OUTPUT"
+
   version:
     name: Version, secrets and visibility
+    needs: [android-key]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -48,6 +68,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAURI_SIGNING_PRIVATE_KEY_SET: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           RELEASE_GPG_PRIVATE_KEY_SET: ${{ secrets.RELEASE_GPG_PRIVATE_KEY != '' }}
+          ANDROID_KEYSTORE_SET: ${{ needs.android-key.outputs.keystore }}
+          ANDROID_KEYSTORE_PASSWORD_SET: ${{ needs.android-key.outputs.password }}
           WINDOWS_CERTIFICATE_SET: ${{ secrets.WINDOWS_CERTIFICATE != '' }}
           WINDOWS_CERTIFICATE_PASSWORD_SET: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD != '' }}
           WINDOWS_TIMESTAMP_URL: ${{ vars.WINDOWS_TIMESTAMP_URL }}
@@ -71,9 +93,157 @@ jobs:
           uv run --no-project python scripts/release-workflow.py sums
           --out-dir "$RUNNER_TEMP/signing-check" CHANGELOG.md
 
+  # Gradle runs its plugins' and the libraries' code, so this job has no secret.
+  apk:
+    name: Android APK (unsigned)
+    needs: [version]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      sha256: ${{ steps.apk.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No Gradle cache: the release builds from downloads that Gradle checks.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the release APK, with the notices of its libraries
+        run: ./gradlew --no-daemon assembleRelease
+        working-directory: android
+
+      - name: The SHA-256 of what was built
+        id: apk
+        run: |
+          sha256=$(sha256sum android/app/build/outputs/apk/release/app-release-unsigned.apk)
+          echo "sha256=${sha256%% *}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
+  # Apart from the build and the check, with GitHub's own actions only: code that runs before or
+  # after the signing could read the key from the runner's memory.
+  apk-sign:
+    name: Android APK (signed)
+    needs: [version, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    env:
+      BUILD_TOOLS: "36.0.0"
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned
+
+      - name: The APK is the one that was built
+        env:
+          SHA256: ${{ needs.apk.outputs.sha256 }}
+        run: echo "$SHA256  $RUNNER_TEMP/unsigned/app-release-unsigned.apk" | sha256sum --check --strict
+
+      # The only step that sees the key. The keystore is outside the workspace, only this user
+      # can read it, and it is removed however the step ends. No password on a command line.
+      - name: Align and sign the APK
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          if [ ! -x "$tools/apksigner" ]; then
+            echo "::error::the runner has no Android build-tools $BUILD_TOOLS"
+            exit 1
+          fi
+          if [ -z "$ANDROID_KEYSTORE" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::the secret ANDROID_KEYSTORE or ANDROID_KEYSTORE_PASSWORD is not set (docs/release.md)"
+            exit 1
+          fi
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/signing.XXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE" | base64 --decode > "$work/release.p12"
+          "$tools/zipalign" -f 4 "$RUNNER_TEMP/unsigned/app-release-unsigned.apk" "$work/aligned.apk"
+          mkdir -p "$RUNNER_TEMP/android"
+          # v1 is for Android before 7; the app starts at 10.
+          "$tools/apksigner" sign --ks "$work/release.p12" --ks-type pkcs12 \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --min-sdk-version 29 \
+            --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
+            --v4-signing-enabled false \
+            --out "$RUNNER_TEMP/android/Reframe_${VERSION}_android.apk" "$work/aligned.apk"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/android/Reframe_*_android.apk
+          if-no-files-found: error
+
+  apk-check:
+    name: Android APK (checked)
+    needs: [version, apk, apk-sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BUILD_TOOLS: "36.0.0"
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+          path: ${{ runner.temp }}/unsigned
+
+      - name: The unsigned APK is the one that was built
+        env:
+          SHA256: ${{ needs.apk.outputs.sha256 }}
+        run: echo "$SHA256  $RUNNER_TEMP/unsigned/app-release-unsigned.apk" | sha256sum --check --strict
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-apk
+          path: ${{ runner.temp }}/android
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+
+      # The certificate is the one docs/release.md names, the contents are the ones that were
+      # built, and the ID, the version and the versionCode are the release's.
+      - name: Check the signed APK
+        run: >-
+          uv run --no-project python scripts/release-workflow.py apk-check
+          --apk "$RUNNER_TEMP/android/Reframe_${VERSION}_android.apk"
+          --unsigned "$RUNNER_TEMP/unsigned/app-release-unsigned.apk"
+          --version "$VERSION" --build-tools "$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+
+  # After the APK: a wrong key stops the run before anything is published.
   sources:
     name: Sources release
-    needs: version
+    needs: [version, apk-check]
     runs-on: ubuntu-latest
     timeout-minutes: 300
     permissions:
@@ -477,7 +647,7 @@ jobs:
 
   release:
     name: GitHub release
-    needs: [version, sources, linux, windows, docker-tags]
+    needs: [version, apk-check, sources, linux, windows, docker-tags]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -502,6 +672,10 @@ jobs:
           path: dist/windows
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          name: android-apk
+          path: dist/android
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
           name: sources
           path: ${{ runner.temp }}/sources
 
@@ -521,6 +695,7 @@ jobs:
         run: >-
           uv run --no-project python scripts/release-workflow.py notes
           --changes "$RUNNER_TEMP/changes.md" --signed "$SIGNED"
+          --apk "Reframe_${VERSION}_android.apk"
           --check-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/release.md#check-a-download"
           --sources-url "$SOURCES_URL" --sources-sums "$RUNNER_TEMP/sources/SHA256SUMS"
           --out "$RUNNER_TEMP/notes.md"
@@ -532,7 +707,7 @@ jobs:
           RELEASE_GPG_PASSPHRASE: ${{ secrets.RELEASE_GPG_PASSPHRASE }}
         run: >-
           uv run --no-project python scripts/release-workflow.py sums --out-dir dist/sums
-          dist/linux/* dist/windows/nsis/* dist/windows/msi/* dist/latest.json
+          dist/linux/* dist/windows/nsis/* dist/windows/msi/* dist/android/* dist/latest.json
 
       # A draft until every file is up, so the updater never sees a release without latest.json.
       # A leftover draft of the tag is deleted first; a published release is never replaced.
@@ -543,7 +718,8 @@ jobs:
           uv run --no-project python scripts/release-workflow.py publish
           --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --verify-tag --latest "$LATEST"
           --title "Reframe $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
-          dist/linux/* dist/windows/nsis/* dist/windows/msi/* dist/latest.json dist/sums/*
+          dist/linux/* dist/windows/nsis/* dist/windows/msi/* dist/android/* dist/latest.json
+          dist/sums/*
 
   # After the release, so a failed deployment does not undo it: run this job again.
   docs:

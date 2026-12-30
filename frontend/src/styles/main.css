@@ -1,5 +1,38 @@
 @import './tokens.css';
 
+/* Smooth corners as in iOS: the curve starts 1.53 times as far from the corner as a circle's and
+   gets tighter towards its middle. This superellipse has the same depth there; the keyword
+   `squircle` looks boxier. An engine without `corner-shape` draws round corners.
+   What is a circle or a pill opts out, here for PrimeVue's parts and else beside its radius. */
+@supports (corner-shape: superellipse(1.7)) {
+  :root {
+    --rf-corner-scale: 1.53;
+  }
+
+  *,
+  ::before,
+  ::after {
+    corner-shape: superellipse(1.7);
+  }
+
+  .p-badge,
+  .p-button-rounded,
+  .p-message-close-button,
+  .p-progressbar,
+  .p-progressbar-value,
+  .p-radiobutton-box,
+  .p-radiobutton-icon,
+  .p-slider,
+  .p-slider-range,
+  .p-slider-handle,
+  .p-slider-handle::before,
+  .p-toast-close-button,
+  .p-toggleswitch-slider,
+  .p-toggleswitch-handle {
+    corner-shape: round;
+  }
+}
+
 html,
 body {
   height: 100%;
@@ -200,6 +233,32 @@ details[open] > summary::before {
     color: SelectedItemText;
     forced-color-adjust: none;
   }
+}
+
+/* The tint of a pressed control (installPressTint) stands in for the browser's flash. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  --rf-press: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+/* A switch's handle is placed in the outer box, which the slider fills: it would move. */
+:where([data-pressed]:not(.p-toggleswitch-slider)) {
+  position: relative;
+}
+
+/* A link in a text has no box: the tint gets round corners. */
+:where(a[data-pressed]) {
+  border-radius: var(--rf-radius-sm);
+}
+
+.rf-press {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  corner-shape: inherit;
+  background: var(--rf-press);
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* The option or menu item under the keyboard or the pointer: its tint alone is 1.1:1 on the list. */

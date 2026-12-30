@@ -485,7 +485,6 @@ const notes = computed(() => [
   place-content: center;
   justify-items: center;
   max-width: none;
-  border-radius: var(--rf-radius-sm);
   background: var(--rf-color-surface-hover);
 }
 
@@ -664,5 +663,18 @@ const notes = computed(() => [
   align-content: start;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Above the on-screen keyboard little height is left: the views give way, so that a field below
+   them can scroll into sight. */
+@media (height < 18rem) {
+  :root[data-layout='phone'] .frame-viewer--beside {
+    grid-template-rows: minmax(0, auto) minmax(5rem, 1fr);
+  }
+
+  .frame-viewer--beside .frame-viewer__top {
+    min-height: 0;
+    overflow-y: auto;
+  }
 }
 </style>

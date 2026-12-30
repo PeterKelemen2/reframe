@@ -1,17 +1,20 @@
 """Password mode: login, the session cookie, logout, the rate limit, ``PUT /api/auth/password``,
-``reframe-server --set-password`` and ``auth.json``, which the settings never touch."""
+``reframe-server --set-password``, ``auth.json``, which the settings never touch, and the sessions
+that ``sessions.json`` keeps across a restart."""
 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
 import json
 import logging
 import os
 import stat
 import sys
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import threading
+from collections.abc import AsyncIterator, Callable, Iterable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +22,7 @@ import httpx
 import pytest
 from fastapi import Depends, FastAPI, WebSocket
 
+from reframe.settings import JsonDocumentFile
 from reframe_server import login, security
 from reframe_server.__main__ import main
 from reframe_server.api import api_router
@@ -58,9 +62,17 @@ def cheap_hash(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> list[float]:
-    """The sessions' and the rate limit's monotonic clock; move it by changing ``[0]``."""
+    """The rate limit's monotonic clock; move it by changing ``[0]``."""
     now = [1000.0]
     monkeypatch.setattr(login, "_clock", lambda: now[0])
+    return now
+
+
+@pytest.fixture
+def wall(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """The sessions' wall clock; move it by changing ``[0]``."""
+    now = [1_800_000_000.0]
+    monkeypatch.setattr(login, "_wall_clock", lambda: now[0])
     return now
 
 
@@ -159,12 +171,12 @@ async def test_the_oldest_session_ends_when_there_are_too_many(
     assert statuses == [401, 200, 200]
 
 
-async def test_a_session_ends_after_its_lifetime(password_api: Api, clock: list[float]) -> None:
+async def test_a_session_ends_after_its_lifetime(password_api: Api, wall: list[float]) -> None:
     async with _browser(password_api) as browser:
         await _login(browser)
-        clock[0] += login.SESSION_TTL - 1
+        wall[0] += login.SESSION_TTL - 1
         assert (await browser.get("/api/t/private")).status_code == 200
-        clock[0] += 1
+        wall[0] += 1
         assert (await browser.get("/api/t/private")).status_code == 401
 
 
@@ -471,3 +483,479 @@ def test_set_password_that_cannot_be_saved(
     config = ServerConfig(auth="password", config_dir=not_a_folder)
     assert security.set_password_interactive(config) == 1
     assert "was not saved" in capsys.readouterr().err
+
+
+Restart = Callable[[], AbstractAsyncContextManager[Api]]
+
+
+@pytest.fixture
+def start(make_api: ApiFactory, cheap_hash: None, auth_file: Path) -> Restart:
+    """``async with start() as api``: a new password server on the same folders."""
+    assert login.save_password(auth_file, PASSWORD) is None
+
+    @asynccontextmanager
+    async def run() -> AsyncIterator[Api]:
+        async with make_api(auth="password") as api:
+            _mount_probe_routes(api.app)
+            yield api
+
+    return run
+
+
+@pytest.fixture
+def sessions_file(tmp_path: Path) -> Path:
+    return tmp_path / "data" / login.SESSIONS_FILE
+
+
+async def _new_session(api: Api, password: str = PASSWORD) -> str:
+    async with _browser(api) as browser:
+        return (await _login(browser, password)).cookies[security.SESSION_COOKIE]
+
+
+async def _statuses(api: Api, *sessions: str) -> list[int]:
+    """The answer to each session cookie at a route that needs a login."""
+    async with _browser(api) as browser:
+        return [
+            (
+                await browser.get(
+                    "/api/t/private", headers={"Cookie": f"{security.SESSION_COOKIE}={session}"}
+                )
+            ).status_code
+            for session in sessions
+        ]
+
+
+async def _logout(api: Api, session: str) -> None:
+    async with _browser(api) as browser:
+        browser.cookies.set(security.SESSION_COOKIE, session)
+        assert (await browser.post("/api/auth/logout")).status_code == 200
+
+
+def _sha(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _text(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _put(path: Path, content: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+
+
+def _saved(sessions_file: Path) -> list[str]:
+    """The token hashes of the file, in its order."""
+    document = json.loads(sessions_file.read_text(encoding="utf-8"))
+    return [entry["token_sha256"] for entry in document["sessions"]]
+
+
+def _set_password(monkeypatch: pytest.MonkeyPatch, password: str) -> None:
+    """``reframe-server --set-password``, as beside a running server."""
+    monkeypatch.setattr(sys, "stdin", io.StringIO(f"{password}\n"))
+    assert main(["--set-password"]) == 0
+
+
+def _entry(auth_file: Path, token: str, ends_at: object, **changes: object) -> dict[str, object]:
+    record = login.load_password(auth_file)
+    assert isinstance(record, login.PasswordHash)
+    entry = {"token_sha256": _sha(token), "ends_at": ends_at, "password": login.password_id(record)}
+    return entry | changes
+
+
+def _write_sessions(sessions_file: Path, entries: Iterable[object], **top: object) -> None:
+    sessions_file.parent.mkdir(parents=True, exist_ok=True)
+    document = {"schema_version": 1, "sessions": list(entries)} | top
+    sessions_file.write_text(json.dumps(document), encoding="utf-8")
+
+
+async def test_a_session_survives_a_restart(start: Restart) -> None:
+    async with start() as api:
+        session = await _new_session(api)
+    async with start() as api:
+        assert await _statuses(api, session, "made-up") == [200, 401]
+        await _logout(api, session)
+    async with start() as api:
+        assert await _statuses(api, session) == [401]
+
+
+async def test_an_ended_session_stays_ended_after_a_restart(start: Restart) -> None:
+    async with start() as api:
+        ended, kept = await _new_session(api), await _new_session(api)
+        await _logout(api, ended)
+    async with start() as api:
+        assert await _statuses(api, ended, kept) == [401, 200]
+
+
+async def test_an_expired_session_is_invalid_after_a_restart_and_not_kept(
+    start: Restart, sessions_file: Path, wall: list[float], caplog: pytest.LogCaptureFixture
+) -> None:
+    async with start() as api:
+        first = await _new_session(api)
+        wall[0] += login.SESSION_TTL / 2
+        second = await _new_session(api)
+    wall[0] += login.SESSION_TTL / 2
+    caplog.set_level(logging.INFO, logger="reframe_server.login")
+    async with start() as api:
+        assert "logins still valid: 1" in caplog.text
+        assert await _statuses(api, first, second) == [401, 200]
+        third = await _new_session(api)
+        assert _saved(sessions_file) == [_sha(second), _sha(third)]
+        # A restart does not renew a login.
+        wall[0] += login.SESSION_TTL / 2
+        assert await _statuses(api, second, third) == [401, 200]
+        fourth = await _new_session(api)
+        assert _saved(sessions_file) == [_sha(third), _sha(fourth)]
+
+
+@pytest.mark.parametrize("new_password", [NEW_PASSWORD, PASSWORD], ids=["another", "the-same"])
+async def test_set_password_ends_every_session_at_the_next_start(
+    start: Restart, monkeypatch: pytest.MonkeyPatch, new_password: str
+) -> None:
+    async with start() as api:
+        session = await _new_session(api)
+        _set_password(monkeypatch, new_password)
+        assert await _statuses(api, session) == [200], "the running server keeps it"
+    async with start() as api:
+        assert await _statuses(api, session) == [401]
+        assert await _statuses(api, await _new_session(api, new_password)) == [200]
+
+
+async def test_only_the_older_sessions_end_after_set_password(
+    start: Restart, sessions_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with start() as api:
+        older = await _new_session(api)
+        _set_password(monkeypatch, NEW_PASSWORD)
+        newer = await _new_session(api, NEW_PASSWORD)
+        assert await _statuses(api, older, newer) == [200, 200]
+    async with start() as api:
+        assert await _statuses(api, older, newer) == [401, 200]
+        latest = await _new_session(api, NEW_PASSWORD)
+        assert _saved(sessions_file) == [_sha(newer), _sha(latest)]
+
+
+async def test_a_password_changed_in_the_app_holds_after_a_restart(
+    start: Restart, sessions_file: Path
+) -> None:
+    async with start() as api, _browser(api) as browser:
+        older = await _new_session(api)
+        await _login(browser)
+        await browser.put("/api/auth/password", json={"current": PASSWORD, "new": NEW_PASSWORD})
+        newer = browser.cookies[security.SESSION_COOKIE]
+        assert _saved(sessions_file) == [_sha(newer)]
+    async with start() as api:
+        assert await _statuses(api, older, newer) == [401, 200]
+
+
+async def test_a_password_change_by_token_empties_the_file(
+    start: Restart, sessions_file: Path
+) -> None:
+    async with start() as api:
+        await _new_session(api)
+        response = await api.client.put(
+            "/api/auth/password", json={"current": PASSWORD, "new": NEW_PASSWORD}
+        )
+        assert response.status_code == 200
+        assert _saved(sessions_file) == []
+
+
+async def test_the_file_holds_hashes_and_ends(
+    start: Restart, auth_file: Path, sessions_file: Path, wall: list[float]
+) -> None:
+    async with start() as api:
+        session = await _new_session(api)
+    text = _text(sessions_file)
+    assert session not in text
+    assert json.loads(text) == {
+        "schema_version": 1,
+        "sessions": [_entry(auth_file, session, int(wall[0]) + login.SESSION_TTL)],
+    }
+    if sys.platform != "win32":
+        assert stat.S_IMODE((await asyncio.to_thread(sessions_file.stat)).st_mode) == 0o600
+
+
+async def test_only_a_change_of_the_sessions_writes_the_file(
+    start: Restart, sessions_file: Path
+) -> None:
+    async with start() as api:
+        session = await _new_session(api)
+        await asyncio.to_thread(sessions_file.unlink)
+        assert await _statuses(api, session) == [200]
+        await _login(api.anonymous, "wrong password")
+        await api.anonymous.post("/api/auth/logout")
+        await _logout(api, "made-up")
+        assert not await asyncio.to_thread(sessions_file.exists)
+    async with start():
+        assert not await asyncio.to_thread(sessions_file.exists), "a start writes nothing"
+
+
+@pytest.mark.parametrize("auth", ["token", "none"])
+async def test_other_auth_modes_leave_the_sessions_file_alone(
+    make_api: ApiFactory,
+    cheap_hash: None,
+    auth_file: Path,
+    sessions_file: Path,
+    caplog: pytest.LogCaptureFixture,
+    auth: str,
+) -> None:
+    assert login.save_password(auth_file, PASSWORD) is None
+    _put(sessions_file, b"not json")
+    caplog.set_level(logging.DEBUG, logger="reframe_server")
+    async with make_api(auth=auth) as api:
+        # Gets a session, as a caller that sends a cookie does.
+        response = await api.client.put(
+            "/api/auth/password",
+            json={"current": PASSWORD, "new": NEW_PASSWORD},
+            headers={"Cookie": f"{security.SESSION_COOKIE}=any"},
+        )
+        await _logout(api, response.cookies[security.SESSION_COOKIE])
+    assert _text(sessions_file) == "not json"
+    assert login.SESSIONS_FILE not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (None, "there is no"),
+        (b"", "not valid JSON"),
+        (b"\xff\xfe\x00", "not valid JSON"),
+        (b"[]", "not a JSON object"),
+        (b"[" * 1_000_000, "nested"),
+        (b'{"schema_version": 1, "sessions": [' + b"9" * 5000 + b"]}", "too long"),
+        ({"schema_version": 2}, "a newer version"),
+        ({"schema_version": True}, "damaged"),
+        ({"schema_version": 1.0}, "damaged"),
+        ({"schema_version": "1"}, "damaged"),
+        ({}, "damaged"),
+        ({"schema_version": 1, "sessions": "as-an-object"}, "damaged"),
+    ],
+)
+async def test_a_bad_sessions_file_only_asks_to_log_in_again(
+    start: Restart,
+    auth_file: Path,
+    sessions_file: Path,
+    caplog: pytest.LogCaptureFixture,
+    content: bytes | dict[str, object] | None,
+    reason: str,
+) -> None:
+    if isinstance(content, dict):
+        # With an entry that a good header would let in.
+        entry = _entry(auth_file, "chosen", 2**31 - 1)
+        document = {"sessions": [entry]} | content
+        if document["sessions"] == "as-an-object":
+            document["sessions"] = {"0": entry}
+        _put(sessions_file, json.dumps(document).encode())
+    elif content is not None:
+        _put(sessions_file, content)
+    caplog.set_level(logging.INFO, logger="reframe_server.login")
+    async with start() as api:
+        lines = [r.getMessage() for r in caplog.records if r.name == "reframe_server.login"]
+        assert len(lines) == 1
+        assert reason in lines[0]
+        assert await _statuses(api, "chosen") == [401]
+        session = await _new_session(api)
+    async with start() as api:
+        assert await _statuses(api, session) == [200]
+
+
+async def test_a_folder_in_place_of_the_sessions_file(
+    start: Restart, sessions_file: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    await asyncio.to_thread(sessions_file.mkdir, parents=True)
+    async with start() as api:
+        assert await _statuses(api, await _new_session(api)) == [200]
+    assert "cannot be used" in caplog.text
+    assert "was not written" in caplog.text
+    assert "ends at a restart" in caplog.text
+
+
+async def test_a_damaged_entry_costs_only_its_own_login(
+    start: Restart, auth_file: Path, sessions_file: Path, wall: list[float]
+) -> None:
+    end = int(wall[0]) + 100
+    longest = int(wall[0]) + login.SESSION_TTL
+    good = {"good": end, "longest": longest}
+    bad: dict[str, object] = {
+        "a-text": str(end),
+        "a-float": float(end),
+        "a-bool": True,
+        "nan": float("nan"),
+        "infinite": float("inf"),
+        "negative": -1,
+        "over": int(wall[0]),
+        "too-far": longest + 1,
+        "huge": 10**400,
+        "none": None,
+    }
+    entries: list[object] = [_entry(auth_file, name, value) for name, value in bad.items()]
+    entries += [
+        _entry(auth_file, "other-password", end, password="0" * 64),
+        _entry(auth_file, "no-password", end, password=None),
+        _entry(auth_file, "no-hash", end, token_sha256=None),
+        {"token_sha256": _sha("half"), "ends_at": end},
+        5,
+        None,
+        [],
+        "text",
+    ]
+    # Last: a bad entry must not end the reading.
+    entries += [_entry(auth_file, name, value) for name, value in good.items()]
+    _write_sessions(sessions_file, entries)
+    names = [*good, *bad, "other-password", "no-password", "half"]
+    async with start() as api:
+        statuses = dict(zip(names, await _statuses(api, *names), strict=True))
+        assert [name for name, status in statuses.items() if status == 200] == list(good)
+
+
+@pytest.mark.parametrize("earlier_first", [True, False])
+async def test_a_duplicated_session_ends_at_its_earlier_end(
+    start: Restart, auth_file: Path, sessions_file: Path, wall: list[float], earlier_first: bool
+) -> None:
+    ends = [int(wall[0]) + 100, int(wall[0]) + 200]
+    if not earlier_first:
+        ends.reverse()
+    _write_sessions(sessions_file, [_entry(auth_file, "twice", end) for end in ends])
+    async with start() as api:
+        assert await _statuses(api, "twice") == [200]
+        wall[0] += 100
+        assert await _statuses(api, "twice") == [401]
+
+
+async def test_only_the_newest_sessions_of_the_limit_are_loaded(
+    start: Restart, auth_file: Path, sessions_file: Path, wall: list[float]
+) -> None:
+    count = login.MAX_SESSIONS + 1
+    # Newest first: the file's order must not decide.
+    _write_sessions(
+        sessions_file,
+        [_entry(auth_file, f"t{age}", int(wall[0]) + age) for age in range(count, 0, -1)],
+    )
+    async with start() as api:
+        assert await _statuses(api, "t1", "t2", f"t{count}") == [401, 200, 200]
+        await _new_session(api)
+        assert await _statuses(api, "t2", "t3") == [401, 200], "the oldest makes room"
+        assert len(_saved(sessions_file)) == login.MAX_SESSIONS
+
+
+async def test_unknown_fields_are_written_back(
+    start: Restart, auth_file: Path, sessions_file: Path, wall: list[float]
+) -> None:
+    entry = _entry(auth_file, "old", int(wall[0]) + 100, device="a phone")
+    _write_sessions(sessions_file, [entry], added_later=1)
+    async with start() as api:
+        await _new_session(api)
+    document = json.loads(_text(sessions_file))
+    assert document["added_later"] == 1
+    assert document["sessions"][0] == entry
+
+
+class _HeldWrite:
+    """Holds the next write of ``sessions.json`` in its thread until :attr:`release` is set."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        write = JsonDocumentFile.write
+
+        def held(file: JsonDocumentFile, data: dict[str, Any]) -> str | None:
+            if file.path.name == login.SESSIONS_FILE and not self.entered.is_set():
+                self.entered.set()
+                assert self.release.wait(10)
+            return write(file, data)
+
+        monkeypatch.setattr(JsonDocumentFile, "write", held)
+
+
+@pytest.mark.parametrize("cancelled", [False, True], ids=["slow", "cancelled"])
+async def test_an_older_write_cannot_undo_a_logout(
+    start: Restart, sessions_file: Path, monkeypatch: pytest.MonkeyPatch, cancelled: bool
+) -> None:
+    async with start() as api:
+        ended = await _new_session(api)
+        held = _HeldWrite(monkeypatch)
+        service: login.LoginService = api.app.state.login
+        adding = asyncio.create_task(service.login(PASSWORD, "127.0.0.1"))
+        assert await asyncio.to_thread(held.entered.wait, 10)
+        if cancelled:
+            adding.cancel()
+        ending = asyncio.create_task(service.logout(ended))
+        # The event loop goes on while the write is held.
+        assert (await api.anonymous.get("/api/health")).status_code == 200
+        await asyncio.wait({ending}, timeout=0.5)
+        held.release.set()
+        await ending
+        if cancelled:
+            with pytest.raises(asyncio.CancelledError):
+                await adding
+        else:
+            assert _saved(sessions_file) == [_sha(await adding)]
+    assert len(_saved(sessions_file)) == 1
+    assert _sha(ended) not in _saved(sessions_file)
+
+
+async def test_logins_at_the_same_time_are_all_saved(start: Restart, sessions_file: Path) -> None:
+    async with start() as api:
+        ended = await _new_session(api)
+        first, second, _ = await asyncio.gather(
+            _new_session(api), _new_session(api), _logout(api, ended)
+        )
+        assert sorted(_saved(sessions_file)) == sorted([_sha(first), _sha(second)])
+
+
+async def test_a_logout_that_cannot_be_written_says_so(
+    start: Restart, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async with start() as api:
+        session = await _new_session(api)
+        monkeypatch.setattr(JsonDocumentFile, "write", lambda file, data: "No space left")
+        await _logout(api, session)
+        assert await _statuses(api, session) == [401]
+    assert "No space left" in caplog.text
+    assert "works again after a restart" in caplog.text
+
+
+async def test_no_secret_of_a_session_reaches_the_log(
+    start: Restart,
+    auth_file: Path,
+    sessions_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    damaged = _entry(auth_file, "damaged", "soon")
+    _write_sessions(sessions_file, [damaged, _entry(auth_file, "kept", 2**31 - 1)])
+    async with start() as api:
+        session = await _new_session(api)
+        await _logout(api, "kept")
+        monkeypatch.setattr(JsonDocumentFile, "write", lambda file, data: "No space left")
+        await _logout(api, session)
+        hidden = _secrets(api, auth_file)
+    assert "damaged entries" in caplog.text
+    hidden += [session, _sha(session), _sha("damaged"), str(damaged["password"])]
+    for secret in hidden:
+        assert secret not in caplog.text
+
+
+async def test_sessions_follow_the_wall_clock_and_the_rate_limit_does_not(
+    password_api: Api, wall: list[float], clock: list[float]
+) -> None:
+    session = await _new_session(password_api)
+    for _ in range(login.LOGIN_ATTEMPTS):
+        await _login(password_api.anonymous, "wrong password")
+    wall[0] += login.LOGIN_WINDOW
+    assert (await _login(password_api.anonymous)).status_code == 429
+    clock[0] += login.SESSION_TTL
+    assert await _statuses(password_api, session) == [200]
+
+
+def test_set_password_says_that_a_restart_ends_the_older_logins(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cheap_hash: None,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(sys, "stdin", io.StringIO(f"{PASSWORD}\n"))
+    config = ServerConfig(auth="password", config_dir=tmp_path)
+    assert security.set_password_interactive(config) == 0
+    assert "until you restart it: the restart ends them" in capsys.readouterr().err

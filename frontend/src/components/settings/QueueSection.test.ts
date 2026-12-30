@@ -8,7 +8,7 @@ import Field from '@/components/base/Field.vue'
 import { useQueueStore } from '@/stores/queue'
 
 import QueueSection from './QueueSection.vue'
-import { comboboxName, mountSettings, refusal, systemInfo } from './testing'
+import { comboboxName, mountSettings, systemInfo } from './testing'
 
 globalThis.matchMedia ??= (query: string) =>
   ({
@@ -140,22 +140,12 @@ describe('the Queue section', () => {
     expect(server.patches).toEqual([])
   })
 
-  it('switches sleep inhibit and notifications at once', async () => {
+  it('switches sleep inhibit at once', async () => {
     const { wrapper, server } = await mountQueue()
     await wrapper.find('[data-field="sleep-inhibit"] input').trigger('change')
-    await wrapper.find('[data-field="notifications"] input').trigger('change')
     await flushPromises()
     expect(server.patches).toEqual([
       [{ op: 'replace', path: '/queue/sleep_inhibit', value: false }],
-      [{ op: 'replace', path: '/queue/notifications', value: false }],
     ])
-  })
-
-  it('names the reason of a refusal without issues', async () => {
-    const { wrapper, server } = await mountQueue()
-    server.refuse = () => refusal(403, 'settings.forbidden', 'Not here')
-    await wrapper.find('[data-field="notifications"] input').trigger('change')
-    await flushPromises()
-    expect(wrapper.find('.rf-field__issue').text()).toContain('Not here')
   })
 })

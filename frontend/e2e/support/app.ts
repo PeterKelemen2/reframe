@@ -130,9 +130,12 @@ export async function mediaRoot(request: APIRequestContext): Promise<string> {
   return media!.path
 }
 
-/** The server's background tasks of one kind, read with the run's token. */
-export async function readTasks(request: APIRequestContext, kind: string): Promise<TaskInfo[]> {
-  const answer = await request.get('/api/tasks', { headers: AUTH, params: { kind } })
+/** The server's background tasks, or those of one kind, read with the run's token. */
+export async function readTasks(request: APIRequestContext, kind?: string): Promise<TaskInfo[]> {
+  const answer = await request.get('/api/tasks', {
+    headers: AUTH,
+    params: kind === undefined ? {} : { kind },
+  })
   expect(answer.ok()).toBe(true)
   return (await answer.json()) as TaskInfo[]
 }

@@ -53,6 +53,7 @@ export const screens: Screen[] = [
   {
     // The list open, older builds too, and a switch that a path of Settings refuses, with its fix.
     id: 'builds-available-refusal',
+    console: /status of 409/,
     area: 'shell',
     region: '[data-section="tools"]',
     async setup(page) {
@@ -120,6 +121,8 @@ export const screens: Screen[] = [
   {
     // The builds that NVENC was tried with, under the encoder's banner.
     id: 'video-nvenc-builds',
+    // The server has no command for a job with errors.
+    console: /status of 422/,
     area: 'shell',
     region: '.encoder-banner',
     async setup(page) {

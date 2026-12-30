@@ -90,7 +90,10 @@ watch(
 
 // The drawer renders its content anew each time it opens.
 watch(article, (element) => {
-  if (element !== null) element.scrollTop = help.scroll
+  if (element === null) return
+  if (help.toHeading) scrollToHeading(help.place?.anchor ?? '')
+  else element.scrollTop = help.scroll
+  help.toHeading = false
 })
 
 function onScroll(): void {
@@ -102,14 +105,18 @@ function headingOf(anchor: string): HTMLElement | null {
   return article.value?.querySelector<HTMLElement>(selector) ?? null
 }
 
+function scrollToHeading(anchor: string): void {
+  const heading = headingOf(anchor)
+  if (article.value === null || heading === null) return
+  article.value.scrollTop = anchor === '' ? 0 : heading.offsetTop - SPACE_ABOVE
+  heading.focus({ preventScroll: true })
+}
+
 async function goTo(place: HelpPlace): Promise<void> {
   help.goTo(place)
   listOpen.value = false
   await nextTick()
-  const heading = headingOf(place.anchor)
-  if (article.value === null || heading === null) return
-  article.value.scrollTop = place.anchor === '' ? 0 : heading.offsetTop - SPACE_ABOVE
-  heading.focus({ preventScroll: true })
+  scrollToHeading(place.anchor)
 }
 
 async function openResult(place: HelpPlace): Promise<void> {
@@ -290,6 +297,7 @@ function onVisible(visible: boolean): void {
 <style>
 .p-drawer-right .help-panel.p-drawer {
   width: clamp(70vw, 75rem, 80vw);
+  padding: var(--rf-safe-top) var(--rf-safe-right) var(--rf-safe-bottom) 0;
   border-width: 0;
   border-inline-start-width: 1px;
 }
@@ -304,6 +312,7 @@ function onVisible(visible: boolean): void {
 :root[data-layout='phone'] .p-drawer-right .help-panel.p-drawer {
   width: 100vw;
   height: 100dvh;
+  padding: 0;
   border-width: 0;
 }
 

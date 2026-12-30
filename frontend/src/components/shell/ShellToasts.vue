@@ -177,43 +177,43 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
         <div v-if="itemOf(message)?.path" class="shell-toasts__path" dir="ltr">
           {{ itemOf(message)?.path }}
         </div>
-        <div v-if="actionsOf(message).length > 0" class="shell-toasts__actions">
-          <Button
-            v-if="actionsOf(message).includes('start')"
-            size="small"
-            severity="secondary"
-            outlined
-            data-action="start"
-            :label="t('shell.queued.startNow')"
-            @click="startNow(message)"
-          >
-            <template #icon>
-              <Play :size="14" aria-hidden="true" />
-            </template>
-          </Button>
-          <Button
-            v-if="actionsOf(message).includes('openQueue')"
-            size="small"
-            severity="secondary"
-            outlined
-            data-action="openQueue"
-            :label="t('shell.queued.openQueue')"
-            @click="openQueue(message)"
-          />
-          <Button
-            v-if="actionsOf(message).includes('undo')"
-            size="small"
-            severity="secondary"
-            text
-            data-action="undo"
-            :label="t('shell.queued.undo')"
-            @click="undo(message)"
-          >
-            <template #icon>
-              <Undo2 :size="14" aria-hidden="true" />
-            </template>
-          </Button>
-        </div>
+      </div>
+      <div v-if="actionsOf(message).length > 0" class="shell-toasts__actions">
+        <Button
+          v-if="actionsOf(message).includes('start')"
+          size="small"
+          severity="secondary"
+          outlined
+          data-action="start"
+          :label="t('shell.queued.startNow')"
+          @click="startNow(message)"
+        >
+          <template #icon>
+            <Play :size="14" aria-hidden="true" />
+          </template>
+        </Button>
+        <Button
+          v-if="actionsOf(message).includes('openQueue')"
+          size="small"
+          severity="secondary"
+          outlined
+          data-action="openQueue"
+          :label="t('shell.queued.openQueue')"
+          @click="openQueue(message)"
+        />
+        <Button
+          v-if="actionsOf(message).includes('undo')"
+          size="small"
+          severity="secondary"
+          text
+          data-action="undo"
+          :label="t('shell.queued.undo')"
+          @click="undo(message)"
+        >
+          <template #icon>
+            <Undo2 :size="14" aria-hidden="true" />
+          </template>
+        </Button>
       </div>
     </template>
   </Toast>
@@ -290,11 +290,34 @@ async function openQueue(message: ToastMessageOptions): Promise<void> {
   overflow-wrap: anywhere;
 }
 
+/* The icon, the text and the close button, and under them the actions. */
+.shell-toasts .p-toast-message-content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
 .shell-toasts__actions {
   display: flex;
+  grid-row: 2;
+  grid-column: 2 / -1;
   flex-wrap: wrap;
   gap: var(--rf-space-2);
-  margin-top: var(--rf-space-2);
+}
+
+/* The whole width of the message, so that three actions fit one row. */
+:root[data-layout='phone'] .shell-toasts__actions {
+  grid-column: 1 / -1;
+}
+
+:root[data-layout='phone'] .shell-toasts__actions > .p-button {
+  flex: 1 1 auto;
+  padding-inline: var(--rf-space-2);
+}
+
+@media (width < 22rem) {
+  .shell-toasts__actions svg {
+    display: none;
+  }
 }
 
 .shell-toasts .p-toast-message .p-toast-close-button {

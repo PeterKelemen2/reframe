@@ -434,7 +434,7 @@ const summary = computed(() => {
         </form>
 
         <Message v-if="problem" severity="error" class="file-browser__problem" data-state="problem">
-          <strong class="file-browser__problem-title">{{ problem.title }}</strong>
+          <span class="file-browser__problem-title">{{ problem.title }}</span>
           <span v-if="problem.detail" class="file-browser__problem-detail">{{
             problem.detail
           }}</span>
@@ -675,6 +675,7 @@ const summary = computed(() => {
   height: 50dvh;
   min-height: 14rem;
   overflow: auto;
+  padding: var(--rf-space-1);
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-md);
   outline: none;
@@ -691,6 +692,7 @@ const summary = computed(() => {
   align-items: center;
   gap: var(--rf-space-2);
   padding: 0.3125rem var(--rf-space-2);
+  border-radius: var(--rf-radius-sm);
   cursor: pointer;
   user-select: none;
 }
@@ -730,6 +732,7 @@ const summary = computed(() => {
 .file-browser__problem-title,
 .file-browser__problem-detail {
   display: block;
+  font-weight: var(--rf-font-weight-normal);
 }
 
 .file-browser__name {

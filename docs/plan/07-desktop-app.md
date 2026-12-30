@@ -233,6 +233,8 @@ marisa-trie ([decision 0081](../decisions/0081-probe-without-mediainfo.md),
       hidden, not removed ([decision 0069](../decisions/0069-m5-desktop-shell.md) "Task E").
       On Linux the tray is on only while a tray host (`org.kde.StatusNotifierWatcher`) is on
       the session bus (0069 "Fix round — FB").
+- [x] On Linux the smooth corners of the web UI, from WebKitGTK 2.54
+      ([decision 0159](../decisions/0159-smooth-corners.md)).
 
 ### D-7 Tool bundling
 - [x] Choose the FFmpeg build for `tools/ffmpeg.toml` against the requirements in

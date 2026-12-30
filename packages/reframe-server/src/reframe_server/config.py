@@ -5,22 +5,31 @@ files as the frontend, is refused."""
 from __future__ import annotations
 
 import ipaddress
+import re
 import secrets
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from reframe import paths
 from reframe.models.settings import WhenDone
+from reframe.models.text import shown
 
-__all__ = ["AuthMode", "ServerConfig", "ServerMode", "is_loopback"]
+__all__ = ["AuthMode", "ServerConfig", "ServerMode", "is_loopback", "url_origin"]
 
 ServerMode = Literal["web", "desktop"]
 AuthMode = Literal["none", "token", "password"]
 
 _LOOPBACK_NAMES = frozenset({"localhost", "localhost."})
+
+PUSH_HOSTS = ("https://fcm.googleapis.com", "https://ntfy.sh")
+"""The push services that every server may send to."""
+_DEFAULT_PORTS = {"https": 443, "http": 80}
+_URL_TEXT = re.compile(r"[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+")
+_HOST_NAME = re.compile(r"[a-z0-9_]([a-z0-9_.-]*[a-z0-9_])?")
 
 
 def is_loopback(host: str) -> bool:
@@ -32,6 +41,39 @@ def is_loopback(host: str) -> bool:
         return ipaddress.ip_address(name.strip("[]")).is_loopback
     except ValueError:
         return False
+
+
+def url_origin(url: str) -> str | None:
+    """``scheme://host[:port]`` of an ``https`` or ``http`` URL: in lower case, without a trailing
+    dot and without the scheme's own port, so that the URLs of one server compare equal. ``None``
+    for any other text, and for a URL with a user name or a fragment."""
+    # urlsplit drops line breaks and tabs, and leaves a backslash in the host.
+    if _URL_TEXT.fullmatch(url) is None or "#" in url:
+        return None
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.scheme not in _DEFAULT_PORTS or "@" in parts.netloc or not parts.hostname:
+        return None
+    host = parts.hostname.removesuffix(".")
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        if _HOST_NAME.fullmatch(host) is None:
+            return None
+    else:
+        host = f"[{address}]" if address.version == 6 else str(address)
+    if port is None or port == _DEFAULT_PORTS[parts.scheme]:
+        return f"{parts.scheme}://{host}"
+    return f"{parts.scheme}://{host}:{port}"
+
+
+def _push_origin(entry: str) -> str | None:
+    """The origin that an entry of ``push_hosts`` names; ``None`` when it names more or less."""
+    url = entry if "://" in entry else f"https://{entry}"
+    return url_origin(url) if not set(url.partition("://")[2]) & set("/?") else None
 
 
 class ServerConfig(BaseSettings):
@@ -71,6 +113,10 @@ class ServerConfig(BaseSettings):
     """Exit with code 75 when another process owns the queue."""
     allowed_hosts: list[str] | None = None
     """``Host`` names accepted besides the loopback names. ``None``: the defaults."""
+    push_hosts: list[str] = Field(default_factory=list)
+    """Push services besides :data:`PUSH_HOSTS` that a registered phone may name: ``host``,
+    ``host:port``, ``https://host[:port]`` or ``http://host[:port]``. Without a port only the
+    scheme's own port; without a scheme ``https``."""
     parent_pid: int | None = Field(default=None, gt=0)
     """Stop when this process ends (the desktop shell's pid). ``None``: no watch."""
     ffmpeg_build: str | None = None
@@ -88,6 +134,19 @@ class ServerConfig(BaseSettings):
         # that this server writes elsewhere.
         if isinstance(value, str):
             return value.strip() or None
+        return value
+
+    @field_validator("push_hosts")
+    @classmethod
+    def _names_push_hosts(cls, value: list[str]) -> list[str]:
+        for entry in value:
+            if _push_origin(entry) is None:
+                # What stands before "@" may be a password.
+                named = shown(entry.rpartition("@")[2], limit=100)
+                raise ValueError(
+                    f"REFRAME_PUSH_HOSTS: {named} is not host, host:port, https://host[:port] or "
+                    "http://host[:port] (no path, no wildcard, no user name)"
+                )
         return value
 
     @model_validator(mode="after")
@@ -135,6 +194,12 @@ class ServerConfig(BaseSettings):
         """The resolved auth mode (never ``None`` after validation)."""
         assert self.auth is not None
         return self.auth
+
+    @property
+    def push_origins(self) -> frozenset[str]:
+        """The :func:`url_origin` of every push service that this server may send to."""
+        entries = (_push_origin(entry) for entry in (*PUSH_HOSTS, *self.push_hosts))
+        return frozenset(origin for origin in entries if origin is not None)
 
     @property
     def unavailable_when_done(self) -> dict[WhenDone, str]:

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The paths of desktop/src-tauri/icons/source/reframe.svg, scaled into the icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.07"
+        android:scaleY="0.07"
+        android:translateX="18.16"
+        android:translateY="18.16">
+        <path
+            android:pathData="M212,392V212H392 M632,212H812V392 M812,632V812H632 M392,812H212V632"
+            android:strokeColor="#ffffff"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="84" />
+        <path
+            android:fillColor="#ffffff"
+            android:pathData="M440,362L672,512L440,662Z"
+            android:strokeColor="#ffffff"
+            android:strokeLineJoin="round"
+            android:strokeWidth="40" />
+    </group>
+</vector>

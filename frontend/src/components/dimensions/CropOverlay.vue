@@ -291,6 +291,7 @@ watch(() => shown.value && crop.editable, endDrag)
   position: absolute;
   border: 1px solid rgb(0 0 0 / 70%);
   border-radius: 999px;
+  corner-shape: round;
   background: rgb(255 255 255 / 95%);
   pointer-events: auto;
   touch-action: none;

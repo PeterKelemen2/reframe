@@ -299,6 +299,7 @@ function show(index: number): void {
   padding: 0 var(--rf-space-2);
   border: 1px solid var(--p-status-warn-border-color);
   border-radius: var(--rf-radius-pill);
+  corner-shape: round;
   background: var(--p-status-warn-background);
   color: var(--p-status-warn-color);
   font-size: var(--rf-font-size-sm);

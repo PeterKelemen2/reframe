@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Platform" parent="android:Theme.Material.NoActionBar" />
+
+    <style name="Platform.Dialog" parent="android:Theme.Material.Dialog.Alert" />
+</resources>

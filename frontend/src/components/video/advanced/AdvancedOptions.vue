@@ -306,6 +306,7 @@ onUpdated(() => {
   min-width: 1.5rem;
   padding: 0 var(--rf-space-1);
   border-radius: var(--rf-radius-pill);
+  corner-shape: round;
   background: var(--rf-color-primary);
   color: var(--rf-color-on-primary);
   font-size: var(--rf-font-size-xs);

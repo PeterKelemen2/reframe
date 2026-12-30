@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 
 import { addJobs, openApp, openFile, readQueue } from '../../support/app'
 import { openFirstRun, withBuildMismatch, withoutFfmpeg } from '../../support/ffmpeg'
+import { listPhones } from '../../support/phones'
 import { expect } from '../../support/test'
 import { choosePreset, goTo, openHelp, openSeason, openTab, showTab } from '../steps'
 import type { Screen } from '../types'
@@ -17,6 +18,7 @@ const SETTINGS_SECTIONS = [
   'languages',
   'preview',
   'queue',
+  'notifications',
   'appearance',
   'diagnostics',
 ] as const
@@ -57,6 +59,15 @@ async function queueOfThree(page: Page): Promise<void> {
       expect(view.locator(`[data-job][data-state="${state}"]`)).toHaveCount(1),
     ),
   )
+}
+
+/** The settings, once the phones are listed: the answer can be a line longer than "Loading", and
+ * the browser then moves the scroll position to keep the section in place. */
+async function openSettings(page: Page): Promise<void> {
+  await openApp(page)
+  await goTo(page, 'Settings')
+  await expect(page.locator('[data-field="phones"]')).toBeVisible()
+  await expect(page.locator('[data-field="phones"] [role="status"]')).toHaveCount(0)
 }
 
 export const screens: Screen[] = [
@@ -248,20 +259,31 @@ export const screens: Screen[] = [
     area: 'shell',
     region: `[data-section="${section}"]`,
     async setup(page) {
-      await openApp(page)
-      await goTo(page, 'Settings')
+      await openSettings(page)
       await page.locator(`[data-section-link="${section}"]`).click()
       await expect(page.locator(`[data-section="${section}"]`)).toBeInViewport()
     },
   })),
+  {
+    // With phones in the list; `settings-notifications` has none.
+    id: 'settings-notifications-phones',
+    area: 'shell',
+    region: '[data-section="notifications"]',
+    async setup(page) {
+      await listPhones(page)
+      await openApp(page)
+      await goTo(page, 'Settings')
+      await page.locator('[data-section-link="notifications"]').click()
+      await expect(page.locator('[data-phone]')).toHaveCount(2)
+    },
+  },
   {
     // The report shown to select by hand, as when the browser gives no clipboard.
     id: 'settings-diagnostics-report',
     area: 'shell',
     region: '[data-section="diagnostics"]',
     async setup(page) {
-      await openApp(page)
-      await goTo(page, 'Settings')
+      await openSettings(page)
       await page.locator('[data-section-link="diagnostics"]').click()
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })

@@ -896,7 +896,8 @@ The Summary tab shows which job type you will get, and why.
 | Output | Default folder, [naming](#output-naming) templates and options, collision behaviour, partial file behaviour |
 | Languages | Favourite languages. Preferred audio and subtitle languages (used by preset rules) |
 | Preview | Number of sample frames, cache size limit, clear cache |
-| Queue | Parallel jobs, when done, sleep inhibit, notifications |
+| Queue | Parallel jobs, when done, sleep inhibit |
+| Notifications | Job notifications, *Notifications on this phone* (only in the Android app), the phones that get notifications (not in the desktop app) |
 | Appearance | Theme, density, UI language |
 
 ---

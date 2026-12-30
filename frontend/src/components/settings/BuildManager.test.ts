@@ -168,8 +168,7 @@ describe('the installed builds', () => {
     // `reframe tools remove` in a terminal.
     server.installed = [PIN]
     window.dispatchEvent(new Event('focus'))
-    await flushPromises()
-    expect(row(OLD.id).exists()).toBe(false)
+    await vi.waitFor(() => expect(row(OLD.id).exists()).toBe(false))
   })
 
   it('say what each one is, and offer only what the server would do', async () => {

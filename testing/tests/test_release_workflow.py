@@ -3,6 +3,7 @@ keeps releases, drafts, assets and tags as the API reports them."""
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import itertools
 import json
@@ -25,7 +26,14 @@ REPO = "owner/reframe"
 TEXTS = "licence-texts.json"
 TAG = "sources-0123456789ab"
 ARCHIVES = ("ffmpeg.tar.xz", "gtk_3.0.tar", "lame.tar.xz")
-REQUIRED = {"TAURI_SIGNING_PRIVATE_KEY", "RELEASE_GPG_PRIVATE_KEY"}
+REQUIRED = {
+    "TAURI_SIGNING_PRIVATE_KEY",
+    "RELEASE_GPG_PRIVATE_KEY",
+    "ANDROID_KEYSTORE",
+    "ANDROID_KEYSTORE_PASSWORD",
+}
+WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
+CERTIFICATE_LINE = "Android signing certificate, SHA-256:"
 
 
 rw = load_script("release-workflow.py")
@@ -33,6 +41,18 @@ rw = load_script("release-workflow.py")
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _certificate_doc(folder: Path, certificate: str, name: str = "release.md") -> Path:
+    doc = folder / name
+    doc.write_text(f"# Releasing\n\n```text\n{CERTIFICATE_LINE} {certificate}\n```\n", "utf-8")
+    return doc
+
+
+@pytest.fixture(autouse=True)
+def release_doc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A release.md that names a certificate: the committed one gets its line from the owner."""
+    monkeypatch.setattr(rw, "RELEASE_DOC", _certificate_doc(tmp_path, "c" * 64, "filled.md"))
 
 
 class FakeGitHub:
@@ -582,8 +602,19 @@ def test_a_tag_that_is_not_a_final_version_the_msi_can_take_is_refused(
 @pytest.mark.parametrize(
     ("secrets", "timestamp_url", "missing"),
     [
-        (set(), "", ["TAURI_SIGNING_PRIVATE_KEY", "RELEASE_GPG_PRIVATE_KEY"]),
+        (
+            set(),
+            "",
+            [
+                "TAURI_SIGNING_PRIVATE_KEY",
+                "RELEASE_GPG_PRIVATE_KEY",
+                "ANDROID_KEYSTORE",
+                "ANDROID_KEYSTORE_PASSWORD",
+            ],
+        ),
         (REQUIRED - {"RELEASE_GPG_PRIVATE_KEY"}, "", ["RELEASE_GPG_PRIVATE_KEY"]),
+        (REQUIRED - {"ANDROID_KEYSTORE"}, "", ["ANDROID_KEYSTORE "]),
+        (REQUIRED - {"ANDROID_KEYSTORE_PASSWORD"}, "", ["ANDROID_KEYSTORE_PASSWORD"]),
         (
             REQUIRED | {"WINDOWS_CERTIFICATE"},
             "",
@@ -677,6 +708,7 @@ def test_the_notes_carry_the_changes_checks_sources_and_the_unsigned_warning(
             *("notes", "--changes", str(changes), "--signed", signed, "--check-url", check_url),
             *("--sources-url", f"https://github.com/{REPO}/releases/tag/{TAG}"),
             *("--sources-sums", str(sums), "--out", str(out)),
+            *("--apk", "Reframe_1.1.0_android.apk"),
         ]
     )
 
@@ -687,6 +719,7 @@ def test_the_notes_carry_the_changes_checks_sources_and_the_unsigned_warning(
     assert f"`SHA256SUMS.asc` its GPG signature. How to check a download: {check_url}" in text
     assert f"https://github.com/{REPO}/releases/tag/{TAG}" in text
     assert f"```\n{SUMS_TEXT}```\n" in text
+    assert "`Reframe_1.1.0_android.apk` is the app for Android 10 or newer." in text
 
 
 needs_gpg = pytest.mark.skipif(
@@ -841,3 +874,364 @@ def test_only_the_linux_packages_name_the_sources_release_in_their_notices() -> 
     assert f"--texts-out {texts}" in workflow
     assert "${{ runner.temp }}/sources/licence-texts.json\n" in workflow
     assert '"$RUNNER_TEMP/sources/files/licence-texts.json"' in workflow
+
+
+@pytest.mark.parametrize(
+    "written",
+    ["c" * 64, "C" * 64, ":".join(["CC"] * 32), f"  {'c' * 64}  "],
+    ids=["apksigner", "upper case", "keytool", "spaces"],
+)
+def test_the_certificate_is_read_as_keytool_and_apksigner_print_it(
+    tmp_path: Path, written: str
+) -> None:
+    assert rw.documented_certificate(_certificate_doc(tmp_path, written)) == "c" * 64
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"{CERTIFICATE_LINE} not set\n",
+        f"{CERTIFICATE_LINE}\n",
+        f"{CERTIFICATE_LINE} {'c' * 63}\n",
+        f"{CERTIFICATE_LINE} {'g' * 64}\n",
+        "# Releasing\n",
+        f"{CERTIFICATE_LINE} {'c' * 64}\n{CERTIFICATE_LINE} {'d' * 64}\n",
+    ],
+    ids=["not set", "empty", "short", "not hex", "no line", "two lines"],
+)
+def test_a_release_without_a_documented_certificate_stops_before_anything_is_built(
+    github: FakeGitHub, tmp_path: Path, text: str
+) -> None:
+    doc = tmp_path / "release.md"
+    doc.write_text(text, encoding="utf-8")
+
+    problems, _ = rw.preflight("v1.1.0", "1.1.0", REPO, REQUIRED, "", doc)
+
+    assert len(problems) == 1
+    assert "SHA-256 of the Android signing certificate" in problems[0]
+
+
+def test_the_release_doc_has_the_line_that_the_owner_fills_in() -> None:
+    text = (REPO_ROOT / "docs" / "release.md").read_text(encoding="utf-8")
+
+    [value] = rw._CERTIFICATE_LINE.findall(text)
+
+    assert re.fullmatch(r"not set|[0-9a-f]{64}", value.strip())
+
+
+def _job(name: str) -> str:
+    """The text of one job of the release workflow."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    after = text.split(f"\n  {name}:\n", 1)[1]
+    return re.split(r"\n  (?:#[^\n]*\n  )*[a-z-]+:\n", after, maxsplit=1)[0]
+
+
+def _step_script(name: str) -> str:
+    """The ``run: |`` block of the release workflow's step ``name``."""
+    step = WORKFLOW.read_text(encoding="utf-8").split(f"- name: {name}\n", 1)[1]
+    lines = step.split("        run: |\n", 1)[1].splitlines()
+    end = next((i for i, line in enumerate(lines) if line and line[:10].strip()), len(lines))
+    return "\n".join(line[10:] for line in lines[:end])
+
+
+def test_only_the_signing_step_sees_the_android_key_and_no_gradle_runs_there() -> None:
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+
+    # The first job tells the others only whether each secret is set.
+    assert re.findall(r"secrets\.(ANDROID_\w+)(.*)", workflow) == [
+        ("ANDROID_KEYSTORE", " != '' }}"),
+        ("ANDROID_KEYSTORE_PASSWORD", " != '' }}"),
+        ("ANDROID_KEYSTORE", " }}"),
+        ("ANDROID_KEYSTORE_PASSWORD", " }}"),
+    ]
+    with_key = [_job("android-key"), _job("apk-sign")]
+    assert workflow.count("environment: release") == len(with_key)
+    for job in with_key:
+        assert "environment: release" in job
+        assert "secrets.ANDROID_KEYSTORE_PASSWORD" in job
+        # Other code could read the key from the runner's memory, also after the signing.
+        assert re.findall(r"uses: (?!actions/)", job) == []
+        assert "gradlew" not in job
+    assert "uses:" not in with_key[0]
+
+
+def test_the_apk_is_published_and_a_bad_key_stops_the_run_before_any_publication() -> None:
+    assert "needs: [version, apk, apk-sign]" in _job("apk-check")
+    assert "needs: [version, apk-check]" in _job("sources")
+    release = _job("release")
+    assert "needs: [version, apk-check, " in release
+    assert release.count("dist/android/*") == 2  # SHA256SUMS and the release's assets
+
+
+ANDROID_HOME = Path(os.environ.get("ANDROID_HOME", "/nonexistent"))
+
+
+def _build_tools() -> Path:
+    found = re.search(r'BUILD_TOOLS: "([^"]+)"', WORKFLOW.read_text(encoding="utf-8"))
+    assert found is not None
+    return ANDROID_HOME / "build-tools" / found[1]
+
+
+needs_android_sdk = pytest.mark.skipif(
+    sys.platform == "win32"
+    or not (_build_tools() / "apksigner").is_file()
+    or not list(ANDROID_HOME.glob("platforms/*/android.jar"))
+    or not shutil.which("keytool")
+    or not shutil.which("bash"),
+    reason="needs ANDROID_HOME with the workflow's build-tools and a platform, and a JDK",
+)
+
+
+@dataclass(frozen=True)
+class Keystore:
+    base64: str
+    password: str
+    certificate: str
+
+
+def _new_keystore(folder: Path, password: str) -> Keystore:
+    store = folder / f"{password}.p12"
+    env = {**os.environ, "STOREPASS": password}
+    keytool = ["keytool", "-storetype", "PKCS12", "-keystore", str(store), "-alias", "reframe"]
+    keytool += ["-storepass:env", "STOREPASS"]
+    genkey = ["-genkeypair", "-keyalg", "RSA", "-keysize", "2048", "-validity", "30"]
+    subprocess.run(
+        [*keytool, *genkey, "-dname", "CN=Throwaway"],
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    certificate = subprocess.run(
+        [*keytool, "-exportcert"], env=env, check=True, capture_output=True
+    ).stdout
+    encoded = base64.b64encode(store.read_bytes()).decode()
+    return Keystore(encoded, password, _sha256(certificate))
+
+
+@pytest.fixture(scope="module")
+def keystore(tmp_path_factory: pytest.TempPathFactory) -> Keystore:
+    return _new_keystore(tmp_path_factory.mktemp("android-key"), "throwaway-password")
+
+
+def _unsigned_apk(
+    folder: Path,
+    *,
+    version: str = "1.1.0",
+    code: int = 1_001_000,
+    debuggable: bool = False,
+    notices: str | None = "notices",
+) -> Path:
+    """An APK without code, as aapt2 links it, where the signing step expects Gradle's."""
+    manifest = folder / "AndroidManifest.xml"
+    manifest.write_text(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" '
+        'package="hu.petidev.reframe.android"><application android:hasCode="false" '
+        f'android:debuggable="{str(debuggable).lower()}"/></manifest>',
+        encoding="utf-8",
+    )
+    assets = folder / "assets"
+    assets.mkdir(exist_ok=True)
+    if notices is not None:
+        (assets / "THIRD_PARTY_NOTICES").write_text(notices, encoding="utf-8")
+    apk = folder / "unsigned" / "app-release-unsigned.apk"
+    apk.parent.mkdir(exist_ok=True)
+    platform = sorted(ANDROID_HOME.glob("platforms/*/android.jar"))[0]
+    command = [str(_build_tools() / "aapt2"), "link", "--manifest", str(manifest)]
+    command += ["-I", str(platform), "-A", str(assets), "-o", str(apk)]
+    command += ["--min-sdk-version", "29", "--target-sdk-version", "36"]
+    command += ["--version-code", str(code), "--version-name", version]
+    subprocess.run(
+        command,
+        check=True,
+        capture_output=True,
+    )
+    return apk
+
+
+def _sign(folder: Path, key: str, password: str, **tools: str) -> subprocess.CompletedProcess[str]:
+    """The workflow's signing step, as the runner's bash runs it."""
+    env = {
+        **os.environ,
+        "RUNNER_TEMP": str(folder),
+        "BUILD_TOOLS": _build_tools().name,
+        "VERSION": "1.1.0",
+        "ANDROID_KEYSTORE": key,
+        "ANDROID_KEYSTORE_PASSWORD": password,
+        **tools,
+    }
+    script = _step_script("Align and sign the APK")
+    return subprocess.run(
+        [*("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c"), script],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+        umask=0o022,
+    )
+
+
+def _apk_check(folder: Path, certificate: str, version: str = "1.1.0") -> int:
+    args = ["apk-check", "--apk", str(folder / "android" / "Reframe_1.1.0_android.apk")]
+    args += ["--unsigned", str(folder / "unsigned" / "app-release-unsigned.apk")]
+    args += ["--version", version, "--build-tools", str(_build_tools())]
+    return int(rw.main([*args, "--doc", str(_certificate_doc(folder, certificate))]))
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux" or not shutil.which("bash"), reason="needs bash and GNU stat"
+)
+def test_only_the_signer_can_read_the_keystore_and_it_is_removed(tmp_path: Path) -> None:
+    tools = tmp_path / "sdk" / "build-tools" / "stub"
+    tools.mkdir(parents=True)
+    stubs = {
+        "zipalign": 'touch "$4"',
+        "apksigner": 'stat -c "%a %n" "$3" > "$RUNNER_TEMP/keystore"',
+    }
+    for name, body in stubs.items():
+        (tools / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+        (tools / name).chmod(0o755)
+
+    signed = _sign(
+        tmp_path, "a2V5", "password", ANDROID_HOME=str(tmp_path / "sdk"), BUILD_TOOLS="stub"
+    )
+
+    assert signed.returncode == 0, signed.stdout + signed.stderr
+    mode, keystore = (tmp_path / "keystore").read_text(encoding="utf-8").split()
+    assert mode == "600"
+    assert Path(keystore).parent.parent == tmp_path  # in RUNNER_TEMP, not in the workspace
+    assert not Path(keystore).parent.exists()
+
+
+@needs_android_sdk
+def test_the_signing_step_makes_an_apk_that_passes_the_check(
+    keystore: Keystore, tmp_path: Path
+) -> None:
+    _unsigned_apk(tmp_path)
+
+    signed = _sign(tmp_path, keystore.base64, keystore.password)
+
+    assert signed.returncode == 0, signed.stdout + signed.stderr
+    assert _apk_check(tmp_path, keystore.certificate) == 0
+    assert not list(tmp_path.glob("signing.*"))  # the keystore is gone
+
+
+@needs_android_sdk
+@pytest.mark.parametrize(
+    ("case", "says"),
+    [
+        ("a wrong password", "keystore password was incorrect"),
+        ("no keystore", "ANDROID_KEYSTORE_PASSWORD is not set"),
+        ("no password", "ANDROID_KEYSTORE_PASSWORD is not set"),
+        ("not a keystore", "Failed to load signer"),
+    ],
+)
+def test_a_signing_that_fails_leaves_no_keystore_and_prints_no_secret(
+    keystore: Keystore, tmp_path: Path, case: str, says: str
+) -> None:
+    _unsigned_apk(tmp_path)
+    key = {"no keystore": "", "not a keystore": base64.b64encode(b"not a keystore").decode()}
+    password = {"a wrong password": "guess-7391", "no password": ""}
+
+    signed = _sign(tmp_path, key.get(case, keystore.base64), password.get(case, keystore.password))
+
+    out = signed.stdout + signed.stderr
+    assert signed.returncode != 0
+    assert says in out
+    assert keystore.password not in out
+    assert "guess-7391" not in out
+    assert keystore.base64[:40] not in out
+    assert not list(tmp_path.glob("signing.*"))
+    assert not list(tmp_path.glob("android/*.apk"))
+
+
+@needs_android_sdk
+@pytest.mark.parametrize(
+    ("case", "says"),
+    [
+        ("another key", "holds another key"),
+        ("debuggable", "the APK is debuggable"),
+        ("an older version", "the APK's version is '1.0.0', not '1.1.0'"),
+        ("a wrong code", "the APK's versionCode is '7', not '1001000'"),
+        ("no notices", "has no assets/THIRD_PARTY_NOTICES"),
+        ("other bytes", "is not the one that was built: assets/THIRD_PARTY_NOTICES"),
+    ],
+)
+def test_an_apk_that_is_not_the_release_is_refused(
+    keystore: Keystore,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    case: str,
+    says: str,
+) -> None:
+    _unsigned_apk(
+        tmp_path,
+        version="1.0.0" if case == "an older version" else "1.1.0",
+        code=7 if case == "a wrong code" else 1_001_000,
+        debuggable=case == "debuggable",
+        notices=None if case == "no notices" else "notices",
+    )
+    signed = _sign(tmp_path, keystore.base64, keystore.password)
+    assert signed.returncode == 0, signed.stdout + signed.stderr
+    if case == "other bytes":
+        _unsigned_apk(tmp_path, notices="other notices")
+    certificate = keystore.certificate
+    if case == "another key":
+        certificate = _new_keystore(tmp_path, "the-other-key").certificate
+    capsys.readouterr()
+
+    assert _apk_check(tmp_path, certificate) == 1
+
+    errors = [line for line in capsys.readouterr().out.splitlines() if line.startswith("::error::")]
+    assert any(says in line for line in errors), errors
+
+
+V3_ONLY = """Verifies
+Verified using v2 scheme (APK Signature Scheme v2): false
+Verified using v3 scheme (APK Signature Scheme v3): true
+Number of signers: 1
+Signer #1 certificate SHA-256 digest: {certificate}
+"""
+V2 = """Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Number of signers: 1
+"""
+BADGING = """package: name='{id}' versionCode='1001000' versionName='1.1.0' compileSdkVersion='36'
+minSdkVersion:'29'
+targetSdkVersion:'36'
+"""
+
+
+@pytest.mark.parametrize(
+    ("modern", "older", "says"),
+    [
+        (V3_ONLY, V2, []),
+        (V3_ONLY.replace("v3): true", "v3): false"), V2, ["no v3 signature"]),
+        (V3_ONLY, V2.replace("v2): true", "v2): false"), ["no v2 signature"]),
+        (V3_ONLY.replace("signers: 1", "signers: 2"), V2, ["does not have one signer"]),
+        (V3_ONLY.replace("{certificate}", "d" * 64), V2, ["holds another key"]),
+    ],
+)
+def test_the_apk_is_signed_with_v2_and_v3_by_one_known_key(
+    modern: str, older: str, says: list[str]
+) -> None:
+    problems = rw.signature_problems(modern.format(certificate="c" * 64), older, "c" * 64)
+
+    assert len(problems) == len(says)
+    for problem, part in zip(problems, says, strict=True):
+        assert part in problem
+
+
+def test_another_application_id_is_refused() -> None:
+    assert rw.badging_problems(BADGING.format(id="hu.petidev.reframe.android"), "1.1.0") == []
+    [problem] = rw.badging_problems(BADGING.format(id="hu.petidev.reframe.other"), "1.1.0")
+    assert "ID" in problem
+
+
+def test_the_version_code_is_the_apps_rule() -> None:
+    """android/app/build.gradle.kts computes the same; a pre-release has its release's code."""
+    gradle = (REPO_ROOT / "android" / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+
+    assert "major.toInt() * 1_000_000 + minor.toInt() * 1000 + patch.toInt()" in gradle
+    assert rw.version_code("1.2.3") == 1_002_003
+    assert rw.version_code("0.14.0-rc.1") == rw.version_code("0.14.0") == 14_000

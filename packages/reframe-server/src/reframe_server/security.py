@@ -79,10 +79,11 @@ fastapi.tiangolo.com, and starts with an inline script."""
 
 def install(app: FastAPI, config: ServerConfig) -> None:
     """Add the middleware (the ``Host`` and ``Origin`` check, CORS, credentials before a body
-    is read, the security headers on every answer, a 500 included) and the login service, and
-    warn when nobody needs to log in or password login cannot work. Called once by
-    ``create_app``."""
-    app.state.login = login.LoginService(login.auth_path(config.config_dir))
+    is read, the security headers on every answer, a 500 included) and the login service with
+    the sessions of the last run, and warn when nobody needs to log in or password login cannot
+    work. Called once by ``create_app``."""
+    sessions_file = login.sessions_path(config.data_dir) if config.auth_mode == "password" else None
+    app.state.login = login.LoginService(login.auth_path(config.config_dir), sessions_file)
     if config.auth_mode == "none":
         log.warning(
             "authentication is off (auth none): every user and program on this machine can "
@@ -90,7 +91,9 @@ def install(app: FastAPI, config: ServerConfig) -> None:
         )
     elif config.auth_mode == "password":
         record = login.load_password(app.state.login.path)
-        if not isinstance(record, login.PasswordHash):
+        if isinstance(record, login.PasswordHash):
+            app.state.login.sessions.restore(login.password_id(record))
+        else:
             log.warning(
                 "password login is not possible: %s",
                 record or "no password is set (reframe-server --set-password sets one)",
@@ -297,6 +300,17 @@ def authenticated(conn: HTTPConnection) -> bool:
     return _credentials(conn) == "ok"
 
 
+def session_password(conn: HTTPConnection) -> str | None:
+    """The id of the password whose session let ``conn`` in; ``None`` when no session did."""
+    config: ServerConfig = conn.app.state.config
+    token = _bearer(conn)
+    if config.auth_mode != "password" or (
+        token is not None and _same_secret(token, config.secret_token)
+    ):
+        return None
+    return login.get_login(conn).sessions.password(conn.cookies.get(SESSION_COOKIE))
+
+
 def _unauthorized(result: str) -> ProblemError:
     if result == "missing":
         return ProblemError(401, "auth.required", "Credentials are required", headers=_CHALLENGE)
@@ -485,7 +499,8 @@ def set_password_interactive(config: ServerConfig) -> int:
         print(f"reframe-server: the password was not saved to {path}: {error}", file=sys.stderr)
         return 1
     print(
-        f"The password is saved in {path}. A running server keeps its sessions until it restarts.",
+        f"The password is saved in {path}. A running server keeps the older logins until you "
+        "restart it: the restart ends them.",
         file=sys.stderr,
     )
     return 0

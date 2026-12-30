@@ -50,7 +50,7 @@ in a preset do not change it.
 Reframe reads these only when the job runs:
 
 - the settings **When the file exists**, **Partial file**, **Parallel jobs**, **When done**,
-  **Prevent sleep while encoding** and **Notifications** ([Settings](settings.md)),
+  **Prevent sleep while encoding** and **Job notifications** ([Settings](settings.md)),
 - the FFmpeg that Reframe uses,
 - the source, which it checks again.
 
@@ -147,7 +147,7 @@ bar.
 
 In a narrow window each job is a card instead: **Start this job only** reads **Start**, and
 **Move up**, **Move down**, **Edit in the workspace**, **Duplicate** and **Remove** are in the card's
-**⋯** menu.
+**⋯** menu. The **FFmpeg** version is beside the encoder, and a finished job has no progress bar.
 
 The **Activity** page lists what happened in this session. See [Settings](settings.md).
 
@@ -253,9 +253,10 @@ does not ask for a password, so your account must have the right to do this.
 
 ## Notifications and sleep during an encode
 
-**Notifications** in **Settings → Queue** is on by default: Reframe shows a message when a job is
-done or fails. If the window is hidden or not in front, you also get a system notification. In the
-web app, your browser asks for permission the first time.
+**Job notifications** in **Settings → Notifications** is on by default: Reframe shows a message when
+a job is done or fails. If the window is hidden or not in front, you also get a system notification.
+In the web app, your browser asks for permission the first time. In the [Android app](android.md),
+turn on [Notifications on this phone](settings.md#notifications-on-phones) instead.
 
 **Prevent sleep while encoding**, also on by default, stops the computer from sleeping on its own
 while jobs run. Your own **Sleep** choice, the power button and the lid still work. A paused job
@@ -284,6 +285,9 @@ paused job, Reframe asks **Quit Reframe?**
 
 All Reframe programs that use the same data folder share one queue and its **Parallel jobs** limit,
 including the desktop app and the [command line](command-line.md).
+
+Do not run two web servers with a password on one data folder: a sign-out on one of them can be undone
+when the other one restarts.
 
 The desktop app can show **The queue of this window is not saved and not shared.** This happens when
 another Reframe, for example a different version or a web server, holds the shared queue and the app

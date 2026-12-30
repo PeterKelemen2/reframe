@@ -23,10 +23,13 @@ matters most for a transcoder.
    Most tests wait on FFmpeg or other child processes, so they gain from the extra workers.
    Local runs keep `-n auto`.
 2. **Three parts per platform.** The Python 3.14 suite runs on Linux and on Windows as three
-   jobs each (`--splits 3 --group N`, pytest-split's `duration_based_chunks`, which keeps a
-   module's tests together). The parts come from the per-test times in `.test_durations`,
+   jobs each (`--splits 3 --group N`, pytest-split's `duration_based_chunks`, which keeps
+   the tests in their order). The parts come from the per-test times in `.test_durations`,
    committed and refreshed with
    `uv run pytest -m "not needs_gpu and not benchmark" --store-durations --clean-durations`.
+   A part can end inside a module, and syrupy then takes the snapshots of the other part for unused
+   and fails, although every test passed. So the parts pass `--snapshot-warn-unused` (2026-12-29); a
+   run of the whole suite still fails on an unused snapshot.
 3. **Python 3.13 without the real-FFmpeg tests** (superseded by [0129](0129-python-3.14-only.md):
    no 3.13 job). The Linux 3.13 job runs
    `-m "not needs_ffmpeg and not needs_gpu and not benchmark"` (7,491 of 8,439 tests). The full

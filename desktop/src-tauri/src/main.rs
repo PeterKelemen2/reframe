@@ -17,6 +17,8 @@ mod progress;
 mod quit;
 mod tray;
 mod updater;
+#[cfg(target_os = "linux")]
+mod webkit_features;
 
 use tauri::Manager;
 

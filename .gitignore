@@ -57,3 +57,8 @@ testdata/media/
 *.swp
 .DS_Store
 Thumbs.db
+
+# --- Android (android/; its build/ folders are above)
+android/.gradle/
+android/.kotlin/
+android/local.properties

@@ -1,8 +1,8 @@
 # Implementation status
 
-Last updated: 2026-12-25. Milestones M0 to M9, M11 and M12 are built, and merged into `main`. v0.13.0
+Last updated: 2026-12-29. Milestones M0 to M9, M11 and M12 are built, and merged into `main`. v0.13.0
 is tagged and released. M10 and M10b are started and not finished.
-M13 is not started.
+M13 is started on its own branch.
 v1.0.0 waits for both ([08](plan/08-roadmap.md#release-checklist)).
 
 This file says which parts of the plan (`docs/plan/`) are built, what is not verified and what is
@@ -38,7 +38,7 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | M10b Help and docs | Started | [0134](decisions/0134-help-in-the-app-and-hosted-docs.md). F-24, D-11 and Q-9 are done. Q-8 is partial |
 | M11 Small screens (0.12.0) | **Done on Linux** but for an iPhone (F-23) | Merged 2026-12-23 after the owner's test on an Android phone. [m11-breakdown.md](m11-breakdown.md), [0132](decisions/0132-small-screens-in-m11.md), [0142](decisions/0142-phone-layout-choices.md), [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
 | M12 FFmpeg builds (0.13.0) | **Done** but for Q-10 (partial) | Merged and released 2026-12-25 after the owner's test. [0150](decisions/0150-owner-changes-after-trying-m12.md), [0139](decisions/0139-choose-any-ffmpeg-build.md), [0146](decisions/0146-desktop-identifier.md): C-22 to C-25, S-9, F-25, Q-10, D-12. v1.0.0 waits for it |
-| M13 Android app (0.14.0) | Not started | [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12. After M12; A-0 at any time. v1.0.0 waits for it |
+| M13 Android app (0.14.0) | Started | [m13-breakdown.md](m13-breakdown.md). S-10, S-11, F-26 and A-1 to A-3 are done, A-0, A-4, A-5, Q-11, Q-12 and Q-14 partial. [0145](decisions/0145-android-app.md): A-0 to A-5, S-10, S-11, F-26, Q-11, Q-12, and Q-14 ([0160](decisions/0160-screenshots-of-every-screen.md)). After M12; A-0 at any time. v1.0.0 waits for it |
 
 ## Steps
 
@@ -91,15 +91,15 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | S-7 Local owner mode | **Done** | M3b. `server.json`, `--owner-only`, idle exit, jobs attached to a connection. [0056](decisions/0056-s7-owner-endpoint-file-and-idle-exit.md), [0057](decisions/0057-s7-attachments-client-id-and-detach.md) |
 | S-8 FFmpeg builds | Done on Linux | M10. Build list and install-from-file routes, `REFRAME_FFMPEG_BUILD`, start-up warnings. [0093](decisions/0093-ffmpeg-download-and-build-choice.md), [0094](decisions/0094-docker-image-without-ffmpeg.md) |
 | S-9 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). Routes for the installed builds and the releases, install by version and from a file; a web client installs no unknown archive and sets no path. `api_version` is 2. The screen is F-25 |
-| S-10 Logins survive a restart | Not started | M13, [0145](decisions/0145-android-app.md) |
-| S-11 Push messages | Not started | M13, [0145](decisions/0145-android-app.md) |
+| S-10 Logins survive a restart | **Done** on Linux (2026-12-25) | M13, [0145](decisions/0145-android-app.md). Password mode keeps the hashes of its sessions in `<data dir>/sessions.json`, bound to the password |
+| S-11 Push messages | **Done** on Linux (2026-12-28) | M13, [0145](decisions/0145-android-app.md), [0152](decisions/0152-push-messages-and-cryptography.md). Phones in `<data dir>/push.json`, a message for each notification of the queue, only to the hosts of the list (`REFRAME_PUSH_HOSTS`). Tested against a push server of the tests. A message that the server's code encrypted and signed came through Google to the owner's phone, and in the emulator the whole way works, also through ntfy |
 
 ### Frontend (`frontend/`, 06-web-app.md Part B)
 
 | Step | Status | Notes |
 |------|--------|-------|
 | F-0 Scaffold | **Done** | M0. Vue 3, Vite, Pinia, PrimeVue 4, vue-i18n, the `Platform` interface. PrimeVue 4 and TypeScript 6 are held back ([0003](decisions/0003-frontend-held-back-majors.md)) |
-| F-1 Design system | **Done** (Linux) | M4. Tokens, light and dark themes, density, base components, contrast and i18n checks. [0063](decisions/0063-m4-frontend-mvp.md), [0113](decisions/0113-the-spotting-list-visual-world.md) (`DESIGN.md`) |
+| F-1 Design system | **Done** (Linux) | M4. Tokens, light and dark themes, density, base components, contrast and i18n checks. [0063](decisions/0063-m4-frontend-mvp.md), [0113](decisions/0113-the-spotting-list-visual-world.md) (`DESIGN.md`), [0159](decisions/0159-smooth-corners.md) |
 | F-2 API layer and events | **Done** (task B) | M4. Typed client, token and cookie login, event connection with reconnect, store mirroring. [0063](decisions/0063-m4-frontend-mvp.md) |
 | F-3 App shell | **Done** (task C) | M4. Login screens, rail, workspace, status bar, first-run screen, shortcuts. [0063](decisions/0063-m4-frontend-mvp.md), [0111](decisions/0111-the-season-is-the-primary-queue-action.md), [0112](decisions/0112-editor-room-at-1440-px.md), [0117](decisions/0117-one-place-to-add-to-the-queue.md) The tabs share their row ([0150](decisions/0150-owner-changes-after-trying-m12.md)) |
 | F-4 Editor state | **Done** (task D) for the job target; **Done** (M7 task A) for the group target | M4, M7. Job and group editing with undo, presets, validation 250 ms after an edit. [0063](decisions/0063-m4-frontend-mvp.md), [0066](decisions/0066-m7-batch-season.md) |
@@ -120,11 +120,11 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | F-19 Range selector | **Done on Linux** (2026-11-13) | M10. Whole source, chapters, seconds or frames from the source header; per file in a group. [0074](decisions/0074-range-selector-in-m10.md), [0075](decisions/0075-the-range-in-a-group-and-the-shown-job.md) |
 | F-20 FFmpeg build picker and the build-mismatch warning | Done on Linux | M10. Picker on the first-run screen and in Settings, download or install from file, mismatch notice. [0093](decisions/0093-ffmpeg-download-and-build-choice.md). The file install from the server browser is tested with a mocked install |
 | F-21 Queue on small screens | **Done on Linux** (2026-12-23) | M11. Job cards with a *⋯* menu, controls and log that fit a phone, a question before *Cancel*. [0132](decisions/0132-small-screens-in-m11.md), [0143](decisions/0143-m11-small-screens-build.md) |
-| F-22 Navigation, workspace and other views on small screens | **Done on Linux** (2026-12-23) | M11. Bottom bar, *Sources* / *Edit* / *Preview* switch, every view and dialog fits 320 px, *Back* closes an overlay. [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md) |
-| F-23 Touch | Partial | M11. Touch for crop, split, zoom, range, strip and sliders (tested in Chromium), tooltips open with a tap, 44 px targets. The owner tried it on an Android phone. Missing: an iPhone ([Not verified](#not-verified)). [0143](decisions/0143-m11-small-screens-build.md) |
+| F-22 Navigation, workspace and other views on small screens | **Done on Linux** (2026-12-23) | M11. Bottom bar, *Sources* / *Edit* / *Preview* switch, every view and dialog fits 320 px, *Back* closes an overlay. [0143](decisions/0143-m11-small-screens-build.md), [0144](decisions/0144-m11-changes-after-the-phone-test.md), [0162](decisions/0162-views-that-stay.md) |
+| F-23 Touch | Partial | M11. Touch for crop, split, zoom, range, strip and sliders (tested in Chromium), tooltips open with a tap, 44 px targets. The owner tried it on an Android phone. Missing: an iPhone ([Not verified](#not-verified)). [0143](decisions/0143-m11-small-screens-build.md), [0161](decisions/0161-a-tint-that-does-not-wait.md) |
 | F-24 Help panel | **Done** on Linux (2026-12-22) | M10b. `docs/user/` in the app with search, *Help* and `F1`; a broken page fails the build. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
 | F-25 FFmpeg build manager | **Done** (2026-12-24) | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The build list in Settings (install, use, remove, from a file), the first-run screen's link to it, the NVIDIA driver hint with the tried builds (not for AV1: none was tried) and the FFmpeg version in the queue's jobs. Items 1, 3, 5 and 6 of the demo run in the end-to-end tests with a local release server; the new screens are in the accessibility gate and hold at 360 px. In the installed app on Windows 10: an install from GitHub, *Use*, and a gyan.dev zip through the file dialog |
-| F-26 The web UI in the Android app | Not started | M13, [0145](decisions/0145-android-app.md) |
+| F-26 The web UI in the Android app | **Done** on Linux (2026-12-28) | M13, [0145](decisions/0145-android-app.md). The page's side of the bridge ([contract](m13-breakdown.md#the-bridge-f-26-a-4-a-5)), the phones in Settings and the downloads through the app. Tested in Chromium at phone size with a fake bridge and a push service of the test; in the app by A-4 and A-5 |
 
 ### Desktop (`desktop/`, 07-desktop-app.md)
 
@@ -148,12 +148,12 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 
 | Step | Status | Notes |
 |------|--------|-------|
-| A-0 Prototype | Not started | M13, [0145](decisions/0145-android-app.md) |
-| A-1 Project scaffold | Not started | M13, [0145](decisions/0145-android-app.md) |
-| A-2 Server list | Not started | M13, [0145](decisions/0145-android-app.md) |
-| A-3 Certificates | Not started | M13, [0145](decisions/0145-android-app.md) |
-| A-4 The web UI in the app | Not started | M13, [0145](decisions/0145-android-app.md) |
-| A-5 Notifications | Not started | M13, [0145](decisions/0145-android-app.md) |
+| A-0 Prototype | **Partial** (2026-12-25) | M13. Answered on the owner's phone (Android 15) and in the emulator (17 and 10): push without a Firebase project and through ntfy, certificates, cookies, safe areas, *Back*, files, log and inspection of a release build, size (0.4 MB). Missing on the phone: push while the phone sleeps for a night; the owner tests it later, and it does not hold up the release. [0151](decisions/0151-android-prototype.md) |
+| A-1 Project scaffold | **Done** (2026-12-28) | M13. The CI job builds the APKs, runs the unit tests and Android's lint, and starts the app in the emulator with Android 10 and 17: [passed](https://github.com/PeterKelemen2/reframe/actions/runs/52294993492) in a manual run. Its check whether a pull request touches `android/` has run only against a fake `gh`. [0145](decisions/0145-android-app.md) |
+| A-2 Server list | **Done** (2026-12-28) | M13. Unit tests, lint and the instrumented tests in the emulator with Android 10 and 17; tried by hand in both against `dev-server.py`. CI passed on 2026-12-29. Not checked: a real phone, a backup or transfer on a device. [0145](decisions/0145-android-app.md), [0153](decisions/0153-android-server-list.md) |
+| A-3 Certificates | **Done** (2026-12-28) | M13. Unit tests, lint and the instrumented tests: in the emulator with Android 17 a real WebView (page, images, `fetch`, frames, `wss://`) against TLS servers in the test, with Android 10 and 17 the app's own requests. Tried by hand with Android 17 against a real server behind nginx, also with a CA that the user installed. CI passed on 2026-12-29. Not checked: a real phone, WebView 119 to 148. [0145](decisions/0145-android-app.md), [0155](decisions/0155-android-certificate-memory.md) |
+| A-4 The web UI in the app | **Partial** (2026-12-28) | M13. Built. Unit tests, lint and the instrumented tests in the emulator with Android 17 (WebView 149) and 10 (WebView 162), also `RealPageTest`: this branch's page from a real server, run by `real-page-test.sh` and not by CI. The demo by hand with the signed release build, in a phone and a tablet with Android 17 and in Android 10. A release build's log of a login has no password and no cookie. CI passed on 2026-12-29. Missing: the demo and the check of `chrome://inspect` on the real phone. Not checked: WebView 119 to 148. [0145](decisions/0145-android-app.md), [0157](decisions/0157-android-page-window.md) |
+| A-5 Notifications | **Partial** (2026-12-29) | M13. Built. Unit tests, lint and the instrumented tests in the emulator with Android 17 (WebView 149) and 10 (WebView 162), also `RealPageTest`, which turns the switch on and off against a real server; CI does not run that one. By hand in the emulator against a real server: messages of a finished and a failed job and of "Queue finished" through Google (also with the app's process gone, and after a restart of the phone) and through ntfy, two servers, each way to stop the messages, a phone without Google services. A release build's log of a login, a registration and a message has no password, cookie, push address or key. CI passed on 2026-12-29. Missing: the "Done when" on the real phone. Not checked: a split screen, WebView 119 to 148, UnifiedPush apps other than ntfy. [0145](decisions/0145-android-app.md), [0158](decisions/0158-android-notifications.md) |
 
 ### Quality and release (09-quality-and-release.md)
 
@@ -205,9 +205,10 @@ Nothing has run on macOS. GitHub Actions runs on Ubuntu and Windows. See
 | Q-8 User docs | Partial | M10b. The pages in `docs/user/` are written and the owner accepted them. Missing: pictures, and trying the desktop app's procedures, Windows, an NVIDIA or AMD card, Docker, the reverse proxy and the systemd unit. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md), [0138](decisions/0138-user-docs-for-readers-who-know-video-basics.md) |
 | Q-9 Hosted docs | **Done** (2026-12-22) | M10b. `website/` and `docs.yml`; `https://reframe.petidev.hu/docs/`. [0134](decisions/0134-help-in-the-app-and-hosted-docs.md) |
 | Q-10 Tests with other FFmpeg builds | Partial | M12, [0139](decisions/0139-choose-any-ffmpeg-build.md). The core tests pass with the newest 7.1, 8.0, 8.1, 9.0 and 9.1 release on Linux; notes on the builds and the tried releases in the help; NVENC tried with 8.1 and 7.1 on driver 580. Missing: the weekly job (`ffmpeg-releases.yml`) has not run on GitHub, and no driver from 470 to 569 was tried on Linux (on Windows: 566.36, through Reframe) |
-| Q-11 The Android release | Not started | M13, [0145](decisions/0145-android-app.md) |
-| Q-12 Docs for the Android app and Traefik | Not started | M13, [0145](decisions/0145-android-app.md) |
+| Q-11 The Android release | **Partial** (2026-12-28) | M13. The release workflow builds the APK, signs it outside Gradle, checks it and adds it to the release and `SHA256SUMS`; the APK carries its libraries' notices; `docs/release.md` has the key. The signing steps ran on the laptop with a throwaway key; in the emulator (Android 10 and 17) a higher version installed over the one before and kept its server, and another key was refused. Missing: the owner's key and the certificate's SHA-256 in `docs/release.md`, a run on GitHub and the update on the real phone. [0145](decisions/0145-android-app.md), [0156](decisions/0156-android-release-signing.md) |
+| Q-12 Docs for the Android app and Traefik | **Partial** (2026-12-29) | M13, [0145](decisions/0145-android-app.md). [deployment.md](user/deployment.md) has nginx and Traefik, bare and in Docker, HTTP and HTTPS; each was run with a self-signed certificate. [android.md](user/android.md) and the pages that name the app are written, from the app's code and, for unverified apps, from Google's pages of 2026-12-29. Missing: a person who has not seen the app installs it with the page. Google's steps for allowing unverified developers were not tried on a phone |
 | Q-13 Tests on ARM | Not started | Before v1.0.0, [0149](decisions/0149-back-the-arm64-claim.md). The `linux/arm64` image is published, but no run on ARM is recorded |
+| Q-14 Screenshots of every screen | **Partial** (2026-12-30) | M13, [0160](decisions/0160-screenshots-of-every-screen.md). Built: `scripts/screenshots.sh`, 420 pictures of 101 screens in 7.5 min on the laptop, the page, and the gate that fails on console errors. Two full runs of the same code: 418 the same bytes, 2 `slight`. In one of ten full runs `settings-preview` failed; the reason was not recorded, and 14 repeats and three full runs after it passed. Five screens taken alone match the full run. A run stopped with Ctrl+C left no container, server or folder. A changed button and card were marked on the right screens and on no other. The page was tried from the disk in Chromium and Firefox. Missing: a comparison with a run of another day, and the owner's look through the page. Not on a picture: what only the desktop shell shows, and a few parts listed in the [suite's README](../frontend/e2e/screens/README.md) |
 
 ## Features
 
@@ -291,6 +292,10 @@ hands its jobs to the server or desktop app that owns the queue, or starts one.
   gyan.dev zip and the installed app on Windows 10 were tried by hand on 2026-12-24.
 - **Tests that skip on Windows**: the `reframe-server` SIGINT subprocess test and the read-only
   config folder test.
+- **The Android app** (A-2 to A-5): the emulator with Android 10 and 17, and a tablet. Not checked: the
+  demo on the real phone, a real tablet, TalkBack, a split screen, WebView 119 to 148. In CI most of
+  the instrumented tests skip on Android 10, whose image has WebView 74; `RealPageTest` runs only by
+  hand.
 - **CI** does not run the libplacebo and GPU tests. The MKVToolNix oracle tests run on Ubuntu only.
 - **GPU encoders**:
   - AMD RX 7600 on Linux: VAAPI and AMF work.

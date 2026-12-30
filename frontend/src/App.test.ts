@@ -75,6 +75,40 @@ describe('the app shell', () => {
     expect(host.querySelector('.nav-rail')).toBeNull()
   })
 
+  it('shows the workspace as it was after another view, and reads Settings anew', async () => {
+    const { host, router } = await mountApp('ready')
+    const workspace = host.querySelector('.workspace')
+    await router.push('/settings')
+    await flushPromises()
+    expect(host.querySelector('.workspace')).toBeNull()
+    const settings = host.querySelector('.settings-view')
+    expect(settings).not.toBeNull()
+    await router.push('/')
+    await flushPromises()
+    expect(host.querySelector('.workspace')).toBe(workspace)
+    await router.push('/settings')
+    await flushPromises()
+    expect(host.querySelector('.settings-view')).not.toBe(settings)
+  })
+
+  it.each(['p-dialog-mask', 'p-popover', 'p-tooltip'])(
+    'builds a view anew that was left with a %s open, which would stay over the next one',
+    async (name) => {
+      const { host, router } = await mountApp('ready')
+      const workspace = host.querySelector('.workspace')
+      const overlay = document.createElement('div')
+      overlay.className = name
+      document.body.append(overlay)
+      await router.push('/activity')
+      await flushPromises()
+      overlay.remove()
+      await router.push('/')
+      await flushPromises()
+      expect(host.querySelector('.workspace')).not.toBeNull()
+      expect(host.querySelector('.workspace')).not.toBe(workspace)
+    },
+  )
+
   it('reaches every view from the navigation rail and marks the current one', async () => {
     const { host, router } = await mountApp('ready')
     expect(host.querySelector('.workspace')).not.toBeNull()

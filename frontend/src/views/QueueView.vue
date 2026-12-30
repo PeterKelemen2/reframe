@@ -57,6 +57,7 @@ async function closeLog(): Promise<void> {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  container: queue / inline-size;
 }
 
 .queue-view__header {
@@ -77,14 +78,34 @@ async function closeLog(): Promise<void> {
   margin-inline-start: auto;
 }
 
-:root[data-layout='phone'] .queue-view__header {
-  gap: var(--rf-space-3);
-  padding-block: var(--rf-space-3);
+/* Where the jobs are cards (`QueueJobs`), the header is compact too. */
+@container queue (width < 62rem) {
+  .queue-view__header {
+    display: grid;
+    grid-template:
+      'title state' auto
+      'controls controls' auto
+      'when when' auto / auto minmax(0, 1fr);
+    gap: var(--rf-space-2) var(--rf-space-3);
+    padding-block: var(--rf-space-2) var(--rf-space-3);
+  }
+
+  .queue-view__title {
+    grid-area: title;
+  }
+
+  .queue-view__when-done {
+    grid-area: when;
+    margin-inline-start: 0;
+  }
 }
 
-:root[data-layout='phone'] .queue-view__when-done {
-  width: 100%;
-  margin-inline-start: 0;
+@container queue (40rem <= width < 62rem) {
+  .queue-view__header {
+    grid-template:
+      'title state state' auto
+      'controls controls when' auto / auto minmax(0, 1fr) auto;
+  }
 }
 
 .queue-view__body {

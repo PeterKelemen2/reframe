@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application android:label="Test ways">
+        <!-- Another app of the phone: a UnifiedPush app as the library finds one. -->
+        <receiver
+            android:name="hu.petidev.reframe.android.push.OtherApp"
+            android:exported="true"
+            android:process=":other">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.distributor.REGISTER" />
+                <action android:name="org.unifiedpush.android.distributor.UNREGISTER" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>

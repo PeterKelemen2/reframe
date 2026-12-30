@@ -1,10 +1,11 @@
 # Releasing Reframe
 
 A release is a `v*` tag on `main`. The tag starts `.github/workflows/release.yml`, which builds
-every package, publishes the Docker image, writes the updater's `latest.json` and makes the
+every package and the Android APK, publishes the Docker image, writes the updater's `latest.json` and makes the
 GitHub release. This file is the procedure. The reasons are in
 [decision 0079](decisions/0079-q5-release-process.md) (the release process) and
-[decision 0073](decisions/0073-gpl-corresponding-source-per-tool-pin.md) (the sources release).
+[decision 0073](decisions/0073-gpl-corresponding-source-per-tool-pin.md) (the sources release) and
+[decision 0156](decisions/0156-android-release-signing.md) (the Android APK).
 The workflow's decisions (which release is complete, which is the latest, the notes, the
 signature) are in `scripts/release-workflow.py`.
 
@@ -12,7 +13,8 @@ signature) are in `scripts/release-workflow.py`.
 
 ### The secrets and variables
 
-Set them in the repository: *Settings → Secrets and variables → Actions*.
+Set them in the repository: *Settings → Secrets and variables → Actions*. The two Android secrets
+go into the environment `release` instead ("The Android signing key").
 
 | Name | Kind | Required | What it is |
 |------|------|----------|------------|
@@ -20,13 +22,17 @@ Set them in the repository: *Settings → Secrets and variables → Actions*.
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | secret | if the key has a password | The key's password. |
 | `RELEASE_GPG_PRIVATE_KEY` | secret | yes | The release key that signs `SHA256SUMS`: the armored secret key (below). |
 | `RELEASE_GPG_PASSPHRASE` | secret | if the key has a passphrase | The release key's passphrase. |
+| `ANDROID_KEYSTORE` | secret | yes | The key that signs the Android APK: the PKCS#12 keystore in base64 (below). |
+| `ANDROID_KEYSTORE_PASSWORD` | secret | yes | The keystore's password. |
 | `WINDOWS_CERTIFICATE` | secret | no | The code-signing certificate with its private key, as a PFX file in base64 (`base64 -w0 cert.pfx`). Without it the Windows installers are not signed and the release notes say so. |
 | `WINDOWS_CERTIFICATE_PASSWORD` | secret | with the certificate | The PFX file's password. |
 | `WINDOWS_TIMESTAMP_URL` | variable | with the certificate | The certification authority's RFC 3161 timestamp server. With a timestamp a signature stays valid after the certificate expires. |
 
-The first job checks them before anything is built: a required secret that is not set, a
-certificate without its password or timestamp server, and a release key that cannot sign or that
-is not the key in this file each stop the run there.
+The first two jobs check them before anything is built: a required secret that is not set, a
+certificate without its password or timestamp server, a release key that cannot sign or that is
+not the key in this file, and a missing SHA-256 of the Android certificate each stop the run there.
+An Android keystore with another key or a wrong password stops it after the APK is built, before
+anything is published.
 
 The workflow needs no other token. `GITHUB_TOKEN` gets `contents: write` in the jobs that make
 releases, `packages: write` in the jobs that push the image, and `pages: write` and
@@ -110,6 +116,62 @@ GjI57qBMnKSI1mGTKoal/aocH2wrIg9LCg==
 -----END PGP PUBLIC KEY BLOCK-----
 ```
 
+### The Android signing key
+
+Android installs an update only when the same key signed it. There is one key, for every release.
+
+The SHA-256 of its certificate (public). The workflow refuses an APK signed with another one:
+
+```text
+Android signing certificate, SHA-256: not set
+```
+
+Make it once, on your own computer, with the JDK's `keytool`:
+
+1. Make the keystore. `keytool` asks for the password twice; use a long random one and save it in
+   a password manager.
+
+   ```sh
+   mkdir -m 700 ~/reframe-android-key
+   cd ~/reframe-android-key
+   keytool -genkeypair -storetype PKCS12 -keystore reframe-android.p12 -alias reframe \
+       -keyalg RSA -keysize 4096 -validity 14600 -dname 'CN=Reframe'
+   ```
+
+2. Get the certificate's SHA-256, write it into the line above in place of `not set`, and commit
+   (`docs(release): the Android signing certificate`):
+
+   ```sh
+   keytool -exportcert -keystore reframe-android.p12 -alias reframe | sha256sum
+   ```
+
+3. On GitHub, *Settings → Environments → New environment*: `release`. Under *Deployment branches
+   and tags*, pick *Selected branches and tags* and add the tag rule `v*`. Then add the secrets.
+   Neither command puts a secret into the shell history; the second asks for the password.
+
+   ```sh
+   base64 -w0 reframe-android.p12 | gh secret set ANDROID_KEYSTORE --env release --repo PeterKelemen2/reframe
+   gh secret set ANDROID_KEYSTORE_PASSWORD --env release --repo PeterKelemen2/reframe
+   ```
+
+4. Keep a copy of `reframe-android.p12` outside GitHub and away from this computer, and the password
+   in a password manager. GitHub never shows a secret again. Test the copy: the first command signs
+   with its private key and prints nothing, the second prints the SHA-256 above.
+
+   ```sh
+   keytool -certreq -keystore /path/to/copy/reframe-android.p12 -alias reframe > /dev/null
+   keytool -exportcert -keystore /path/to/copy/reframe-android.p12 -alias reframe | sha256sum
+   ```
+
+**If the key or its password is lost, no release can update the installed apps.** Every user has to
+uninstall the app, which deletes its servers, logins and accepted certificates, and install the one
+signed with a new key. Put the new SHA-256 above and say so in the release notes.
+
+**If the key is stolen**, the thief can make an APK that installs over the app and reads what it
+stores, on a phone whose user installs it. Delete the two secrets and tell users to install only
+from the releases page. Moving installed apps to a new key without an uninstall takes the old key
+(`apksigner rotate`); the workflow has no step for it, and it was not tried.
+
 ### The hosted docs
 
 *Settings → Environments → github-pages → Deployment branches and tags* must allow the tags `v*`,
@@ -183,7 +245,8 @@ The version is `X.Y.Z` (the same in PEP 440 and SemVer). The tag is `v` and that
 pre-release part (`1.1.0rc1`, `1.1.0b2`, `0.1.0.dev0`). Its SemVer spelling (`1.1.0-rc.1`)
 cannot build the MSI (WiX accepts only a numeric pre-release), and dpkg sorts `1.1.0-rc.1`
 after `1.1.0`, so apt would not upgrade an rc to its release (0079, task V). The MSI also limits
-the version to 255.255.65535.
+the version to 255.255.65535. An Android pre-release built by hand has its release's `versionCode`,
+so the release installs over it when both have the same key.
 
 **The latest release.** A release becomes GitHub's "Latest" (which the updater reads) and the
 image tag `latest` only when its version is the highest `vX.Y.Z` tag. A patch of an older line
@@ -194,12 +257,15 @@ image tag `latest` only when its version is the highest `vX.Y.Z` tag. A patch of
 | Job | What |
 |-----|------|
 | Version, secrets and visibility | `stamp-version.py --check`, then `release-workflow.py preflight`: the tag is `v` and the stamped version, the version is `X.Y.Z` within the MSI's limits, the secrets are set (the certificate with its password and timestamp server), the repository is public; and whether the version is the highest `vX.Y.Z` tag (the latest). `release-notes.py` finds the version's section in `CHANGELOG.md`. `release-workflow.py sums` signs a test file with the release key and checks it with the key in this file. |
+| Android APK (unsigned) | `./gradlew assembleRelease`, with no secret. The APK carries `assets/THIRD_PARTY_NOTICES` from `third-party-notices.py --platform android`: each library of the release's runtime classpath with its licence. A library without a known licence fails the build. |
+| Android APK (signed) | Checks that the unsigned APK is the one built, then `zipalign` and `apksigner` (v2 and v3) of the build-tools sign it with the keystore, in a job without other code than GitHub's own actions. |
+| Android APK (checked) | `release-workflow.py apk-check` requires: the certificate of this file, the ID, the version and the `versionCode` of the release, not debuggable, the same contents as the unsigned APK. The sources release waits for this job. |
 | Sources release | `desktop/packaging/linux/appimage-libs.sh` reads the distro packages that the AppImage will carry (dpkg in the Linux build image); `sources-manifest.py` writes the source manifest and gives its tag `sources-<12 hex>`: the libva source, the AppImage runtime's tree and the libraries it links, and the Ubuntu source packages of the AppImage's distro packages. No package conveys FFmpeg, so its sources are not in it ([decision 0094](decisions/0094-docker-image-without-ffmpeg.md)). `release-workflow.py sources-find` looks for a release with that tag: a published one is used only when it has the manifest, `SHA256SUMS`, `licence-texts.json` and every archive with the expected SHA-256; a draft (an interrupted upload) is deleted. Otherwise `sources-fetch.py` downloads and checks one archive per entry in the image of `desktop/packaging/sources/Dockerfile` (Ubuntu 26.04), it also writes `licence-texts.json`, the licence files of each archive (the Ubuntu source packages' come from the Linux build image's `/usr/share/doc` instead), and `release-workflow.py sources-publish` uploads the manifest, the archives, `licence-texts.json` and `SHA256SUMS` to a draft and publishes it when GitHub has every file: never "latest", with no `v` in its tag. The other jobs get its URL, the manifest, `SHA256SUMS`, `licence-texts.json` and the AppImage package list. |
 | Linux packages | `desktop/packaging/linux/build.sh` builds the AppImage, `.deb` and `.rpm` in the Ubuntu 22.04 build image, with notices that name the sources release, and checks that the AppImage carries exactly the distro packages the manifest lists. `install-test.sh` installs, runs and removes them in Ubuntu 22.04, Debian 12 and Fedora. |
 | Windows installers | The tools layout, the frozen sidecar, the notices, then `tauri build` (NSIS and MSI), signed with the certificate when it is set. `desktop/packaging/windows/no-ffmpeg-check.py` fails the job when the layout, or an installer's contents (7-Zip for NSIS, `msiexec /a` for the MSI), has `ffmpeg.exe`, `ffprobe.exe` or an FFmpeg DLL. `tauri signer sign --app-version` signs the NSIS installer for the updater. |
 | Docker image | One build per platform, each on a runner of that architecture (`ubuntu-24.04`, `ubuntu-24.04-arm`) and with its own `docker/notices/THIRD_PARTY_NOTICES`. Each is pushed to GHCR by digest only, without a tag. |
 | Docker image tags | After the Linux and Windows jobs have passed: one multi-platform image tagged with the version, and with `latest` when the version is the latest. |
-| GitHub release | `latest.json` from `updater-manifest.py` (the NSIS installer only); the notes from `release-workflow.py notes` (the changelog section, a line when the installers are not signed, how to check a download, the sources release's URL and its `SHA256SUMS`); `SHA256SUMS` of every file and `SHA256SUMS.asc` (`release-workflow.py sums`); then `release-workflow.py publish`: a leftover draft of the tag is deleted, the files go to a draft, and the draft is published (as "Latest" only for the latest version) when GitHub has every file with its SHA-256. A release that is published already is never replaced. |
+| GitHub release | `latest.json` from `updater-manifest.py` (the NSIS installer only); the notes from `release-workflow.py notes` (the changelog section, a line when the installers are not signed, the APK's name, how to check a download, the sources release's URL and its `SHA256SUMS`); `SHA256SUMS` of every file and `SHA256SUMS.asc` (`release-workflow.py sums`); then `release-workflow.py publish`: a leftover draft of the tag is deleted, the files go to a draft, and the draft is published (as "Latest" only for the latest version) when GitHub has every file with its SHA-256. A release that is published already is never replaced. |
 | Hosted docs | Only for the latest version, after the release: `docs.yml` builds `website/` from `docs/user/` and deploys it to `https://reframe.petidev.hu/docs/`. |
 
 `latest.json` has only the Windows NSIS installer. The AppImage and `.deb` entries are added
@@ -212,11 +278,17 @@ archives of the parts that this platform bundles and carries their licence texts
 notes list them all. A part without a licence text stops the notices: a new npm or PyPI package
 that ships none needs its text in `tools/licence-texts.toml`, a new source archive with no
 licence file at its top a look at `select_licence_files` in `scripts/sources-fetch.py`.
+The APK's notices are its asset `assets/THIRD_PARTY_NOTICES`: it bundles nothing from the sources
+release.
 
 ## When a run fails
 
 Fix the cause, then use *Re-run failed jobs*. What a failed run leaves:
 
+- **The Android APK job fails**: nothing is published. "keystore password was incorrect": the
+  secret `ANDROID_KEYSTORE_PASSWORD` is wrong. "holds another key": `ANDROID_KEYSTORE` is not the
+  key of the certificate above. Put the right keystore into the secret; do not change the line to
+  match, unless you mean every user to uninstall.
 - **A sources release** that was published stays and is used again by the next run with the
   same manifest.
 - **A draft sources release or a draft release** (a cancelled, timed-out or failed upload): the
@@ -255,14 +327,15 @@ gh workflow run Docs --ref main
 
 The first release also checks the workflow itself: it has never run on GitHub (0079).
 
-- The release has the AppImage, `.deb`, `.rpm`, the NSIS installer and its `.sig`, the MSI,
-  `latest.json`, `SHA256SUMS` and `SHA256SUMS.asc`. `latest.json` names the version and the NSIS
+- The release has the AppImage, `.deb`, `.rpm`, the NSIS installer and its `.sig`, the MSI, the APK
+  (`Reframe_1.1.0_android.apk`), `latest.json`, `SHA256SUMS` and `SHA256SUMS.asc`. `latest.json` names the version and the NSIS
   installer's URL.
 - The checks of "Check a download" pass with the key in this file.
 - The notes have the changelog section, how to check a download, the sources link and the
   sources' `SHA256SUMS`; and the "not code-signed" line only when the certificate was not set.
 - The release is "Latest", and the image has the tag `latest`, only when its version is the
   highest `vX.Y.Z` tag.
+- The APK installs on a phone over the previous release's and keeps its servers.
 - An app of the previous version on Windows offers the update, installs it and starts the new
   version ([decision 0072](decisions/0072-m10-bundling-packaging-smoke-tests.md), task W, "The
   updater").
@@ -301,6 +374,13 @@ GnuPG warns that the key is not certified with a trusted signature; the fingerpr
 `gpg --verify` prints must be the one above. On Windows, `Get-FileHash FILE` prints the SHA-256
 to compare with the file's line in `SHA256SUMS`; the installers of a signed release also carry
 an Authenticode signature (*Properties → Digital Signatures*).
+
+For the APK, also check who signed it, with `apksigner` of the Android SDK's build-tools. The
+"certificate SHA-256 digest" must be the one of "The Android signing key":
+
+```sh
+apksigner verify --print-certs Reframe_1.1.0_android.apk
+```
 
 ## Keep or delete old releases
 

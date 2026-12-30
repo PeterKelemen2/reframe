@@ -171,6 +171,7 @@ function label(variable: NamingVariable): string {
   padding: 0.15rem var(--rf-space-2);
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-pill);
+  corner-shape: round;
   background: var(--rf-color-surface);
   color: var(--rf-color-text);
   font: inherit;

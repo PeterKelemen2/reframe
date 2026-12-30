@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The paths of desktop/src-tauri/icons/source/reframe.svg: Android draws the shape in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:pivotX="512"
+        android:pivotY="512"
+        android:scaleX="1.25"
+        android:scaleY="1.25">
+        <path
+            android:pathData="M212,392V212H392 M632,212H812V392 M812,632V812H632 M392,812H212V632"
+            android:strokeColor="#ffffff"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="84" />
+        <path
+            android:fillColor="#ffffff"
+            android:pathData="M440,362L672,512L440,662Z"
+            android:strokeColor="#ffffff"
+            android:strokeLineJoin="round"
+            android:strokeWidth="40" />
+    </group>
+</vector>

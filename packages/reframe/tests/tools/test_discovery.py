@@ -848,6 +848,7 @@ def test_main_reports_and_checks_the_origin(
     data = tmp_path / "data"
     _fake(data / "tools" / "ffmpeg" / "bin")
     monkeypatch.setenv("REFRAME_DATA_DIR", str(data))
+    monkeypatch.setenv("REFRAME_CONFIG_DIR", str(tmp_path / "config"))
     monkeypatch.setenv(ALLOW_SCRIPT_TOOLS_ENV, "1")  # the fake tools are .cmd files on Windows
     assert main(["--require", "ffmpeg,ffprobe", "--expect-origin", "bundled"]) == 0
     out = capsys.readouterr().out

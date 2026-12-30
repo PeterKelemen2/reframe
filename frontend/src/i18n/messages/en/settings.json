@@ -143,9 +143,12 @@
       "shutdown": "Shut down"
     },
     "sleepInhibit": "Prevent sleep while encoding",
-    "sleepInhibitHelp": "Stops automatic sleep while jobs run. Your own Sleep, the power button and the lid still work.",
-    "notifications": "Notifications",
-    "notificationsHelp": "A notification when a job is done or fails."
+    "sleepInhibitHelp": "Stops automatic sleep while jobs run. Your own Sleep, the power button and the lid still work."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "jobs": "Job notifications",
+    "jobsHelp": "A notification when a job is done or fails."
   },
   "appearance": {
     "title": "Appearance",

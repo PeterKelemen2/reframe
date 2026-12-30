@@ -463,6 +463,7 @@ function onDialogKey(event: KeyboardEvent): void {
 .language-picker__list {
   max-height: min(26rem, 55dvh);
   overflow: auto;
+  padding: var(--rf-space-1);
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-md);
 }
@@ -491,6 +492,7 @@ function onDialogKey(event: KeyboardEvent): void {
   align-items: start;
   gap: var(--rf-space-2);
   padding: var(--rf-space-2) var(--rf-space-3);
+  border-radius: var(--rf-radius-sm);
   cursor: pointer;
   user-select: none;
 }

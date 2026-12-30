@@ -448,6 +448,18 @@ kbd {
   grid-area: 3 / 2 / auto / span 2;
 }
 
+/* Large text on a narrow phone: the parts' switch needs the whole row. */
+@container workspace (width < 14rem) {
+  :root[data-layout='phone'] .workspace__parts {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-layout='phone'] .undo-buttons {
+    grid-area: 4 / 1 / auto / span 3;
+    justify-self: end;
+  }
+}
+
 /* The parts lie on each other, each with the whole height. Hidden, not taken out: a part without
    a box loses its scroll position and its measured sizes. */
 :root[data-layout='phone'] .workspace__columns {

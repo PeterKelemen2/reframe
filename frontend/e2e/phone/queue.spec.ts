@@ -46,7 +46,7 @@ const FIELDS: Partial<Record<JobState, string[]>> = {
   running: ['percent', 'step', 'fps', 'speed', 'eta', 'size'],
   waiting: [],
   failed: ['error', 'encoder-fixes'],
-  done: ['percent', 'size'],
+  done: ['size'],
 }
 const BUTTONS: Partial<Record<JobState, string[]>> = {
   running: ['Pause', 'Cancel', 'Log'],
@@ -100,6 +100,28 @@ test('a card in each state shows its data and actions, with no sideways scroll',
       await expect(page.getByRole('menu')).toHaveCount(0)
       await expect(card.locator('[data-action="more"]')).toBeFocused()
     }
+    // oxlint-enable eslint/no-await-in-loop
+  }
+})
+
+test('the header takes three rows: title and state, the five buttons, When done', async ({
+  page,
+}) => {
+  await showStates(page)
+  const header = page.locator('.queue-view__header')
+  const boxOf = async (selector: string) => (await header.locator(selector).boundingBox())!
+  for (const width of [360, 412]) {
+    // oxlint-disable eslint/no-await-in-loop -- one size after the other
+    await page.setViewportSize({ width, height: 839 })
+    const title = await boxOf('.queue-view__title')
+    const state = await boxOf('[data-field="run-state"]')
+    expect(Math.abs(title.y + title.height / 2 - state.y - state.height / 2)).toBeLessThan(2)
+    const buttons = await header
+      .locator('.queue-controls__buttons button')
+      .evaluateAll((found) => found.map((button) => button.getBoundingClientRect().top))
+    expect(buttons).toHaveLength(5)
+    expect(new Set(buttons).size, `one row at ${width} px`).toBe(1)
+    expect((await header.boundingBox())!.height).toBeLessThan(190)
     // oxlint-enable eslint/no-await-in-loop
   }
 })

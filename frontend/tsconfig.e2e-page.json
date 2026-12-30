@@ -15,5 +15,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["e2e/a11y/page/**/*.ts"]
+  "include": ["e2e/a11y/page/**/*.ts", "e2e/screens/page/**/*.ts"]
 }

@@ -480,3 +480,38 @@ test('the editor tabs share the whole row, and scroll in one row where they do n
   await page.keyboard.press('Control+8')
   await expect(page.getByRole('tab', { name: 'Tags' })).toBeInViewport({ ratio: 0.9 })
 })
+
+test('the wide layout keeps clear of the bars of a tablet', async ({ page }) => {
+  await openApp(page)
+  await openFile(page, 'multitrack.mkv')
+  const sides = { top: 40, right: 24, bottom: 30, left: 50 }
+  await page.addStyleTag({
+    content: `:root { ${Object.entries(sides)
+      .map(([side, size]) => `--rf-safe-${side}: ${size}px !important;`)
+      .join(' ')} }`,
+  })
+  const size = page.viewportSize()
+  if (size === null) throw new Error('no window')
+  const covered = async (part: Locator): Promise<string[]> => {
+    const box = await part.boundingBox()
+    if (box === null) return ['not shown']
+    const free = {
+      top: box.y,
+      right: size.width - box.x - box.width,
+      bottom: size.height - box.y - box.height,
+      left: box.x,
+    }
+    return (Object.keys(sides) as (keyof typeof sides)[]).filter((side) => free[side] < sides[side])
+  }
+  const links = page.locator('.nav-rail__link')
+  await expect.poll(() => covered(links.first()), 'the first link').toEqual([])
+  await expect.poll(() => covered(links.last()), 'the last link').toEqual([])
+  await expect.poll(() => covered(page.locator('.workspace__header')), 'the header').toEqual([])
+  await expect.poll(() => covered(page.locator('.status-bar')), 'the status bar').toEqual([])
+  await expectOneWindowHigh(page, 'with bars')
+
+  await page.locator('[data-action="help"]').click()
+  const help = page.locator('.help-panel')
+  await expect.poll(() => covered(help.locator('.p-drawer-header')), 'Help').toEqual([])
+  await expect.poll(() => covered(help.locator('.p-drawer-content')), 'its page').toEqual([])
+})

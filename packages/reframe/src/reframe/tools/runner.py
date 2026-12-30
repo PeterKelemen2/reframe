@@ -270,6 +270,15 @@ def _collect_tree(proc: psutil.Process) -> list[psutil.Process]:
         return []
 
 
+def _kill(process: psutil.Process) -> None:
+    if sys.platform == "win32":
+        # A killed process stays until each of its threads has run once more, and on a busy CPU
+        # Windows leaves low-priority ones (x265's workers) waiting for about 4 s.
+        with contextlib.suppress(psutil.Error):
+            process.nice(psutil.HIGH_PRIORITY_CLASS)
+    process.kill()
+
+
 def kill_process_tree(pid: int, *, kill_root: bool = True) -> list[psutil.Process]:
     """Kill the descendants of ``pid`` (children first), then ``pid`` itself (unless
     ``kill_root`` is false: then the root keeps running).
@@ -294,7 +303,7 @@ def kill_process_tree(pid: int, *, kill_root: bool = True) -> list[psutil.Proces
             break
         for child in reversed(new):  # deepest first (psutil lists parents before children)
             with contextlib.suppress(psutil.Error):
-                child.kill()
+                _kill(child)
             killed[child.pid] = child
     if kill_root:
         group_leader = False
@@ -302,7 +311,7 @@ def kill_process_tree(pid: int, *, kill_root: bool = True) -> list[psutil.Proces
             with contextlib.suppress(OSError):
                 group_leader = os.getpgid(pid) == pid
         with contextlib.suppress(psutil.Error):
-            root.kill()
+            _kill(root)
         if sys.platform != "win32" and group_leader:
             with contextlib.suppress(OSError):
                 os.killpg(pid, signal.SIGKILL)  # Reframe's children lead their own group

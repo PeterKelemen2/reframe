@@ -355,7 +355,7 @@ source = "https://github.com/unicode-org/cldr/blob/release-40/unicode-license.tx
 text = '''
 The language, script and region names and the likely-subtag and language matching data in
 Reframe's language tables come from the Unicode Common Locale Data Repository (CLDR), as
-language_data 1.4.0 (CLDR 40) and langcodes 3.5.1 carry it. Reframe has modified the data: it
+language_data 1.4.0 (CLDR 40) and langcodes 3.5.2 carry it. Reframe has modified the data: it
 is extracted and converted into Reframe's own tables.
 
 UNICODE, INC. LICENSE AGREEMENT - DATA FILES AND SOFTWARE
@@ -439,10 +439,10 @@ Reframe's search table takes from the list are under that licence.
 '''
 
 [data."langcodes"]
-version = "3.5.1"
+version = "3.5.2"
 license = "MIT"
 url = "https://github.com/georgkrause/langcodes"
-source = "https://pypi.org/project/langcodes/3.5.1/ (the wheel's langcodes-3.5.1.dist-info/licenses/LICENSE.txt)"
+source = "https://pypi.org/project/langcodes/3.5.2/ (the wheel's langcodes-3.5.2.dist-info/licenses/LICENSE.txt)"
 text = '''
 Reframe's reframe.languages module ports langcodes' algorithms (tag parsing and normalisation,
 name composition, language matching), and its tables hold langcodes' alias and matching data.

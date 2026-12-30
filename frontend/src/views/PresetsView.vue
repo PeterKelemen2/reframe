@@ -8,7 +8,8 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/client'
 import type { Preset } from '@/api/types'
-import { download, exportFileName } from '@/components/presets/format'
+import { saveFile } from '@/components/base/saveFile'
+import { exportFileName } from '@/components/presets/format'
 import PresetDetails from '@/components/presets/PresetDetails.vue'
 import PresetImport from '@/components/presets/PresetImport.vue'
 import PresetNameDialog, {
@@ -17,7 +18,9 @@ import PresetNameDialog, {
 import PresetTree from '@/components/presets/PresetTree.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { focusLost, focusWorkspace } from '@/components/shell/focus'
+import { useInView } from '@/composables/useInView'
 import { usePhoneLayout } from '@/composables/usePhoneLayout'
+import { useStages } from '@/composables/useStages'
 import { useEditorStore } from '@/stores/editor'
 import {
   type PresetImportReport,
@@ -35,9 +38,9 @@ const route = useRoute()
 const router = useRouter()
 const phone = usePhoneLayout()
 
-const chosen = ref<string | null>(
-  typeof route.query.preset === 'string' ? route.query.preset : null,
-)
+const askedFor = (): string | null =>
+  typeof route.query.preset === 'string' ? route.query.preset : null
+const chosen = ref<string | null>(askedFor())
 const busy = ref(false)
 const renaming = ref<Preset | null>(null)
 /** The preset a confirmation is open for, and what it confirms. */
@@ -45,7 +48,14 @@ const confirming = ref<{ preset: Preset; action: 'remove' | 'update' } | null>(n
 const tree = useTemplateRef<InstanceType<typeof PresetTree>>('tree')
 const detailsPane = useTemplateRef<HTMLElement>('detailsPane')
 
-onMounted(() => void presets.load().catch(() => undefined))
+const load = (): void => void presets.load().catch(() => undefined)
+onMounted(load)
+useInView(() => {
+  chosen.value = askedFor()
+  load()
+})
+/** The heading, the tree, then the details: together they hold the tap that opens the view. */
+const { shown } = useStages(() => 2)
 
 /** The chosen preset, else the job's, else the default, else the first. */
 const selected = computed<Preset | null>(() => {
@@ -198,7 +208,8 @@ function makeDefault(preset: Preset): Promise<void> {
 function exportPresets(list: Preset[]): Promise<void> {
   return act(async () => {
     const blob = await presets.exportPresets(list.map((preset) => preset.id))
-    download(blob, exportFileName(list))
+    // Not awaited: the app's Save screen can stay open for long.
+    void saveFile(blob, exportFileName(list))
   })
 }
 
@@ -248,6 +259,7 @@ const renameInitial = computed<PresetDetailsInput>(() => ({
     <div v-else class="presets-view__body">
       <div class="presets-view__tree">
         <PresetTree
+          v-if="shown > 0"
           ref="tree"
           :categories="presets.categories"
           :selected-id="selected?.id ?? null"
@@ -262,7 +274,7 @@ const renameInitial = computed<PresetDetailsInput>(() => ({
       </div>
       <section ref="detailsPane" class="presets-view__details">
         <PresetDetails
-          v-if="selected"
+          v-if="selected && shown > 1"
           :key="selected.id"
           :preset="selected"
           :is-default="selected.id === presets.defaultId"

@@ -107,6 +107,7 @@ onBeforeUnmount(() => cancelAnimationFrame(pending))
   overflow: hidden;
   border: 2px solid #fff;
   border-radius: 50%;
+  corner-shape: round;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.6);
   background: #000;
   transform: translate(-50%, -50%);

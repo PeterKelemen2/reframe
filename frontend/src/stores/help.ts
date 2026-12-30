@@ -14,6 +14,8 @@ interface Visited extends HelpPlace {
 /** The Help panel: open or not, and where the reader is, which it keeps while it is closed. */
 export const useHelpStore = defineStore('help', () => {
   const open = ref(false)
+  /** The panel is to show the heading of `place`, not the place it was scrolled to. */
+  const toHeading = ref(false)
   /** `null` until the first page shows. */
   const place = ref<HelpPlace | null>(null)
   /** How far the page is scrolled, in pixels. */
@@ -35,6 +37,13 @@ export const useHelpStore = defineStore('help', () => {
     scroll.value = 0
   }
 
+  /** Opens the panel at a heading, from anywhere in the app. */
+  function showAt(next: HelpPlace): void {
+    goTo(next)
+    toHeading.value = true
+    show()
+  }
+
   /** To the page and the scroll position before the last `goTo`. */
   function back(): void {
     const last = visited.value.pop()
@@ -43,5 +52,5 @@ export const useHelpStore = defineStore('help', () => {
     scroll.value = last.scroll
   }
 
-  return { open, place, scroll, query, visited, show, close, goTo, back }
+  return { open, place, scroll, query, visited, toHeading, show, close, goTo, showAt, back }
 })

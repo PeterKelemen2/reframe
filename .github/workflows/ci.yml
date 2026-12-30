@@ -33,7 +33,7 @@ on:
         description: Run only this job
         type: choice
         default: all
-        options: [all, python, frontend, website, desktop, desktop-smoke, frontend-server, api-contract, ffmpeg-override, benchmark]
+        options: [all, python, frontend, website, desktop, desktop-smoke, frontend-server, api-contract, ffmpeg-override, benchmark, android]
 
 permissions:
   contents: read
@@ -166,10 +166,12 @@ jobs:
 
       # -n logical: a worker per vCPU, not per physical core (-n auto gives 2 on the 4-vCPU
       # runners); most tests wait on FFmpeg and other child processes.
+      # --snapshot-warn-unused: the end of a part can lie inside a snapshot file, whose other
+      # snapshots then count as unused.
       - name: Tests
         run: >-
           uv run pytest -m "${{ matrix.tests }}" -n logical
-          ${{ matrix.group && format('--splits {0} --group {1}', matrix.splits, matrix.group) || '' }}
+          ${{ matrix.group && format('--splits {0} --group {1} --snapshot-warn-unused', matrix.splits, matrix.group) || '' }}
 
   frontend:
     needs: tested
@@ -540,6 +542,89 @@ jobs:
 
       - name: Regenerate frontend/src/api/schema.d.ts and fail on any difference
         run: scripts/gen-api.sh --check
+
+  android:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.tested != 'true' && (!inputs.job || inputs.job == 'all' || inputs.job == 'android') }}
+    # The Android app: the debug APK, its unit tests, Android's lint, and a start in the
+    # emulator with the oldest and the newest Android (android/emulator-test.sh).
+    name: Android app (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # The path filter above is the whole workflow's: in a pull request that changes nothing
+      # the APK is built from, this job does nothing. A push to main and a manual run always do it all.
+      - name: Does the pull request touch the app?
+        id: app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ github.event.pull_request.number }}
+        run: |
+          changed=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PULL/files" \
+              --jq '.[] | .filename, .previous_filename // empty')
+            grep -qE '^(android/|scripts/third-party-notices\.py$|\.github/workflows/ci\.yml$)' <<<"$files" ||
+              changed=false
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.app.outputs.changed == 'true'
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.app.outputs.changed == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle.properties
+            android/gradle/**
+
+      - name: Build the APKs, run the unit tests and Android's lint
+        if: steps.app.outputs.changed == 'true'
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest assembleRelease testDebugUnitTest lint
+        working-directory: android
+
+      # The emulator needs KVM, which the runner's user may not open.
+      - name: Enable KVM
+        if: steps.app.outputs.changed == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the emulator and the system images of Android 10 and the newest
+        if: steps.app.outputs.changed == 'true'
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # The newer command-line tools are a front of the Android CLI, which sends usage
+          # statistics to Google.
+          if grep -q 'Android CLI' "$sdkmanager"; then
+            echo "::error::sdkmanager is now the Android CLI: install the packages with its --no-metrics"
+            exit 1
+          fi
+          "$sdkmanager" emulator \
+            'system-images;android-29;google_apis;x86_64' \
+            'system-images;android-37.2;google_apis;x86_64'
+
+      - name: Start the APK with Android 10
+        if: steps.app.outputs.changed == 'true'
+        run: ./emulator-test.sh 29
+        working-directory: android
+
+      - name: Start the APK with the newest Android
+        if: steps.app.outputs.changed == 'true'
+        run: ./emulator-test.sh 37.2
+        working-directory: android
 
   ffmpeg-override:
     needs: tested

@@ -68,3 +68,26 @@ def test_a_document_that_nothing_reads_does_not_start_ci(path: str) -> None:
 def test_everything_else_starts_ci(path: str) -> None:
     assert (REPO_ROOT / path).is_file()
     assert _starts_ci(path)
+
+
+def _app_pattern() -> str:
+    """What the Android job looks for in the files of a pull request."""
+    text = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    [pattern] = re.findall(r"grep -qE '(\S+)' <<<\"\$files\"", text)
+    return str(pattern)
+
+
+@pytest.mark.parametrize(
+    ("path", "runs"),
+    [
+        ("android/app/build.gradle.kts", True),
+        ("scripts/third-party-notices.py", True),  # Gradle runs it
+        (".github/workflows/ci.yml", True),
+        ("frontend/src/App.vue", False),
+        ("frontend/src/platform/android/push.ts", False),
+        ("scripts/README.md", False),
+    ],
+)
+def test_the_android_job_runs_for_what_the_app_is_built_from(path: str, runs: bool) -> None:
+    assert (REPO_ROOT / path).is_file()
+    assert bool(re.search(_app_pattern(), path)) is runs

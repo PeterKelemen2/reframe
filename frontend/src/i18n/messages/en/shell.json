@@ -2,7 +2,9 @@
   "nav": {
     "label": "Main",
     "more": "More",
-    "logout": "Sign out"
+    "logout": "Sign out",
+    "switchServer": "Switch server",
+    "switchServerFailed": "The app did not open its list of servers"
   },
   "theme": {
     "button": "Appearance",
@@ -178,5 +180,9 @@
     "startNow": "Start now",
     "openQueue": "Open queue",
     "undo": "Undo"
+  },
+  "save": {
+    "busy": "{name} was not saved: the app is still saving another file",
+    "failed": "{name} could not be saved"
   }
 }

@@ -23,7 +23,6 @@ const locked = useSettingsLocked()
 
 const parallelJobs = useSetting<number>('/queue/parallel_jobs')
 const sleepInhibit = useSetting<boolean>('/queue/sleep_inhibit')
-const notifications = useSetting<boolean>('/queue/notifications')
 
 const host = computed(() => whenDoneHost(system.info))
 
@@ -124,21 +123,6 @@ function saveParallel(value: number | null): void {
             :disabled="locked"
             data-field="sleep-inhibit"
             @update:model-value="sleepInhibit.save($event)"
-          />
-        </template>
-      </Field>
-      <Field
-        :label="t('settings.queue.notifications')"
-        :help="t('settings.queue.notificationsHelp')"
-        :issues="notifications.issues.value"
-      >
-        <template #default="{ id }">
-          <ToggleSwitch
-            :input-id="id"
-            :model-value="notifications.value.value ?? true"
-            :disabled="locked"
-            data-field="notifications"
-            @update:model-value="notifications.save($event)"
           />
         </template>
       </Field>

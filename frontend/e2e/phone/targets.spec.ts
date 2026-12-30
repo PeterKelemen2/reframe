@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 import {
   addJobs,
@@ -15,6 +15,7 @@ import { openFirstRun, withoutFfmpeg } from '../support/ffmpeg'
 import { showPart } from '../support/phone'
 import { checkTargets as check } from '../support/targets'
 import { expect, test } from '../support/test'
+import { Fingers, middle } from '../support/touch'
 import { choosePreset, goTo, openAdvanced, openSeason, openTab, showTab } from '../a11y/steps'
 
 // A phone, and a tablet on its side: touch with the desktop's layout.
@@ -325,8 +326,6 @@ test('what a pointer reads by resting on it, a finger reads too', async ({ page 
   // The card shows the output's name; the folder it goes to is in the tooltip.
   await page.locator('[data-job] [data-field="output"]').first().tap()
   await expect(page.locator('.p-tooltip-text')).toContainText('/multitrack')
-  await page.locator('.queue-controls__help').tap()
-  await expect(page.locator('.rf-help__content')).toContainText('Stop')
 })
 
 test('the screens before the app take a finger', async ({ page }) => {
@@ -338,4 +337,43 @@ test('the screens before the app take a finger', async ({ page }) => {
   await page.goto('about:blank')
   await openFirstRun(page)
   await checkBoth(page, 'the first run')
+})
+
+const tint = (target: Locator) => target.locator(':scope > .rf-press')
+
+test('a pressed control has a tint of its own, and the browser flashes nothing', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await openApp(page)
+  await openFile(page, 'multitrack.mkv')
+  await showPart(page, 'sources')
+  const row = page.locator('.sources-panel__source')
+  const menu = row.locator('[data-action="source-menu"]')
+  const add = page.locator('.status-bar__add')
+  await expect(add).toBeEnabled()
+  await expect(menu).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)')
+  const fingers = await Fingers.on(page)
+
+  // Held, the tint waits at its full strength; let go, it fades and leaves nothing behind.
+  await fingers.press(await middle(add))
+  await expect(tint(add)).toHaveCSS('opacity', '1')
+  await page.waitForTimeout(600)
+  await expect(tint(add)).toHaveCSS('opacity', '1')
+  // Off the button, so that nothing is added.
+  await fingers.cancel()
+  await expect(page.locator('.rf-press, [data-pressed]')).toHaveCount(0)
+
+  await fingers.press(await middle(row.locator('.source-item__title').first()))
+  await expect(tint(row)).toHaveCount(1)
+  await fingers.lift()
+  await expect(tint(row)).toHaveCount(0)
+
+  // Only the button in the row.
+  await showPart(page, 'sources')
+  await fingers.press(await middle(menu))
+  await expect(tint(menu)).toHaveCount(1)
+  await expect(tint(row)).toHaveCount(0)
+  await fingers.lift()
+  await expect(page.locator('.rf-press')).toHaveCount(0)
 })

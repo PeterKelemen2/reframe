@@ -6,6 +6,7 @@ import { installBackButton } from '@/components/base/backButton'
 import { installDialogFocus } from '@/components/base/dialogFocus'
 import { installKeyboardFixes } from '@/components/base/keyboard'
 import { installReducedMotionScrolling } from '@/components/base/motion'
+import { installPressTint } from '@/components/base/pressTint'
 import { installSelectKeys } from '@/components/base/selectKeys'
 import { installSliderTouch } from '@/components/base/sliderTouch'
 import { installStillPointerFilter } from '@/components/base/stillPointer'
@@ -25,6 +26,7 @@ installKeyboardFixes()
 installDialogFocus()
 installSelectKeys()
 installSliderTouch()
+installPressTint()
 installBackButton()
 installReducedMotionScrolling()
 installStillPointerFilter()

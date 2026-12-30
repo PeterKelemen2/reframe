@@ -184,6 +184,7 @@ const unplaced = computed<ValidationIssue[]>(() =>
   min-width: 1.75rem;
   height: 1.75rem;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--p-status-off-background);
   font-family: var(--rf-font-mono);
   font-size: var(--rf-font-size-sm);

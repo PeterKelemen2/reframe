@@ -26,6 +26,6 @@
   },
   {
     "title": "Server",
-    "pages": ["deployment"]
+    "pages": ["deployment", "android"]
   }
 ]

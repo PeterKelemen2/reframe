@@ -113,6 +113,10 @@ Built from `langcodes` 3.5.1, `language_data` 1.4.0 (CLDR 40), registry `File-Da
 | `language-search.json.gz` | language_data's two name tables (English names; names in every locale), each name with the tag that `find` gives | a name that is not in the picker list (`allemand`, `német`) | 1,447,875 B | 527,230 B |
 | Total | | | 3.84 MB | 1.29 MB |
 
+Rebuilt on 2026-12-29 from `langcodes` 3.5.2: only the version in the core's `source` changed. An
+update of either library, a patch too, needs a new build and its version in the `[data]` tables of
+`tools/licence-texts.toml`; until then the `--check` step stops every Python CI job.
+
 The definitions loader reads its TOML files by name, so it does not see these files. The wheel
 ships them (checked with `uv build`). Load times on the AMD desktop: core 5–8 ms, then
 `language_list()` 4 ms (before: `langcodes` import 17 ms + 64 ms); locale names 25–28 ms; name

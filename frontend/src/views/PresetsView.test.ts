@@ -16,10 +16,7 @@ import { useSystemStore } from '@/stores/system'
 import PresetsView from './PresetsView.vue'
 
 const download = vi.hoisted(() => vi.fn<(blob: Blob, name: string) => void>())
-vi.mock('@/components/presets/format', async (original) => ({
-  ...(await original<object>()),
-  download,
-}))
+vi.mock('@/platform/download', () => ({ download }))
 
 const editor = reactive({
   job: null as JobSettings | null,
@@ -61,6 +58,8 @@ async function mountView(query = '') {
     setup: () => (useSystemStore().definitions = sampleDefinitions()),
   })
   mounted.push(result.wrapper)
+  // The details come after the tree.
+  await vi.waitUntil(() => details() !== undefined, { timeout: 10_000 })
   await flushPromises()
   return result
 }

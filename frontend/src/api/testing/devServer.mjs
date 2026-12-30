@@ -17,8 +17,8 @@ function alive(pid) {
   }
 }
 
-/** @param {{ port: number, args?: string[] }} options */
-export function startServer({ port, args = [] }) {
+/** @param {{ port: number, page?: boolean, args?: string[] }} options */
+export function startServer({ port, page = false, args = [] }) {
   const child = spawn(
     'uv',
     [
@@ -27,7 +27,7 @@ export function startServer({ port, args = [] }) {
       `${ROOT}scripts/dev-server.py`,
       '--port',
       String(port),
-      '--no-static',
+      ...(page ? [] : ['--no-static']),
       ...args,
     ],
     { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },

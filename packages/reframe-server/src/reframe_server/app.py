@@ -23,6 +23,8 @@ from reframe_server.config import ServerConfig
 from reframe_server.errors import install_error_handlers
 from reframe_server.events import EventHub
 from reframe_server.folders import hide_server_folders
+from reframe_server.login import LoginService
+from reframe_server.push import PushService
 from reframe_server.routers import (
     auth,
     batch,
@@ -38,6 +40,7 @@ from reframe_server.routers import (
     power,
     presets,
     preview,
+    push,
     queue,
     settings,
     sources,
@@ -67,6 +70,7 @@ _AUTHENTICATED = (
     presets,
     queue,
     power,
+    push,
     settings,
 )
 """Routers behind :func:`~reframe_server.security.require_auth`. The others check access
@@ -94,6 +98,8 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.reframe, app.state.hub = reframe, hub
         autofetch = AutoFetch(reframe, config.ffmpeg_build)
         app.state.autofetch = autofetch
+        login: LoginService = app.state.login
+        phones = PushService(config, reframe.events, reframe.data_dir, login.path)
         try:
             owner.start(app)
             # One writer per data folder: rotation renames the file, which fails on Windows
@@ -103,12 +109,16 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
                     applog.logs_dir(reframe.data_dir), reframe.settings.get().diagnostics.log_level
                 )
                 app.state.app_log = app_log
+            await phones.start(owns_queue=reframe.queue.owns_store)
+            app.state.push, login.password_changed = phones, phones.login_changed
             autofetch.start(download=reframe.queue.owns_store)
             yield
         finally:
             await autofetch.close()
             owner.withdraw(app)
             await hub.close()
+            # Before the queue frees its lock: push.json belongs to the queue's owner.
+            await phones.close()
             await reframe.close()
             app.state.reframe = None
     finally:
@@ -128,8 +138,8 @@ def create_app(config: ServerConfig) -> FastAPI:
     (``time.monotonic()``), ``sources`` (:class:`SourceRegistry`), ``build_lock`` (held while
     a request removes an FFmpeg build or may choose one), ``request_shutdown`` (the
     entry point replaces it), ``exit_code`` (the entry point's code when the app does not
-    start), and during the lifespan ``reframe``, ``hub``, ``autofetch`` and ``app_log`` (``None``
-    when this server does not own the queue or ``reframe.log`` cannot be written).
+    start), and during the lifespan ``reframe``, ``hub``, ``autofetch``, ``push`` and ``app_log``
+    (``None`` when this server does not own the queue or ``reframe.log`` cannot be written).
     """
     app = FastAPI(
         title="Reframe",
@@ -148,6 +158,7 @@ def create_app(config: ServerConfig) -> FastAPI:
     app.state.build_lock = asyncio.Lock()
     app.state.reframe = None
     app.state.hub = None
+    app.state.push = None
     app.state.app_log = None
     app.state.request_shutdown = _no_shutdown
     app.state.exit_code = 1

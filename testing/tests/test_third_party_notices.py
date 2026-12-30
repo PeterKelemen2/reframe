@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
+import io
 import itertools
 import json
 import re
+import subprocess
+import sys
+import zipfile
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -861,3 +866,204 @@ def test_the_frontend_packages_without_a_licence_file_get_the_committed_text(
     [entry] = tpn.javascript_entries(tmp_path)
 
     assert "Copyright © 2014-2021 Christopher Brown" in entry.text
+
+
+APACHE_TEXT = """Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   1. Definitions.
+
+   END OF TERMS AND CONDITIONS"""
+
+
+def _zip(files: Mapping[str, bytes]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, data in files.items():
+            archive.writestr(name, data)
+    return buffer.getvalue()
+
+
+def _pom(folder: Path, name: str, licences: str, url: str = "https://example.org/lib") -> Path:
+    pom = folder / f"{name}.pom"
+    block = f"<licenses>{licences}</licenses>" if licences else ""
+    pom.write_text(
+        f'<project xmlns="http://maven.apache.org/POM/4.0.0"><url>{url}</url>{block}</project>',
+        encoding="utf-8",
+    )
+    return pom
+
+
+def _licence(name: str, url: str = "") -> str:
+    return f"<license><name>{name}</name><url>{url}</url></license>"
+
+
+APACHE_POM = _licence("The Apache Software License, Version 2.0")
+
+
+def _android_library(
+    folder: Path,
+    coordinates: str,
+    *,
+    licences: str = APACHE_POM,
+    parent_licences: str | None = None,
+    files: Mapping[str, str] | None = None,
+    aar: bool = False,
+    jar_files: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    group, name = coordinates.split(":")
+    content = {path: text.encode() for path, text in (files or {}).items()}
+    content["a/Notice.class"] = b"not a notice"
+    if jar_files is not None:
+        content["classes.jar"] = _zip({p: t.encode() for p, t in jar_files.items()})
+    artifact = folder / f"{name}.{'aar' if aar else 'jar'}"
+    artifact.write_bytes(_zip(content))
+    poms = [_pom(folder, name, licences)]
+    if parent_licences is not None:
+        poms.append(_pom(folder, f"{name}-parent", parent_licences, url="https://parent"))
+    return {
+        "group": group,
+        "name": name,
+        "version": "1.2.3",
+        "files": [str(artifact)],
+        "poms": [str(pom) for pom in poms],
+    }
+
+
+def _android_notices(folder: Path, libraries: list[dict[str, Any]]) -> str:
+    listing = folder / "libraries.json"
+    listing.write_text(json.dumps(libraries), encoding="utf-8")
+    out = folder / "THIRD_PARTY_NOTICES"
+    assert tpn.main(["--platform", "android", "--libraries", str(listing), "--out", str(out)]) == 0
+    return out.read_text(encoding="utf-8")
+
+
+def test_the_android_notices_list_each_library_with_its_licence_and_notice(tmp_path: Path) -> None:
+    webkit = _android_library(
+        tmp_path,
+        "androidx.webkit:webkit",
+        aar=True,
+        files={"META-INF/androidx/webkit/LICENSE.txt": APACHE_TEXT},
+        jar_files={"META-INF/NOTICE": "Webkit notice inside classes.jar"},
+    )
+    stdlib = _android_library(tmp_path, "org.jetbrains.kotlin:kotlin-stdlib")
+
+    text = _android_notices(tmp_path, [stdlib, webkit])
+
+    version = tpn.tomllib.loads(tpn.ANDROID_VERSION.read_text(encoding="utf-8"))["version"]
+    assert text.startswith(f"Third-party notices for Reframe {version} (android)\n")
+    assert text.index("androidx.webkit:webkit 1.2.3") < text.index(
+        "org.jetbrains.kotlin:kotlin-stdlib 1.2.3"
+    )
+    assert "Licence: Apache-2.0\nURL: https://example.org/lib" in text
+    assert "classes.jar!/META-INF/NOTICE:\n\nWebkit notice inside classes.jar" in text
+    assert "R8 and D8" in text
+    assert "Red Hat Text" in text
+    assert "SIL Open Font License, Version 1.1" in text
+    assert "Copyright (c) 2016, the R8 project authors." in text
+    # The licence that both libraries name is printed once, though only one of them ships it.
+    assert text.count("END OF TERMS AND CONDITIONS") == 1
+    assert text.count("The Apache License 2.0 is printed at the end of this file.") == 2
+
+
+def test_a_licence_file_that_adds_to_the_apache_licence_is_printed_whole(tmp_path: Path) -> None:
+    library = _android_library(
+        tmp_path,
+        "a.b:c",
+        files={"META-INF/LICENSE": f"{APACHE_TEXT}\n\nPortions copyright The Chromium Authors."},
+    )
+
+    text = _android_notices(tmp_path, [library])
+
+    assert "Portions copyright The Chromium Authors." in text
+    assert text.count("END OF TERMS AND CONDITIONS") == 2
+
+
+def test_a_licence_is_inherited_from_the_parent_pom_and_a_missing_text_is_committed(
+    tmp_path: Path,
+) -> None:
+    protobuf = _android_library(
+        tmp_path,
+        "com.google.protobuf:protobuf-java",
+        licences="",
+        parent_licences=_licence("BSD-3-Clause", "https://opensource.org/licenses/BSD-3-Clause"),
+    )
+
+    text = _android_notices(tmp_path, [protobuf])
+
+    assert "Licence: BSD-3-Clause" in text
+    assert "Copyright 2008 Google Inc." in text
+    assert "Apache License 2.0" not in text
+
+
+@pytest.mark.parametrize(
+    ("library", "says"),
+    [
+        ({"licences": _licence("GNU General Public License v2")}, "no known licence"),
+        ({"licences": ""}, "its POM says: none"),
+        ({"licences": APACHE_POM + _licence("A licence of our own")}, "no known licence"),
+        ({"licences": _licence("MIT License")}, "MIT, but no licence text"),
+        (
+            {"licences": _licence("MIT License"), "files": {"NOTICE": "a notice, no licence"}},
+            "MIT, but no licence text",
+        ),
+        ({}, "no library carries the text of the Apache License"),
+    ],
+    ids=["unknown", "none", "one of two unknown", "no text", "a notice alone", "no apache text"],
+)
+def test_an_android_library_without_a_known_licence_and_text_stops_the_notices(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    library: dict[str, Any],
+    says: str,
+) -> None:
+    listing = tmp_path / "libraries.json"
+    listing.write_text(json.dumps([_android_library(tmp_path, "a.b:c", **library)]), "utf-8")
+    out = tmp_path / "THIRD_PARTY_NOTICES"
+
+    code = tpn.main(["--platform", "android", "--libraries", str(listing), "--out", str(out)])
+
+    assert code == 1
+    assert says in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_a_library_with_its_own_licence_file_needs_no_committed_text(tmp_path: Path) -> None:
+    library = _android_library(
+        tmp_path,
+        "a.b:c",
+        licences=_licence("", "https://opensource.org/licenses/MIT"),
+        files={"LICENSE": "MIT License\n\nCopyright (c) Someone"},
+    )
+
+    text = _android_notices(tmp_path, [library])
+
+    assert "Licence: MIT" in text
+    assert "Copyright (c) Someone" in text
+
+
+def test_an_empty_library_list_is_an_error(tmp_path: Path) -> None:
+    listing = tmp_path / "libraries.json"
+    listing.write_text("[]", encoding="utf-8")
+
+    with pytest.raises(tpn.NoticesError, match="lists no library"):
+        tpn.read_libraries(listing)
+
+
+def test_gradle_can_run_the_android_notices_with_a_bare_python(tmp_path: Path) -> None:
+    """The build machine's python3: no packages, and maybe older than the project's."""
+    library = _android_library(tmp_path, "a.b:c", files={"LICENSE": APACHE_TEXT})
+    listing = tmp_path / "libraries.json"
+    listing.write_text(json.dumps([library]), encoding="utf-8")
+    script = REPO_ROOT / "scripts" / "third-party-notices.py"
+
+    subprocess.run(
+        [
+            *(sys.executable, "-I", "-S", str(script), "--platform", "android"),
+            *("--libraries", str(listing), "--out", str(tmp_path / "out")),
+        ],
+        check=True,
+    )
+
+    ast.parse(script.read_text(encoding="utf-8"), feature_version=(3, 12))

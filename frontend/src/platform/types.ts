@@ -25,8 +25,88 @@ export interface Platform {
    * label is shown in `document.title`.
    */
   setTaskbarProgress(value: number | null, label: string | null): void
+  /** A download in the browser and on the desktop; the *Save* screen in the Android app. */
+  saveFile(blob: Blob, name: string): Promise<SaveOutcome>
   /** What only the desktop shell has. Web: `null`. */
   desktop: DesktopShell | null
+  /** The Android app that shows the page; `null` in a browser and on the desktop. */
+  app: AppShell | null
+}
+
+/** `saved` in a browser means that its download started. */
+export type SaveOutcome = 'saved' | 'cancelled' | 'busy' | 'failed'
+
+/** What an app can offer; a message is sent only when its feature is offered. */
+export type AppFeature = 'back' | 'push' | 'save' | 'servers' | 'theme'
+
+export interface AppShell {
+  /** Reactive. `false` until the app has said what it offers, which can take a while. */
+  has(feature: AppFeature): boolean
+  /** Shows the app's list of servers; `false`: it did not. */
+  switchServer(): Promise<boolean>
+  /** The app colours the icons of its bars for the theme. */
+  setDark(dark: boolean): void
+  /** Whether a dialog, drawer, menu or list is open: what the app's Back closes first. */
+  setOverlayOpen(open: boolean): void
+  /** The app's Back. `close` closes the topmost overlay and says whether there was one. */
+  onBack(close: () => boolean): () => void
+  /** A path that the app asks the page to show. */
+  onOpen(cb: (path: string) => void): () => void
+  /** The phone's push state may have changed. */
+  onPushChanged(cb: () => void): () => void
+  push: AppPush
+}
+
+export interface PushWay {
+  id: string
+  /** `null` for Google, which the page names itself. */
+  name: string | null
+}
+
+export interface PushRegistration {
+  name: string
+  endpoint: string
+  p256dh: string
+  auth: string
+}
+
+/** What the app knows about notifications of the server that the page is from. */
+export interface PhoneState {
+  on: boolean
+  device: string | null
+  publicKey: string | null
+  /** The one in use, for every server of the app; `null` before the first. */
+  way: string | null
+  /** Empty: the phone has no way to get notifications. */
+  ways: PushWay[]
+  /** A new address that the server does not have yet. */
+  registration: PushRegistration | null
+}
+
+export type PushError =
+  | 'permission_denied'
+  | 'permission_blocked'
+  | 'no_service'
+  | 'no_answer'
+  | 'failed'
+  | 'busy'
+  /** The user said no to another way for every server. */
+  | 'cancelled'
+
+export type PushTurnedOn =
+  | { ok: true; registration: PushRegistration; device: string | null }
+  | { ok: false; error: PushError }
+
+export interface AppPush {
+  /** `null`: the app did not answer. */
+  state(): Promise<PhoneState | null>
+  /** Asks for Android's permission first, so it can take as long as the user does. */
+  turnOn(publicKey: string, way: string): Promise<PushTurnedOn>
+  /** The server has the registration: from now on the phone is on. */
+  registered(device: string): Promise<boolean>
+  /** Forgets the registration; `true` also when it was off. */
+  off(): Promise<boolean>
+  openSettings(): Promise<boolean>
 }
 
 /** The server the desktop app talks to (`backend_info`). */

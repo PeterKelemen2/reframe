@@ -69,8 +69,9 @@ Done when: `uv run reframe-server` starts and `GET /api/health` returns version 
     `<config dir>/auth.json` (mode `0600`), written by `reframe-server --set-password` and
     `PUT /api/auth/password` (which needs the current password). `GET/PUT /api/settings`
     never read or write it ([decision 0043](../decisions/0043-plan-review-before-m3.md)
-    item 3). Sessions live in memory (30 days; a restart ends them); wrong passwords are
-    limited to 5 per client (IPv4 address or IPv6 /64) per minute, then 429.
+    item 3). A session lasts 30 days, also across a restart
+    ([S-10](#s-10-logins-survive-a-restart)); wrong passwords are limited to 5 per client (IPv4
+    address or IPv6 /64) per minute, then 429.
   - `none`: allowed only when bound to `127.0.0.1`. A startup warning says so.
   - **Local token** ([decision 0042](../decisions/0042-one-scheduler-process-and-cli-clients.md)
     item 2): the random token in `<data>/server.json` (mode `0600`) is accepted as
@@ -188,6 +189,10 @@ a `\udcXX` escape, which `model_dump_json()` cannot write and `model_validate_js
 | | `GET /api/queue/{id}/log?from=` | Log (incremental, by byte offset: `{text, next, more}`) |
 | | `PUT /api/queue/when-done` | When-done action. A running countdown for another action is cancelled. Sleep and shut down in a container, quit in web mode: `403 queue.when_done_unavailable` ([0103](../decisions/0103-owner-decisions-before-v1.md) item 7) |
 | Power | `GET /api/power` · `POST /api/power/cancel` | The pending when-done countdown (`{pending}`); cancel it (`{cancelled}`). Only the queue starts one |
+| Push (web) | `GET /api/push` | The server's public VAPID key (made at the first call) and the registered phones: `{public_key, devices}`, each `{id, name, created_at, last_result}`. Never an address or a key of a phone. Every push route: `409 push.not_available` in desktop mode, without the cryptography library or when another process owns the queue; `503 auth.no_password` in password mode without a password (S-11) |
+| | `POST /api/push/devices` `{name, endpoint, p256dh, auth, id?}` → 201 | Register a phone. The one with that `id` or `endpoint` gets the new values and keeps its id and date; an unknown `id` makes a new one. `422 push.address_invalid`, `push.host_refused`, `push.keys_invalid`; `409 push.too_many_devices` (50) |
+| | `DELETE /api/push/devices/{id}` | Remove a phone (`204`); an unknown one is `404 push.unknown_device` |
+| | `POST /api/push/devices/{id}/test` | A test message with one try of at most 10 s: the phone with its new `last_result`. When the push service does not know the phone any more, it is removed: `409 push.device_gone` |
 | Settings | `GET/PUT /api/settings` | App settings |
 
 - [ ] Stable `operationId`s (`sources_probe`, `jobs_validate`, …): `<tag>_<handler name>`. The
@@ -439,16 +444,21 @@ a media folder.
 
 [Decision 0145](../decisions/0145-android-app.md) item 7. Milestone M13.
 
-- [ ] Sessions are written to a file in the data folder (mode `0600`): the SHA-256 of each token and
+- [x] Sessions are written to a file in the data folder (mode `0600`): the SHA-256 of each token and
       its end, never the token. It is written at a login, a logout and a password change, not at each
       request.
-- [ ] The file belongs to one password. After `reframe-server --set-password`, the next start ends
+- [x] The file belongs to one password. After `reframe-server --set-password`, the next start ends
       every session, as today.
-- [ ] A missing or damaged file means that everyone logs in again. It never stops the server.
-- [ ] The 30 days, the limit of 1000 sessions, logout and `PUT /api/auth/password` work as in S-1.
+- [x] A missing or damaged file means that everyone logs in again. It never stops the server.
+- [x] The 30 days, the limit of 1000 sessions, logout and `PUT /api/auth/password` work as in S-1.
       S-1, `deployment.md` and the text of `--set-password` say what is new. A restart alone no longer
       signs anyone out: `deployment.md` has the steps for a lost phone (change the password, then
       restart the server).
+
+The file is `<data dir>/sessions.json`, used in password mode only. Each entry is bound to one saved
+password by the *password id*, the SHA-256 of the salt and hash in `auth.json`, so a login made
+after `--set-password` on a running server survives the next start and the older ones do not. An
+entry whose end is more than 30 days ahead (an edited file, a clock set back) is not loaded.
 
 Done when: tests restart a server and find a session valid, an ended and an expired one invalid, and
 none after a changed password.
@@ -457,22 +467,30 @@ none after a changed password.
 
 [Decision 0145](../decisions/0145-android-app.md) items 4 to 6. Milestone M13. Web mode only.
 
-- [ ] The server makes its VAPID key at the first use and keeps it with the registered devices in the
+- [x] The server makes its VAPID key at the first use and keeps it with the registered devices in the
       data folder (mode `0600`).
-- [ ] Routes: the public key and the devices (name, date, last result), register a device, remove
+- [x] Routes: the public key and the devices (name, date, last result), register a device, remove
       one, and send it a test message. A device's address and keys are never in an answer. The routes
       are added to the table in S-2.
-- [ ] Each `notification` event of the core goes to every registered device, encrypted (RFC 8291) and
+- [x] Each `notification` event of the core goes to every registered device, encrypted (RFC 8291) and
       signed (RFC 8292). The setting *Notifications* of the queue turns off both.
-- [ ] A push service that is slow or down never holds up the queue: a timeout, a few tries with
+- [x] A push service that is slow or down never holds up the queue: a timeout, a few tries with
       `Retry-After`, then a log line. A 404 or 410 removes the device. A message that waits longer
       than a day is dropped.
-- [ ] An address must be `https` on a host of the list: `fcm.googleapis.com`, `ntfy.sh`, and those in
+- [x] An address must be `https` on a host of the list: `fcm.googleapis.com`, `ntfy.sh`, and those in
       `REFRAME_PUSH_HOSTS`. An entry there with `http://` allows HTTP, for an ntfy server at home. No
       redirect is followed.
-- [ ] A changed password removes every device. An expired login removes none.
-- [ ] The library for the cryptography is chosen here and recorded, with its size in the Docker image.
-      The desktop sidecar does not get it.
+- [x] A changed password removes every device. An expired login removes none.
+- [x] The library for the cryptography is chosen here and recorded, with its size in the Docker image.
+      The desktop sidecar does not get it ([0152](../decisions/0152-push-messages-and-cryptography.md)).
+
+The file is `<data dir>/push.json`. Only the server that owns the queue uses it. The devices belong to
+one login: the *password id* of S-10, or the hash of the token. It is compared at the start, before each
+message and at each route, so `--set-password` beside a running server stops the messages without a
+restart. A device has a queue of its own (100 messages, a further one drops the oldest). One try takes
+at most 10 s; a network error, 408, 429 and 5xx get up to 4 tries, after the time that the service names
+or 5 s, 30 s and 2 min. The end of the server waits at most 2 s for messages under way. No log line has
+an address or a key.
 
 Done when: tests check the encryption with the example of RFC 8291, send to a local push server, and
 cover a refused host, a redirect, a 410, a 429, a server that does not answer, and a changed password;
@@ -574,6 +592,8 @@ oxfmt's output on a few `.vue` files with templates once before you commit to it
 ### F-1 Design system
 - [x] Colour, spacing, radius and typography tokens. Light/dark theme plus a "system" option.
       Compact and comfortable density.
+- [x] Smooth corners in the four radius tokens
+      ([decision 0159](../decisions/0159-smooth-corners.md)).
 - [x] Base components. `Field` is the key one: label, control slot, inline help (ⓘ popover),
       the validation issue for its `path`, and an override dot (batch). Every editor control
       uses `Field`.
@@ -854,9 +874,14 @@ server browser (web) finishes and the screen goes away.
       actions as the table's row, with the same focus rules after a state change.
       The state's main actions and *Log* are buttons, the others are in a *⋯* menu
       ([decision 0142](../decisions/0142-phone-layout-choices.md)).
+      A card is as low as its content allows: the state is beside the name, the output's name is one
+      line with the path in its tooltip, preset, encoder and FFmpeg share a line, so do the figures,
+      and a done job has no progress bar.
 - [x] *Cancel* asks first for a running or paused job, in the cards and in the desktop's table.
 - [x] The order can be changed without dragging (move up / move down).
-- [x] The queue controls and *When done* wrap inside the page.
+- [x] Where the jobs are cards, the queue's header is compact: the title and the run state in one
+      row, the five buttons as one bar with the icon above the name, and *When done*, which goes
+      beside the bar on a tablet and on a phone on its side.
 - [x] A failed job's error, issues and fixes, and the job log, fit the width.
 
 Done when: at 360, 412 and 820 px a running, a waiting, a failed and a done job show all of the
@@ -871,6 +896,9 @@ above with no sideways scroll (Playwright), and the F-16 gate passes on the card
 - [x] In the phone layout, *Help* covers the whole screen, the navigation bar too, also when the
       phone is on its side. An X in the top right corner closes it and stays in sight while a page
       scrolls.
+- [x] Workspace, Queue and Presets stay mounted under another view and come back as they were left;
+      the code of the other views is fetched soon after the start
+      ([decision 0162](../decisions/0162-views-that-stay.md)).
 - [x] A compact workspace header: the file, the preset and the editor tabs leave most of the
       height to the open tab. The status bar keeps the issues and *Add to queue*.
 - [x] Settings, Presets, Activity, the first-run screen, login and every dialog fit the width.
@@ -883,7 +911,12 @@ that the F-16 gate knows; at 320 px (WCAG 1.4.10) no page scrolls sideways.
 
 ### F-23 Touch
 - [x] Buttons and fields are at least 44×44 px on a touch screen.
-- [x] Nothing needs a hover: what only a tooltip says today can also be reached by touch.
+- [x] Nothing needs a hover: what only a tooltip says today can also be reached by touch. Except the
+      tooltips of the queue's *Start all* and *Stop*: the run state stands above the buttons, and
+      Help explains both.
+- [x] A pressed control has a tint of its own instead of the browser's flash. It fades in at the touch
+      and out on time, also while the page draws what the tap opened
+      ([decision 0161](../decisions/0161-a-tint-that-does-not-wait.md)).
 - [x] The crop handles, the range and the before/after split work with a finger, and a drag on
       them does not scroll the page.
 - [x] Focusing a field does not zoom the page (iOS Safari).
@@ -960,16 +993,19 @@ Playwright test with a local release server.
 ### F-26 The web UI in the Android app
 Needs S-11 and the bridge of A-4.
 
-- [ ] The web build finds the app's bridge when it starts and asks for its features. Without a bridge
+- [x] The web build finds the app's bridge when it starts and asks for its features. Without a bridge
       nothing changes. The platform adapter has the difference, not the components.
-- [ ] *Switch server* in the *More* sheet, in the navigation rail on a tablet, and on the login screen.
-- [ ] A preset export and other downloads go through the bridge.
-- [ ] Settings → Queue: *Notifications on this phone* (only in the app), and the list of phones with
+- [x] *Switch server* in the *More* sheet, in the navigation rail on a tablet, and on the login screen.
+- [x] A preset export and other downloads go through the bridge.
+- [x] Settings → Notifications: *Notifications on this phone* (only in the app), and the list of phones with
       *Send a test* and *Remove* (also in a browser). The text at *Remove* says that it only stops the
       messages: the phone stays logged in. It links to the steps for a lost phone.
-- [ ] A logout in the app first removes the phone from the server's list.
-- [ ] The page does not send a system notification of its own in the app.
-- [ ] The help, the i18n keys and the F-16 gate cover the new texts.
+- [x] A logout in the app first removes the phone from the server's list.
+- [x] The page does not send a system notification of its own in the app.
+- [x] When the keyboard makes the window smaller, the field being typed in stays in view, also in the
+      large preview (*Go to a time*): the prototype showed it behind the keyboard
+      ([decision 0151](../decisions/0151-android-prototype.md)).
+- [x] The help, the i18n keys and the F-16 gate cover the new texts.
 
 Done when: a Playwright test at phone size with a fake bridge switches the server, exports a preset,
 turns the notifications on and off and logs out; without the bridge, none of it is in the page but the

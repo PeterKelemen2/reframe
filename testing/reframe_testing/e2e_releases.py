@@ -83,7 +83,8 @@ def _unknown_zip(path: Path, work: Path, passthrough: Sequence[ft.Rule]) -> None
             info = zipfile.ZipInfo(f"{root}/bin/{name}")
             info.external_attr = 0o100755 << 16
             archive.writestr(info, program.read_bytes())
-        archive.writestr(f"{root}/LICENSE.txt", "GPL")
+        # Not the name alone, which gives the entry the current time and the archive a new SHA-256.
+        archive.writestr(zipfile.ZipInfo(f"{root}/LICENSE.txt"), "GPL")
     path.write_bytes(data.getvalue())
 
 

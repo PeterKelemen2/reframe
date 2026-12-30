@@ -1,0 +1,38 @@
+{
+  "title": "Notifications on this phone",
+  "help": "This phone gets the server's notifications, also while the app is closed: a finished or failed job while Job notifications is on, and Queue finished while When done is Notify.",
+  "checking": "Asking the app…",
+  "waiting": "Waiting for the phone. Android may ask you to allow notifications.",
+  "way": "Sent through",
+  "wayHelp": "One way for every server in the app: changing it gives each server a new address, the next time you open it.",
+  "google": "Google",
+  "problem": {
+    "permission_denied": "Android did not allow notifications. Turn the switch on to be asked again.",
+    "permission_blocked": "Android blocks Reframe's notifications. Allow them in Android's settings, then turn the switch on.",
+    "no_service": "This phone has no way to get notifications: it has neither Google Play services nor a UnifiedPush app such as ntfy.",
+    "no_answer": "{way} did not answer. Open it, then turn the switch on again.",
+    "no_answer_on": "{way} did not answer. Open it, then choose it again.",
+    "failed": "The phone could not be registered. Try again.",
+    "busy": "The app is still registering the phone. Try again in a moment.",
+    "silent": "The app does not answer."
+  },
+  "openSettings": "Open Android's settings",
+  "refused": "{title}. {detail}",
+  "list": {
+    "title": "Phones that get notifications",
+    "removeNote": "Remove only stops the messages: the phone stays signed in.",
+    "lostPhone": "What to do about a lost phone",
+    "loading": "Loading the phones…",
+    "empty": "No phone gets notifications from this server.",
+    "emptyHint": "Turn them on in the Reframe app for Android.",
+    "added": "Added {date}",
+    "never": "Nothing was sent yet",
+    "sent": "Last message sent {date}",
+    "failed": "Last message failed {date}: {problem}",
+    "test": "Send a test",
+    "testOf": "Send a test to {name}",
+    "remove": "Remove",
+    "removeOf": "Remove {name}",
+    "testFailed": "The test could not be sent"
+  }
+}

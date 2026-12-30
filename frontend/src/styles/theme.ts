@@ -88,6 +88,9 @@ const WARN_NOTICE_DARK = {
   color: WARN.dark.color,
 }
 
+/** A corner that looks like a circle's of `px`, in either shape (`--rf-corner-scale`). */
+const corner = (px: number): string => `calc(${px}px * var(--rf-corner-scale))`
+
 /**
  * The light scheme's neutrals: cool greys up to carbon ink. They are the primary palette too: the
  * primary action is ink on paper, not a hue.
@@ -157,6 +160,16 @@ const LANGUAGE_DARK = {
  * `--p-status-*`, `--p-language-*`). `contrast.test.ts` checks the pairs.
  */
 export const ReframePreset = definePreset(Aura, {
+  primitive: {
+    borderRadius: {
+      none: '0',
+      xs: corner(3),
+      sm: corner(5),
+      md: corner(8),
+      lg: corner(11),
+      xl: corner(14),
+    },
+  },
   semantic: {
     primary: INK,
     focusRing: { width: '2px' },
@@ -352,7 +365,7 @@ export const ReframePreset = definePreset(Aura, {
     // The tray's corners are concentric with its checked chip's: the chip's radius plus the
     // option's padding (togglebutton.padding), not the same radius 4px further out.
     selectbutton: {
-      root: { borderRadius: 'calc({content.border.radius} + 0.25rem)' },
+      root: { borderRadius: 'calc({content.border.radius} + 0.25rem * var(--rf-corner-scale))' },
     },
     // A SelectButton's options: the checked one is ink on the selection tint inside an ink
     // border. The border is what shows the choice (the tint alone is 1.1:1 on the tray); a fill
