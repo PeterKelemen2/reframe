@@ -80,15 +80,18 @@ See [Preview](preview.md).
 | **Parallel jobs** | How many jobs encode at once (1 to 16). | 1 |
 | **When done** | What happens when the queue is finished. | **Do nothing** |
 | **Prevent sleep while encoding** | Stops the computer from sleeping on its own while jobs run. | On |
-| **Notifications** | A message when a job is done or fails. | On |
 
 In the web app, **Sleep** and **Shut down** act on the server, not on the computer with your
 browser. See [Queue](queue.md#when-the-queue-is-done).
 
+## Notifications
+
+**Job notifications**, on by default, shows a message when a job is done or fails.
+
 ### Notifications on phones
 
 **Notifications on this phone**, only in the [Android app](android.md#notifications), sends the server's messages to the phone,
-also while the app is closed: a finished or failed job (with **Notifications** on) and
+also while the app is closed: a finished or failed job (with **Job notifications** on) and
 "Queue finished" (with **When done** on **Notify**).
 
 **Sent through** shows if the phone has several ways: Google, or a UnifiedPush app such as ntfy. It

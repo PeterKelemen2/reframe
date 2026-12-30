@@ -166,6 +166,7 @@ const SECTIONS = [
   'languages',
   'preview',
   'queue',
+  'notifications',
   'appearance',
   'diagnostics',
 ]

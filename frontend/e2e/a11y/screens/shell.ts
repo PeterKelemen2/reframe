@@ -18,6 +18,7 @@ const SETTINGS_SECTIONS = [
   'languages',
   'preview',
   'queue',
+  'notifications',
   'appearance',
   'diagnostics',
 ] as const
@@ -264,15 +265,15 @@ export const screens: Screen[] = [
     },
   })),
   {
-    // With phones in the list; `settings-queue` has none.
-    id: 'settings-queue-phones',
+    // With phones in the list; `settings-notifications` has none.
+    id: 'settings-notifications-phones',
     area: 'shell',
-    region: '[data-section="queue"]',
+    region: '[data-section="notifications"]',
     async setup(page) {
       await listPhones(page)
       await openApp(page)
       await goTo(page, 'Settings')
-      await page.locator('[data-section-link="queue"]').click()
+      await page.locator('[data-section-link="notifications"]').click()
       await expect(page.locator('[data-phone]')).toHaveCount(2)
     },
   },

@@ -67,6 +67,7 @@ describe('the Settings view', () => {
       'languages',
       'preview',
       'queue',
+      'notifications',
       'appearance',
       'diagnostics',
     ])

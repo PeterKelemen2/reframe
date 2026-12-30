@@ -14,7 +14,6 @@ import { useSystemStore } from '@/stores/system'
 
 import { whenDoneChoices, whenDoneHost } from '@/components/queue/whenDone'
 
-import PhonesSettings from './PhonesSettings.vue'
 import { refusalIssues, useSetting, useSettingsLocked } from './useSetting'
 
 const { t, locale } = useI18n()
@@ -24,11 +23,8 @@ const locked = useSettingsLocked()
 
 const parallelJobs = useSetting<number>('/queue/parallel_jobs')
 const sleepInhibit = useSetting<boolean>('/queue/sleep_inhibit')
-const notifications = useSetting<boolean>('/queue/notifications')
 
 const host = computed(() => whenDoneHost(system.info))
-// The desktop app's server refuses the phones' routes; before it answers, this may be that one.
-const phones = computed(() => system.info !== null && host.value !== 'desktop')
 
 const whenDoneOptions = computed(() =>
   whenDoneChoices(host.value, queue.whenDone).map((choice) => ({
@@ -130,22 +126,6 @@ function saveParallel(value: number | null): void {
           />
         </template>
       </Field>
-      <Field
-        :label="t('settings.queue.notifications')"
-        :help="t('settings.queue.notificationsHelp')"
-        :issues="notifications.issues.value"
-      >
-        <template #default="{ id }">
-          <ToggleSwitch
-            :input-id="id"
-            :model-value="notifications.value.value ?? true"
-            :disabled="locked"
-            data-field="notifications"
-            @update:model-value="notifications.save($event)"
-          />
-        </template>
-      </Field>
-      <PhonesSettings v-if="phones" />
     </div>
   </Section>
 </template>

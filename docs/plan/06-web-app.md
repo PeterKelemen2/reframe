@@ -982,7 +982,7 @@ Needs S-11 and the bridge of A-4.
       nothing changes. The platform adapter has the difference, not the components.
 - [x] *Switch server* in the *More* sheet, in the navigation rail on a tablet, and on the login screen.
 - [x] A preset export and other downloads go through the bridge.
-- [x] Settings → Queue: *Notifications on this phone* (only in the app), and the list of phones with
+- [x] Settings → Notifications: *Notifications on this phone* (only in the app), and the list of phones with
       *Send a test* and *Remove* (also in a browser). The text at *Remove* says that it only stops the
       messages: the phone stays logged in. It links to the steps for a lost phone.
 - [x] A logout in the app first removes the phone from the server's list.

@@ -107,9 +107,9 @@ async function signIn(page: Page): Promise<void> {
   await expect(page.locator('.workspace__header')).toBeVisible()
 }
 
-async function openQueueSettings(page: Page): Promise<void> {
+async function openNotificationSettings(page: Page): Promise<void> {
   await goTo(page, 'Settings')
-  await page.locator('[data-section-link="queue"]').tap()
+  await page.locator('[data-section-link="notifications"]').tap()
   await expect(page.locator('[data-field="phones"]')).toBeVisible()
 }
 
@@ -172,7 +172,7 @@ test('in the app: switch the server, export a preset, notifications on and off, 
   })
 
   await test.step('turn the notifications on, test them and turn them off', async () => {
-    await openQueueSettings(page)
+    await openNotificationSettings(page)
     await expect(phoneSwitch(page)).toBeEnabled()
     await expect(phoneSwitch(page)).not.toBeChecked()
     await phoneSwitch(page).tap()
@@ -211,7 +211,7 @@ test('the switch says what the server does, also after a load', async ({ page, r
   const app = await fakeApp(page)
   await page.goto(reframe.url)
   await signIn(page)
-  await openQueueSettings(page)
+  await openNotificationSettings(page)
   await phoneSwitch(page).tap()
   await expect(phoneSwitch(page)).toBeChecked()
 
@@ -221,7 +221,7 @@ test('the switch says what the server does, also after a load', async ({ page, r
     await page.goto(reframe.url)
     await expect.poll(() => app.of('pushRegistered').length).toBe(2)
     expect(await devices(request)).toHaveLength(1)
-    await openQueueSettings(page)
+    await openNotificationSettings(page)
     await expect(phoneSwitch(page)).toBeChecked()
   })
 
@@ -229,7 +229,7 @@ test('the switch says what the server does, also after a load', async ({ page, r
     await removeDevices(request)
     await page.goto(reframe.url)
     await expect.poll(() => app.of('pushOff').length).toBe(1)
-    await openQueueSettings(page)
+    await openNotificationSettings(page)
     await expect(phoneSwitch(page)).not.toBeChecked()
     expect(await devices(request)).toEqual([])
   })
@@ -267,7 +267,7 @@ test('the keyboard keeps its place in the switch and in the list', async ({ page
   const app = await fakeApp(page)
   await page.goto(reframe.url)
   await signIn(page)
-  await openQueueSettings(page)
+  await openNotificationSettings(page)
   const toggle = phoneSwitch(page)
 
   await test.step('Space on the switch, on and off', async () => {
@@ -312,7 +312,7 @@ test('the keyboard keeps its place in the switch and in the list', async ({ page
   })
   expect(registered.status()).toBe(201)
   await page.reload()
-  await openQueueSettings(page)
+  await openNotificationSettings(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
 
   await test.step('Send a test', async () => {
@@ -408,7 +408,7 @@ test('in a browser there is nothing of the app but the list of phones', async ({
   expect(download.suggestedFilename()).toMatch(/\.json$/)
   expect(JSON.parse(await readFile(await download.path(), 'utf8'))).toHaveProperty('presets')
 
-  await openQueueSettings(page)
+  await openNotificationSettings(page)
   await expect(page.locator('[data-field="phone-notifications"]')).toHaveCount(0)
   await expect(page.locator('[data-field="phones"]')).toContainText(
     'No phone gets notifications from this server. Turn them on in the Reframe app for Android.',

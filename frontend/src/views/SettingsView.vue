@@ -10,6 +10,7 @@ import DiagnosticsSection from '@/components/settings/DiagnosticsSection.vue'
 import EncodersSection from '@/components/settings/EncodersSection.vue'
 import LanguagesSection from '@/components/settings/LanguagesSection.vue'
 import MenuEntrySection from '@/components/settings/MenuEntrySection.vue'
+import NotificationsSection from '@/components/settings/NotificationsSection.vue'
 import OutputSection from '@/components/settings/OutputSection.vue'
 import PreviewSection from '@/components/settings/PreviewSection.vue'
 import QueueSection from '@/components/settings/QueueSection.vue'
@@ -33,6 +34,7 @@ const ALL_SECTIONS = [
   'languages',
   'preview',
   'queue',
+  'notifications',
   'appearance',
   'diagnostics',
   'desktop',
@@ -64,6 +66,8 @@ function sectionTitle(id: SectionId): string {
       return t('settings.preview.title')
     case 'queue':
       return t('settings.queue.title')
+    case 'notifications':
+      return t('settings.notifications.title')
     case 'appearance':
       return t('settings.appearance.title')
     case 'desktop':
@@ -153,6 +157,7 @@ watch([() => route.hash, ready, menuEntry], focusHash)
           <LanguagesSection v-else-if="id === 'languages'" />
           <PreviewSection v-else-if="id === 'preview'" />
           <QueueSection v-else-if="id === 'queue'" />
+          <NotificationsSection v-else-if="id === 'notifications'" />
           <AppearanceSection v-else-if="id === 'appearance'" />
           <DesktopSection
             v-else-if="id === 'desktop' && platform.desktop !== null"
@@ -259,7 +264,7 @@ watch([() => route.hash, ready, menuEntry], focusHash)
   padding-inline: var(--rf-space-3);
 }
 
-/* One row that scrolls: ten wrapped links would take the height that the sections need. */
+/* One row that scrolls: wrapped links would take the height that the sections need. */
 :root[data-layout='phone'] .settings-view__nav {
   flex: 1 1 20rem;
   flex-wrap: nowrap;

@@ -46,10 +46,10 @@ export const screens: Screen[] = [
   },
   {
     // In the Android app, with the notifications on: the switch, the way and this phone.
-    id: 'settings-queue-app',
+    id: 'settings-notifications-app',
     area: 'shell',
     layout: 'phone',
-    region: '[data-section="queue"]',
+    region: '[data-section="notifications"]',
     async setup(page) {
       await listPhones(page)
       // Nothing is registered, so no push service is asked.
@@ -61,7 +61,7 @@ export const screens: Screen[] = [
       await app.install()
       await openApp(page)
       await goTo(page, 'Settings')
-      await page.locator('[data-section-link="queue"]').tap()
+      await page.locator('[data-section-link="notifications"]').tap()
       await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toBeChecked()
       await expect(page.locator('[data-field="phone-way"]')).toBeVisible()
       await expect(page.locator('[data-phone]')).toHaveCount(2)

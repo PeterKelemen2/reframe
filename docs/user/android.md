@@ -89,12 +89,12 @@ notifications. **Remove** changes nothing on the server: with ntfy, also
 
 ## Notifications
 
-For each server, sign in and turn on **Settings → Queue → Notifications on this phone**. Allow
-notifications if Android asks. You then get messages also while the app is closed:
+For each server, sign in and turn on **Settings → Notifications → Notifications on this phone**.
+Allow notifications if Android asks. You then get messages also while the app is closed:
 
 | Message | When |
 |---|---|
-| **Job done**, **Job failed** | **Notifications** is on in **Settings → Queue** |
+| **Job done**, **Job failed** | **Job notifications** is on in **Settings → Notifications** |
 | **Queue finished** | **When done** is **Notify**. Not after a single job that had its own message |
 
 - A tap on a message opens that server's queue.

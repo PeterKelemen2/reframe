@@ -1,6 +1,6 @@
 {
   "title": "Notifications on this phone",
-  "help": "This phone gets the server's notifications, also while the app is closed: a finished or failed job while Notifications is on, and Queue finished while When done is Notify.",
+  "help": "This phone gets the server's notifications, also while the app is closed: a finished or failed job while Job notifications is on, and Queue finished while When done is Notify.",
   "checking": "Asking the app…",
   "waiting": "Waiting for the phone. Android may ask you to allow notifications.",
   "way": "Sent through",
