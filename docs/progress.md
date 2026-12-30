@@ -1,12 +1,13 @@
 # Progress summary
 
 "Where are we" and "what is next" on one page. Details are in [status.md](status.md) and
-[plan/08-roadmap.md](plan/08-roadmap.md). Snapshot: 2026-12-29.
+[plan/08-roadmap.md](plan/08-roadmap.md). Snapshot: 2026-12-31.
 
 ## Where we are
 
-Version 0.13.0 is released on GitHub. M0 to M9, M11 and M12 are done on Linux. What is
-left before v1.0.0 is M13 and the rest of the release checklist.
+Version 0.13.0 is released on GitHub. M0 to M9, M11 and M12 are done on Linux, M13 is built
+and merged. 0.14.0 is prepared. What is left before v1.0.0 is that release, the open checks of M13 and
+the rest of the release checklist.
 
 ## Milestones
 
@@ -16,8 +17,8 @@ left before v1.0.0 is M13 and the rest of the release checklist.
 | M10 Hardening and v1.0 | Partial: D-8, Q-3 and the release checklist are open |
 | M10b Help and docs | Partial: released, but some procedures in the pages are not tried (Q-8) |
 | M11 Small screens (0.12.0) | Done on Linux, released. Not tried on an iPhone (F-23) |
-| M12 FFmpeg builds (0.13.0) | Done, released. Open: Q-10 (a Linux driver from 470 to 569, the first weekly job on GitHub) |
-| M13 Android app (0.14.0) | Partial, on its own branch ([m13-breakdown.md](m13-breakdown.md)) |
+| M12 FFmpeg builds (0.13.0) | Done, released. Open: Q-10 (a Linux driver from 470 to 569, the newest 9.1 and 8.1 builds fail tests in the weekly job) |
+| M13 Android app (0.14.0) | Partial: merged into `main`, not released yet. Open: some checks on the phone ([m13-breakdown.md](m13-breakdown.md)) |
 
 ## Steps
 
@@ -53,8 +54,8 @@ below are from the repository and GitHub. Some are ahead of the roadmap's boxes.
 
 ## What is next
 
-1. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: the Android app. Release 0.14.0.
-   CI is green on GitHub (2026-12-29). Next: the owner's phone.
+1. **[M13](plan/08-roadmap.md#m13--android-app-0140)**: release 0.14.0 (the tag). After it: the
+   open checks on the phone.
 2. **The rest of the release checklist**: close the partial items, then release v1.0.0 and check
    the updater.
 
