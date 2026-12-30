@@ -15,6 +15,9 @@ const DEV_SERVER = fileURLToPath(new URL('../../../scripts/dev-server.py', impor
 const SCENARIO = `${E2E}fake-ffmpeg.json`
 // Hardware test encodes on: without them a hardware encoder is only "not tested".
 const SETTINGS = `${E2E}settings.json`
+// Flow 2's season folder: twelve episodes, E05 with an extra track, E11 without the dub.
+// Flow 4's letterbox: black bars to crop. The accessibility gate's external subtitle.
+const FIXTURES = ['multitrack', 'Anime.Show.S01.BluRay.x264-GRP', 'letterbox', 'text-subs.en.srt']
 const DEFAULT_FIRST_PORT = 8750
 // Nothing listens there: no server of the suite may ask GitHub for the FFmpeg releases.
 export const NO_RELEASES = 'http://127.0.0.1:9/releases'
@@ -60,26 +63,36 @@ export function toolsPath(): Record<string, string> {
   return { PATH: [tools, process.env.PATH].filter(Boolean).join(delimiter) }
 }
 
+export interface ServerOptions {
+  /** A folder of its own that is empty or missing, for a suite whose pages show its path. */
+  home?: string
+  /** The settings to start with, in place of `settings.json`. */
+  settings?: string
+  /** More names of `testdata/media` for the media root. */
+  fixtures?: readonly string[]
+}
+
 /**
  * The `webServer` entries: `scripts/dev-server.py` for each project. Playwright starts them one
  * after the other, so the first one builds `dist/` for all.
  */
 export function webServers(
   servers: Record<string, string>,
-): NonNullable<PlaywrightTestConfig['webServer']> {
+  options: (project: string) => ServerOptions = () => ({}),
+): Extract<NonNullable<PlaywrightTestConfig['webServer']>, readonly unknown[]> {
   return Object.entries(servers).map(([project, baseURL], index) => {
+    const { home, settings = SETTINGS, fixtures = [] } = options(project)
     const start = [
       'uv run python',
       quote(DEV_SERVER),
       `--port ${new URL(baseURL).port}`,
       `--token ${TOKEN}`,
-      // Flow 2's season folder: twelve episodes, E05 with an extra track, E11 without the dub.
-      // Flow 4's letterbox: black bars to crop. The accessibility gate's external subtitle.
-      '--fixtures multitrack,Anime.Show.S01.BluRay.x264-GRP,letterbox,text-subs.en.srt',
+      `--fixtures ${[...FIXTURES, ...fixtures].join(',')}`,
       // Makes the output root a media root too, so a flow can probe its job's output.
       '--output-fixtures chapters',
       `--fake-ffmpeg ${quote(SCENARIO)}`,
-      `--settings ${quote(SETTINGS)}`,
+      `--settings ${quote(settings)}`,
+      ...(home === undefined ? [] : [`--home ${quote(home)}`]),
       `--releases-url ${NO_RELEASES}`,
     ].join(' ')
     return {

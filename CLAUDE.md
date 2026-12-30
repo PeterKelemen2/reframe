@@ -97,6 +97,17 @@ GRADLE_USER_HOME=$(mktemp -d -p /var/tmp) ./gradlew --no-daemon --write-verifica
 A new Gradle version: `./gradlew wrapper --gradle-version X --gradle-distribution-sha256-sum SUM`,
 with the sum from gradle.org.
 
+Pictures of every screen (from the repository root; needs Docker; `frontend/e2e/screens/README.md`):
+
+```sh
+scripts/screenshots.sh                    # every screen, light and dark, compared with the kept pictures (~7 min)
+scripts/screenshots.sh -- -g "queue"      # only some screens; --projects phone for one size
+scripts/screenshots.sh --keep             # the last pictures are the ones to compare with
+```
+
+A change of how the UI looks: take the pictures and `--keep` them before it, take them again after it, and
+look at every changed one.
+
 Hosted docs (from `website/`; `docs/user/` at `https://reframe.petidev.hu/docs/`):
 
 ```sh

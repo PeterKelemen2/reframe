@@ -52,6 +52,8 @@ const uses: Record<Project, { wanted: (path: string) => boolean; device: string 
 export default defineConfig({
   testDir: './e2e',
   outputDir: './e2e/.results',
+  // Only e2e/screens/checks.spec.ts compares pictures, with some it has just taken.
+  snapshotPathTemplate: '{testDir}/.results/before/{arg}{ext}',
   forbidOnly: true,
   // A flaky flow must fail, not pass on a second try.
   retries: 0,

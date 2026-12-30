@@ -26,6 +26,8 @@ export interface Screen {
    * state that no user reaches.
    */
   walk?: false
+  /** The messages of the browser's console that belong to the screen, as for a refused request. */
+  console?: RegExp
   /** Opens the screen's menu again, where a change of the window's size closes it. */
   reopen?(page: Page): Promise<void>
 }

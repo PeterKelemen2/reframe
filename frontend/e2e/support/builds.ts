@@ -6,7 +6,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -124,9 +124,14 @@ async function startReleases(work: string): Promise<Releases> {
 /**
  * A server in `mode` with the recommended build installed and in use. A desktop-mode server gets
  * the built web page from the test's launcher, where the desktop shell has its own copy.
+ * `folder`: where its files go, a new one without it; what is there is removed.
  */
-export async function startBuildServer(mode: Mode = 'web'): Promise<BuildServer> {
-  const work = await mkdtemp(join(tmpdir(), 'reframe-e2e-builds-'))
+export async function startBuildServer(mode: Mode = 'web', folder?: string): Promise<BuildServer> {
+  const work = folder ?? (await mkdtemp(join(tmpdir(), 'reframe-e2e-builds-')))
+  if (folder !== undefined) {
+    await rm(folder, { recursive: true, force: true })
+    await mkdir(folder)
+  }
   let releases: Releases | null = null
   let server: ChildProcess | null = null
   const stop = async (): Promise<void> => {
@@ -152,6 +157,7 @@ export async function startBuildServer(mode: Mode = 'web'): Promise<BuildServer>
         releases.api,
         '--manifest',
         releases.manifest,
+        ...(folder === undefined ? [] : ['--home', join(folder, 'home')]),
       ],
       ROOT,
       'media',
@@ -264,12 +270,18 @@ export async function installFromFile(page: Page, name: string): Promise<void> {
 }
 
 const shared = new Map<Mode, Promise<BuildServer>>()
+let sharedFolder: string | undefined
+
+/** For pictures, which show the paths: the shared servers' folders are `prefix` and the mode. */
+export function keepSharedBuildServersIn(prefix: string): void {
+  sharedFolder = prefix
+}
 
 /** One server per mode for the screens of the accessibility gate, started by the first one. */
 export function sharedBuildServer(mode: Mode): Promise<BuildServer> {
   let server = shared.get(mode)
   if (server === undefined) {
-    server = startBuildServer(mode)
+    server = startBuildServer(mode, sharedFolder && `${sharedFolder}${mode}`)
     shared.set(mode, server)
   }
   return server

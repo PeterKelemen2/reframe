@@ -90,5 +90,6 @@ export async function showStates(page: Page): Promise<void> {
   const phone = await isPhone(page)
   const rail = page.locator(phone ? '.nav-bar' : '.nav-rail')
   await press(page, rail.getByRole('link', { name: 'Queue' }))
-  await expect(page.locator(`${phone ? '.queue-cards' : '.queue-table'} [data-job]`)).toHaveCount(4)
+  // A tablet has the rail and the cards.
+  await expect(page.locator('.queue-cards [data-job], .queue-table [data-job]')).toHaveCount(4)
 }

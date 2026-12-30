@@ -455,13 +455,13 @@ that an agent can open them. Nothing opens a window by itself.
 | `scripts/screenshots.sh` | The lock, the container, Playwright, `--keep` |
 | `frontend/playwright.screens.config.ts` | The projects, servers and folders of this suite |
 | `frontend/e2e/screens/screens.shots.ts` | One test for each screen: open, settle, both themes |
-| `frontend/e2e/screens/sandbox.shots.ts` | The component sandbox |
-| `frontend/e2e/screens/catalogue.ts` | The gate's screens, what changes for their pictures (`LOOK`), and `more.ts` |
+| `frontend/e2e/screens/catalogue.ts` | The gate's screens, what changes for their pictures (`LOOK`), `more.ts`, and the component sandbox |
 | `frontend/e2e/screens/more.ts` | Screens that only have a picture |
 | `frontend/e2e/screens/capture.ts` | Everything between "the screen is open" and "the picture is on the disk" |
 | `frontend/e2e/screens/page/panels.ts` | What runs in the browser: find, measure and scroll the panels |
+| `frontend/e2e/screens/records.ts`, `types.ts`, `cli.ts` | The folder of the pictures and its records; what the script asks of them. Node runs these without a build |
 | `frontend/e2e/screens/gallery.ts` | A Playwright reporter: the records, the page, the summary |
-| `frontend/e2e/screens/galleryPage.ts` | A pure function from the records to the page's HTML |
+| `frontend/e2e/screens/galleryPage.ts`, `page/galleryApp.ts` | A pure function from the records to the page's HTML, and the page's script |
 | `frontend/e2e/screens/checks.spec.ts` | The tests of this suite. They run in the normal `npm run e2e`, in Chromium |
 | `frontend/e2e/support/console.ts` | Collects console errors, for this suite and the gate |
 
@@ -484,7 +484,7 @@ index.html                          the page
 ```
 
 ```ts
-interface Record {
+interface PictureRecord {
   id: string; group: string; project: Project; theme: 'light' | 'dark'
   status: 'same' | 'slight' | 'changed' | 'new' | 'failed'
   width: number; height: number
@@ -498,8 +498,8 @@ interface Record {
 }
 ```
 
-A run of some screens replaces only their records and pictures. A run of all screens also removes those of
-a screen that is no longer in the catalogue. A failed screen keeps its earlier picture in `before/`.
+A run of some screens replaces only their records and pictures. Every run removes those of a screen that is
+no longer in the catalogue. A failed screen keeps its earlier picture in `before/`.
 
 ### Part 1: the pictures
 
@@ -513,8 +513,8 @@ a screen that is no longer in the catalogue. A failed screen keeps its earlier p
   | `compact` | as `desktop`, its server's settings with `appearance.density: "compact"` | the same mark |
   | `sandbox` | 1280×800 and 412×839 | the sandbox |
 
-  `workers: 2` and one worker for each project: two browsers at once are enough for a laptop. `retries: 0`,
-  no trace, headless. The density comes from the server's settings, not from an attribute set on the page:
+  `workers: 3` and one worker for each project: more browsers take more memory than a laptop with 12 GB has.
+  `retries: 0`, no trace, headless. The density comes from the server's settings, not from an attribute set on the page:
   the queue's table and the phone layout read it in code, and the settings win over the browser's storage.
 - [ ] **A `Shot`** is a `Screen` of the gate plus `group` (the page's navigation), `frame`, `small` (also in
       `tablet` and `compact`) and `skip` with a reason. `catalogue.ts` makes them from the gate's lists and
@@ -524,17 +524,16 @@ a screen that is no longer in the catalogue. A failed screen keeps its earlier p
 
   | Frame | For | How |
   |---|---|---|
-  | `window` | a screen with a dialog, menu, drawer or question over the page | the window as it is. A resize closes menus |
-  | `whole` | pages and tabs; the default without a `region` | the window grows until nothing is cut |
+  | `window` | a screen with a menu or popover open, seen when the picture is taken | the window as it is. A resize closes menus |
+  | `whole` | everything else | the window grows until nothing is cut. With a dialog or drawer open, only its own panels count |
   | `region` | the `settings-*` sections | in the grown window, only the element of `region`. Else 14 pictures show the same page |
 
   `whole` in `page/panels.ts`: find the visible elements that scroll up and down (`auto` or `scroll`, more
-  than 4 px hidden, higher than 40 px), make the window higher by the most that one hides, wait for two
-  frames, and measure again, at most four times. A panel that did not get higher has its own limit: leave it
-  out from then on. Without this rule the Video tab got 3361 px high instead of about 1700, because the box
-  of the FFmpeg command never grows. The limit is 10,000 px (Settings on a phone needs about 9,800); a
-  picture that reaches it is marked `cut`. A page that scrolls as a document, as the sandbox does, uses
-  Playwright's `fullPage`.
+  than 4 px hidden, higher than 40 px), and the page itself. Make the window higher by the **fewest** pixels
+  that one of them hides, and measure again. A panel that grew by less than a quarter of that has its own
+  limit and counts no more. With the most pixels instead, the box of the FFmpeg command, which never gets
+  higher than 119 px, made the Video tab twice as long as its content. The limit is 14,000 px (the
+  components on a phone need over 10,000); a picture that reaches it is marked `cut`.
 - [ ] **Steady pictures.** Two runs must give the same bytes, but for single pixels:
   - Before the first `goto`: `preparePage`, the console listeners, `page.clock.setFixedTime` with
     2026-12-21T18:30:00Z (timers go on, so the app works), locale `en-GB`, time zone `Europe/Budapest`,
@@ -542,10 +541,14 @@ a screen that is no longer in the catalogue. A failed screen keeps its earlier p
   - The servers get `--home /tmp/reframe-screens-<project>`: the pages show these paths. The folder must be
     empty at the start. One left over from a killed run is removed by the script, which holds
     `flock /tmp/reframe-screens.lock`, so no other run can own it.
-  - The server's clock is the real one. `GET /api/system/encoders` goes through `page.route`, which sets every
-    `checked_at` in the answer to a fixed time. Do the same for any other server time that a picture shows; do
-    not hide it behind a mask.
-  - After `setup`: no element with `-enter-active` or `-leave-active`; `document.fonts.ready`; every image
+  - The server's clock is the real one. The answers with a time of it (`/api/system/encoders`,
+    `/api/system/tools/releases`) go through `page.route`, which sets the times to a fixed one. Do the same
+    for any other server time that a picture shows; do not hide it behind a mask.
+  - **The page has to be idle**: no request and no task of the server under way, and the same heights three
+    times in a row, 100 ms apart. Without it 13 of 264 pictures differed between two runs: the crop detection,
+    the frames of a clip and the FFmpeg command came at another moment.
+  - After `setup`: no element with `-enter-active` or `-leave-active` (but PrimeVue leaves the
+    first one on the mask of an open dialog); `document.fonts.ready`; every image
     decoded; the pointer at 0,0, except where the screen needs it (`toast`: a hovered message stays).
   - Scroll positions are set, not left as the setup had them: each panel to its top, or to the element that
     `LOOK` names. `queue-guard` and `video-advanced` were 8 or 9 px off without it. Scrolling can close a
@@ -556,7 +559,10 @@ a screen that is no longer in the catalogue. A failed screen keeps its earlier p
     `scale: 'css'`.
 - [ ] **Dark** comes from `page.emulateMedia` in the same page, as in the gate, so a screen is opened once.
 - [ ] **A screen fails**, and the others go on, when its setup fails, when the page has a console error, a
-      warning or an uncaught exception, or when it scrolls sideways (`sidewaysFindings`).
+      warning or an uncaught exception, or when it scrolls sideways (`sidewaysFindings`). A screen that shows a
+      refused request names the browser's message for it in `Screen.console`, which the gate reads too.
+- [ ] **No screen starts a job that writes a file**: the output would be there for every later screen ("already
+      exists"), and a screen taken alone would look different.
 
 ### Part 2: the comparison
 
@@ -619,25 +625,21 @@ a screen that is no longer in the catalogue. A failed screen keeps its earlier p
   | `queue-states` | a running, waiting, failed and done job, on a desktop | `showStates`, as `queue-cards` on a phone |
   | `job-log-lines` | a log of about 40 lines | `showStates` and an answer for `/api/queue/{id}/log` |
 
-- [ ] **States without a screen today.** Check each one in the app first; the list is from the code:
+- [ ] **States without a screen**, also in `more.ts`:
 
-  | ID | Component | How |
-  |---|---|---|
-  | `queue-empty` | the queue without a job | open it |
-  | `queue-cancel-question` | `QueueConfirm` on a desktop | as `job-cancel-question` |
-  | `appearance-popover` | `ThemeSwitch` | the rail's *Appearance* |
-  | `preset-import`, `scope-change`, `crop-check` | the three dialogs | the steps of `phone/dialogs.spec.ts`, moved to a shared helper |
-  | `external-subtitle` | `ExternalSubtitleFields` | `text-subs.en.srt` |
-  | `video-unavailable` | `EncoderBanner` with its fixes | `choosePreset` as in `status-error`, then *Video* |
-  | `video-hdr` | the HDR lines of the Video tab | the fixture `hdr10.mkv` |
-  | `chapters-group` | `GroupChapterNames` | `openSeason`, then *Chapters* |
-  | `clip-compare` | `ClipCompare` after a clip was encoded | as `preview-clip` |
-  | `open-error` | a file that cannot be read | an answer for the probe |
-  | `boot`, `backend-error`, `reconnect`, `private-queue`, `power-banner` | the shell's own states | held or changed answers; the event WebSocket through `page.routeWebSocket` |
+  | ID | Shows |
+  |---|---|
+  | `queue-empty`, `queue-cancel-question` | the queue without a job; the question on a desktop |
+  | `power-banner` | the countdown before the computer is turned off |
+  | `appearance-popover` | theme and density in the rail |
+  | `preset-import`, `scope-change`, `crop-check` | the three dialogs |
+  | `video-unavailable` | the encoder's banner with its fixes |
+  | `filters-hdr` | an HDR10 source's colours |
+  | `chapters-group` | the chapter names of a group |
+  | `boot` | the wait for the server |
 
-  One that cannot be reached with a fixture or a changed answer stays out, with the reason in the report.
-  Answers have the types of `src/api/types`, so a change of the API breaks the type check and not only the
-  picture.
+  Answers that are made up have the types of `src/api/types`, so a change of the API breaks the type check
+  and not only the picture.
 - [ ] **Every component is on a picture once.** Go through `src/components/**` and `src/views/` and note where
       each one shows. What is missing gets a screen, or a line under "Not on a picture" in
       `frontend/e2e/screens/README.md`. This is one pass by hand, not a test.
@@ -647,8 +649,8 @@ a screen that is no longer in the catalogue. A failed screen keeps its earlier p
       the server's settings, which is why it needs its own server. If Vite reloads the page after it has
       bundled a dependency, open the page once before the test.
 - [ ] **The FFmpeg builds**: the gate's `builds` screens have their own servers with random homes
-      (`support/builds.ts`) and were not measured. Give them a fixed home and add them to `desktop`. If two
-      runs still differ, they stay out, with the reason in `LOOK`.
+      (`support/builds.ts`) and were not measured. They get fixed folders and are only in
+      `desktop`: two browsers would share the servers.
 - [ ] `small` is set for about 15 screens: the tabs, the queue, the presets, Settings, one dialog, the matrix.
 
 ### Part 5: the gate in CI
@@ -664,9 +666,9 @@ In `checks.spec.ts`, against small pages from `page.setContent` and records made
 - [ ] `whole`: a page with two panels, one of them with its own limit, ends at the height the other needs.
 - [ ] A page that never holds still, one that scrolls sideways and one that writes a console error each fail
       with their own message.
-- [ ] The five statuses, with a picture changed by one row, one changed by 3 of 255 in a colour, and one of
+- [ ] The statuses, with a picture changed by one row, one changed by 3 of 255 in a colour, and one of
       another size.
-- [ ] A run of some screens keeps the other records; a run of all removes those of a deleted screen.
+- [ ] A run keeps the records of the screens it did not take, and removes those of a deleted screen.
 - [ ] `--keep` leaves out a failed screen.
 - [ ] The page: a changed, a new and a failed record are found with the filter, and a `<` in an error is text.
 - [ ] IDs are unique, and each ID in `LOOK` exists.
@@ -677,8 +679,7 @@ In `checks.spec.ts`, against small pages from `page.setContent` and records made
 |---|---|
 | A screen changes with the order of the tests, because the server remembers something (a folder, a setting) | Compare `-g` of one screen with the same screen in a full run. A test that changes a setting puts it back |
 | `now/` and `before/` from different code by mistake: `dist` is old | The first server's command builds, in each run. Do not add a way to skip it |
-| Only a full run finds that a screen is gone | Said in the README of the suite |
-| Too little memory: six browsers at 4.5 GB ended with "Target crashed" | Two workers. On the laptop under `flock /tmp/reframe-local.lock` |
+| Too little memory: six browsers at 4.5 GB ended with "Target crashed" | Three workers. On the laptop under `flock /tmp/reframe-local.lock` |
 | A page that shows the number of processors or a version of the computer | No matter: the pictures are compared on one computer |
 
 ### Docs
