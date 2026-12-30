@@ -3,6 +3,7 @@ package hu.petidev.reframe.android.servers
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupMenu
@@ -35,7 +36,7 @@ class ServerListScreen(
             val more = row.findViewById<View>(R.id.server_more)
             more.contentDescription = activity.getString(R.string.server_options, server.name)
             more.setOnClickListener {
-                PopupMenu(activity, more).apply {
+                PopupMenu(activity, more, Gravity.END).apply {
                     menu.add(R.string.edit).setOnMenuItemClickListener {
                         edit(server)
                         true

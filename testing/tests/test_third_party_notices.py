@@ -959,6 +959,7 @@ def test_the_android_notices_list_each_library_with_its_licence_and_notice(tmp_p
     assert "Licence: Apache-2.0\nURL: https://example.org/lib" in text
     assert "classes.jar!/META-INF/NOTICE:\n\nWebkit notice inside classes.jar" in text
     assert "R8 and D8" in text
+    assert "Red Hat Text" in text and "SIL Open Font License, Version 1.1" in text
     assert "Copyright (c) 2016, the R8 project authors." in text
     # The licence that both libraries name is printed once, though only one of them ships it.
     assert text.count("END OF TERMS AND CONDITIONS") == 1

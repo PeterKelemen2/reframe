@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:background="@drawable/card"
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
@@ -11,31 +13,31 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:background="?android:attr/selectableItemBackground"
+        android:background="@drawable/touch"
         android:focusable="true"
         android:minHeight="64dp"
         android:orientation="vertical"
-        android:paddingVertical="8dp">
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="10dp">
 
         <TextView
             android:id="@+id/server_name"
+            style="@style/Text.Strong"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="?android:attr/textAppearanceMedium"
-            android:textColor="?android:attr/textColorPrimary" />
+            android:layout_height="wrap_content" />
 
         <TextView
             android:id="@+id/server_address"
+            style="@style/Text.Muted"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
+            android:layout_height="wrap_content" />
 
         <TextView
             android:id="@+id/server_unencrypted"
+            style="@style/Text.Muted"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/not_encrypted"
-            android:textAppearance="?android:attr/textAppearanceSmall"
             android:textColor="@color/warning"
             android:visibility="gone" />
 
@@ -45,7 +47,7 @@
         android:id="@+id/server_more"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/touch"
         android:src="@drawable/ic_more"
         tools:ignore="ContentDescription" />
 

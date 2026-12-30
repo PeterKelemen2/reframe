@@ -4,23 +4,27 @@
     android:layout_height="match_parent"
     android:defaultFocusHighlightEnabled="false">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+    <LinearLayout style="@style/Card">
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_server" />
 
         <TextView
             android:id="@+id/title"
+            style="@style/Text.Title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:accessibilityHeading="true"
-            android:textAppearance="?android:attr/textAppearanceLarge" />
+            android:accessibilityHeading="true" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
             android:labelFor="@+id/address"
             android:text="@string/address_label" />
 
@@ -30,14 +34,14 @@
             android:layout_height="wrap_content"
             android:imeOptions="actionNext|flagNoExtractUi"
             android:importantForAutofill="no"
-            android:inputType="textUri|textNoSuggestions"
-            android:minHeight="48dp" />
+            android:inputType="textUri|textNoSuggestions" />
 
         <TextView
+            style="@style/Text.Muted"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/address_help"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
+            android:layout_marginTop="6dp"
+            android:text="@string/address_help" />
 
         <TextView
             android:id="@+id/unencrypted"
@@ -52,6 +56,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
+            android:layout_marginBottom="6dp"
             android:labelFor="@+id/name"
             android:text="@string/name_label" />
 
@@ -62,8 +67,7 @@
             android:imeOptions="actionDone|flagNoExtractUi"
             android:importantForAutofill="no"
             android:inputType="textCapWords"
-            android:maxLength="60"
-            android:minHeight="48dp" />
+            android:maxLength="60" />
 
         <LinearLayout
             android:id="@+id/checking"
@@ -99,7 +103,7 @@
 
         <Button
             android:id="@+id/save"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/save" />
@@ -107,16 +111,17 @@
         <Button
             android:id="@+id/cancel"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:text="@string/cancel" />
 
         <TextView
             android:id="@+id/version"
+            style="@style/Text.Muted"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
+            android:layout_marginTop="24dp" />
 
     </LinearLayout>
 

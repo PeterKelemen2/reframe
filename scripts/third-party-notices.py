@@ -97,6 +97,9 @@ _LICENSE_FILE_RE = re.compile(r"^(licen[cs]e|copying|notice)", re.IGNORECASE)
 
 ANDROID = "android"
 ANDROID_VERSION = REPO_ROOT / "android" / "version.toml"
+ANDROID_FONT_LICENCE = (
+    REPO_ROOT / "android" / "app" / "src" / "main" / "licences" / "red-hat-text.txt"
+)
 APACHE = "Apache-2.0"
 _APACHE_END = "END OF TERMS AND CONDITIONS"
 # The licences a library may have, by the name or the URL in its POM. Each is one that GPL-3.0
@@ -944,7 +947,14 @@ def android_sections(libraries: Sequence[Library]) -> list[tuple[str, list[Entry
         problems.append("no library carries the text of the Apache License 2.0")
     if problems:
         raise NoticesError("\n  ".join(["the Android app's libraries:", *problems]))
-    sections = [("Android libraries", [*entries, _R8])]
+    font = Entry(
+        name="Red Hat Text (the font)",
+        version="1.030",
+        license="OFL-1.1",
+        url="https://github.com/RedHatOfficial/RedHatFont",
+        text=ANDROID_FONT_LICENCE.read_text(encoding="utf-8"),
+    )
+    sections = [("Android libraries", [*entries, _R8]), ("Fonts", [font])]
     if apache_used:
         licence = Entry(name="Apache License", version="2.0", license=APACHE, text=apache_text)
         sections.append(("Licence texts", [licence]))

@@ -111,6 +111,11 @@ abstract class ThirdPartyNoticesTask @Inject constructor(private val processes: 
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val versionFile: RegularFileProperty
 
+    /** The script finds it itself. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val fontLicence: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -177,6 +182,7 @@ androidComponents {
                 )
                 script.set(rootProject.layout.projectDirectory.file("../scripts/third-party-notices.py"))
                 versionFile.set(rootProject.layout.projectDirectory.file("version.toml"))
+                fontLicence.set(layout.projectDirectory.file("src/main/licences/red-hat-text.txt"))
             }
         variant.sources.assets!!.addGeneratedSourceDirectory(notices, ThirdPartyNoticesTask::outputDirectory)
     }

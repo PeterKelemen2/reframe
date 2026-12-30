@@ -4,18 +4,21 @@
     android:layout_height="match_parent"
     android:defaultFocusHighlightEnabled="false">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+    <LinearLayout style="@style/Card">
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_server" />
 
         <TextView
+            style="@style/Text.Title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:accessibilityHeading="true"
-            android:text="@string/servers"
-            android:textAppearance="?android:attr/textAppearanceLarge" />
+            android:text="@string/servers" />
 
         <LinearLayout
             android:id="@+id/servers"
@@ -26,22 +29,22 @@
 
         <Button
             android:id="@+id/add"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/add_server" />
 
         <TextView
             android:id="@+id/version"
+            style="@style/Text.Muted"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:textAppearance="?android:attr/textAppearanceSmall" />
+            android:layout_marginTop="24dp" />
 
         <Button
             android:id="@+id/licences"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/licences" />
 

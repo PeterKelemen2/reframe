@@ -3,30 +3,32 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clickable="true"
-    android:defaultFocusHighlightEnabled="false"
-    android:fillViewport="true">
+    android:defaultFocusHighlightEnabled="false">
 
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="vertical"
-        android:padding="24dp">
+        style="@style/Card"
+        android:layout_gravity="center">
+
+        <ImageView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_server" />
 
         <TextView
             android:id="@+id/page_title"
+            style="@style/Text.Title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:accessibilityHeading="true"
-            android:textAppearance="?android:attr/textAppearanceLarge" />
+            android:accessibilityHeading="true" />
 
         <TextView
             android:id="@+id/page_message"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:accessibilityLiveRegion="polite"
-            android:textColor="?android:attr/textColorPrimary" />
+            android:accessibilityLiveRegion="polite" />
 
         <ProgressBar
             android:id="@+id/page_progress"
@@ -37,7 +39,7 @@
 
         <Button
             android:id="@+id/page_again"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/try_again" />
@@ -45,7 +47,7 @@
         <Button
             android:id="@+id/page_servers"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/servers" />
 

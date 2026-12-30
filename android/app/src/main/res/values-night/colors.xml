@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="warning">#FFB95C</color>
     <color name="page_background">@color/page_dark</color>
+    <color name="surface">#171B22</color>
+    <color name="border">#343B47</color>
+    <color name="text">#E4E7EC</color>
+    <color name="text_muted">#98A1B0</color>
+    <color name="primary">#E4E7EC</color>
+    <color name="on_primary">#0D1014</color>
+    <color name="field">#0D1014</color>
+    <color name="field_border">#6E7787</color>
+    <color name="ripple">#29E4E7EC</color>
+    <color name="ripple_on_primary">#330D1014</color>
+    <color name="error">#FCA5A5</color>
+    <color name="warning">#FDE047</color>
 </resources>
