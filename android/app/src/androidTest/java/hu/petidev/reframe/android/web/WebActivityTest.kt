@@ -96,9 +96,7 @@ class WebActivityTest : WebScreenTest() {
     private fun awaitTitle(title: String) = awaitRun("\"$title\"", "document.title")
 
     private fun left() {
-        Shown.await({ "the app is still there: ${scenario.state}" }) {
-            if (scenario.state == Lifecycle.State.DESTROYED) true else null
-        }
+        awaitState(Lifecycle.State.DESTROYED, "the app is still there")
     }
 
     @Test
@@ -253,6 +251,12 @@ class WebActivityTest : WebScreenTest() {
         }
     }
 
+    private fun awaitState(state: Lifecycle.State, otherwise: String) {
+        // The scenario throws while the activity is between two states.
+        fun now() = try { scenario.state } catch (_: NullPointerException) { null }
+        Shown.await({ "$otherwise: ${now()}" }) { if (now() == state) true else null }
+    }
+
     private fun Context.nightMode() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
     private fun background() = onWebView { (it.parent as View).background.let { b -> (b as ColorDrawable).color } }
@@ -279,7 +283,7 @@ class WebActivityTest : WebScreenTest() {
         Shown.back()
         setAside()
         context.startActivity(shortcuts.dynamicShortcuts.single().intent!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        Shown.await("the app does not come back") { if (scenario.state == Lifecycle.State.RESUMED) true else null }
+        awaitState(Lifecycle.State.RESUMED, "the app does not come back")
         awaitRun("\"kept\"", "window.edit")
     }
 
@@ -497,9 +501,7 @@ class WebActivityTest : WebScreenTest() {
 
     /** Out of the app, with the page as it was. */
     private fun setAside() {
-        Shown.await({ "the app is still there: ${scenario.state}" }) {
-            if (scenario.state == Lifecycle.State.CREATED) true else null
-        }
+        awaitState(Lifecycle.State.CREATED, "the app is still there")
         assertTrue(Shown.packageOnTop() != context.packageName)
     }
 
@@ -526,7 +528,7 @@ class WebActivityTest : WebScreenTest() {
         context.startActivity(
             MainActivity.openIntent(context, book.store.servers().single().id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
-        Shown.await("the app does not come back") { if (scenario.state == Lifecycle.State.RESUMED) true else null }
+        awaitState(Lifecycle.State.RESUMED, "the app does not come back")
         awaitRun("\"kept\"", "window.edit")
     }
 
@@ -615,7 +617,7 @@ class WebActivityTest : WebScreenTest() {
         awaitTitle("old")
         Shown.click(Shown.YES)
         // The screen comes back with the file that Android has made.
-        Shown.await("the app does not come back") { if (scenario.state == Lifecycle.State.RESUMED) true else null }
+        awaitState(Lifecycle.State.RESUMED, "the app does not come back")
         Shown.await("the empty file stays") { if (name in Shown.shell("ls /sdcard/Download")) null else true }
     }
 
@@ -847,7 +849,9 @@ class WebActivityTest : WebScreenTest() {
         Shown.await("the page's screen was not stopped") {
             onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.STOPPED).firstOrNull { it is WebActivity } }
         }
-        Shown.await(Shown.app("server_open"))
+        // *Back* has its new meaning once the list is drawn again, just after the removal.
+        val left = book.store.servers().size
+        Shown.await("the list still has the server") { if (Shown.count(Shown.app("server_open")) == left) true else null }
     }
 
     @Test

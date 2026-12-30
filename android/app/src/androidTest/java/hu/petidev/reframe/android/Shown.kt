@@ -24,6 +24,8 @@ object Shown {
     fun find(id: String): AccessibilityNodeInfo? =
         window().findAccessibilityNodeInfosByViewId(id).firstOrNull { it.isVisibleToUser }
 
+    fun count(id: String): Int = window().findAccessibilityNodeInfosByViewId(id).count { it.isVisibleToUser }
+
     fun withText(text: String): AccessibilityNodeInfo? =
         window().findAccessibilityNodeInfosByText(text)
             .firstOrNull { it.isVisibleToUser && it.text?.toString() == text }
