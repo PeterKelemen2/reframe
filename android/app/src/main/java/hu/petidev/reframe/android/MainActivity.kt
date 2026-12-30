@@ -23,6 +23,9 @@ import java.io.IOException
 class MainActivity : Activity() {
     private var form: ServerFormScreen? = null
     private var back: OnBackInvokedCallback? = null
+
+    /** What *Back* does. Null: Android ends this screen. */
+    private var onBack: (() -> Unit)? = null
     private val book get() = app.book
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,8 +68,9 @@ class MainActivity : Activity() {
     @Deprecated("Android 12 and older")
     @SuppressLint("GestureBackNavigation")
     override fun onBackPressed() {
-        if (form != null && book.store.servers().isNotEmpty()) {
-            showList()
+        val action = onBack
+        if (action != null) {
+            action()
         } else {
             @Suppress("DEPRECATION")
             super.onBackPressed()
@@ -76,10 +80,12 @@ class MainActivity : Activity() {
     private fun showList() {
         form?.close()
         form = null
-        catchBack(false)
+        val servers = book.store.servers()
+        // No page to go back to: the server that was open last is removed.
+        catchBack(if (book.store.last() == null) ({ openRemaining(servers) }) else null)
         val screen = ServerListScreen(
             this,
-            book.store.servers(),
+            servers,
             open = { open(it) },
             add = { showForm(null) },
             edit = ::showForm,
@@ -98,8 +104,16 @@ class MainActivity : Activity() {
             cancel = if (first) null else ::showList,
         )
         form = screen
-        catchBack(!first)
+        catchBack(if (first) null else ::showList)
         show(screen.view)
+    }
+
+    /** The only server, or a word that one has to be chosen. After that *Back* leaves the app. */
+    private fun openRemaining(servers: List<Server>) {
+        val only = servers.singleOrNull()
+        if (only != null) return open(only)
+        catchBack(null)
+        Toast.makeText(this, R.string.choose_server, Toast.LENGTH_LONG).show()
     }
 
     private fun show(view: View) {
@@ -130,14 +144,15 @@ class MainActivity : Activity() {
     }
 
     /** From Android 13 on, *Back* comes through a callback, registered only while it has a use. */
-    private fun catchBack(wanted: Boolean) {
+    private fun catchBack(action: (() -> Unit)?) {
+        onBack = action
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val current = back
-        if (wanted && current == null) {
-            val callback = OnBackInvokedCallback { showList() }
+        if (action != null && current == null) {
+            val callback = OnBackInvokedCallback { onBack?.invoke() }
             back = callback
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
-        } else if (!wanted && current != null) {
+        } else if (action == null && current != null) {
             onBackInvokedDispatcher.unregisterOnBackInvokedCallback(current)
             back = null
         }

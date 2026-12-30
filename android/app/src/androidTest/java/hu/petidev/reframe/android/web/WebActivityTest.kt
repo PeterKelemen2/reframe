@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ShortcutManager
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
@@ -826,24 +827,64 @@ class WebActivityTest : WebScreenTest() {
         assertEquals(false, canGoBack())
     }
 
+    /** Opens the list over the page of the first server, and removes that server there. */
+    private fun removeTheOpenOne(server: Server) {
+        assertTrue(ask("switchServer").getBoolean("ok"))
+        // The first row.
+        Shown.click(Shown.app("server_more"))
+        // A finger misses a row of a menu that still opens.
+        var before: Rect? = null
+        val row = Shown.await("no menu at rest") {
+            Shown.withText("Remove")?.takeIf { found ->
+                val now = Rect().also(found::getBoundsInScreen)
+                (now == before).also { before = now }
+            }
+        }
+        Shown.tap(row)
+        Shown.click(Shown.YES)
+        Shown.await("the server was not removed") { if (book.store.find(server.id) == null) true else null }
+        // Only a screen that was stopped starts again before it hears of the other server.
+        Shown.await("the page's screen was not stopped") {
+            onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.STOPPED).firstOrNull { it is WebActivity } }
+        }
+        Shown.await(Shown.app("server_open"))
+    }
+
     @Test
     fun anotherServerOpensAfterTheOneOfThePageWasRemoved() {
         val removed = show(reframe("/" to bridged()))
         awaitTitle("bridged")
         val other = save(reframe("/" to html("<title>two</title>")), certificate)
-        assertTrue(ask("switchServer").getBoolean("ok"))
-        // The first row is the server of the page.
-        Shown.click(Shown.app("server_more"))
-        Shown.tap(Shown.await("no menu") { Shown.withText("Remove") })
-        Shown.click(Shown.YES)
-        Shown.await("the server was not removed") { if (book.store.find(removed.id) == null) true else null }
-        // Only a screen that was stopped starts again before it hears of the other server.
-        Shown.await("the page's screen was not stopped") {
-            onMain { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.STOPPED).firstOrNull { it is WebActivity } }
-        }
+        removeTheOpenOne(removed)
         Shown.click(Shown.app("server_open"))
         awaitTitle("two")
         assertEquals(other.id, book.store.last()!!.id)
+    }
+
+    @Test
+    fun backOpensTheOnlyServerThatIsLeft() {
+        val removed = show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        val other = save(reframe("/" to html("<title>two</title>")), certificate)
+        removeTheOpenOne(removed)
+        Shown.back()
+        awaitTitle("two")
+        assertEquals(other.id, book.store.last()!!.id)
+    }
+
+    @Test
+    fun backAsksForAChoiceOnceWhenSeveralServersAreLeft() {
+        val removed = show(reframe("/" to bridged()))
+        awaitTitle("bridged")
+        val site = reframe("/" to html("<title>two</title>"))
+        repeat(2) { save(site, certificate) }
+        removeTheOpenOne(removed)
+        Shown.back()
+        Thread.sleep(1_000)
+        Shown.await(Shown.app("server_open"))
+        assertEquals(null, book.store.last())
+        Shown.back()
+        Shown.await("the app was not left") { if (Shown.packageOnTop() != context.packageName) true else null }
     }
 
     @Test

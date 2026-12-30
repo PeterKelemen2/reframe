@@ -82,6 +82,8 @@ Done when: CI makes a debug APK that starts in the emulator with Android 10 and 
       `api_version` that the app does not know.
 - [x] The app starts with the last server. A long press on the icon lists the servers, and *Manage servers*
       opens the list ([0153](../decisions/0153-android-server-list.md)).
+- [x] When the server of the open page was removed, *Back* in the list opens the only server that is
+      left. With several left it asks for a choice, and the next *Back* leaves the app.
 - [x] Each server has a WebView profile of its own: servers at one address share cookies otherwise.
 - [x] Removing a server removes its login, its certificate and its push registration. A profile in use
       can be deleted only at the next start, so its data is cleared first.

@@ -74,7 +74,8 @@ the fingerprint matches: else another computer may be answering, and would get y
 - To change the server, tap **More**, then **Switch server**. On a wide screen it is a button in the
   left bar. The sign-in screen has it too.
 - A long press on the app's icon lists servers, and **Manage servers** opens the whole list. There,
-  the menu of a server has **Edit** and **Remove**.
+  the menu of a server has **Edit** and **Remove**. After you remove the open server, *Back* opens the
+  other one, or asks you to choose if there are several.
 - *Back* closes the topmost dialog, then goes back in the page. On the first view it leaves the app
   and keeps the page.
 - A download, such as an exported preset, opens Android's Save screen.

@@ -13,6 +13,7 @@
     <string name="cancel">Cancel</string>
     <string name="remove_title">Remove %1$s?</string>
     <string name="remove_message">The app forgets this server, its login and its certificate. Nothing changes on the server.</string>
+    <string name="choose_server">Choose a server, or go back again to leave the app.</string>
     <string name="shortcut_removed">This server was removed.</string>
 
     <string name="name_label">Name (optional)</string>
