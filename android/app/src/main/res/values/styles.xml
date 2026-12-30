@@ -11,7 +11,7 @@
         <item name="android:windowBackground">@color/page_background</item>
         <item name="android:colorBackground">@color/page_background</item>
         <item name="android:colorBackgroundFloating">@color/surface</item>
-        <item name="android:dialogCornerRadius">8dp</item>
+        <item name="android:dialogCornerRadius">18dp</item>
         <item name="android:colorPrimary">@color/primary</item>
         <item name="android:colorAccent">@color/primary</item>
         <item name="android:colorError">@color/error</item>
@@ -44,7 +44,7 @@
 
     <style name="Dialog" parent="Platform.Dialog">
         <item name="android:colorBackgroundFloating">@color/surface</item>
-        <item name="android:dialogCornerRadius">8dp</item>
+        <item name="android:dialogCornerRadius">18dp</item>
         <item name="android:colorAccent">@color/primary</item>
         <item name="android:colorError">@color/error</item>
         <item name="android:colorControlHighlight">@color/ripple</item>

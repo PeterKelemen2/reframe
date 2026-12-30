@@ -61,6 +61,8 @@
   /* The least size of a control on a touch screen. In px: the compact density shrinks rem. */
   --rf-touch-target: 0px;
 
+  /* What a radius is multiplied by, so that a smooth corner cuts off as much as a round one. */
+  --rf-corner-scale: 1;
   --rf-radius-sm: var(--p-border-radius-sm);
   --rf-radius-md: var(--p-border-radius-md);
   --rf-radius-lg: var(--p-border-radius-lg);

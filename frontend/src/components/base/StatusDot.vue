@@ -51,6 +51,7 @@ defineProps<{
   height: 0.625rem;
   border: 2px solid var(--rf-dot-color);
   border-radius: 50%;
+  corner-shape: round;
   background: var(--rf-dot-color);
 }
 

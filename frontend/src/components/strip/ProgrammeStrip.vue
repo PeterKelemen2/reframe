@@ -1050,6 +1050,7 @@ async function moveFrame(event: KeyboardEvent, from: number): Promise<void> {
   width: 0.3125rem;
   height: 0.3125rem;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--rf-color-text-muted);
 }
 

@@ -485,7 +485,6 @@ const notes = computed(() => [
   place-content: center;
   justify-items: center;
   max-width: none;
-  border-radius: var(--rf-radius-sm);
   background: var(--rf-color-surface-hover);
 }
 

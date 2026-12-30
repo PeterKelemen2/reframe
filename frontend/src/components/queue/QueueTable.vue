@@ -391,6 +391,7 @@ function onReorder(event: DataTableRowReorderEvent): void {
   height: 0.25rem;
   margin-block: var(--rf-space-1);
   border-radius: var(--rf-radius-pill);
+  corner-shape: round;
   background: var(--p-content-border-color);
 }
 

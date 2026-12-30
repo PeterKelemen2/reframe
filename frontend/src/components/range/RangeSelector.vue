@@ -502,6 +502,7 @@ function reset(): void {
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
+  corner-shape: round;
   background: var(--rf-color-primary);
 }
 

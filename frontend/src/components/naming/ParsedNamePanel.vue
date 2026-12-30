@@ -305,6 +305,7 @@ function issuesOf(field: OverrideField): ValidationIssue[] {
   padding: 0 var(--rf-space-2);
   border: 1px solid var(--rf-color-primary);
   border-radius: var(--rf-radius-pill);
+  corner-shape: round;
   color: var(--rf-color-primary);
   font-size: var(--rf-font-size-xs);
 }

@@ -675,6 +675,7 @@ const summary = computed(() => {
   height: 50dvh;
   min-height: 14rem;
   overflow: auto;
+  padding: var(--rf-space-1);
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-md);
   outline: none;
@@ -691,6 +692,7 @@ const summary = computed(() => {
   align-items: center;
   gap: var(--rf-space-2);
   padding: 0.3125rem var(--rf-space-2);
+  border-radius: var(--rf-radius-sm);
   cursor: pointer;
   user-select: none;
 }

@@ -592,6 +592,8 @@ oxfmt's output on a few `.vue` files with templates once before you commit to it
 ### F-1 Design system
 - [x] Colour, spacing, radius and typography tokens. Light/dark theme plus a "system" option.
       Compact and comfortable density.
+- [x] Smooth corners in the four radius tokens
+      ([decision 0159](../decisions/0159-smooth-corners.md)).
 - [x] Base components. `Field` is the key one: label, control slot, inline help (ⓘ popover),
       the validation issue for its `path`, and an override dot (batch). Every editor control
       uses `Field`.

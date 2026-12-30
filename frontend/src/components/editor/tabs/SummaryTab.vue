@@ -116,6 +116,7 @@ const leads = computed(() =>
   padding: 0 var(--rf-space-2);
   border: 1px solid var(--rf-color-border);
   border-radius: var(--rf-radius-pill);
+  corner-shape: round;
   font-size: var(--rf-font-size-sm);
   line-height: 1.75rem;
   white-space: nowrap;

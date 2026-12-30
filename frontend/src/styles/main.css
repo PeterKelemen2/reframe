@@ -1,5 +1,38 @@
 @import './tokens.css';
 
+/* Smooth corners as in iOS: the curve starts 1.53 times as far from the corner as a circle's and
+   gets tighter towards its middle. This superellipse has the same depth there; the keyword
+   `squircle` looks boxier. An engine without `corner-shape` draws round corners.
+   What is a circle or a pill opts out, here for PrimeVue's parts and else beside its radius. */
+@supports (corner-shape: superellipse(1.7)) {
+  :root {
+    --rf-corner-scale: 1.53;
+  }
+
+  *,
+  ::before,
+  ::after {
+    corner-shape: superellipse(1.7);
+  }
+
+  .p-badge,
+  .p-button-rounded,
+  .p-message-close-button,
+  .p-progressbar,
+  .p-progressbar-value,
+  .p-radiobutton-box,
+  .p-radiobutton-icon,
+  .p-slider,
+  .p-slider-range,
+  .p-slider-handle,
+  .p-slider-handle::before,
+  .p-toast-close-button,
+  .p-toggleswitch-slider,
+  .p-toggleswitch-handle {
+    corner-shape: round;
+  }
+}
+
 html,
 body {
   height: 100%;
