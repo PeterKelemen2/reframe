@@ -1,3 +1,4 @@
+import { watchConsole } from '../support/console'
 import { stopSharedBuildServers } from '../support/builds'
 import { inShard } from '../support/shard'
 import { expect, test } from '../support/test'
@@ -38,6 +39,7 @@ for (const screen of SCREENS.filter((_, position) => inShard(position))) {
   test(`a11y gate: ${screen.area} ${screen.id}`, async ({ page, isMobile }, info) => {
     test.skip(screen.layout === 'phone' && !isMobile, 'only the phone layout has this screen')
     test.setTimeout(300_000)
+    const messages = watchConsole(page)
     await preparePage(page)
     await screen.setup(page)
     const found = await checkScreen(page, screen)
@@ -52,6 +54,10 @@ for (const screen of SCREENS.filter((_, position) => inShard(position))) {
     expect(
       gone.map((entry) => JSON.stringify(entry)),
       `${screen.id}: known findings that no longer happen (remove them from known/${screen.area}.ts)`,
+    ).toEqual([])
+    expect(
+      messages.filter((message) => !screen.console?.test(message)),
+      `${screen.id}: written to the console`,
     ).toEqual([])
   })
 }
