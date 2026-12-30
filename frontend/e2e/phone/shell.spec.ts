@@ -84,4 +84,16 @@ test('a toast fits the screen and stays above the bar', async ({ page }) => {
   expect(box.x).toBeGreaterThanOrEqual(0)
   expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(box.y + box.height).toBeLessThanOrEqual(bar.y)
+
+  const actions = toast.locator('.shell-toasts__actions button')
+  await expect(actions).toHaveText(['Start now', 'Open queue', 'Undo'])
+  for (const width of [320, 360, 412]) {
+    // oxlint-disable eslint/no-await-in-loop -- one size after the other
+    await page.setViewportSize({ width, height: 780 })
+    const tops = await actions.evaluateAll((found) =>
+      found.map((button) => Math.round(button.getBoundingClientRect().top)),
+    )
+    expect(new Set(tops).size, `one row at ${width} px`).toBe(1)
+    // oxlint-enable eslint/no-await-in-loop
+  }
 })
