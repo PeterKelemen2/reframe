@@ -872,9 +872,14 @@ server browser (web) finishes and the screen goes away.
       actions as the table's row, with the same focus rules after a state change.
       The state's main actions and *Log* are buttons, the others are in a *⋯* menu
       ([decision 0142](../decisions/0142-phone-layout-choices.md)).
+      A card is as low as its content allows: the state is beside the name, the output's name is one
+      line with the path in its tooltip, preset, encoder and FFmpeg share a line, so do the figures,
+      and a done job has no progress bar.
 - [x] *Cancel* asks first for a running or paused job, in the cards and in the desktop's table.
 - [x] The order can be changed without dragging (move up / move down).
-- [x] The queue controls and *When done* wrap inside the page.
+- [x] Where the jobs are cards, the queue's header is compact: the title and the run state in one
+      row, the five buttons as one bar with the icon above the name, and *When done*, which goes
+      beside the bar on a tablet and on a phone on its side.
 - [x] A failed job's error, issues and fixes, and the job log, fit the width.
 
 Done when: at 360, 412 and 820 px a running, a waiting, a failed and a done job show all of the
@@ -901,7 +906,9 @@ that the F-16 gate knows; at 320 px (WCAG 1.4.10) no page scrolls sideways.
 
 ### F-23 Touch
 - [x] Buttons and fields are at least 44×44 px on a touch screen.
-- [x] Nothing needs a hover: what only a tooltip says today can also be reached by touch.
+- [x] Nothing needs a hover: what only a tooltip says today can also be reached by touch. Except the
+      tooltips of the queue's *Start all* and *Stop*: the run state stands above the buttons, and
+      Help explains both.
 - [x] A pressed control has a tint of its own instead of the browser's flash.
 - [x] The crop handles, the range and the before/after split work with a finger, and a drag on
       them does not scroll the page.

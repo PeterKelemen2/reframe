@@ -5,7 +5,6 @@ import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import { vTooltip } from '@/components/base/tooltip'
-import HelpButton from '@/components/base/HelpButton.vue'
 import type { StatusTone } from '@/components/base/types'
 import StatusDot from '@/components/base/StatusDot.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
@@ -41,13 +40,6 @@ const canStart = computed(
   () => state.value.mode === 'only' || (state.value.mode === 'stopped' && queue.counts.waiting > 0),
 )
 const open = computed(() => queue.counts.waiting + queue.counts.running + queue.counts.paused)
-/** The tooltips of *Start all* and *Stop*, for a finger: a tap on a button runs it. */
-const terms = computed(() => [
-  ...(state.value.mode === 'only'
-    ? [{ term: t('queue.controls.startAll'), text: t('queue.controls.startAllHelp') }]
-    : []),
-  { term: t('queue.controls.stop'), text: t('queue.controls.stopHelp') },
-])
 
 async function run(action: () => Promise<unknown>): Promise<void> {
   busy.value = true
@@ -133,7 +125,6 @@ function cancelAll(): void {
       >
         <template #icon><Ban :size="16" aria-hidden="true" /></template>
       </FocusSafeButton>
-      <HelpButton class="queue-controls__help" :label="t('queue.controls.label')" :terms="terms" />
     </div>
   </div>
 </template>
@@ -157,18 +148,36 @@ function cancelAll(): void {
   gap: var(--rf-space-2);
 }
 
-:deep(.queue-controls__help) {
-  display: none;
-}
-
-@media (pointer: coarse) {
-  :deep(.queue-controls__help) {
-    display: inline-flex;
-    align-self: center;
+/* In a narrow view its header places the state and the buttons by these names. */
+@container queue (width < 62rem) {
+  .queue-controls {
+    display: contents;
   }
-}
 
-:root[data-layout='phone'] .queue-controls__buttons > * {
-  min-height: max(2rem, var(--rf-touch-target));
+  .queue-controls__state {
+    grid-area: state;
+  }
+
+  /* One bar with a part for each button, so that all five fit one row. */
+  .queue-controls__buttons {
+    grid-area: controls;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    border: 1px solid var(--rf-color-border);
+    border-radius: var(--rf-radius-lg);
+    background: var(--rf-color-surface);
+  }
+
+  .queue-controls__buttons > * {
+    flex-direction: column;
+    gap: 0.125rem;
+    min-height: max(2.75rem, var(--rf-touch-target));
+    padding: 0.25rem 0;
+    border-color: transparent;
+    border-radius: calc(var(--rf-radius-lg) - 1px);
+    font-size: var(--rf-font-size-xs);
+    line-height: var(--rf-line-height-tight);
+  }
 }
 </style>

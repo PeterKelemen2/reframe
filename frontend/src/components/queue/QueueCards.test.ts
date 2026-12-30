@@ -154,6 +154,9 @@ describe('the queue as cards', () => {
       '2 KiB',
     ])
     expect([field('b', 'size'), field('b', 'share')]).toEqual(['4.0 MiB', '(40.00%)'])
+    // Its state says that it is done.
+    expect(field('b', 'percent')).toBeUndefined()
+    expect(card('b').querySelector('[role="progressbar"]')).toBeNull()
     expect(field('c', 'percent')).toBeUndefined()
     expect(card('c').querySelector('dl')).toBeNull()
   })

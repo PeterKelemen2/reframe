@@ -326,8 +326,6 @@ test('what a pointer reads by resting on it, a finger reads too', async ({ page 
   // The card shows the output's name; the folder it goes to is in the tooltip.
   await page.locator('[data-job] [data-field="output"]').first().tap()
   await expect(page.locator('.p-tooltip-text')).toContainText('/multitrack')
-  await page.locator('.queue-controls__help').tap()
-  await expect(page.locator('.rf-help__content')).toContainText('Stop')
 })
 
 test('the screens before the app take a finger', async ({ page }) => {

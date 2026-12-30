@@ -44,6 +44,11 @@ function buttonText(action: JobAction): string {
   return action === 'start' ? t('queue.actionTips.startShort') : actionTip(action)
 }
 
+/** A finished job says so with its state: a full bar would only repeat it. */
+function hasProgress(row: JobRow): boolean {
+  return row.live.percent !== null && row.job.state !== 'done'
+}
+
 /** The live values that the job has, with the table's column names. */
 function figures(row: JobRow): { field: string; label: string; value: string }[] {
   const { fps, speed, eta, size } = row.live
@@ -65,20 +70,22 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
       :data-job="row.job.id"
       :data-state="row.job.state"
     >
-      <JobStateMark
-        class="queue-card__state"
-        :state="row.job.state"
-        :tone="STATE_TONE[row.job.state]"
-        :label="jobStateLabel(row.job, t)"
-      />
-      <div class="queue-card__job">
-        <h2
-          v-tooltip.top="row.job.settings.source.path"
-          class="queue-card__identity"
-          data-field="source"
-        >
-          {{ row.identity }}
-        </h2>
+      <div class="queue-card__body">
+        <div class="queue-card__head">
+          <h2
+            v-tooltip.top="row.job.settings.source.path"
+            class="queue-card__identity"
+            data-field="source"
+          >
+            {{ row.identity }}
+          </h2>
+          <JobStateMark
+            class="queue-card__state"
+            :state="row.job.state"
+            :tone="STATE_TONE[row.job.state]"
+            :label="jobStateLabel(row.job, t)"
+          />
+        </div>
         <template v-if="row.job.settings.output?.edit_in_place">
           <p class="queue-card__in-place" data-field="output" data-in-place>
             <FilePenLine :size="14" aria-hidden="true" />
@@ -95,42 +102,44 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
         >
           {{ fileName(outputPath(row.job) ?? '') }}
         </p>
-        <JobFfmpeg :job="row.job" />
-      </div>
-      <p class="queue-card__preset">
-        <span data-field="preset">{{ row.job.settings.preset_name ?? '—' }}</span>
-        <span v-if="encoderName(row.job)" data-field="encoder">{{ encoderName(row.job) }}</span>
-      </p>
-      <div v-if="row.live.percent !== null" class="queue-card__progress">
-        <ProgressBar
-          :value="row.live.percent"
-          :show-value="false"
-          class="queue-card__bar"
-          :pt="{ root: { 'aria-label': t('queue.columns.progress') } }"
-        />
-        <span class="rf-mono" data-field="percent">{{ row.live.percentText }}</span>
-        <span v-if="row.live.step" class="queue-card__step" data-field="step">
-          {{ row.live.step }}
-        </span>
-      </div>
-      <dl v-if="figures(row).length > 0" class="queue-card__figures">
-        <div v-for="figure in figures(row)" :key="figure.field">
-          <dt>{{ figure.label }}</dt>
-          <dd class="rf-mono">
-            <span :data-field="figure.field">{{ figure.value }}</span>
-            <template v-if="figure.field === 'size' && row.live.share">
-              {{ ' ' }}
-              <span class="queue-card__share" data-field="share">{{ row.live.share }}</span>
-            </template>
-          </dd>
+        <div class="queue-card__made-with">
+          <span data-field="preset">{{ row.job.settings.preset_name ?? '—' }}</span>
+          <span v-if="encoderName(row.job)" data-field="encoder">{{ encoderName(row.job) }}</span>
+          <JobFfmpeg :job="row.job" />
         </div>
-      </dl>
-      <JobProblem
-        v-if="row.problem"
-        class="queue-card__problem"
-        :job="row.job"
-        @choose="(path: string) => emit('choose', row.job, path)"
-      />
+        <div v-if="hasProgress(row) || figures(row).length > 0" class="queue-card__live">
+          <template v-if="hasProgress(row)">
+            <ProgressBar
+              :value="row.live.percent ?? 0"
+              :show-value="false"
+              class="queue-card__bar"
+              :pt="{ root: { 'aria-label': t('queue.columns.progress') } }"
+            />
+            <span class="rf-mono" data-field="percent">{{ row.live.percentText }}</span>
+            <span v-if="row.live.step" class="queue-card__step" data-field="step">
+              {{ row.live.step }}
+            </span>
+          </template>
+          <dl v-if="figures(row).length > 0" class="queue-card__figures">
+            <div v-for="figure in figures(row)" :key="figure.field">
+              <dt :class="{ 'rf-sr-only': figure.field !== 'eta' }">{{ figure.label }}</dt>
+              <dd class="rf-mono">
+                <span :data-field="figure.field">{{ figure.value }}</span>
+                <template v-if="figure.field === 'size' && row.live.share">
+                  {{ ' ' }}
+                  <span class="queue-card__share" data-field="share">{{ row.live.share }}</span>
+                </template>
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <JobProblem
+          v-if="row.problem"
+          class="queue-card__problem"
+          :job="row.job"
+          @choose="(path: string) => emit('choose', row.job, path)"
+        />
+      </div>
       <div class="queue-card__actions">
         <FocusSafeButton
           v-for="action in mainActions(row)"
@@ -165,45 +174,64 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
 <style scoped>
 .queue-cards {
   display: grid;
-  gap: var(--rf-space-3);
+  gap: var(--rf-space-2);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.queue-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: var(--rf-space-2);
-  padding: var(--rf-space-3);
-  border: 1px solid var(--rf-color-border);
-  border-radius: var(--rf-radius-lg);
-  background: var(--rf-color-surface);
   container-type: inline-size;
 }
 
-.queue-card > :not(.queue-card__state) {
-  width: 100%;
+/* Positioned: it holds the text that only a screen reader reads. */
+.queue-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rf-space-2);
+  padding: var(--rf-space-2) var(--rf-space-3);
+  border: 1px solid var(--rf-color-border);
+  border-radius: var(--rf-radius-lg);
+  background: var(--rf-color-surface);
 }
 
-.queue-card__state {
+.queue-card__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--rf-space-1);
   font-size: var(--rf-font-size-sm);
 }
 
+/* A long state goes under the name. */
+.queue-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--rf-space-2);
+}
+
+.queue-card__state {
+  gap: var(--rf-space-1);
+}
+
 .queue-card__identity {
+  flex: 1 1 10rem;
+  min-width: 0;
   margin: 0;
   font-size: var(--rf-text-subheading);
   font-weight: var(--rf-font-weight-medium);
   overflow-wrap: anywhere;
 }
 
-.queue-card p,
-.queue-card__figures {
+.queue-card p {
   margin: 0;
   color: var(--rf-color-text-muted);
-  font-size: var(--rf-font-size-sm);
   overflow-wrap: anywhere;
+}
+
+/* The whole path is in the tooltip. */
+.queue-card .queue-card__file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .queue-card__in-place {
@@ -216,27 +244,28 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
   flex: none;
 }
 
-.queue-card__preset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--rf-space-3);
-}
-
-.queue-card__preset [data-field='preset'] {
-  color: var(--rf-color-text);
-}
-
-.queue-card__progress {
+.queue-card__made-with,
+.queue-card__live,
+.queue-card__figures {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--rf-space-1) var(--rf-space-3);
-  font-size: var(--rf-font-size-sm);
+  gap: 0 var(--rf-space-3);
+}
+
+.queue-card__made-with {
+  color: var(--rf-color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.queue-card__made-with [data-field='preset'] {
+  color: var(--rf-color-text);
 }
 
 .queue-card__bar {
   flex: 1 0 100%;
   height: 0.25rem;
+  margin-block: var(--rf-space-1);
   border-radius: var(--rf-radius-pill);
   background: var(--p-content-border-color);
 }
@@ -251,26 +280,26 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
 }
 
 .queue-card__figures {
+  column-gap: var(--rf-space-2);
+  margin: 0;
+}
+
+.queue-card__figures > div {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--rf-space-2) var(--rf-space-4);
+  align-items: baseline;
+  gap: var(--rf-space-1);
 }
 
 .queue-card__figures dt {
-  font-size: var(--rf-font-size-xs);
+  color: var(--rf-color-text-muted);
 }
 
 .queue-card__figures dd {
   margin: 0;
-  color: var(--rf-color-text);
 }
 
 .queue-card__share {
   color: var(--rf-color-text-muted);
-}
-
-.queue-card__problem {
-  font-size: var(--rf-font-size-sm);
 }
 
 .queue-card__problem :deep(span) {
@@ -308,19 +337,32 @@ function figures(row: JobRow): { field: string; label: string; value: string }[]
   margin-inline-start: auto;
 }
 
-@container (width < 18rem) {
+@container (width < 22rem) {
+  .queue-card__live {
+    font-size: var(--rf-font-size-xs);
+  }
+}
+
+@container (width < 20rem) {
   .queue-card__action :deep(svg) {
     display: none;
   }
 }
 
-@container (width >= 36rem) {
-  .queue-card__actions {
-    gap: var(--rf-space-2);
+/* A tablet, or a phone on its side: the buttons go beside the text. */
+@container (width >= 38rem) {
+  .queue-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--rf-space-4);
   }
 
-  .queue-card__more {
-    margin-inline-start: 0;
+  .queue-card__head {
+    column-gap: var(--rf-space-3);
+  }
+
+  .queue-card__identity {
+    flex: 0 1 auto;
   }
 }
 </style>

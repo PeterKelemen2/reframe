@@ -147,7 +147,7 @@ bar.
 
 In a narrow window each job is a card instead: **Start this job only** reads **Start**, and
 **Move up**, **Move down**, **Edit in the workspace**, **Duplicate** and **Remove** are in the card's
-**⋯** menu.
+**⋯** menu. The **FFmpeg** version is beside the encoder, and a finished job has no progress bar.
 
 The **Activity** page lists what happened in this session. See [Settings](settings.md).
 
