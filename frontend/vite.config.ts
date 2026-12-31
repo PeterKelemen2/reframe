@@ -61,6 +61,8 @@ export default defineConfig(({ mode }) => {
       target: 'es2023',
       // The Tauri shell bundles its own build; the server serves `dist`.
       outDir: platform === 'desktop' ? 'dist-desktop' : 'dist',
+      // The server's Content-Security-Policy refuses a font in a data: URL.
+      assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     },
     test: {
       projects: [
