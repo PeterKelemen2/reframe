@@ -54,17 +54,15 @@ const button = (index: number, selector: string) =>
   body(index).querySelector<HTMLButtonElement>(selector)!
 
 function controlNames(index: number): string[] {
-  return (
-    [
-      ...body(index).querySelectorAll<HTMLElement>(
-        '[data-rule-extras] :is([role="combobox"], [role="spinbutton"], input, button)',
-      ),
-    ]
-      // A help button shows the same help in every rule.
-      .filter((control) => !control.classList.contains('rf-help'))
-      .map((control) => control.getAttribute('aria-label'))
-      .filter((name) => name !== null)
-  )
+  return [
+    ...body(index).querySelectorAll<HTMLElement>(
+      '[data-rule-extras] :is([role="combobox"], [role="spinbutton"], input, button)',
+    ),
+  ]
+    // A help button shows the same help in every rule.
+    .filter((control) => !control.classList.contains('rf-help'))
+    .map((control) => control.getAttribute('aria-label'))
+    .filter((name) => name !== null)
 }
 
 async function click(target: HTMLElement): Promise<void> {
