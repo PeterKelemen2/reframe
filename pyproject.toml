@@ -13,7 +13,7 @@ dev = [
     "reframe[cli]",
     "reframe-server",
     "anyio>=4.16.0",
-    "hypothesis>=6.177.3",
+    "hypothesis>=6.179.0",
     "langcodes>=3.5.2",
     "language-data>=1.4.0",
     "mypy>=2.5.0",
