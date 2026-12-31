@@ -25,7 +25,7 @@
     "gen:api": "bash ../scripts/gen-api.sh"
   },
   "dependencies": {
-    "@fontsource-variable/red-hat-mono": "^5.3.1",
+    "@fontsource-variable/red-hat-mono": "^6.0.0",
     "@fontsource-variable/red-hat-text": "^5.3.1",
     "@lucide/vue": "^1.96.0",
     "@primeuix/themes": "^2.0.3",
