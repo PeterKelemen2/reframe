@@ -6,7 +6,7 @@ commits ([docs/release.md](docs/release.md)).
 
 ## [Unreleased]
 
-## [0.14.0] - 2026-12-31
+## [0.14.0] - 2027-01-01
 
 An Android app for your Reframe server, with a notification when a job is done.
 
