@@ -245,6 +245,13 @@ export async function goToTools(page: Page): Promise<void> {
   await expect(toolsSection(page).locator('li[data-build-id]').first()).toBeVisible()
 }
 
+/** Unfolds *Programs in use*. */
+export async function openPrograms(page: Page): Promise<void> {
+  const toggle = toolsSection(page).locator('[data-action="toggle-programs"]')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+}
+
 /** Opens the list of the available builds and waits until it is read. */
 export async function openAvailable(page: Page): Promise<void> {
   const toggle = toolsSection(page).locator('[data-action="toggle-available"]')

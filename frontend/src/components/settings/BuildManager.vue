@@ -26,6 +26,7 @@ import DownloadOffline from './DownloadOffline.vue'
 import InstalledBuilds from './InstalledBuilds.vue'
 import InstallFile from './InstallFile.vue'
 import RefusalList from './RefusalList.vue'
+import SettingsPart from './SettingsPart.vue'
 import { type AvailableToolBuild, buildNames, fromOffer } from './toolBuilds'
 import { originText, setByEnvironment, TOOL_NAMES } from './tools'
 import ToolTaskProgress from './ToolTaskProgress.vue'
@@ -303,41 +304,48 @@ async function removeBuild(id: string): Promise<void> {
 
 <template>
   <div class="build-manager" data-component="build-manager">
-    <section class="build-manager__part" :aria-label="t('settings.toolBuilds.installedTitle')">
-      <h3 ref="heading" class="build-manager__title" tabindex="-1">
-        {{ t('settings.toolBuilds.installedTitle') }}
-      </h3>
-      <p v-if="override" class="build-manager__muted" data-field="override-note">{{ override }}</p>
-      <BuildNotice
-        v-if="notice"
-        ref="noticeBox"
-        :key="notice.shown.id"
-        :notice="notice.shown"
-        :name="notice.name"
-        :previous="notice.previous"
-        :disabled="useDisabled"
-        @switch-back="useBuild"
-        @close="closeNotice"
-      />
-      <RefusalList :issues="issues" data-field="build-failure" />
-      <DownloadOffline
-        v-if="failedHere?.outcome.offline"
-        :build="{
-          name: t('settings.toolBuilds.name', { version: failedHere.build.releaseVersion }),
-          archiveUrl: failedHere.build.archiveUrl,
-          sha256: failedHere.build.sha256,
-        }"
-      />
-      <p v-if="system.installedBuilds === null" class="build-manager__muted" role="status">
-        {{ loadFailed ? t('settings.toolBuilds.loadFailed') : t('settings.toolBuilds.loading') }}
-      </p>
-      <p
-        v-else-if="installed.length === 0"
-        class="build-manager__muted"
-        data-field="none-installed"
-      >
-        {{ t('settings.toolBuilds.none') }}
-      </p>
+    <SettingsPart
+      :description="t('settings.toolBuilds.installedIntro')"
+      :aria-label="t('settings.toolBuilds.installedTitle')"
+    >
+      <template #title>
+        <h3 ref="heading" tabindex="-1">{{ t('settings.toolBuilds.installedTitle') }}</h3>
+      </template>
+      <div class="build-manager__messages">
+        <p v-if="override" class="build-manager__muted" data-field="override-note">
+          {{ override }}
+        </p>
+        <BuildNotice
+          v-if="notice"
+          ref="noticeBox"
+          :key="notice.shown.id"
+          :notice="notice.shown"
+          :name="notice.name"
+          :previous="notice.previous"
+          :disabled="useDisabled"
+          @switch-back="useBuild"
+          @close="closeNotice"
+        />
+        <RefusalList :issues="issues" data-field="build-failure" />
+        <DownloadOffline
+          v-if="failedHere?.outcome.offline"
+          :build="{
+            name: t('settings.toolBuilds.name', { version: failedHere.build.releaseVersion }),
+            archiveUrl: failedHere.build.archiveUrl,
+            sha256: failedHere.build.sha256,
+          }"
+        />
+        <p v-if="system.installedBuilds === null" class="build-manager__muted" role="status">
+          {{ loadFailed ? t('settings.toolBuilds.loadFailed') : t('settings.toolBuilds.loading') }}
+        </p>
+        <p
+          v-else-if="installed.length === 0"
+          class="build-manager__muted"
+          data-field="none-installed"
+        >
+          {{ t('settings.toolBuilds.none') }}
+        </p>
+      </div>
       <!-- With the last build removed, the list stays: its dialog may still be closing. -->
       <InstalledBuilds
         v-if="system.installedBuilds !== null"
@@ -355,18 +363,23 @@ async function removeBuild(id: string): Promise<void> {
         @fix="applyFix"
         @emptied="heading?.focus()"
       />
-      <ToolTaskProgress
-        v-if="switching && !inList(installing?.at)"
-        :task="switchTask"
-        :label="t('settings.toolBuilds.switching')"
-      />
-      <ToolTaskProgress
-        v-if="fetching && !inList(installing?.at)"
-        :task="fetchTask"
-        :label="t('settings.tools.downloading')"
-      />
-      <InstallFile :disabled="installDisabled || locked" @installed="fileInstalled" />
-    </section>
+      <div class="build-manager__messages">
+        <ToolTaskProgress
+          v-if="switching && !inList(installing?.at)"
+          :task="switchTask"
+          :label="t('settings.toolBuilds.switching')"
+        />
+        <ToolTaskProgress
+          v-if="fetching && !inList(installing?.at)"
+          :task="fetchTask"
+          :label="t('settings.tools.downloading')"
+        />
+      </div>
+      <div class="build-manager__file">
+        <p class="build-manager__hint">{{ t('settings.toolBuilds.fileIntro') }}</p>
+        <InstallFile :disabled="installDisabled || locked" @installed="fileInstalled" />
+      </div>
+    </SettingsPart>
     <AvailableBuilds
       v-model:open="availableOpen"
       :installed="installed"
@@ -383,27 +396,42 @@ async function removeBuild(id: string): Promise<void> {
 </template>
 
 <style scoped>
-.build-manager,
-.build-manager__part {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--rf-space-3);
-}
-
 .build-manager {
-  gap: var(--rf-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--rf-space-5);
+  min-width: 0;
 }
 
-.build-manager__title {
-  margin: 0;
-  font-size: var(--rf-text-subheading);
-  font-weight: var(--rf-font-weight-bold);
-  line-height: var(--rf-line-height-tight);
+.build-manager__messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rf-space-3);
+  padding: var(--rf-space-3) var(--rf-space-4);
+  border-bottom: 1px solid var(--rf-color-border);
 }
 
-.build-manager__muted {
+.build-manager__messages:not(:has(> *)) {
+  display: none;
+}
+
+.build-manager__muted,
+.build-manager__hint {
   margin: 0;
   color: var(--rf-color-text-muted);
   overflow-wrap: anywhere;
+}
+
+.build-manager__file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rf-space-2) var(--rf-space-4);
+  padding: var(--rf-space-3) var(--rf-space-4);
+}
+
+.build-manager__hint {
+  flex: 1 1 16rem;
+  font-size: var(--rf-font-size-sm);
 }
 </style>

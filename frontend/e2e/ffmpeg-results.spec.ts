@@ -18,6 +18,7 @@ import {
   installFromFile,
   openAvailable,
   openBuildApp,
+  openPrograms,
   startBuildServer,
   toolsSection,
   type BuildServer,
@@ -132,6 +133,8 @@ test('a path override goes back to the FFmpeg on PATH once a build is chosen', a
   await openBuildApp(page, builds)
   await goToTools(page)
   const ffmpeg = toolsSection(page).locator('[data-tool="ffmpeg"]')
+  await openPrograms(page)
+  await ffmpeg.locator('[data-action="set-path"]').click()
   await ffmpeg.locator('[data-field="override"]').fill(ownFfmpeg())
   await ffmpeg.locator('[data-action="test"]').click()
 

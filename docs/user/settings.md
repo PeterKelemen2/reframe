@@ -17,8 +17,9 @@ own. See [Getting FFmpeg](ffmpeg.md).
 | **Check again** | Looks for FFmpeg again. It tests the encoders again only if it finds another FFmpeg. | |
 | **Installed FFmpeg builds** | The builds Reframe has installed. **Use** [changes to a build](ffmpeg.md#change-to-another-installed-build), **Remove** deletes it. | |
 | **Install from file** | Installs an FFmpeg build [from its archive](ffmpeg.md#install-an-archive-from-another-site). | |
-| **Available FFmpeg builds** | The builds you can [download](ffmpeg.md#install-another-ffmpeg-release). Opening it reads the list of releases from GitHub. | Closed |
-| **Path override** | The path of your own `ffmpeg` or `ffprobe` program. | **Automatic (no override)** |
+| **Choose a version** | Opens **Available FFmpeg builds**, the builds you can [download](ffmpeg.md#install-another-ffmpeg-release), and reads the list of releases from GitHub. | Closed |
+| **Programs in use** | Which `ffmpeg` and `ffprobe` Reframe runs, and where it found them. It looks in this order: an environment variable, your path, an installed build, the system `PATH`. | Closed, unless a program does not work |
+| **Set path** | Shows **Path override**, the path of your own `ffmpeg` or `ffprobe` program. Only in the desktop app. | **Automatic (no override)** |
 | **Test** | Saves the path and tells you if the program works. | |
 | **Use bundled** | Removes your path and uses the build that Reframe installed. Shows only when you set a path and there is such a build. | |
 | **Remove override** | Removes your path. Shows when there is no such build. | |

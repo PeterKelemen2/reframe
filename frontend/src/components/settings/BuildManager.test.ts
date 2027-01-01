@@ -1066,7 +1066,7 @@ describe('a build that another client has changed', () => {
       tools: { ffmpeg: own, ffprobe: { ...own, next_to_ffmpeg: true } },
     })
     expect(wrapper.find('[data-field="override-note"]').text()).toBe(
-      'The path override of ffmpeg below decides which FFmpeg is used.',
+      'The path override of ffmpeg decides which FFmpeg is used. See Programs in use.',
     )
   })
 })

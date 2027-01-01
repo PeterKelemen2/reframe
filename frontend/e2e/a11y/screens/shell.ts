@@ -312,6 +312,8 @@ export const screens: Screen[] = [
       await goTo(page, 'Settings')
       await page.locator('[data-section-link="tools"]').click()
       await expect(page.locator('[data-field="mismatch-notice"]')).toBeInViewport()
+      await page.locator('[data-action="toggle-programs"]').click()
+      await expect(page.locator('[data-tool="ffprobe"]')).toBeVisible()
     },
   },
   {

@@ -26,7 +26,8 @@ three choices:
   another computer (see [Without internet](#without-internet)). It can be another build than the two
   on the screen, see [Install an archive from another site](#install-an-archive-from-another-site).
 - **Choose path** opens **Settings → Tools** to use your own FFmpeg. Set the path to your `ffmpeg`
-  program in **Path override** and click **Test**. Reframe finds `ffprobe` in the same folder.
+  program with **Programs in use → Set path** and click **Test**. Reframe finds `ffprobe` in the
+  same folder.
 
 **More FFmpeg builds** opens the [full list](#install-another-ffmpeg-release) in the settings.
 
@@ -145,9 +146,9 @@ your driver.
 
 Reframe is not tested with these builds. Some were [tried](#tried-releases).
 
-1. In **Settings → Tools**, open **Available FFmpeg builds**. Reframe then reads the list of
-   releases from GitHub, and at no other time. The list has the newest build of each FFmpeg version
-   from 7.0 on, and under **Older builds** the last build of each month.
+1. In **Settings → Tools**, click **Choose a version** next to **Available FFmpeg builds**. Reframe
+   then reads the list of releases from GitHub, and at no other time. The list has the newest build
+   of each FFmpeg version from 7.0 on, and under **Older builds** the last build of each month.
 2. Click **Install and use**, or **Install only** to keep the build you use now.
 
 **Cancel** ends an install; the build you use now stays.
@@ -173,7 +174,7 @@ download against the checksums that the release gives. For the two builds above,
 
 **Install from file** in **Settings → Tools** takes any FFmpeg build for your computer from 7.0 on,
 as a zip file, or a tar file with xz, gz, bz2 or zst. Unpack a 7z file and set the path of its
-`ffmpeg` in **Path override**, or in `REFRAME_FFMPEG` on a server.
+`ffmpeg` with **Programs in use → Set path**, or in `REFRAME_FFMPEG` on a server.
 
 If Reframe does not know the archive, the desktop app shows its name, size and SHA-256 checksum, and
 asks before it installs it. Nothing has checked such a file: install it only if you trust the site.
@@ -184,8 +185,8 @@ The web app refuses an unknown archive. On the server, do one of these:
 - Unpack the archive, set `REFRAME_FFMPEG` and `REFRAME_FFPROBE` to its programs, and restart
   Reframe.
 
-A release archive of BtbN is unknown too until the list of releases has been read: open
-**Available FFmpeg builds** first, then install the file again.
+A release archive of BtbN is unknown too until the list of releases has been read: click **Choose a
+version** first, then install the file again.
 
 ### Tried releases
 

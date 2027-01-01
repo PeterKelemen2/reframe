@@ -13,6 +13,7 @@ import {
   openAvailable,
   openBuildApp,
   sharedBuildServer,
+  openPrograms,
   toolsSection,
   type BuildServer,
 } from '../../support/builds'
@@ -44,6 +45,14 @@ async function desktopBuilds(second: 'installed' | 'absent'): Promise<BuildServe
   return server
 }
 
+/** Sets the path of the ffmpeg in use as the user's own. */
+async function ownPath(server: BuildServer): Promise<void> {
+  const { tools } = await server.api<{ tools: { ffmpeg: { path: string } } }>('GET', '/system')
+  const value = tools.ffmpeg.path
+  await server.api('PUT', '/settings', [{ op: 'add', path: '/tools/ffmpeg', value }])
+  await server.api('POST', '/system/tools/rescan')
+}
+
 async function openTools(page: Page, server: BuildServer): Promise<void> {
   await openBuildApp(page, server)
   await goToTools(page)
@@ -58,10 +67,7 @@ export const screens: Screen[] = [
     region: '[data-section="tools"]',
     async setup(page) {
       const server = await desktopBuilds('installed')
-      const { tools } = await server.api<{ tools: { ffmpeg: { path: string } } }>('GET', '/system')
-      const value = tools.ffmpeg.path
-      await server.api('PUT', '/settings', [{ op: 'add', path: '/tools/ffmpeg', value }])
-      await server.api('POST', '/system/tools/rescan')
+      await ownPath(server)
       await openTools(page, server)
       await openAvailable(page)
       await toolsSection(page).locator('[data-action="toggle-older"]').click()
@@ -105,6 +111,21 @@ export const screens: Screen[] = [
       const row = availableRow(page, server.releases.newest)
       await row.locator('[data-action="install-and-use"]').click()
       await expect(toolsSection(page).locator('[data-field="lost-encoders"]')).toBeVisible()
+    },
+  },
+  {
+    // One program with a path, and the field for a first path of the other.
+    id: 'builds-programs',
+    area: 'shell',
+    region: '[data-section="tools"]',
+    async setup(page) {
+      const server = await desktopBuilds('absent')
+      await ownPath(server)
+      await openTools(page, server)
+      await openPrograms(page)
+      const ffprobe = toolsSection(page).locator('[data-tool="ffprobe"]')
+      await ffprobe.locator('[data-action="set-path"]').click()
+      await expect(ffprobe.locator('[data-field="override"]')).toBeFocused()
     },
   },
   {

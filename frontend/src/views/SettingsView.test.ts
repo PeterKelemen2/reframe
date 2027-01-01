@@ -126,9 +126,6 @@ describe('the Settings view', () => {
     for (const selector of CONTROLS) {
       expect(wrapper.find(selector).attributes('disabled')).toBeDefined()
     }
-    expect(
-      wrapper.find('[data-tool="ffmpeg"] [data-field="override"]').attributes('readonly'),
-    ).toBeDefined()
     expect(wrapper.findComponent({ name: 'NamingOptionsEditor' }).props('disabled')).toBe(true)
   })
 
@@ -138,9 +135,6 @@ describe('the Settings view', () => {
     for (const selector of CONTROLS) {
       expect(wrapper.find(selector).attributes('disabled')).toBeUndefined()
     }
-    expect(
-      wrapper.find('[data-tool="ffmpeg"] [data-field="override"]').attributes('readonly'),
-    ).toBeUndefined()
   })
 
   it('shows a loading note and no controls until the settings arrive', async () => {

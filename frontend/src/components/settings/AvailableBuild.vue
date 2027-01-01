@@ -1,13 +1,14 @@
 <script setup lang="ts">
+import { Download } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { TaskInfo } from '@/api/types'
-import StatusDot from '@/components/base/StatusDot.vue'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { formatBytes } from '@/components/summary/format'
 
 import BuildSources from './BuildSources.vue'
+import BuildStatus from './BuildStatus.vue'
 import DownloadOffline from './DownloadOffline.vue'
 import { type AvailableToolBuild, formatDay } from './toolBuilds'
 import ToolTaskProgress from './ToolTaskProgress.vue'
@@ -59,19 +60,12 @@ const facts = computed(() => {
         <span v-if="build.offer" class="available-build__label" data-field="label">{{
           build.offer.label
         }}</span>
-        <StatusDot
-          v-if="state !== 'available'"
-          tone="ok"
-          :label="
-            state === 'used' ? t('settings.toolBuilds.inUse') : t('settings.toolBuilds.installed')
-          "
-          show-label
-          data-field="status"
-        />
       </div>
       <p v-if="build.summary" class="available-build__text">{{ build.summary }}</p>
-      <p class="available-build__facts" data-field="facts">{{ facts }}</p>
-      <code class="available-build__version" data-field="version">{{ build.version }}</code>
+      <div class="available-build__about">
+        <p class="available-build__facts" data-field="facts">{{ facts }}</p>
+        <code class="available-build__version" data-field="version">{{ build.version }}</code>
+      </div>
       <ul v-if="build.notes.length > 0" class="available-build__notes" data-field="notes">
         <li v-for="note in build.notes" :key="note.text">
           {{ note.text }}
@@ -101,19 +95,28 @@ const facts = computed(() => {
         {{ t('settings.toolBuilds.failed', { reason: failed.failure.message }) }}
       </p>
     </div>
-    <div v-if="state === 'available' && build.size !== null" class="available-build__actions">
+    <BuildStatus
+      v-if="state !== 'available'"
+      :tone="state === 'used' ? 'ok' : 'off'"
+      :label="
+        state === 'used' ? t('settings.toolBuilds.inUse') : t('settings.toolBuilds.installed')
+      "
+    />
+    <div v-else-if="build.size !== null" class="available-build__actions">
       <FocusSafeButton
         :label="t('settings.toolBuilds.installAndUse')"
         :aria-label="t('settings.toolBuilds.installAndUseOf', { version: name })"
-        size="small"
         :disabled="disabled || locked"
         data-action="install-and-use"
         @click="$emit('install', true)"
-      />
+      >
+        <template #icon>
+          <Download :size="18" aria-hidden="true" />
+        </template>
+      </FocusSafeButton>
       <FocusSafeButton
         :label="t('settings.toolBuilds.installOnly')"
         :aria-label="t('settings.toolBuilds.installOnlyOf', { version: name })"
-        size="small"
         severity="secondary"
         outlined
         :disabled="disabled"
@@ -126,22 +129,24 @@ const facts = computed(() => {
 
 <style scoped>
 .available-build {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--rf-space-2) var(--rf-space-4);
-  align-items: start;
-  padding-block: var(--rf-space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rf-space-3) var(--rf-space-4);
+  padding: var(--rf-space-3) var(--rf-space-4);
   border-top: 1px solid var(--rf-color-border);
 }
 
-.available-build:first-child {
-  border-top: 0;
+.available-build[data-state='used'] {
+  background: var(--p-highlight-background);
 }
 
 .available-build__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
   gap: var(--rf-space-1);
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -149,14 +154,30 @@ const facts = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rf-space-1) var(--rf-space-3);
+  gap: var(--rf-space-1) var(--rf-space-2);
 }
 
 .available-build__name {
   min-width: 0;
   margin: 0;
   font-size: inherit;
+  font-weight: var(--rf-font-weight-bold);
+}
+
+.available-build__label {
+  padding: 0 var(--rf-space-2);
+  border: 1px solid var(--rf-color-border);
+  border-radius: var(--rf-radius-sm);
+  font-size: var(--rf-font-size-xs);
   font-weight: var(--rf-font-weight-medium);
+  line-height: 1.25rem;
+}
+
+.available-build__about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--rf-space-4);
 }
 
 .available-build__text,
@@ -172,15 +193,12 @@ const facts = computed(() => {
   font-size: var(--rf-font-size-sm);
 }
 
-.available-build__label,
 .available-build__facts,
 .available-build__version {
   color: var(--rf-color-text-muted);
 }
 
 .available-build__notes {
-  display: grid;
-  gap: var(--rf-space-1);
   margin: 0;
   padding-inline-start: var(--rf-space-4);
 }
@@ -195,7 +213,11 @@ const facts = computed(() => {
   gap: var(--rf-space-2);
 }
 
-:root[data-layout='phone'] .available-build {
-  grid-template-columns: minmax(0, 1fr);
+:root[data-layout='phone'] .available-build__actions {
+  flex: 1 1 100%;
+}
+
+:root[data-layout='phone'] .available-build__actions :deep(.p-button) {
+  flex: 1 1 auto;
 }
 </style>

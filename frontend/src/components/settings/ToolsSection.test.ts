@@ -1,4 +1,4 @@
-import { flushPromises, type VueWrapper } from '@vue/test-utils'
+import { type DOMWrapper, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { EncoderStatus, SystemInfo, TaskInfo } from '@/api/types'
@@ -40,6 +40,12 @@ async function mountTools(info: SystemInfo, overrides: Record<string, string> = 
   }
 }
 
+/** Shows the field of a tool that has no path of its own yet. */
+async function setPath(row: DOMWrapper<Element>): Promise<void> {
+  await row.find('[data-action="set-path"]').trigger('click')
+  await flushPromises()
+}
+
 function ended(state: TaskInfo['state'], extra: Partial<TaskInfo> = {}): TaskInfo {
   return { id: 'fetch-1', kind: 'tools_fetch', state, ...extra } as TaskInfo
 }
@@ -74,8 +80,8 @@ describe('the Tools section', () => {
     )
     const rows = wrapper.findAll('[data-tool]').map((found) => found.attributes('data-tool'))
     expect(rows).toEqual(['ffmpeg', 'ffprobe'])
-    expect(wrapper.find('.tools-section__intro').text()).toContain(
-      'a build that Reframe installed, or the system PATH.',
+    expect(wrapper.find('.tools-section__programs').text()).toContain(
+      'Where ffmpeg and ffprobe come from',
     )
     expect(row('ffmpeg').text()).toContain('Found')
     expect(row('ffmpeg').text()).toContain('9.0.2')
@@ -86,7 +92,7 @@ describe('the Tools section', () => {
     expect(row('ffprobe').find('[data-field="reason"]').text()).toBe('ffprobe was not found.')
   })
 
-  it('shows an environment override read-only, says which variable to change', async () => {
+  it('shows an environment override without a field, says which variable to change', async () => {
     const env = { origin: 'env' as const, path: '/opt/ff/ffmpeg' }
     const { row, wrapper } = await mountTools(
       systemInfo(
@@ -94,9 +100,9 @@ describe('the Tools section', () => {
         { ffmpeg: env, ffprobe: { ...env, path: '/opt/ff/ffprobe' } },
       ),
     )
-    const field = row('ffmpeg').find('[data-field="override"]')
-    expect(field.attributes('readonly')).toBeDefined()
-    expect((field.element as HTMLInputElement).value).toBe('/opt/ff/ffmpeg')
+    expect(row('ffmpeg').find('[data-field="override"]').exists()).toBe(false)
+    expect(row('ffmpeg').find('[data-action="set-path"]').exists()).toBe(false)
+    expect(row('ffmpeg').find('[data-field="path"]').text()).toBe('/opt/ff/ffmpeg')
     expect(row('ffmpeg').find('[data-field="note"]').text()).toContain('REFRAME_FFMPEG')
     expect(row('ffmpeg').find('[data-field="origin"]').text()).toContain('REFRAME_FFMPEG')
     expect(row('ffmpeg').find('[data-action="remove"]').exists()).toBe(false)
@@ -104,6 +110,58 @@ describe('the Tools section', () => {
       'The environment variables REFRAME_FFMPEG and REFRAME_FFPROBE decide which FFmpeg is used. ' +
         'To use a build, unset them and restart Reframe.',
     )
+  })
+
+  it('folds the programs away until the user opens them', async () => {
+    const { wrapper } = await mountTools(systemInfo())
+    const toggle = wrapper.find('[data-action="toggle-programs"]')
+    const body = document.getElementById(toggle.attributes('aria-controls') ?? '')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(body?.style.display).toBe('none')
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(body?.style.display).toBe('')
+  })
+
+  it('opens the programs when one does not work, and keeps them open once it does', async () => {
+    const { wrapper, system } = await mountTools(systemInfo())
+    const expanded = () =>
+      wrapper.find('[data-action="toggle-programs"]').attributes('aria-expanded')
+    const good = system.info as SystemInfo
+    system.info = { ...good, tools: systemInfo({}, { ffmpeg: { status: 'missing' } }).tools }
+    await flushPromises()
+    expect(expanded()).toBe('true')
+    system.info = good
+    await flushPromises()
+    expect(expanded()).toBe('true')
+  })
+
+  it('shows the field for a first path only on request, and Cancel takes it away', async () => {
+    const { row, server, wrapper } = await mountTools(systemInfo({ mode: 'desktop' }))
+    await wrapper.find('[data-action="toggle-programs"]').trigger('click')
+    const field = () => row('ffmpeg').find('[data-field="override"]')
+    expect(field().exists()).toBe(false)
+    await setPath(row('ffmpeg'))
+    expect(document.activeElement).toBe(field().element)
+    await field().setValue('/opt/x')
+    await row('ffmpeg').find('[data-action="cancel-path"]').trigger('click')
+    await flushPromises()
+    expect(field().exists()).toBe(false)
+    expect(server.patches).toEqual([])
+    await setPath(row('ffmpeg'))
+    expect((field().element as HTMLInputElement).value).toBe('')
+  })
+
+  it('offers no path in a browser, which cannot set one', async () => {
+    const { row } = await mountTools(systemInfo({ mode: 'web' }))
+    expect(row('ffmpeg').find('[data-field="override"]').exists()).toBe(false)
+    expect(row('ffmpeg').find('[data-action="set-path"]').exists()).toBe(false)
+    expect(row('ffmpeg').find('[data-field="note"]').text()).toContain('REFRAME_FFMPEG')
+  })
+
+  it.each([true, false])('disables Set path with read-only settings: %s', async (locked) => {
+    const { row } = await mountTools(systemInfo({ mode: 'desktop', settings_read_only: locked }))
+    expect('disabled' in row('ffmpeg').find('[data-action="set-path"]').attributes()).toBe(locked)
   })
 
   it('names a bundled ffmpeg as a build that Reframe installed', async () => {
@@ -120,11 +178,14 @@ describe('the Tools section', () => {
         { ffmpeg: { origin: 'env' }, ffprobe: { origin: 'env', next_to_ffmpeg: true } },
       ),
     )
+    await setPath(row('ffprobe'))
     expect(row('ffprobe').find('[data-field="override"]').attributes('readonly')).toBeUndefined()
   })
 
   it('in web mode shows the path read-only and Test only checks the tools again', async () => {
-    const { row, server, system } = await mountTools(systemInfo({ mode: 'web' }))
+    const { row, server, system } = await mountTools(systemInfo({ mode: 'web' }), {
+      ffmpeg: '/opt/ffmpeg',
+    })
     expect(row('ffmpeg').find('[data-field="override"]').attributes('readonly')).toBeDefined()
     expect(row('ffmpeg').find('[data-field="note"]').text()).toContain('REFRAME_FFMPEG')
     await row('ffmpeg').find('[data-action="test"]').trigger('click')
@@ -190,6 +251,7 @@ describe('the Tools section', () => {
   it('offers automatic discovery back when a first path fails', async () => {
     const { row, findsNext } = await mountTools(systemInfo({ mode: 'desktop' }))
     findsNext(systemInfo({}, { ffmpeg: { status: 'broken', reason: 'not a program' } }).tools)
+    await setPath(row('ffmpeg'))
     await row('ffmpeg').find('[data-field="override"]').setValue('/tmp/x')
     await row('ffmpeg').find('[data-action="test"]').trigger('click')
     await flushPromises()
@@ -198,6 +260,7 @@ describe('the Tools section', () => {
 
   it('tests an unchanged path without saving, and a working new path offers nothing to put back', async () => {
     const { row, server, system } = await mountTools(systemInfo({ mode: 'desktop' }))
+    await setPath(row('ffmpeg'))
     await row('ffmpeg').find('[data-action="test"]').trigger('click')
     await flushPromises()
     expect(server.patches).toEqual([])
@@ -215,6 +278,7 @@ describe('the Tools section', () => {
     const { row, server, system } = await mountTools(systemInfo({ mode: 'desktop' }))
     server.refuse = () =>
       refusal(403, 'settings.tools_forbidden', 'A web client cannot choose the programs', 'Set it.')
+    await setPath(row('ffmpeg'))
     await row('ffmpeg').find('[data-field="override"]').setValue('/opt/x')
     await row('ffmpeg').find('[data-action="test"]').trigger('click')
     await flushPromises()
@@ -304,9 +368,8 @@ describe('the Tools section', () => {
         ],
       ])
       expect(system.rescanTools).toHaveBeenCalledTimes(1)
-      expect(
-        (row('ffmpeg').find('[data-field="override"]').element as HTMLInputElement).value,
-      ).toBe('')
+      expect(row('ffmpeg').find('[data-field="override"]').exists()).toBe(false)
+      expect(row('ffmpeg').find('[data-action="set-path"]').exists()).toBe(true)
     })
 
     it('is not offered when the bundled build is in use already, or the environment sets the tool', async () => {

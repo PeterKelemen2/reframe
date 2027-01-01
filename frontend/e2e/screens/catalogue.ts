@@ -56,6 +56,7 @@ const LOOK: Record<string, Look> = {
   'builds-remove-dialog': { on: ['desktop'] },
   'builds-unknown-question': { on: ['desktop'] },
   'builds-lost-encoders': { on: ['desktop'] },
+  'builds-programs': { on: ['desktop'] },
   'builds-web-refusal': { on: ['desktop'] },
   'video-nvenc-builds': { group: 'FFmpeg builds' },
   // Twenty thousand pixels of languages.

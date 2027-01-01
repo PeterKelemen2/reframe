@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import { Info } from '@lucide/vue'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { ValidationIssue } from '@/api/types'
 import Field from '@/components/base/Field.vue'
-import KeyValue from '@/components/base/KeyValue.vue'
 import StatusDot from '@/components/base/StatusDot.vue'
+import { focusLost } from '@/components/shell/focus'
 import { formatList } from '@/components/shell/format'
 import { useSettingsStore } from '@/stores/settings'
 import { useSystemStore } from '@/stores/system'
@@ -48,11 +49,36 @@ const saved = computed(() => {
 })
 
 const draft = ref(saved.value ?? '')
+/** The user is setting a first path, which is not saved yet. */
+const editing = ref(false)
 // A change from elsewhere (another front end, *Use bundled*) shows unless the user is typing.
 watch(saved, (now, before) => {
   if (draft.value === (before ?? '')) draft.value = now ?? ''
+  editing.value = now === null && draft.value !== ''
 })
-const shown = computed(() => (byEnvironment.value ? (props.tool.path ?? '') : draft.value))
+const fieldShown = computed(() => !byEnvironment.value && (saved.value !== null || editing.value))
+const canSet = computed(() => props.mode === 'desktop' && !byEnvironment.value && !fieldShown.value)
+const root = useTemplateRef<HTMLElement>('root')
+const setButton = useTemplateRef<{ $el: HTMLElement }>('setButton')
+
+async function startEditing(): Promise<void> {
+  editing.value = true
+  await nextTick()
+  root.value?.querySelector('input')?.focus()
+}
+
+function cancelEditing(): void {
+  editing.value = false
+  draft.value = ''
+  outcome.value = null
+  override.forget()
+}
+
+// The field goes away with the button that had the focus.
+watch(fieldShown, async (now) => {
+  await nextTick()
+  if (!now && focusLost()) setButton.value?.$el.focus()
+})
 
 const bundled = useBundledTools()
 const bundledIssues = shallowRef<ValidationIssue[]>([])
@@ -191,35 +217,50 @@ async function remove(): Promise<void> {
 </script>
 
 <template>
-  <div class="tool-row" :data-tool="tool.name">
-    <div class="tool-row__head">
-      <h3 class="tool-row__name">{{ tool.name }}</h3>
-      <StatusDot :tone="toolTone(tool)" :label="statusLabel" show-label />
+  <div ref="root" class="tool-row" :data-tool="tool.name">
+    <div class="tool-row__main">
+      <div class="tool-row__about">
+        <div class="tool-row__head">
+          <h4 class="tool-row__name">{{ tool.name }}</h4>
+          <span v-if="tool.version" class="rf-mono tool-row__fact" data-field="version">{{
+            tool.version
+          }}</span>
+          <StatusDot
+            class="tool-row__status"
+            :tone="toolTone(tool)"
+            :label="statusLabel"
+            show-label
+          />
+        </div>
+        <div class="tool-row__fact">
+          <span data-field="origin">{{ originLabel }}</span>
+          <span v-if="tool.next_to_ffmpeg">{{ ` ${t('settings.tools.nextToFfmpeg')}` }}</span>
+          <template v-if="tool.path && tool.path !== saved">
+            · <code data-field="path">{{ tool.path }}</code></template
+          >
+        </div>
+      </div>
+      <Button
+        v-if="canSet"
+        ref="setButton"
+        :label="t('settings.tools.setPath')"
+        :aria-label="t('settings.tools.setPathOf', { tool: tool.name })"
+        severity="secondary"
+        outlined
+        size="small"
+        :disabled="locked"
+        data-action="set-path"
+        @click="startEditing"
+      />
     </div>
-    <dl class="rf-kv-list tool-row__facts">
-      <KeyValue :label="t('settings.tools.version')">
-        <span v-if="tool.version" class="rf-mono">{{ tool.version }}</span>
-        <template v-else>—</template>
-      </KeyValue>
-      <KeyValue :label="t('settings.tools.from')">
-        <span data-field="origin">{{ originLabel }}</span>
-        <span v-if="tool.next_to_ffmpeg" class="tool-row__muted">
-          {{ t('settings.tools.nextToFfmpeg') }}</span
-        >
-      </KeyValue>
-      <KeyValue :label="t('settings.tools.binary')">
-        <code v-if="tool.path" data-field="path">{{ tool.path }}</code>
-        <span v-else class="tool-row__muted">{{ t('settings.tools.noBinary') }}</span>
-      </KeyValue>
-    </dl>
     <p v-if="reason" class="tool-row__reason" data-field="reason">{{ reason }}</p>
 
-    <Field :label="t('settings.tools.override')" :issues="fieldIssues" stacked>
+    <Field v-if="fieldShown" :label="t('settings.tools.override')" :issues="fieldIssues" stacked>
       <template #default="{ id, invalid }">
         <div class="tool-row__override">
           <InputText
             :id="id"
-            :model-value="shown"
+            :model-value="draft"
             :readonly="!editable"
             :invalid="invalid"
             :class="{ 'tool-row__input--readonly': !editable }"
@@ -261,13 +302,26 @@ async function remove(): Promise<void> {
             data-action="remove"
             @click="remove"
           />
+          <Button
+            v-else-if="saved === null"
+            :label="t('settings.tools.cancelPath')"
+            :aria-label="t('settings.tools.cancelPathOf', { tool: tool.name })"
+            severity="secondary"
+            text
+            :disabled="testing"
+            data-action="cancel-path"
+            @click="cancelEditing"
+          />
         </div>
       </template>
     </Field>
     <p v-if="alsoReset.length > 0" class="tool-row__note" data-field="bundled-note">
       {{ alsoResetNote }}
     </p>
-    <p v-if="note" class="tool-row__note" data-field="note">{{ note }}</p>
+    <p v-if="note" class="tool-row__note tool-row__note--how" data-field="note">
+      <Info class="tool-row__note-icon" :size="16" aria-hidden="true" />
+      <span>{{ note }}</span>
+    </p>
 
     <div
       v-if="outcome"
@@ -298,18 +352,37 @@ async function remove(): Promise<void> {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--rf-space-2);
-  padding-block: var(--rf-space-3);
+  padding: var(--rf-space-3) var(--rf-space-4);
+}
+
+.tool-row + .tool-row {
   border-top: 1px solid var(--rf-color-border);
 }
 
-.tool-row:first-child {
-  border-top: 0;
+.tool-row__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rf-space-2) var(--rf-space-4);
+}
+
+.tool-row__about {
+  flex: 1 1 16rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .tool-row__head {
   display: flex;
-  align-items: center;
-  gap: var(--rf-space-3);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--rf-space-3);
+}
+
+.tool-row__fact,
+.tool-row__status {
+  color: var(--rf-color-text-muted);
+  font-size: var(--rf-font-size-sm);
 }
 
 .tool-row__name {
@@ -318,12 +391,6 @@ async function remove(): Promise<void> {
   font-size: var(--rf-font-size-md);
 }
 
-.tool-row__facts code {
-  font-family: var(--rf-font-mono);
-  font-size: var(--rf-font-size-sm);
-}
-
-.tool-row__muted,
 .tool-row__note {
   color: var(--rf-color-text-muted);
 }
@@ -335,6 +402,17 @@ async function remove(): Promise<void> {
   overflow-wrap: anywhere;
 }
 
+.tool-row__note--how {
+  display: flex;
+  gap: var(--rf-space-2);
+  margin-top: var(--rf-space-2);
+}
+
+.tool-row__note-icon {
+  flex: none;
+  margin-top: 0.15em;
+}
+
 .tool-row__override {
   display: flex;
   flex-wrap: wrap;
@@ -342,7 +420,7 @@ async function remove(): Promise<void> {
 }
 
 .tool-row__override > :first-child {
-  flex: 1 1 18rem;
+  flex: 1 1 14rem;
   min-width: 0;
 }
 

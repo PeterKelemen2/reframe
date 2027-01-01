@@ -6,13 +6,13 @@ import { computed, nextTick, ref, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { Fix, Schemas } from '@/api/types'
-import StatusDot from '@/components/base/StatusDot.vue'
 import type { StatusTone } from '@/components/base/types'
 import { focusLost } from '@/components/shell/focus'
 import FocusSafeButton from '@/components/shell/FocusSafeButton'
 import { formatBytes } from '@/components/summary/format'
 import { useSystemStore } from '@/stores/system'
 
+import BuildStatus from './BuildStatus.vue'
 import RefusalList from './RefusalList.vue'
 import { formatDay, parseBuildVersion } from './toolBuilds'
 import type { BuildFailure } from './useBundledTools'
@@ -161,20 +161,15 @@ defineExpose({ refocus })
       :data-in-use="row.build.in_use"
     >
       <div class="installed-builds__body">
-        <div class="installed-builds__head">
-          <h4 class="installed-builds__name">
-            {{ t('settings.toolBuilds.name', { version: row.name }) }}
-          </h4>
-          <StatusDot
-            v-if="row.status"
-            :tone="row.status.tone"
-            :label="row.status.label"
-            show-label
-            data-field="status"
-          />
+        <h4 class="installed-builds__name">
+          {{ t('settings.toolBuilds.name', { version: row.name }) }}
+        </h4>
+        <div class="installed-builds__about">
+          <p class="installed-builds__facts" data-field="facts">{{ row.facts }}</p>
+          <code class="installed-builds__version" data-field="version">{{
+            row.build.version
+          }}</code>
         </div>
-        <p class="installed-builds__facts" data-field="facts">{{ row.facts }}</p>
-        <code class="installed-builds__version" data-field="version">{{ row.build.version }}</code>
         <p v-if="row.build.problem" class="installed-builds__problem" data-field="problem">
           {{ t('settings.toolBuilds.damagedReason', { reason: row.build.problem }) }}
         </p>
@@ -216,11 +211,12 @@ defineExpose({ refocus })
         </template>
       </div>
       <div class="installed-builds__actions">
+        <BuildStatus v-if="row.status" :tone="row.status.tone" :label="row.status.label" />
         <FocusSafeButton
           v-if="row.canUse"
+          class="installed-builds__use"
           :label="t('settings.toolBuilds.use')"
           :aria-label="t('settings.toolBuilds.useOf', { version: row.name })"
-          size="small"
           :disabled="useDisabled"
           :aria-busy="busyId === row.build.id || undefined"
           data-action="use"
@@ -234,7 +230,6 @@ defineExpose({ refocus })
           v-if="row.canRemove"
           :label="t('settings.toolBuilds.remove')"
           :aria-label="t('settings.toolBuilds.removeOf', { version: row.name })"
-          size="small"
           severity="secondary"
           outlined
           :disabled="removeDisabled"
@@ -289,44 +284,46 @@ defineExpose({ refocus })
 
 <style scoped>
 .installed-builds {
-  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .installed-builds__row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--rf-space-2) var(--rf-space-4);
-  align-items: start;
-  padding-block: var(--rf-space-3);
-  border-top: 1px solid var(--rf-color-border);
-}
-
-.installed-builds__row:first-child {
-  border-top: 0;
-}
-
-.installed-builds__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--rf-space-1);
-  overflow-wrap: anywhere;
-}
-
-.installed-builds__head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--rf-space-1) var(--rf-space-3);
+  gap: var(--rf-space-3) var(--rf-space-4);
+  padding: var(--rf-space-3) var(--rf-space-4);
+  border-bottom: 1px solid var(--rf-color-border);
+  /* The rows reach the frame: a ring outside one would lie on its neighbours. */
+  outline-offset: -2px;
+}
+
+.installed-builds__row[data-in-use='true'] {
+  background: var(--p-highlight-background);
+}
+
+.installed-builds__body {
+  display: flex;
+  flex: 1 1 20rem;
+  flex-direction: column;
+  gap: var(--rf-space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .installed-builds__name {
-  min-width: 0;
   margin: 0;
   font-size: inherit;
-  font-weight: var(--rf-font-weight-medium);
+  font-weight: var(--rf-font-weight-bold);
+}
+
+.installed-builds__about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--rf-space-4);
 }
 
 .installed-builds__facts,
@@ -357,6 +354,10 @@ defineExpose({ refocus })
   gap: var(--rf-space-2);
 }
 
+.installed-builds__use {
+  min-width: 6rem;
+}
+
 .installed-builds__ask {
   display: grid;
   gap: var(--rf-space-2);
@@ -376,7 +377,7 @@ defineExpose({ refocus })
   }
 }
 
-:root[data-layout='phone'] .installed-builds__row {
-  grid-template-columns: minmax(0, 1fr);
+:root[data-layout='phone'] .installed-builds__actions :deep(.p-button) {
+  flex: 1;
 }
 </style>

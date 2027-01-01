@@ -49,6 +49,8 @@ export interface SettingControl<T> {
   /** The refused value while its refusal shows, else the server's. */
   value: ComputedRef<T | undefined>
   issues: ComputedRef<ValidationIssue[]>
+  /** Drops a refused value and its issues. */
+  forget: () => void
   saving: ComputedRef<boolean>
   /** Saves at once; `false` when the server refused (the issue shows at the field). */
   save(next: T): Promise<boolean>
@@ -85,6 +87,7 @@ export function useSetting<T>(pointer: string): SettingControl<T> {
   return {
     value,
     issues: computed(() => refused.value?.issues ?? []),
+    forget: () => (refused.value = null),
     saving: computed(() => pending.value > 0),
     save,
   }

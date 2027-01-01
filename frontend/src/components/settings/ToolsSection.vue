@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { RefreshCw, TriangleAlert } from '@lucide/vue'
+import { ChevronDown, RefreshCw, TriangleAlert } from '@lucide/vue'
 import Button from 'primevue/button'
-import { computed, ref } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { ApiError } from '@/api/client'
 import type { EncoderStatus } from '@/api/types'
+import Fold from '@/components/base/Fold.vue'
 import Section from '@/components/base/Section.vue'
 import { useSystemStore } from '@/stores/system'
 
 import BuildManager from './BuildManager.vue'
+import SettingsPart from './SettingsPart.vue'
 import ToolRow from './ToolRow.vue'
 import { TOOL_NAMES, type ToolInfo } from './tools'
 import { useBundledTools } from './useBundledTools'
@@ -25,6 +27,17 @@ const tools = computed<ToolInfo[]>(() => {
   return set ? TOOL_NAMES.map((name) => set[name]) : []
 })
 const mode = computed(() => system.info?.mode ?? 'web')
+
+const programsId = useId()
+const programsOpen = ref(false)
+// Only opens: a repair must not fold its own result away.
+watch(
+  () => tools.value.some((tool) => tool.status !== 'found'),
+  (problem) => {
+    if (problem) programsOpen.value = true
+  },
+  { immediate: true },
+)
 
 const checking = ref(false)
 /** Encoders that another FFmpeg build or a driver update can make available. */
@@ -87,9 +100,46 @@ async function checkAgain(): Promise<void> {
     </section>
     <BuildManager />
 
-    <div class="tools-section__rows">
-      <ToolRow v-for="tool in tools" :key="tool.name" :tool="tool" :mode="mode" :locked="locked" />
-    </div>
+    <SettingsPart
+      class="tools-section__programs"
+      :description="t('settings.tools.programsIntro')"
+      :aria-label="t('settings.tools.programsTitle')"
+      :folded="!programsOpen"
+    >
+      <template #title>
+        <h3>
+          <button
+            type="button"
+            class="tools-section__toggle"
+            :aria-expanded="programsOpen"
+            :aria-controls="programsId"
+            data-action="toggle-programs"
+            @click="programsOpen = !programsOpen"
+          >
+            {{ t('settings.tools.programsTitle') }}
+          </button>
+        </h3>
+      </template>
+      <template #actions>
+        <ChevronDown
+          class="tools-section__chevron"
+          :class="{ 'tools-section__chevron--open': programsOpen }"
+          :size="18"
+          aria-hidden="true"
+        />
+      </template>
+      <Fold>
+        <div v-show="programsOpen" :id="programsId">
+          <ToolRow
+            v-for="tool in tools"
+            :key="tool.name"
+            :tool="tool"
+            :mode="mode"
+            :locked="locked"
+          />
+        </div>
+      </Fold>
+    </SettingsPart>
   </Section>
 </template>
 
@@ -140,7 +190,36 @@ async function checkAgain(): Promise<void> {
   font-family: var(--rf-font-mono);
 }
 
-.tools-section__rows {
-  display: grid;
+.tools-section__programs {
+  margin-top: var(--rf-space-3);
+}
+
+.tools-section__toggle {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--rf-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The whole header is the button's target. */
+.tools-section__toggle::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.tools-section__chevron {
+  flex: none;
+  color: var(--rf-color-text-muted);
+  transition: transform var(--rf-duration) ease;
+}
+
+.tools-section__chevron--open {
+  transform: rotate(180deg);
 }
 </style>
