@@ -1,11 +1,10 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import type { AppSettings } from '@/api/types'
+import LanguageListEditor from '@/components/language/LanguageListEditor.vue'
 import { languages } from '@/components/language/testing'
 import { mountShell } from '@/components/shell/testing'
 import { useDefaultsStore } from '@/stores/defaults'
-import { useSettingsStore } from '@/stores/settings'
 import { useSystemStore } from '@/stores/system'
 
 import { completeAudio, completeSubtitles } from './model'
@@ -18,13 +17,10 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-async function mountForm(kind: 'audio' | 'subtitles'): Promise<void> {
+async function mountForm(kind: 'audio' | 'subtitles') {
   const { wrapper } = await mountShell(SelectionForm, {
     setup: () => {
       useSystemStore().languages = languages()
-      useSettingsStore().settings = {
-        languages: { favourites: [], preferred_audio: ['hu', 'en'], preferred_subtitle: ['de'] },
-      } as unknown as AppSettings
       const defaults = useDefaultsStore()
       defaults.kind = kind
       defaults.audio = completeAudio(undefined)
@@ -32,38 +28,33 @@ async function mountForm(kind: 'audio' | 'subtitles'): Promise<void> {
     },
   })
   mounted.push(wrapper)
-}
-
-const fromSettings = () =>
-  document.querySelector<HTMLInputElement>('[data-role="languages-from-settings"] input')!
-
-async function toggle(): Promise<void> {
-  fromSettings().click()
-  await flushPromises()
+  return {
+    async list(tags: string[]) {
+      wrapper.findComponent(LanguageListEditor).vm.$emit('update:modelValue', tags)
+      await flushPromises()
+    },
+    hint: () => wrapper.find('.defaults-selection__hint').text(),
+  }
 }
 
 describe('the selection settings', () => {
-  it("start an own language list from Settings' preferred languages, and go back to Settings", async () => {
-    await mountForm('audio')
-    expect(document.querySelector('.defaults-selection__hint')?.textContent).toContain(
-      'Hungarian, English',
-    )
-    await toggle()
+  it('say that every track is kept until a language is listed', async () => {
+    const { list, hint } = await mountForm('audio')
     const defaults = useDefaultsStore()
+    expect(hint()).toContain('every audio track is kept')
+    await list(['hu', 'en'])
     expect(defaults.audio!.selection!.languages).toEqual(['hu', 'en'])
-    expect(
-      [...document.querySelectorAll('[data-role="item"]')].map((item) =>
-        item.getAttribute('data-tag'),
-      ),
-    ).toEqual(['hu', 'en'])
-    await toggle()
+    expect(defaults.subtitles!.selection!.languages).toBeNull()
+    expect(hint()).toBe('')
+    await list([])
     expect(defaults.audio!.selection!.languages).toBeNull()
   })
 
-  it('edit the subtitle defaults in the subtitle dialog, with the subtitle languages', async () => {
-    await mountForm('subtitles')
-    await toggle()
+  it('edit the subtitle defaults in the subtitle dialog', async () => {
+    const { list, hint } = await mountForm('subtitles')
     const defaults = useDefaultsStore()
+    expect(hint()).toContain('every subtitle track is kept')
+    await list(['de'])
     expect(defaults.subtitles!.selection!.languages).toEqual(['de'])
     expect(defaults.audio!.selection!.languages).toBeNull()
   })

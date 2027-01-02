@@ -70,10 +70,8 @@ class OutputDefaults(DocumentModel):
 
 class LanguageSettings(DocumentModel):
     favourites: list[LanguageTag] = Field(default_factory=list)
-    """Shown first in the language picker."""
-    preferred_audio: list[LanguageTag] = Field(default_factory=list)
-    """Used by preset rules whose language list is empty."""
-    preferred_subtitle: list[LanguageTag] = Field(default_factory=list)
+    """Shown first in the language picker. They choose no tracks: a preset names its own
+    languages."""
 
 
 class PreviewSettings(DocumentModel):
@@ -102,7 +100,7 @@ class DiagnosticsSettings(DocumentModel):
 class AppSettings(DocumentModel):
     """``<config>/settings.json``."""
 
-    schema_version: PositiveInt = 3
+    schema_version: PositiveInt = 4
     tools: ToolPaths = Field(default_factory=ToolPaths)
     encoders: EncoderSettings = Field(default_factory=EncoderSettings)
     output: OutputDefaults = Field(default_factory=OutputDefaults)

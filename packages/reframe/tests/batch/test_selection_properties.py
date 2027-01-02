@@ -17,7 +17,6 @@ from reframe.models import (
     AudioStream,
     ExtraAudioOutput,
     JobTemplate,
-    LanguageSettings,
     MediaSource,
     OutputOptions,
     SubtitleDefaults,
@@ -126,7 +125,7 @@ def selections() -> st.SearchStrategy[TrackSelection]:
 
 
 @st.composite
-def cases(draw: st.DrawFn) -> tuple[MediaSource, JobTemplate, LanguageSettings]:
+def cases(draw: st.DrawFn) -> tuple[MediaSource, JobTemplate]:
     audio = draw(audio_tracks(1))
     subtitles = draw(subtitle_tracks(1 + len(audio)))
     template = JobTemplate(
@@ -142,11 +141,7 @@ def cases(draw: st.DrawFn) -> tuple[MediaSource, JobTemplate, LanguageSettings]:
             ),
         ),
     )
-    languages = LanguageSettings(
-        preferred_audio=draw(st.lists(st.sampled_from(LISTED), max_size=2)),
-        preferred_subtitle=draw(st.lists(st.sampled_from(LISTED), max_size=2)),
-    )
-    return make_source(audio, subtitles), template, languages
+    return make_source(audio, subtitles), template
 
 
 def _first_positions(sources: list[int]) -> list[int]:
@@ -185,7 +180,7 @@ def _check_order(
         assert len(listed_part) == len(set(listed_part))
 
 
-def _check(draft: TrackDraft, media: MediaSource, template: JobTemplate, langs: Any) -> None:
+def _check(draft: TrackDraft, media: MediaSource, template: JobTemplate) -> None:
     assert [d.source_stream for d in draft.decisions] == [s.index for s in media.audio]
     assert [d.source_stream for d in draft.subtitle_decisions] == [s.index for s in media.subtitles]
     assert {d.kind for d in draft.decisions} <= {"audio"}
@@ -212,13 +207,13 @@ def _check(draft: TrackDraft, media: MediaSource, template: JobTemplate, langs: 
     for d in draft.decisions:
         assert not any(t.metadata.default for t in d.outputs[1:])
     audio_selection = template.audio_defaults.selection
-    listed = effective_languages(audio_selection.languages, langs.preferred_audio)
+    listed = effective_languages(audio_selection.languages)
     order = _first_positions([t.source_stream for t in draft.audio if t.source_stream])
     _check_order(media.audio, order, audio_selection, listed)
     if not listed:
         assert selected_audio == {s.index for s in media.audio}
     sub_selection = template.subtitle_defaults.selection
-    sub_listed = effective_languages(sub_selection.languages, langs.preferred_subtitle)
+    sub_listed = effective_languages(sub_selection.languages)
     sub_order = [t.source for t in draft.subtitles if isinstance(t.source, int)]
     if not sub_listed:
         assert sub_order == [s.index for s in media.subtitles]
@@ -237,7 +232,7 @@ def _check(draft: TrackDraft, media: MediaSource, template: JobTemplate, langs: 
 
 @settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(cases())
-def test_defaults_properties(case: tuple[MediaSource, JobTemplate, LanguageSettings]) -> None:
-    media, template, langs = case
-    draft = resolve_tracks(template, media, definitions=DEFS, languages=langs).draft
-    _check(draft, media, template, langs)
+def test_defaults_properties(case: tuple[MediaSource, JobTemplate]) -> None:
+    media, template = case
+    draft = resolve_tracks(template, media, definitions=DEFS).draft
+    _check(draft, media, template)

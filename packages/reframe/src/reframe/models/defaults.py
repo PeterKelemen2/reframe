@@ -54,7 +54,7 @@ class TrackSelection(DocumentModel):
     """Which source tracks to take. Shared by audio and subtitle defaults; :class:`SubtitleDefaults`
     uses other default values.
 
-    ``languages`` ``None`` = the preferred languages from Settings (audio or subtitle).
+    ``languages`` ``None`` or empty = every track is kept, and the other settings do not apply.
     """
 
     languages: list[LanguageTag] | None = None

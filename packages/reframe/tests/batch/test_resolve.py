@@ -14,7 +14,6 @@ from reframe.models import (
     CropSettings,
     JobTemplate,
     JsonPatchOp,
-    LanguageSettings,
     Severity,
     TrackDraft,
     TrackMatch,
@@ -128,8 +127,10 @@ def test_the_columns() -> None:
         "S1 every track (defaults)",
         "Output name",
     ]
-    preferred = LanguageSettings(preferred_audio=["ja", "en"], preferred_subtitle=["en"])
-    labels = [c.label for c in matrix_columns(JobTemplate(), languages=preferred)]
+    template = JobTemplate()
+    template.audio_defaults.selection.languages = ["ja", "en"]
+    template.subtitle_defaults.selection.languages = ["en"]
+    labels = [c.label for c in matrix_columns(template)]
     assert labels == [
         "V",
         "A1 jpn (defaults)",
@@ -256,20 +257,11 @@ def test_an_override_inside_the_compiled_rules_is_applied() -> None:
     assert "batch.override_invalid" not in _codes(row.issues)
 
 
-def test_another_number_of_preferred_languages_is_an_invalid_override() -> None:
-    """An empty language list compiles to the preferred languages: another number of them is
-    invalid."""
-    base = A.builtin("h265-mkv-1080p")
-    e02 = A.recorded(1, 2)
-    languages = LanguageSettings(preferred_audio=["jpn"])
-    same = resolve(
-        base, e02, _replace("/audio_defaults/selection/languages", ["jpn"]), languages=languages
+def test_languages_for_a_template_without_any_are_an_invalid_override() -> None:
+    """No languages compile to the one rule that takes every track."""
+    resolution = resolve(
+        A.builtin("h265-mkv-1080p"),
+        A.recorded(1, 2),
+        _replace("/audio_defaults/selection/languages", ["jpn"]),
     )
-    assert "batch.override_invalid" not in _codes(same.issues)
-    more = resolve(
-        base,
-        e02,
-        _replace("/audio_defaults/selection/languages", ["jpn", "eng"]),
-        languages=languages,
-    )
-    assert "batch.override_invalid" in _codes(more.issues)
+    assert "batch.override_invalid" in _codes(resolution.issues)

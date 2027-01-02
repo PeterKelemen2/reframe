@@ -44,71 +44,39 @@ function plainIssue(issue: ValidationIssue, list: readonly string[]): Validation
 }
 
 const favourites = useLanguageList('/languages/favourites')
-const preferredAudio = useLanguageList('/languages/preferred_audio')
-const preferredSubtitle = useLanguageList('/languages/preferred_subtitle')
-
-const lists = computed(() => [
-  {
-    key: 'favourites',
-    label: t('settings.languages.favourites'),
-    help: t('settings.languages.favouritesHelp'),
-    setting: favourites,
-  },
-  {
-    key: 'preferred-audio',
-    label: t('settings.languages.preferredAudio'),
-    help: t('settings.languages.preferredAudioHelp'),
-    setting: preferredAudio,
-  },
-  {
-    key: 'preferred-subtitle',
-    label: t('settings.languages.preferredSubtitle'),
-    help: t('settings.languages.preferredSubtitleHelp'),
-    setting: preferredSubtitle,
-  },
-])
 </script>
 
 <template>
   <Section :title="t('settings.languages.title')">
-    <p class="languages-section__colors" data-field="colors-help">
-      {{ t('settings.languages.colorsHelp') }}
-    </p>
-    <div class="languages-section__fields">
-      <Field
-        v-for="list in lists"
-        :key="list.key"
-        :label="list.label"
-        :help="list.help"
-        :issues="list.setting.issues.value"
-        stacked
-        :data-field="list.key"
-      >
-        <template #default="{ id, labelId }">
-          <LanguageListEditor
-            :model-value="list.setting.value.value"
-            :label="list.label"
-            :input-id="id"
-            :labelledby="labelId"
-            :disabled="locked"
-            colored
-            @update:model-value="list.setting.save($event)"
-          />
-        </template>
-      </Field>
-    </div>
+    <Field
+      :label="t('settings.languages.favourites')"
+      :issues="favourites.issues.value"
+      stacked
+      data-field="favourites"
+    >
+      <template #default="{ id, labelId }">
+        <p class="languages-section__help" data-field="favourites-help">
+          {{ t('settings.languages.favouritesHelp') }}
+        </p>
+        <LanguageListEditor
+          :model-value="favourites.value.value"
+          :label="t('settings.languages.favourites')"
+          :input-id="id"
+          :labelledby="labelId"
+          :disabled="locked"
+          colored
+          @update:model-value="favourites.save($event)"
+        />
+      </template>
+    </Field>
   </Section>
 </template>
 
 <style scoped>
-.languages-section__colors {
+.languages-section__help {
   max-width: 72ch;
-  margin: 0;
+  margin: 0 0 var(--rf-space-2);
   color: var(--rf-color-text-muted);
-}
-
-.languages-section__fields {
-  display: grid;
-  gap: var(--rf-space-5);
+  font-size: var(--rf-font-size-sm);
 }
 </style>

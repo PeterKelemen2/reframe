@@ -27,10 +27,8 @@ from reframe.models import (
 from .defaults_tracks import audio, role, subtitle
 
 
-def run[S: (AudioStream, SubtitleStream)](
-    streams: Sequence[S], preferred: Sequence[str] = (), **settings: Any
-) -> Selection[S]:
-    return select_tracks(streams, TrackSelection(**settings), preferred_languages=preferred)
+def run[S: (AudioStream, SubtitleStream)](streams: Sequence[S], **settings: Any) -> Selection[S]:
+    return select_tracks(streams, TrackSelection(**settings))
 
 
 def taken(selection: Selection[Any]) -> list[int]:
@@ -86,14 +84,10 @@ def test_language_identity(listed: list[str], language: str, ietf: str, expected
     assert taken(selection) == ([1] if expected else [])
 
 
-def test_languages_from_settings() -> None:
-    streams = [audio(1, "eng"), audio(2, "hun")]
-    assert taken(run(streams, ["hu"])) == [2]  # languages=None: Settings
-    assert taken(run(streams, ["hu"], languages=[])) == [2]  # empty: Settings too
-    assert taken(run(streams, ["hu"], languages=["en"])) == [1]  # the preset wins
+def test_the_listed_languages_are_canonical_without_duplicates() -> None:
     assert effective_languages(["hun", "hu", "HU", "ger"]) == ("hu", "de")
-    assert effective_languages(None, ["eng", "pt_br"]) == ("en", "pt-BR")
-    assert effective_languages([], []) == ()
+    assert effective_languages(["eng", "pt_br"]) == ("en", "pt-BR")
+    assert effective_languages([]) == effective_languages(None) == ()
 
 
 def test_keep_everything_without_languages() -> None:
@@ -442,7 +436,8 @@ def test_extras_follow_the_main_tracks_in_source_order() -> None:
 def test_subtitle_defaults_take_nothing_without_a_match() -> None:
     """The subtitle defaults: no match → none, and no error for subtitles."""
     streams = [subtitle(1, "jpn"), subtitle(2, "fre", default=True)]
-    selection = select_tracks(streams, SubtitleDefaults().selection, preferred_languages=["hu"])
+    settings = SubtitleDefaults().selection.model_copy(update={"languages": ["hu"]})
+    selection = select_tracks(streams, settings)
     assert selection.no_listed_language
     assert taken(selection) == []
 

@@ -94,7 +94,7 @@ Set up the audio and subtitle tracks on one episode, with **Apply edits to** set
 Reframe remembers a rule, for example "the Japanese 5.1 main track", not "track number 2". In each
 other file, it looks for the track that fits the rule by language, role and format.
 
-Until you set your languages, the built-in presets keep every audio and subtitle track. See
+The built-in presets keep every audio and subtitle track. To keep only your languages, see
 [Choose tracks automatically](track-defaults.md#set-your-languages).
 
 Use an episode that is not a near match. If you edit tracks while a near match is shown, Reframe

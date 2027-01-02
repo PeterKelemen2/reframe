@@ -59,7 +59,7 @@ Batch / season editing has its own document: [04-batch-mode.md](04-batch-mode.md
   button: its menu has *Add only E01 to queue* (the shown file alone) and, while other sources are
   open, *Add all open files* ([0117](../decisions/0117-one-place-to-add-to-the-queue.md)).
 - Light, dark and system themes. Compact and comfortable density. Each language has one colour
-  everywhere (preferred languages first, [0113](../decisions/0113-the-spotting-list-visual-world.md)).
+  everywhere (favourite languages first, [0113](../decisions/0113-the-spotting-list-visual-world.md)).
 - **Undo and redo**: two icon buttons in the workspace header, before the preset picker; their
   tooltips name `Ctrl+Z` and `Ctrl+Y` ([0114](../decisions/0114-a-season-opens-as-its-group.md)).
 - Keyboard: `Ctrl+O` open, `Ctrl+Enter` the status bar's primary add (in a group, the group),
@@ -433,7 +433,7 @@ same dialog shows a live preview of the result.
 
 | Setting | Values | Default |
 |---------|--------|---------|
-| Languages | Ordered list, chosen with the language picker. Example: `Hungarian, English` | Preferred audio languages from Settings |
+| Languages | Ordered list, chosen with the language picker. Example: `Hungarian, English` | Empty: every track is kept |
 | Tracks per language | None · **First matching track** · All matching tracks (HandBrake parity) | First matching |
 | If a language has several tracks | Source order · Most channels · Best quality (lossless first, then highest bitrate) | Best quality |
 | Undetermined (`und`) tracks | Treat as the first listed language · Treat as other language | Other language |
@@ -443,7 +443,7 @@ same dialog shows a live preview of the result.
 | Output order | Language list order · Source order | Language list order |
 | Default track | First output track · First track in the first language · None | First output track |
 
-When no language is set at all (the preset has none and Settings has no preferred languages),
+When the preset names no languages ([0163](../decisions/0163-only-a-preset-names-languages.md)),
 every track is kept in source order with its source flags (at most one default track), and
 the other settings wait until a language is set. A listed language takes the tracks of that
 language: `ger` = `de`; `pt` takes `pt-BR` and `por`, `pt-BR` takes only `pt-BR`. The default
@@ -894,7 +894,7 @@ The Summary tab shows which job type you will get, and why.
 | Tools | ffmpeg, ffprobe. Each shows its version and where it comes from (bundled or downloaded, settings, environment). The installed builds with **Use** and **Remove**, **Install from file**, the available builds (the tested ones, then the releases, read from GitHub when the user opens the list), a notice after a switch that names the lost encoders, and one when a build is not this release's pin or when an encoder has a build mismatch ([decision 0093](../decisions/0093-ffmpeg-download-and-build-choice.md), [decision 0139](../decisions/0139-choose-any-ffmpeg-build.md)). A path override field, **Test** and **Use bundled** buttons. Overrides from environment variables are read-only |
 | Encoders | Table of all known encoders: status, reason, last check time. **Re-scan** button. Hardware test encodes on / off. VAAPI device (automatic, or one `/dev/dri/renderD*` node; [decision 0020](../decisions/0020-m2-wave-1-product-decisions.md)) |
 | Output | Default folder, [naming](#output-naming) templates and options, collision behaviour, partial file behaviour |
-| Languages | Favourite languages. Preferred audio and subtitle languages (used by preset rules) |
+| Languages | Favourite languages, first in the language picker. They choose no tracks ([0163](../decisions/0163-only-a-preset-names-languages.md)) |
 | Preview | Number of sample frames, cache size limit, clear cache |
 | Queue | Parallel jobs, when done, sleep inhibit |
 | Notifications | Job notifications, *Notifications on this phone* (only in the Android app), the phones that get notifications (not in the desktop app) |

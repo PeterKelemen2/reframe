@@ -123,7 +123,7 @@ describe('the presets view', () => {
       ['Container', 'Matroska (MKV)'],
       ['Video', 'x265, RF 22'],
       ['Size', 'Fit within 1920×1080'],
-      ['Audio tracks', 'The first track per language · the preferred languages of Settings'],
+      ['Audio tracks', 'Every track, in every language'],
       ['Audio encoding', 'AAC · Stereo · up to 160 kb/s'],
       ['Subtitle tracks', 'Every track per language · eng, hun'],
       ['Burn in', 'Foreign audio subtitles'],

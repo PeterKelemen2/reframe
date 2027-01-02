@@ -2039,7 +2039,7 @@ export interface components {
         AppSettings: {
             /**
              * Schema Version
-             * @default 3
+             * @default 4
              */
             schema_version: number;
             tools?: components["schemas"]["ToolPaths"];
@@ -5395,16 +5395,10 @@ export interface components {
         LanguageSettings: {
             /**
              * Favourites
-             * @description Shown first in the language picker.
+             * @description Shown first in the language picker. They choose no tracks: a preset names its own
+             *     languages.
              */
             favourites?: string[];
-            /**
-             * Preferred Audio
-             * @description Used by preset rules whose language list is empty.
-             */
-            preferred_audio?: string[];
-            /** Preferred Subtitle */
-            preferred_subtitle?: string[];
         };
         /** Login */
         Login: {
@@ -8414,7 +8408,7 @@ export interface components {
          * @description Which source tracks to take. Shared by audio and subtitle defaults; :class:`SubtitleDefaults`
          *     uses other default values.
          *
-         *     ``languages`` ``None`` = the preferred languages from Settings (audio or subtitle).
+         *     ``languages`` ``None`` or empty = every track is kept, and the other settings do not apply.
          */
         TrackSelection: {
             /** Languages */

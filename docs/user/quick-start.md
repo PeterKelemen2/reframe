@@ -50,20 +50,19 @@ The default preset is **H.265 MKV 1080p**:
 | Audio | every track, encoded to AAC with no more than two channels (surround becomes stereo, mono stays mono) |
 | Subtitles | every track, copied (text subtitles of an MP4 file become SRT) |
 
-The audio and subtitle rows apply until you set preferred languages.
-
 ## Set your languages once
 
-With preferred languages, the built-in presets take the best audio track in each of your languages
-and drop the others. If no audio track is in your languages, they keep the file's main track. They
-copy no subtitle track. Most of them can burn in forced subtitles for foreign speech.
+To keep only the tracks in your languages, make a preset that names them:
 
-1. Go to **Settings → Languages**.
-2. Under **Preferred audio languages**, click **Add a language…** and choose a language.
-3. Under **Preferred subtitle languages**, do the same.
+1. Open **Presets**, choose a preset and click **Duplicate**.
+2. Click **Audio defaults…**. Under **Languages**, click **Add a language…** and choose a language.
+   Click **Save**.
+3. Do the same in **Subtitle defaults…**.
 
-A file that is already open keeps its tracks. To use the new languages, remove it from **Sources**
-and open it again.
+The preset then takes the best audio track in each of your languages and drops the others. If no
+audio track is in your languages, it keeps the file's main track. It copies no subtitle track, but
+most of these presets burn in forced subtitles for foreign speech. Choose it for the next file you
+open.
 
 [Choose tracks automatically](track-defaults.md) explains the rules and how to keep subtitle tracks.
 

@@ -18,7 +18,6 @@ from reframe.jsonpatch import apply_patch
 from reframe.models import (
     AudioDefaults,
     JobTemplate,
-    LanguageSettings,
     MediaSource,
     Preset,
     Severity,
@@ -44,15 +43,16 @@ def builtin(name: str) -> Preset:
 
 
 def test_a_listed_audio_description_is_not_a_listed_language_found() -> None:
-    """A French main track and an English audio description; English is preferred."""
+    """A French main track and an English audio description; English is listed."""
     media = source(
         [
             audio(1, "fre", "ac3", 6, 448, default=True),
             audio(2, "eng", "ac3", 2, 192, visual_impaired=True, title="Audio Description"),
         ]
     )
-    preset = builtin("H.265 MKV 1080p")
-    draft = resolve_tracks(preset, media, languages=LanguageSettings(preferred_audio=["en"])).draft
+    preset = builtin("H.265 MKV 1080p").model_copy(deep=True)
+    preset.audio_defaults.selection.languages = ["en"]
+    draft = resolve_tracks(preset, media).draft
     assert [t.source_stream for t in draft.audio] == [1]
     assert [(d.source_stream, d.selected, d.selection) for d in draft.decisions] == [
         (1, True, "No listed language found (English): the default-flagged track"),

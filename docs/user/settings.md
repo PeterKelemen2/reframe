@@ -59,10 +59,8 @@ In a group, an output that already exists is an error unless you choose **Overwr
 | Setting | What it does | Default |
 |---------|--------------|---------|
 | **Favourite languages** | These show first, in this order, in every language list. | Empty |
-| **Preferred audio languages** | A preset without its own languages takes audio tracks in this order. | Empty: every audio track is kept |
-| **Preferred subtitle languages** | The same for subtitle tracks. | Empty: every subtitle track is kept |
 
-See [Choose tracks automatically](track-defaults.md#set-your-languages).
+The languages that a file keeps are set in each preset. See [Choose tracks automatically](track-defaults.md#set-your-languages).
 
 ## Preview
 

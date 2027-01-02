@@ -112,14 +112,9 @@ const MORE_TAGS = 'fra spa ita rus kor zho pol ces swe nld tur ara heb hin tha v
   .split(' ')
   .concat('ukr ron bul hrv srp slk slv est lav lit ind msa cat eus glg isl gle cym'.split(' '))
 
-/** One language per colour slot, as the user's preferred languages give them out. */
+/** One language per colour slot, as the user's favourite languages give them out. */
 const slotTags = computed(() => {
-  const languages = settings.settings?.languages
-  const preferred = [
-    ...(languages?.preferred_audio ?? []),
-    ...(languages?.preferred_subtitle ?? []),
-    ...(languages?.favourites ?? []),
-  ]
+  const preferred = settings.settings?.languages?.favourites ?? []
   const found = new Map<LanguageSlot, string>()
   for (const tag of [...preferred, ...system.languages.map((each) => each.tag), ...MORE_TAGS]) {
     const slot = languageSlot(tag, system.languages, preferred)

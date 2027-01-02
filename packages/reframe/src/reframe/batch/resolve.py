@@ -33,7 +33,6 @@ from reframe.models.job import (
 )
 from reframe.models.media import MediaSource, VideoStream
 from reframe.models.preset import Preset
-from reframe.models.settings import LanguageSettings
 from reframe.models.template import JobTemplate
 
 __all__ = [
@@ -144,20 +143,18 @@ def resolve(
     override: Sequence[JsonPatchOp] | None = None,
     *,
     definitions: Definitions | None = None,
-    languages: LanguageSettings | None = None,
 ) -> Resolution:
     """``template`` applied to ``source`` with its per-file ``override``: the job (no output
-    path yet), the match report, one decision per source track and the issues. ``languages``:
-    the language settings, whose preferred languages the defaults use."""
+    path yet), the match report, one decision per source track and the issues."""
     defs = definitions or load_definitions()
     template_ops, job_ops, issues = split_override(override)
     patched, found = apply_template_override(template, template_ops)
     if patched is not template:
-        moved = compiled_rules_moved(template, patched, languages=languages)
+        moved = compiled_rules_moved(template, patched)
         if moved is not None:
             patched, found = template, [moved]
     issues += found
-    tracks = resolve_tracks(patched, source, definitions=defs, languages=languages)
+    tracks = resolve_tracks(patched, source, definitions=defs)
     job, notes = build_job(patched, source, tracks.draft)
     job, found = apply_job_override(job, job_ops)
     issues = [*tracks.draft.issues, *issues, *found]
@@ -182,9 +179,7 @@ def _shown(rules: Sequence[CompiledRule]) -> str:
     return ", ".join(rule.label(n).removesuffix(" (defaults)") for n, rule in enumerate(rules))
 
 
-def compiled_rules_moved(
-    template: JobTemplate, patched: JobTemplate, *, languages: LanguageSettings | None = None
-) -> ValidationIssue | None:
+def compiled_rules_moved(template: JobTemplate, patched: JobTemplate) -> ValidationIssue | None:
     """``batch.override_invalid`` when an override changes the rules that a kind's defaults
     compile to. The matrix columns are the template's compiled rules and a cell is keyed by its
     rule's number, so a file whose defaults compile to other rules would show its cells under
@@ -192,21 +187,16 @@ def compiled_rules_moved(
     of the selection, so a change of the codec rules, or of a listed language in its place, is
     fine. A kind with explicit rules is not checked: its defaults are not used, and an override
     cannot change an explicit list's structure (see
-    :func:`~reframe.batch.overrides.structural_op`). ``languages``: the settings; an empty
-    language list compiles to the preferred languages."""
-    kinds: tuple[tuple[Kind, bool, Sequence[str]], ...] = (
-        ("audio", bool(template.audio_rules), languages.preferred_audio if languages else ()),
-        (
-            "subtitle",
-            bool(template.subtitle_rules),
-            languages.preferred_subtitle if languages else (),
-        ),
+    :func:`~reframe.batch.overrides.structural_op`)."""
+    kinds: tuple[tuple[Kind, bool], ...] = (
+        ("audio", bool(template.audio_rules)),
+        ("subtitle", bool(template.subtitle_rules)),
     )
-    for kind, explicit, preferred in kinds:
+    for kind, explicit in kinds:
         if explicit:
             continue
-        before = compile_defaults(template, kind, preferred=preferred)
-        after = compile_defaults(patched, kind, preferred=preferred)
+        before = compile_defaults(template, kind)
+        after = compile_defaults(patched, kind)
         if [_part(rule) for rule in before] == [_part(rule) for rule in after]:
             continue
         return ValidationIssue(
@@ -228,13 +218,12 @@ def matrix_columns(
     template: JobTemplate,
     *,
     definitions: Definitions | None = None,
-    languages: LanguageSettings | None = None,
     source: MediaSource | None = None,
 ) -> list[MatrixColumn]:
     """The columns of the resolution matrix: the video, one per audio and subtitle rule
     (explicit, or compiled from the defaults), then the output name. They depend on the template
-    and the preferred languages only; ``source`` is any file to resolve the rules on, and an empty
+    only; ``source`` is any file to resolve the rules on, and an empty
     source is used without one."""
     probe = source or MediaSource.model_validate({"ref": {"path": "columns"}})
-    tracks = resolve_tracks(template, probe, definitions=definitions, languages=languages)
+    tracks = resolve_tracks(template, probe, definitions=definitions)
     return [VIDEO_COLUMN, *tracks.columns, NAME_COLUMN]

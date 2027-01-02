@@ -25,7 +25,6 @@ from reframe.models import (
     AudioOutputSettings,
     AudioRuleExtras,
     JobTemplate,
-    LanguageSettings,
     MediaSource,
     OutputTrackRule,
     SourceFingerprint,
@@ -317,9 +316,6 @@ def test_compiled_defaults_with_every_part() -> None:
     assert (
         compile_defaults(JobTemplate(audio_defaults=AudioDefaults(selection=none)), "audio") == []
     )
-    # Settings → preferred languages fill an empty selection.
-    (pref,) = compile_defaults(JobTemplate(), "subtitle", preferred=["de"])
-    assert pref.words == "ger"
 
 
 def test_every_selected_track_is_in_its_compiled_column() -> None:
@@ -389,27 +385,30 @@ SOURCES = sorted(
 )
 
 
-@pytest.mark.parametrize(
-    "languages", [None, LanguageSettings(preferred_audio=["ja", "en"], preferred_subtitle=["en"])]
-)
-def test_presets_resolve_as_the_selection_stage(languages: LanguageSettings | None) -> None:
+@pytest.mark.parametrize("listed", [None, (["ja", "en"], ["en"])])
+def test_presets_resolve_as_the_selection_stage(
+    listed: tuple[list[str], list[str]] | None,
+) -> None:
     """A preset without explicit rules gives the selection stage's tracks, decisions and issues."""
+    presets = [preset.model_copy(deep=True) for preset in builtin_presets()]
+    if listed is not None:
+        for preset in presets:
+            preset.audio_defaults.selection.languages = listed[0]
+            preset.subtitle_defaults.selection.languages = listed[1]
     for path in SOURCES:
         source = _recorded(path)
-        for preset in builtin_presets():
+        for preset in presets:
             container = preset.output.container
             audio = audio_stage(
                 preset.audio_defaults,
                 source,
                 container=container,
-                preferred_languages=languages.preferred_audio if languages else (),
                 definitions=DEFS,
             )
             subtitles = subtitle_stage(
                 preset.subtitle_defaults,
                 source,
                 container=container,
-                preferred_languages=languages.preferred_subtitle if languages else (),
                 audio=audio.outputs,
                 definitions=DEFS,
             )
@@ -422,7 +421,7 @@ def test_presets_resolve_as_the_selection_stage(languages: LanguageSettings | No
                     preset.audio_defaults, container=container, definitions=DEFS, used=used
                 ),
             ]
-            draft = resolve_tracks(preset, source, definitions=DEFS, languages=languages).draft
+            draft = resolve_tracks(preset, source, definitions=DEFS).draft
             assert draft.audio == audio.outputs, (path.name, preset.id)
             assert draft.subtitles == subtitles.outputs, (path.name, preset.id)
             assert draft.decisions == audio.decisions

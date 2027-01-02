@@ -252,7 +252,7 @@ after F-24.
 - [ ] `preview.md`: frames, compare, the preview clip, the programme strip.
 - [ ] `video.md`: encoders, quality, HDR, the advanced options, an encoder that is not available.
 - [ ] `audio-and-subtitles.md`: the tracks of a job, external subtitles, languages, names, flags.
-- [ ] `track-defaults.md`: preferred languages, the audio and subtitle defaults, codec rules.
+- [ ] `track-defaults.md`: the languages of a preset, the audio and subtitle defaults, codec rules.
 - [ ] `chapters-and-tags.md`: chapters, tags, and the range (a part of the file).
 - [ ] `remux-and-edit.md`: a remux, and the metadata edit in place.
 - [ ] `batch.md`: a season as one group: apply to all, the matrix, exceptions, naming.

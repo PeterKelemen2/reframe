@@ -105,15 +105,12 @@ function tracks(selection: Selection | undefined): string {
   return ''
 }
 
-function languages(selection: Selection | undefined): string {
-  const list = selection?.languages
-  return list === null || list === undefined
-    ? t('presets.details.languagesSettings')
-    : formatList(list, locale.value)
-}
-
 function selectionWords(selection: Selection | undefined): string {
-  return [tracks(selection), languages(selection)].filter((part) => part !== '').join(' · ')
+  const list = selection?.languages ?? []
+  if (list.length === 0) return t('presets.details.everyTrack')
+  return [tracks(selection), formatList(list, locale.value)]
+    .filter((part) => part !== '')
+    .join(' · ')
 }
 
 function codecRule(rule: CodecRule): string {

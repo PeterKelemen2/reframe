@@ -221,7 +221,7 @@ parity table) to what exists.
 | Source open (file, folder of files) | **Done** on Linux | CLI (`encode` and `name` take folders), the web sources panel and file browser, desktop dialogs, drag-and-drop and open-with |
 | HDR information | **Done** on Linux | HDR10, HDR10+, HLG, Dolby Vision profile, mastering display and MaxCLL; HDR → SDR tone mapping; HDR10 kept in x265, SVT-AV1 and hardware encodes. HDR10+ / Dolby Vision handling is after v1 |
 | Tool paths and bundled FFmpeg | **Done** on Linux and the Windows VM | Discovery with overrides, `reframe tools fetch`, the build picker and first-run screen. The packages contain no FFmpeg. Reframe needs no MKVToolNix or MediaInfo |
-| Languages (search, codes, display) | **Done** | Core module, the language picker and Settings → Languages |
+| Languages (search, codes, display) | **Done** | Core module, the language picker and Settings → Languages (favourites). Only a preset names the languages of the tracks to keep ([0163](decisions/0163-only-a-preset-names-languages.md)) |
 | Non-blocking encoder detection with fallbacks | **Done** on Linux | Background detection, plain reasons, cache, closest-match fix, in CLI and UI. See [Not verified](#not-verified) |
 | Presets (built-in, user, import/export) | **Done** | 26 built-ins, user presets, CLI and UI, save a batch group as a preset. HandBrake preset import is after v1 |
 | Range, Dimensions, Filters, Video, advanced encoder options | **Done** | Core maths, definitions, builder and validation; the Video, Dimensions and Filters tabs, the advanced panel and the Range selector |

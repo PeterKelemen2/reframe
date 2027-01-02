@@ -10,8 +10,8 @@ import pytest
 
 from reframe.batch import resolve_tracks
 from reframe.models import (
+    AudioDefaults,
     JobTemplate,
-    LanguageSettings,
     MediaSource,
     SubtitleDefaults,
     TrackSelection,
@@ -81,12 +81,12 @@ async def test_foreign_audio_search_on_an_mkvmerge_file(
     # default subtitle.
     template = JobTemplate(
         subtitle_defaults=SubtitleDefaults(
-            selection=TrackSelection(no_match="none", default_track="forced"),
+            selection=TrackSelection(languages=["en"], no_match="none", default_track="forced"),
             foreign_audio_search=True,
-        )
+        ),
+        audio_defaults=AudioDefaults(selection=TrackSelection(languages=["en"])),
     )
-    languages = LanguageSettings(preferred_audio=["en"], preferred_subtitle=["en"])
-    draft = resolve_tracks(template, source, languages=languages).draft
+    draft = resolve_tracks(template, source).draft
     assert [t.source_stream for t in draft.audio] == [2]  # the commentary is dropped
     assert [
         (t.source, t.action, t.metadata.forced, t.metadata.default) for t in draft.subtitles

@@ -320,7 +320,7 @@ def test_plan_shows_why_a_track_was_selected(s01: Path) -> None:
     assert out[subtitle + 1] == "               selected: Rule S1 eng Signs & Songs: exact match"
     # With the default preset, the keep-everything selection.
     result = invoke("plan", str(s01 / media.anime_file_name(1, 1)))
-    keep = "No audio languages set (preset or Settings): every track is kept, in source order"
+    keep = "No audio languages in the preset: every track is kept, in source order"
     assert f"               selected: {keep}" in result.stdout
 
 

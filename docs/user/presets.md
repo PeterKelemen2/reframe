@@ -160,8 +160,8 @@ The audio column shows what a preset makes of each track that it takes. "Surroun
 source with 5.1 channels or more gets AC-3 5.1 at up to 640 kb/s, plus an AAC stereo track. A
 suitable AC-3 source is copied. Other sources get AAC stereo.
 
-If you have not set preferred languages, every audio and subtitle track of the source is kept. See
-[Choose tracks automatically](track-defaults.md#set-your-languages).
+Every built-in preset keeps every audio and subtitle track of the source. To keep only your
+languages, [set them in your own preset](track-defaults.md#set-your-languages).
 
 ### General
 

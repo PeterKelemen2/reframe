@@ -67,7 +67,7 @@
         '$ref': '#/$defs/QueueSettings',
       }),
       'schema_version': dict({
-        'default': 3,
+        'default': 4,
         'minimum': 1,
         'title': 'Schema Version',
         'type': 'integer',
@@ -5369,32 +5369,16 @@
     ]),
     'properties': dict({
       'favourites': dict({
-        'description': 'Shown first in the language picker.',
+        'description': '''
+          Shown first in the language picker. They choose no tracks: a preset names its own
+          languages.
+        ''',
         'items': dict({
           'maxLength': 64,
           'pattern': '^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$',
           'type': 'string',
         }),
         'title': 'Favourites',
-        'type': 'array',
-      }),
-      'preferred_audio': dict({
-        'description': 'Used by preset rules whose language list is empty.',
-        'items': dict({
-          'maxLength': 64,
-          'pattern': '^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$',
-          'type': 'string',
-        }),
-        'title': 'Preferred Audio',
-        'type': 'array',
-      }),
-      'preferred_subtitle': dict({
-        'items': dict({
-          'maxLength': 64,
-          'pattern': '^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$',
-          'type': 'string',
-        }),
-        'title': 'Preferred Subtitle',
         'type': 'array',
       }),
     }),
@@ -11782,7 +11766,7 @@
       Which source tracks to take. Shared by audio and subtitle defaults; :class:`SubtitleDefaults`
       uses other default values.
       
-      ``languages`` ``None`` = the preferred languages from Settings (audio or subtitle).
+      ``languages`` ``None`` or empty = every track is kept, and the other settings do not apply.
     ''',
     'properties': dict({
       'commentary': dict({

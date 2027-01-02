@@ -19,7 +19,6 @@ from reframe.models import (
     BurnInBehaviour,
     ExtraAudioOutput,
     JobTemplate,
-    LanguageSettings,
     MediaSource,
     OutputOptions,
     Severity,
@@ -129,23 +128,18 @@ def test_each_preview_row_has_its_rule_outputs_and_a_reason() -> None:
 
 
 @pytest.mark.anyio
-async def test_explain_through_the_facade_with_the_settings_languages(tmp_path: Path) -> None:
-    """``Reframe.jobs.explain`` with the languages of Settings (the selection has none)."""
+async def test_explain_through_the_facade(tmp_path: Path) -> None:
     app = await Reframe.create(tmp_path / "config", tmp_path / "data", cache_dir=tmp_path / "c")
     try:
-        result = await app.settings.update(
-            [
-                {"op": "replace", "path": "/languages/preferred_audio", "value": ["hu", "en"]},
-                {"op": "replace", "path": "/languages/preferred_subtitle", "value": ["hu"]},
-            ]
-        )
-        assert result.ok
         template = JobTemplate(
             audio_defaults=AudioDefaults(
-                selection=TrackSelection(tracks_per_language="all"), codec_rules=EXAMPLE_RULES
+                selection=TrackSelection(languages=["hu", "en"], tracks_per_language="all"),
+                codec_rules=EXAMPLE_RULES,
             ),
             subtitle_defaults=SubtitleDefaults(
-                selection=TrackSelection(tracks_per_language="first", no_match="none")
+                selection=TrackSelection(
+                    languages=["hu"], tracks_per_language="first", no_match="none"
+                )
             ),
         )
         media = source(
@@ -334,21 +328,19 @@ def test_keep_everything_keeps_the_source_flags_with_one_default() -> None:
     assert all(d.notes == [] for d in draft.decisions)
 
 
-def test_settings_languages_switch_the_selection_on() -> None:
+def test_the_languages_of_each_kind_switch_its_selection_on() -> None:
     media = source([audio(1, "jpn"), audio(2, "eng")], [subtitle(3, "eng"), subtitle(4, "hun")])
-    template = JobTemplate(
-        subtitle_defaults=SubtitleDefaults(selection=TrackSelection(no_match="none"))
-    )
-    plain = resolve_tracks(template, media).draft
+    plain = resolve_tracks(JobTemplate(), media).draft
     assert len(plain.audio) == 2
     assert len(plain.subtitles) == 2
-    languages = LanguageSettings(preferred_audio=["en"], preferred_subtitle=["hu"])
-    chosen = resolve_tracks(template, media, languages=languages).draft
+    english = AudioDefaults(selection=TrackSelection(languages=["en"]))
+    hungarian = SubtitleDefaults(selection=TrackSelection(languages=["hu"], no_match="none"))
+    chosen = resolve_tracks(
+        JobTemplate(audio_defaults=english, subtitle_defaults=hungarian), media
+    ).draft
     assert [t.source_stream for t in chosen.audio] == [2]
     assert [t.source for t in chosen.subtitles] == [4]
-    only_audio = resolve_tracks(
-        template, media, languages=LanguageSettings(preferred_audio=["en"])
-    ).draft
+    only_audio = resolve_tracks(JobTemplate(audio_defaults=english), media).draft
     assert len(only_audio.audio) == 1
     assert len(only_audio.subtitles) == 2  # no subtitle language: every subtitle
 
@@ -628,9 +620,12 @@ def test_subtitle_order_and_container_notes() -> None:
         == []
     )
     draft = resolve_tracks(
-        JobTemplate(output=OutputOptions(container="mp4"), subtitle_defaults=defaults),
+        JobTemplate(
+            output=OutputOptions(container="mp4"),
+            audio_defaults=AudioDefaults(selection=TrackSelection(languages=["en"])),
+            subtitle_defaults=defaults,
+        ),
         media,
-        languages=LanguageSettings(preferred_audio=["en"]),
     ).draft
     assert [d.notes for d in draft.subtitle_decisions] == [d.notes for d in rows]
 

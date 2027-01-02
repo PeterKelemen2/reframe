@@ -195,7 +195,7 @@
     "tracksFirst": "The first track per language",
     "tracksAll": "Every track per language",
     "tracksNone": "No tracks",
-    "languagesSettings": "the preferred languages of Settings",
+    "everyTrack": "Every track, in every language",
     "ownRules": "Chosen by the preset's {n} track rule | Chosen by the preset's {n} track rules",
     "naming": "Output naming"
   },

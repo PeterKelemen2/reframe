@@ -339,9 +339,9 @@ describe('the defaults dialog', () => {
   it("shows a built-in preset's subtitle values as text", async () => {
     await openDialog('preset', BUILT_IN, 'subtitles')
     expect(document.querySelectorAll('[data-role="edit"] :is(input, .p-select)')).toHaveLength(0)
-    expect(shown('[data-path="subtitle_defaults.selection.languages"]')).toBe(
-      'The preferred subtitle languages of Settings → Languages',
-    )
+    expect(
+      document.querySelector('[data-path="subtitle_defaults.selection.languages"]')?.textContent,
+    ).toContain('every subtitle track is kept')
     expect(shown('[data-field="foreign_audio_search"]')).toBe('On')
     expect(shown('[data-field="burn_in"]')).toBe('None')
   })

@@ -165,6 +165,21 @@ def _settings_2_to_3(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+@REGISTRY.register("settings", from_version=3)
+def _settings_3_to_4(data: dict[str, Any]) -> dict[str, Any]:
+    """Settings 4 has no ``languages.preferred_audio`` and no ``languages.preferred_subtitle``:
+    only a preset's own languages choose tracks.
+
+    Down-level note: Reframe before version 4 finds a newer settings file, uses the default
+    settings and leaves the file unchanged (``settings.newer_version``).
+    """
+    languages = data.get("languages")
+    if isinstance(languages, dict):
+        languages.pop("preferred_audio", None)
+        languages.pop("preferred_subtitle", None)
+    return data
+
+
 #: The stream lists of a ``MediaSource`` whose entries have a ``bitrate``.
 _BITRATE_STREAMS = ("video", "audio")
 

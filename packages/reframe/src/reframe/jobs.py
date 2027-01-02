@@ -38,7 +38,7 @@ from reframe.models.naming import NameResult, NamingOptions
 from reframe.models.output import JobTypeInfo, OutputChapters, RenderedTags
 from reframe.models.plan import EncodePlan
 from reframe.models.preset import Preset
-from reframe.models.settings import AppSettings, LanguageSettings
+from reframe.models.settings import AppSettings
 from reframe.models.tasks import TaskInfo
 from reframe.models.template import JobTemplate
 from reframe.naming import resolve_output_name
@@ -243,14 +243,12 @@ def draft_from_preset(
     preset: Preset,
     *,
     definitions: Definitions | None = None,
-    languages: LanguageSettings | None = None,
 ) -> tuple[JobSettings, TrackDraft, list[str]]:
     """The job settings of ``source`` encoded with ``preset`` (without the output path), the
     :class:`~reframe.models.TrackDraft` (the audio and subtitle decisions and the issues of the
-    track stage), and notes about how preset options were applied. ``languages``: the
-    preferred languages of the track selection. Pure.
+    track stage), and notes about how preset options were applied. Pure.
     """
-    resolution = resolve(preset, source, definitions=definitions, languages=languages)
+    resolution = resolve(preset, source, definitions=definitions)
     assert resolution.job is not None  # resolve always makes a job
     draft = TrackDraft(
         audio=resolution.job.audio,
@@ -387,9 +385,7 @@ class JobService:
         naming: NamingOptions,
         output: Path | None,
     ) -> tuple[JobSettings, TrackDraft, NameResult, list[str]]:
-        job, tracks, notes = draft_from_preset(
-            media, preset, definitions=self.definitions, languages=self._settings().languages
-        )
+        job, tracks, notes = draft_from_preset(media, preset, definitions=self.definitions)
         job, name, more = self._name(job, media, naming, output)
         return job, tracks, name, [*notes, *more]
 
@@ -610,13 +606,8 @@ class JobService:
         if container is not None and container != chosen.output.container:
             chosen = chosen.model_copy(deep=True)
             chosen.output.container = container
-        languages = self._settings().languages
         draft = await asyncio.to_thread(
-            lambda: (
-                resolve_tracks(
-                    chosen, media, definitions=self.definitions, languages=languages
-                ).draft
-            )
+            lambda: resolve_tracks(chosen, media, definitions=self.definitions).draft
         )
         # No validation runs here to report a codec the container cannot hold, so the preview
         # adds it, where the defaults decide the audio.

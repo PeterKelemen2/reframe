@@ -26,7 +26,6 @@ from reframe.models import (
     Container,
     ExtraAudioOutput,
     JobTemplate,
-    LanguageSettings,
     MediaSource,
     OutputOptions,
     OutputTrackRule,
@@ -327,12 +326,9 @@ EXAMPLE = AudioDefaults(
 )
 
 
-def lint_with_source(
-    defaults: AudioDefaults, media: MediaSource, preferred: list[str] | None = None
-) -> list[ValidationIssue]:
-    languages = LanguageSettings(preferred_audio=preferred or [])
+def lint_with_source(defaults: AudioDefaults, media: MediaSource) -> list[ValidationIssue]:
     template = JobTemplate(audio_defaults=defaults)
-    issues = resolve_tracks(template, media, languages=languages).draft.issues
+    issues = resolve_tracks(template, media).draft.issues
     return [i for i in issues if i.code.startswith("defaults.rule_")]
 
 
@@ -358,12 +354,12 @@ def test_rules_this_source_does_not_use() -> None:
 
 
 def test_unused_uses_the_selection_and_settings() -> None:
-    """A rule that only a dropped track would use is unused; the Settings languages decide
-    what is dropped."""
+    """A rule that only a dropped track would use is unused."""
     plain = defaults(rule(["hu"], codec="ac3", mixdown="5.1", max_bitrate=448))
     media = source([audio(1, "hun"), audio(2, "eng")])
     assert lint_with_source(plain, media) == []  # keep everything: both tracks
-    issues = lint_with_source(plain, media, preferred=["en"])
+    english = plain.model_copy(update={"selection": TrackSelection(languages=["en"])})
+    issues = lint_with_source(english, media)
     assert found(issues) == [("defaults.rule_unused", "audio_defaults.codec_rules[0]")]
     # Every track dropped: no "unused" noise next to the selection's own issue.
     nothing = defaults(

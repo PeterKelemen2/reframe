@@ -26,7 +26,7 @@ OLD_SETTINGS_V1: dict[str, Any] = {
     "schema_version": 1,
     "tools": {"ffmpeg": "/opt/ffmpeg/bin/ffmpeg"},
     "queue": {"parallel": 3, "when_done": "notify"},
-    "languages": {"preferred_audio": ["hu", "en"]},
+    "languages": {"favourites": ["hu", "en"]},
     "from_the_future": {"keep": ["me"]},
 }
 
@@ -97,7 +97,7 @@ def test_old_schema_fixture_loads_after_migration(
     assert settings.queue.parallel_jobs == 3
     assert settings.queue.when_done == "notify"
     assert settings.tools.ffmpeg == Path("/opt/ffmpeg/bin/ffmpeg")
-    assert settings.languages.preferred_audio == ["hu", "en"]
+    assert settings.languages.favourites == ["hu", "en"]
     # The unknown field is kept and written back; the file itself is not touched by a load.
     assert json.loads((tmp_path / "settings.json").read_text("utf-8")) == OLD_SETTINGS_V1
     store.write(settings)
@@ -126,9 +126,28 @@ def test_a_v2_file_with_a_default_container_loads_and_is_saved_without_it(
     assert settings.output.partial_file == "keep"
     store.write(settings)
     saved = json.loads((tmp_path / "settings.json").read_text("utf-8"))
-    assert saved["schema_version"] == 3
+    assert saved["schema_version"] == current_version("settings")
     assert "default_container" not in saved["output"]
     assert saved["output"]["partial_file"] == "keep"
+
+
+def test_a_v3_file_with_preferred_languages_loads_and_is_saved_without_them(
+    tmp_path: Path,
+) -> None:
+    languages = {
+        "favourites": ["hu"],
+        "preferred_audio": ["hu", "en"],
+        "preferred_subtitle": ["en"],
+        "from_the_future": True,
+    }
+    write_json(tmp_path / "settings.json", {"schema_version": 3, "languages": languages})
+    store = SettingsStore(tmp_path)
+    settings = store.load()
+    assert store.problems == []
+    store.write(settings)
+    saved = json.loads((tmp_path / "settings.json").read_text("utf-8"))
+    assert saved["schema_version"] == 4
+    assert saved["languages"] == {"favourites": ["hu"], "from_the_future": True}
 
 
 def test_corrupt_file_is_backed_up_and_replaced_with_defaults(tmp_path: Path) -> None:

@@ -104,20 +104,20 @@ async def test_update_with_a_patch_saves_and_takes_effect(config: Path) -> None:
         result = await app.settings.update(
             [
                 ReplaceOp(path="/queue/parallel_jobs", value=2),
-                {"op": "add", "path": "/languages/preferred_audio", "value": ["hu", "en"]},
+                {"op": "add", "path": "/languages/favourites", "value": ["hu", "en"]},
             ]
         )
         assert result.ok
         assert result.saved
         assert [c.path for c in result.changes] == [
-            "languages.preferred_audio[0]",
-            "languages.preferred_audio[1]",
+            "languages.favourites[0]",
+            "languages.favourites[1]",
             "queue.parallel_jobs",
         ]
         assert app.settings_snapshot().queue.parallel_jobs == 2
         saved = json.loads((config / "settings.json").read_text("utf-8"))
         assert saved["queue"]["parallel_jobs"] == 2
-        assert saved["languages"]["preferred_audio"] == ["hu", "en"]
+        assert saved["languages"]["favourites"] == ["hu", "en"]
         # Neither tools nor encoder settings changed: nothing is re-run.
         await asyncio.sleep(0)
         assert tools_rescan.count == 0

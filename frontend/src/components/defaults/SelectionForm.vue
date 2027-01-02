@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import Checkbox from 'primevue/checkbox'
 import Select from 'primevue/select'
 import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -8,7 +7,6 @@ import Field from '@/components/base/Field.vue'
 import { describeTag } from '@/components/language/catalog'
 import LanguageListEditor from '@/components/language/LanguageListEditor.vue'
 import { useDefaultsStore } from '@/stores/defaults'
-import { useSettingsStore } from '@/stores/settings'
 import { useSystemStore } from '@/stores/system'
 
 import IssueLines from './IssueLines.vue'
@@ -19,7 +17,6 @@ import ShownValue from './ShownValue.vue'
 /** Which source tracks the defaults take: shared by the audio and the subtitle defaults. */
 const { t } = useI18n()
 const defaults = useDefaultsStore()
-const settings = useSettingsStore()
 const system = useSystemStore()
 const choices = useDefaultsOptions()
 const id = useId()
@@ -40,22 +37,14 @@ function update<K extends keyof TrackSelection>(key: K, value: TrackSelection[K]
   }
 }
 
-const preferred = computed(() => {
-  const languages = settings.settings?.languages
-  return (audio.value ? languages?.preferred_audio : languages?.preferred_subtitle) ?? []
-})
-const fromSettings = computed(() => (selection.value.languages ?? null) === null)
+const listed = computed(() => selection.value.languages ?? [])
 function names(tags: readonly string[]): string {
   return choices.list(tags.map((tag) => describeTag(system.languages, tag)?.english_name ?? tag))
 }
 
-const preferredText = computed(() => {
-  if (preferred.value.length === 0) return t('defaults.selection.noneSet')
-  return t('defaults.selection.settingsList', { languages: names(preferred.value) })
-})
-
-function useSettings(checked: boolean): void {
-  update('languages', checked ? null : [...preferred.value])
+/** An empty list means the same as none, and a preset without a list has `null`. */
+function setLanguages(tags: string[]): void {
+  update('languages', tags.length > 0 ? tags : null)
 }
 
 interface SelectField {
@@ -112,46 +101,18 @@ const fields = computed<SelectField[]>(() => [
       :aria-describedby="`${id}-languages-text`"
     >
       <legend class="defaults-selection__legend">{{ t('defaults.selection.languages') }}</legend>
-      <template v-if="defaults.readOnly">
-        <ShownValue
-          v-if="fromSettings"
-          :text="
-            audio
-              ? t('defaults.selection.settingsAudio')
-              : t('defaults.selection.settingsSubtitles')
-          "
-        />
-        <ShownValue
-          v-else-if="(selection.languages ?? []).length > 0"
-          :text="names(selection.languages ?? [])"
-        />
-      </template>
-      <span v-else class="defaults-selection__check">
-        <Checkbox
-          :input-id="`${id}-settings`"
-          binary
-          :model-value="fromSettings"
-          data-role="languages-from-settings"
-          @update:model-value="useSettings($event === true)"
-        />
-        <label :for="`${id}-settings`">
-          {{
-            audio ? t('defaults.selection.fromSettingsAudio') : t('defaults.selection.fromSettings')
-          }}
-        </label>
-      </span>
+      <ShownValue v-if="defaults.readOnly && listed.length > 0" :text="names(listed)" />
       <p :id="`${id}-languages-text`" class="defaults-selection__hint">
-        <template v-if="fromSettings">{{ preferredText }}</template>
-        <template v-else-if="(selection.languages ?? []).length === 0">
-          {{ t('defaults.selection.emptyList') }}
-        </template>
+        <template v-if="listed.length === 0">{{
+          audio ? t('defaults.selection.everyAudio') : t('defaults.selection.everySubtitle')
+        }}</template>
       </p>
       <LanguageListEditor
-        v-if="!fromSettings && !defaults.readOnly"
-        :model-value="selection.languages ?? []"
+        v-if="!defaults.readOnly"
+        :model-value="listed"
         :label="t('defaults.selection.languages')"
         :container="container"
-        @update:model-value="update('languages', $event)"
+        @update:model-value="setLanguages"
       />
       <IssueLines :issues="defaults.issuesAt(`${member}.selection.languages`)" />
     </fieldset>
@@ -209,12 +170,6 @@ const fields = computed<SelectField[]>(() => [
   margin-bottom: var(--rf-space-1);
   padding: 0;
   font-weight: var(--rf-font-weight-medium);
-}
-
-.defaults-selection__check {
-  display: flex;
-  align-items: center;
-  gap: var(--rf-space-2);
 }
 
 .defaults-selection__hint {

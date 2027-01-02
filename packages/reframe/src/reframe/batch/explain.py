@@ -124,15 +124,12 @@ def audio_stage(
     source: MediaSource,
     *,
     container: Container = "mkv",
-    preferred_languages: Sequence[str] = (),
     definitions: Definitions | None = None,
 ) -> AudioStage:
     """The selection stage, the codec rules and the default track for the audio of
-    ``source``. ``preferred_languages``: the preferred audio languages, from Settings."""
+    ``source``."""
     defs = definitions or load_definitions()
-    selection = select_tracks(
-        source.audio, defaults.selection, preferred_languages=preferred_languages, kind="audio"
-    )
+    selection = select_tracks(source.audio, defaults.selection, kind="audio")
     results: dict[int, tuple[list[AudioOutputTrack], TrackDecision]] = {}
     seen: list[str | None] = []
     for position in selection.order:
@@ -457,7 +454,6 @@ def subtitle_stage(
     source: MediaSource,
     *,
     container: Container = "mkv",
-    preferred_languages: Sequence[str] = (),
     audio: Sequence[AudioOutputTrack] = (),
     definitions: Definitions | None = None,
 ) -> SubtitleStage:
@@ -467,9 +463,7 @@ def subtitle_stage(
     defs = definitions or load_definitions()
     holder = defs.containers.get(container)
     streams = source.subtitles
-    selection = select_tracks(
-        streams, defaults.selection, preferred_languages=preferred_languages, kind="subtitle"
-    )
+    selection = select_tracks(streams, defaults.selection, kind="subtitle")
     if not selection.configured:
         return _keep_every_subtitle(selection, holder)
 

@@ -4,34 +4,36 @@ Each [preset](presets.md) holds audio and subtitle defaults: the rules that pick
 new job. To change the tracks of one job by hand, see [Audio and
 subtitles](audio-and-subtitles.md).
 
-## Without any setting
+## Without any languages
 
-Until you set your languages, every built-in preset keeps every audio and subtitle track of the
-source. The preset still decides how Reframe writes each audio track.
-
-With your languages set, the built-in presets work like this:
-
-- They take the best audio track of each of your audio languages and drop the other languages. The
-  two **Production** presets keep all languages. All of them drop commentary and audio description.
-- They copy no subtitle track.
-- Most of them look for forced subtitles, the lines for parts in another language, and burn them
-  in. This happens when the audio is in your first subtitle language. The hardware presets and the
-  **Production** presets do not look for them.
+A preset that names no languages keeps every audio and subtitle track of the source. All built-in
+presets are like this. The preset still decides how Reframe writes each audio track.
 
 Audio and subtitles each have their own language list. An empty list keeps every track of that kind.
 
 ## Set your languages
 
-1. Open **Settings → Languages**.
-2. In **Preferred audio languages**, click **Add a language…** and choose a language.
-3. Add more languages in the order that you prefer. To change the order, drag a row or use its
-   arrow buttons.
-4. Do the same in **Preferred subtitle languages**.
+1. Open **Presets** and choose a preset. Click **Duplicate** first if it is a built-in one.
+2. Click **Audio defaults…**.
+3. Under **Languages**, click **Add a language…** and choose a language.
+4. Add more languages in the order that you prefer. To change the order, drag a row or use its
+   arrow buttons. Click **Save**.
+5. Do the same in **Subtitle defaults…**.
 
 The lists apply the next time Reframe chooses tracks, for example when you open a source.
 
-**Favourite languages** does not choose tracks. It puts your languages first in the lists that you
-choose from, and it sets the language colours.
+A copy of a built-in preset with languages works like this:
+
+- It takes the best audio track of each of your audio languages and drops the other languages. A
+  copy of one of the two **Production** presets keeps all languages. All of them drop commentary and
+  audio description.
+- It copies no subtitle track, until you change **Tracks per language**.
+- Most of them look for forced subtitles, the lines for parts in another language, and burn them
+  in. This happens when the audio is in your first subtitle language. The hardware presets and the
+  **Production** presets do not look for them.
+
+**Favourite languages** in **Settings → Languages** does not choose tracks. It puts your languages
+first in the lists that you choose from, and it sets the language colours.
 
 A language such as `pt` also takes `pt-BR`. A language such as `pt-BR` takes only `pt-BR`.
 
@@ -64,7 +66,7 @@ when a preset sets nothing else. Built-in presets use other values.
 
 | Setting | Choices | Audio default | Subtitle default |
 |---|---|---|---|
-| **Languages** | Your languages from **Settings → Languages**, or an own list | Your languages | Your languages |
+| **Languages** | An ordered list. Without one, every track is kept and the other settings do not apply | Empty | Empty |
 | **Tracks per language** | **None**, **First matching track**, **All matching tracks** | First matching track | First matching track |
 | **If a language has several tracks** | **Source order**, **Most channels**, **Best quality** | Best quality | Best quality |
 | **Undetermined (und) tracks** (no known language) | **Treat as the first listed language**, **Treat as another language** | Another | Another |

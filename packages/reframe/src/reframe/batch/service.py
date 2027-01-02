@@ -231,7 +231,7 @@ class BatchService:
     :param presets: finds templates by preset name or id and saves group templates
         (``Reframe.presets``).
     :param jobs: names and validates the resolved jobs (``Reframe.jobs``).
-    :param settings: the current settings (preferred languages, naming, collisions).
+    :param settings: the current settings (naming, collisions).
     """
 
     def __init__(
@@ -402,7 +402,7 @@ class BatchService:
                         crops=crops, number=index + 1,
                     )  # fmt: skip
         rows, batch_issues = await asyncio.to_thread(_collisions, rows)
-        columns = await asyncio.to_thread(matrix_columns, chosen, languages=settings.languages)
+        columns = await asyncio.to_thread(matrix_columns, chosen)
         return BatchResolution(
             columns=columns,
             rows=rows,
@@ -511,7 +511,7 @@ class BatchService:
         checked, batch_issues = await asyncio.to_thread(
             _collisions, flat, files=files, left_out=owners
         )
-        columns = await asyncio.to_thread(matrix_columns, chosen, languages=settings.languages)
+        columns = await asyncio.to_thread(matrix_columns, chosen)
         resolutions: list[BatchResolution] = []
         start = 0
         for group, members in zip(groups, grouped, strict=True):
@@ -543,10 +543,9 @@ class BatchService:
         """One file: the pure resolution, ``check`` on its job, its crop when ``crops`` (file
         ``number``), then its name and validation; and whether its override chose the output
         path (naming then gives only the name fields)."""
-        languages = self._settings().languages
 
         def resolved() -> tuple[Resolution, JobSettings]:
-            resolution = resolve(template, source, override, languages=languages)
+            resolution = resolve(template, source, override)
             assert resolution.job is not None  # resolve always makes a job
             if check is not None:
                 check(resolution.job)

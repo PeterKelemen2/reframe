@@ -2,9 +2,9 @@
 why, and in which order.
 
 :func:`select_tracks` applies one :class:`~reframe.models.TrackSelection` to the tracks of one
-kind and gives every track a :class:`Pick` that says why it was taken or dropped. When no
-language is set at all (the selection has none and the settings have no preferred languages of
-that kind), every track is kept in source order and the other settings are ignored.
+kind and gives every track a :class:`Pick` that says why it was taken or dropped. When the
+selection has no languages, every track is kept in source order and the other settings are
+ignored.
 
 Pure: no I/O.
 """
@@ -42,10 +42,8 @@ PickGroup = Literal["all", "language", "no_match", "other", "extra"]
 
 #: The reason every track gets when no language is set.
 KEEP_EVERYTHING: dict[TrackKind, str] = {
-    "audio": "No audio languages set (preset or Settings): every track is kept, in source order",
-    "subtitle": (
-        "No subtitle languages set (preset or Settings): every subtitle is copied, in source order"
-    ),
+    "audio": "No audio languages in the preset: every track is kept, in source order",
+    "subtitle": ("No subtitle languages in the preset: every subtitle is copied, in source order"),
 }
 
 _EXTRA_ROLES: dict[TrackKind, dict[TrackRole, str]] = {
@@ -113,13 +111,11 @@ class Selection[S: (AudioStream, SubtitleStream)]:
         return [self.picks[position] for position in self.order]
 
 
-def effective_languages(
-    selection_languages: Sequence[str] | None, preferred: Sequence[str] = ()
-) -> tuple[str, ...]:
-    """The selection's languages, or the preferred languages when it has none; canonical BCP 47
-    (``hun`` → ``hu``), duplicates removed, in order."""
+def effective_languages(selection_languages: Sequence[str] | None) -> tuple[str, ...]:
+    """The selection's languages: canonical BCP 47 (``hun`` → ``hu``), duplicates removed, in
+    order."""
     found: list[str] = []
-    for tag in selection_languages or preferred:
+    for tag in selection_languages or ():
         canonical = languages.normalize(tag) or tag
         if canonical not in found:
             found.append(canonical)
@@ -248,16 +244,14 @@ def select_tracks[S: (AudioStream, SubtitleStream)](
     streams: Sequence[S],
     selection: TrackSelection,
     *,
-    preferred_languages: Sequence[str] = (),
     kind: TrackKind | None = None,
 ) -> Selection[S]:
     """Apply ``selection`` to ``streams`` (all audio or all subtitle tracks of one source, in
-    source order). ``preferred_languages``: the preferred audio or subtitle languages, used when
-    the selection has no languages. ``kind``: for an empty ``streams`` (else taken from the
-    streams). Every track gets one :class:`Pick`."""
+    source order). ``kind``: for an empty ``streams`` (else taken from the streams). Every
+    track gets one :class:`Pick`."""
     if kind is None:
         kind = "subtitle" if streams and isinstance(streams[0], SubtitleStream) else "audio"
-    listed = effective_languages(selection.languages, preferred_languages)
+    listed = effective_languages(selection.languages)
     if not listed:
         picks = tuple(
             Pick(stream, True, KEEP_EVERYTHING[kind], "all", None, effective_language(stream))

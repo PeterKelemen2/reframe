@@ -59,17 +59,10 @@ export function slotColor(slot: LanguageSlot): string {
   return `var(--rf-lang-${slot})`
 }
 
-/** A language's colour from the user's preferred languages (audio, then subtitles, then favourites). */
+/** A language's colour from the user's favourite languages. */
 export function useLanguageColor(): (tag: string | null | undefined) => string {
   const settings = useSettingsStore()
   const system = useSystemStore()
-  const preferred = computed(() => {
-    const languages = settings.settings?.languages
-    return [
-      ...(languages?.preferred_audio ?? []),
-      ...(languages?.preferred_subtitle ?? []),
-      ...(languages?.favourites ?? []),
-    ]
-  })
+  const preferred = computed(() => settings.settings?.languages?.favourites ?? [])
   return (tag) => slotColor(languageSlot(tag, system.languages, preferred.value))
 }

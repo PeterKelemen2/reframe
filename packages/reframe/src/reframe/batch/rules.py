@@ -56,7 +56,6 @@ from reframe.models.job import (
     TrackMetadata,
 )
 from reframe.models.media import AudioStream, MediaSource, SubtitleStream, TrackRole
-from reframe.models.settings import LanguageSettings
 from reframe.models.template import (
     AudioCodecRules,
     AudioOutputSettings,
@@ -186,14 +185,11 @@ class CompiledRule:
         return f"{_PREFIX[self.kind]}{number + 1} {self.words} (defaults)"
 
 
-def compile_defaults(
-    template: JobTemplate, kind: Kind, *, preferred: Sequence[str] = ()
-) -> list[CompiledRule]:
+def compile_defaults(template: JobTemplate, kind: Kind) -> list[CompiledRule]:
     """The template's ``kind`` defaults as track rules: one per listed language, with the codec
     rules as settings, plus one rule for each other part of the selection that takes tracks (the
     no-match track, other languages, commentary and descriptions, and for subtitles the foreign
-    audio search). ``preferred``: the preferred languages of ``kind``. With no language at all,
-    one rule takes every track.
+    audio search). With no languages, one rule takes every track.
 
     A selector cannot say everything the selection stage decides (the default-flagged track of
     the no-match rule, "not a listed language", ``und`` as the first language). These rules only
@@ -214,7 +210,7 @@ def compile_defaults(
             selector=selector, multiple=multiple, settings=settings, required=False
         )
 
-    listed = effective_languages(selection.languages, preferred)
+    listed = effective_languages(selection.languages)
     if not listed:
         return [CompiledRule(kind, "all", rule(TrackSelector(kind=kind), True), "every track")]
     compiled: list[CompiledRule] = []
@@ -679,14 +675,11 @@ def resolve_tracks(
     source: MediaSource,
     *,
     definitions: Definitions | None = None,
-    languages: LanguageSettings | None = None,
 ) -> TrackResolution:
     """The audio and subtitle tracks of ``source`` with ``template``: explicit rules where the
-    template has them, else the defaults. ``languages``: the preferred languages of the defaults."""
+    template has them, else the defaults."""
     defs = definitions or load_definitions()
     container = template.output.container
-    preferred_audio = languages.preferred_audio if languages is not None else []
-    preferred_subtitle = languages.preferred_subtitle if languages is not None else []
 
     audio_stage_result: AudioStage | None = None
     if template.audio_rules:
@@ -696,10 +689,9 @@ def resolve_tracks(
             template.audio_defaults,
             source,
             container=container,
-            preferred_languages=preferred_audio,
             definitions=defs,
         )
-        compiled = compile_defaults(template, "audio", preferred=preferred_audio)
+        compiled = compile_defaults(template, "audio")
         audio = _KindResult(
             audio_stage_result.outputs,
             audio_stage_result.decisions,
@@ -716,11 +708,10 @@ def resolve_tracks(
             template.subtitle_defaults,
             source,
             container=container,
-            preferred_languages=preferred_subtitle,
             audio=audio.outputs,
             definitions=defs,
         )
-        compiled = compile_defaults(template, "subtitle", preferred=preferred_subtitle)
+        compiled = compile_defaults(template, "subtitle")
         subtitles = _KindResult(
             stage.outputs,
             stage.decisions,
